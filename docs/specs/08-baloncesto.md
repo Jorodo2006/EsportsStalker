@@ -392,8 +392,37 @@ salió al revés).
 - Junto a cada uno: la línea principal de la casa y, si Sharpex tiene esa línea en el sentido del cambio (sube: el «más»; baja: el
   «menos»), su probabilidad, su valor y el botón al cupón. Con una baja reciente el «menos» no se recomienda (`noFreshUnder`):
   entonces sale sólo la línea de la casa.
-- No cambia la proyección ni la probabilidad: las bajas de compañeros no han mejorado el modelo cuando se han medido, y con 3-6
-  partidos una media sale alta o baja muchas veces por suerte. Por eso cada fila dice cuántos partidos son.
+- Cada fila enseña también los minutos con él → sin él: es lo que usa la proyección (abajo). La media de la estadística, con 3-6
+  partidos, sale alta o baja muchas veces por suerte; por eso no se usa tal cual y cada fila dice cuántos partidos son.
+
+### En la proyección (28-11-2026)
+
+`src/lib/basket-mate-shift.ts` (con pruebas), medido con `scripts/backtest-sinx.ts`. Hasta ahora la proyección no contaba las bajas
+de compañeros. La prueba: para cada partido en el que faltaba un compañero importante (`keyAbsentee`, el mismo criterio que la
+tarjeta), lo que hizo el jugador frente a lo que proyectaba el modelo.
+
+- **El modelo se quedaba corto con todos** cuando falta un compañero importante: +4 % de media en el ajuste (25-26 hasta enero,
+  26.363 líneas) y +5-9 % en la comprobación (febrero en adelante y 26-27, 32.762 líneas), también en los que «Sin X» dice que bajan.
+- Corregir la proyección con los **minutos** que juega cada uno sin él frente a con él (esta temporada, con este equipo), con un
+  cuarto de la diferencia y encogido según los partidos sin él (`1 + 0,25 × (min sin / min con − 1) × n / (n + 2)`, entre 0,7 y 1,4;
+  varios de baja se multiplican), mejora la log-loss de «Más» en los dos periodos:
+
+| | Ajuste | Comprobación |
+|---|---|---|
+| Modelo sin esto | 0,69775 | 0,69735 |
+| Lo mismo para todos (+1 % por baja) | 0,69777 | 0,69661 |
+| **Minutos de cada uno sin él** | **0,69566** | **0,69270** |
+| Con la estadística en vez de los minutos | 0,69607 | 0,69370 |
+
+- Por mercado (comprobación): puntos 0,70745 → 0,69820, rebotes 0,69642 → 0,69574, asistencias 0,69603 → 0,69466, PRA 0,70841 →
+  0,69741; triples, igual (0,67515 → 0,67494). Se aplica a puntos, rebotes, asistencias, triples, PRA y sus sumas; robos, tapones
+  y pérdidas no se probaron y no se tocan.
+- Con bajas recientes mejora más (0,70308 → 0,69733) que con las largas (0,68133 → 0,67978), que ya están en sus últimos partidos.
+- Va en el contexto del modelo (`BasketCtx.mateShift`, `project` multiplica la proyección y los minutos) en el analizador, el
+  escáner y las recomendaciones, con quién falta según el parte (`matesOut`). Sale entre los factores del analizador («Sin Black») y
+  en el motivo de cada recomendación («Sin Black −2 % · Proyecta…»). El «menos» con una baja reciente sigue sin recomendarse
+  (`noFreshUnder`): no se ha medido si con esto ya se puede.
+- La calibración con un compañero de baja sigue algo corta en lo bajo (dice 34 % y sale 42 %): queda parte del efecto sin explicar.
 
 ## Reajuste diario con los resultados
 

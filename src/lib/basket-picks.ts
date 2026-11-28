@@ -2,11 +2,12 @@
 // separa por perfil de riesgo. Dentro de cada perfil manda el valor, no la probabilidad: una cuota de 1,11 muy probable no da dinero.
 // Funciones puras: components/BasketPicks.tsx pide los datos y lo enseña. Es una estimación: no hay cuotas históricas de baloncesto
 // con las que comprobar si a la larga se gana dinero.
-import { BASKET_MARKETS, fmtLine, gameExtras, missedByPlayer, playerLines, playerOut, scanLine, type BasketMarket } from './basket-model';
+import { BASKET_MARKETS, MATE_SHIFT_MARKETS, fmtLine, gameExtras, missedByPlayer, playerLines, playerOut, scanLine, type BasketMarket } from './basket-model';
 import { POINT_PERIODS, analyzePoints, pointLines, projectGame, type PointKind, type PointPeriod, type PointProjection } from './basket-teams';
 import { outsText, withOuts, type TeamOuts } from './basket-absences';
 import { gameCtx, teamGamesOf } from './basket-context';
 import { freshKeyOuts, matesOut } from './basket-mates';
+import { mateShift, shiftCtx } from './basket-mate-shift';
 import type { BasketGame, BasketInjury, BasketLeagueGames, BasketTeamLogs, MatchOdds } from './types';
 import { SIDE_LABEL, tooFar, verdictOf, type Reliability, type Side } from './value';
 import { gameMinutes } from './basket-leagues';
@@ -50,6 +51,7 @@ const MIN_REL = 40, MIN_EV = -0.12;
 const dec = (v: number) => v.toFixed(1).replace('.', ',');
 const sur = (name: string) => name.split(' ').slice(1).join(' ') || name;
 const word = (s: Side) => SIDE_LABEL[s].toLowerCase();
+const signedPct = (v: number) => `${v >= 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)} %`;
 
 // Las líneas de jugador de un equipo que tienen las casas, a los dos lados
 export function playerPicks(game: BasketGame, side: 'home' | 'away', data: BasketTeamLogs, odds: MatchOdds, injuries: BasketInjury[]): BasketPick[] {
@@ -58,7 +60,8 @@ export function playerPicks(game: BasketGame, side: 'home' | 'away', data: Baske
   const sched = teamGamesOf(data, team.id); // calendario de su equipo: el mismo contexto (B2B, vuelta de baja) que el analizador
   // Compañeros importantes de baja desde hace poco: bajan la fiabilidad de los "menos" de los demás
   const statusOf = (id: string, roster: string | null | undefined) => (game.league === 'nba' ? injuries.find(x => x.playerId === id)?.status : null) || roster;
-  const fresh = freshKeyOuts(matesOut(data, team.id, '', game.date, statusOf, gameMinutes(game.league)));
+  const outs = matesOut(data, team.id, '', game.date, statusOf, gameMinutes(game.league));
+  const fresh = freshKeyOuts(outs);
   const out: BasketPick[] = [];
   for (const p of data.players) {
     const lines = playerLines(odds, p.name);
@@ -69,7 +72,9 @@ export function playerPicks(game: BasketGame, side: 'home' | 'away', data: Baske
     // demás ligas no hay parte y es la única señal de baja
     if (playerOut(injury, game.league === 'nba' ? 0 : missed.get(p.id) ?? 0)) continue;
     const mates = fresh.filter(m => m.id !== p.id).map(m => m.name);
-    const ctx = { currentSeason: data.currentSeason, ...gameExtras(game, side === 'home'), opp: opp.abbr, injury, matesOut: mates, ...gameCtx(p.games, sched, game.date, team.id) };
+    // Compañeros importantes de baja: cuánto cambian sus minutos sin ellos (basket-mate-shift.ts), igual que en el analizador y el escáner
+    const shift = mateShift(p.games, data, team.id, outs.filter(m => m.id !== p.id).map(m => m.id), game.date);
+    const ctx = { currentSeason: data.currentSeason, ...gameExtras(game, side === 'home'), opp: opp.abbr, injury, matesOut: mates, mateShift: shiftCtx(shift), ...gameCtx(p.games, sched, game.date, team.id) };
     for (const k of Object.keys(BASKET_MARKETS) as BasketMarket[]) {
       const M = BASKET_MARKETS[k];
       for (const l of lines[M.label] ?? []) {
@@ -87,7 +92,7 @@ export function playerPicks(game: BasketGame, side: 'home' | 'away', data: Baske
             market: `${M.label} · ${p.name}`, selection: `${SIDE_LABEL[s]} de ${l.line}`,
             who: { id: p.id, name: p.name, headshot: p.headshot, teamId: team.id }, marketKey: k, period: null, pointKind: null,
             book: s === 'over' ? l.overBook : l.underBook, price: v.price, p: v.p, pModel: v.pModel, pMarket: v.gap == null ? null : v.pModel - v.gap, fair: (1 - r.push) / v.p, ev: v.ev, rel: r.rel,
-            why: `${ctx.back === 1 ? `Vuelve tras ${ctx.missed} partidos · ` : ''}Proyecta ${dec(r.mu)} · ${r.last10.won}/${r.last10.n} últimos · ${Math.round(r.projMin)} min`, injury,
+            why: `${ctx.back === 1 ? `Vuelve tras ${ctx.missed} partidos · ` : ''}${shift && MATE_SHIFT_MARKETS.has(k) && Math.abs(shift.f - 1) >= 0.005 ? `Sin ${shiftCtx(shift)!.names.join(', ')} ${signedPct(shift.f - 1)} · ` : ''}Proyecta ${dec(r.mu)} · ${r.last10.won}/${r.last10.n} últimos · ${Math.round(r.projMin)} min`, injury,
             back: ctx.back ? { k: ctx.back, missed: ctx.missed ?? 0, debut: !!ctx.debut } : null
           });
         }

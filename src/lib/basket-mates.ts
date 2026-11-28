@@ -1,7 +1,7 @@
 // Bajas de los compañeros: quién falta de los que juegan minutos, si la baja es nueva (sus últimos partidos aún fueron con
-// él) o viene de antes, y cómo le fue al jugador las veces que jugó sin él. El modelo no las usa para proyectar (no está
-// medido cuánto suben los demás): sirven para avisar y para bajar la fiabilidad de los "menos" cuando la baja es nueva,
-// que es cuando la proyección, hecha con partidos en los que él sí jugaba, se puede quedar corta.
+// él) o viene de antes, y cómo le fue al jugador las veces que jugó sin él. Sirven para avisar y para bajar la fiabilidad de los
+// "menos" cuando la baja es nueva. La proyección las cuenta aparte, con los minutos que gana cada uno sin ellos
+// (basket-mate-shift.ts, medido con scripts/backtest-sinx.ts).
 // Sale todo de los registros de la plantilla (BasketTeamLogs): un partido del equipo que no está en el registro de un
 // compañero es un partido que no jugó.
 import type { BasketLogGame, BasketTeamLogs } from './types';

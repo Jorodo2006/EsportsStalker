@@ -11,6 +11,7 @@ import { BASKET_MARKETS, analyze, fmtLine, playerLines, scanMarkets, suggestedLi
 import { BookHead } from './BookIcon';
 import { BasketContext } from './BasketContext';
 import { freshKeyOuts, matesOut } from '@/lib/basket-mates';
+import { mateShift, shiftCtx } from '@/lib/basket-mate-shift';
 import { gameCtx } from '@/lib/basket-context';
 import { SIDE_LABEL, type Side, type SideValue } from '@/lib/value';
 import type { BasketAbsence, BasketGame, BasketInjury, BasketLeagueId, BasketLogGame, MatchOdds } from '@/lib/types';
@@ -85,7 +86,9 @@ export function BasketAnalyzer({ player, games = [], injuries = [], odds }: { pl
     (id, roster) => (player.league === 'nba' ? injuries.find(i => i.playerId === id)?.status : null) || roster, gameMinutes(player.league)),
   [mateLogs.data, teamId, player.id, player.league, game?.date, injuries]);
   const freshNames = freshKeyOuts(mates).map(m => m.name);
-  const ctx: BasketCtx | null = log.data ? { currentSeason: log.data.currentSeason, home: venue === '' ? null : venue === 'home', opp: opp || null, injury, matesOut: freshNames, ...gctx, ...(game?.cup ? { cup: game.cup } : {}) } : null;
+  // Compañeros importantes de baja: cuánto cambian sus minutos sin ellos, igual que en el escáner y en las recomendaciones
+  const shift = useMemo(() => (game ? mateShift(all, mateLogs.data, teamId, mates.map(m => m.id), game.date) : null), [all, mateLogs.data, teamId, mates, game]);
+  const ctx: BasketCtx | null = log.data ? { currentSeason: log.data.currentSeason, home: venue === '' ? null : venue === 'home', opp: opp || null, injury, matesOut: freshNames, mateShift: shiftCtx(shift), ...gctx, ...(game?.cup ? { cup: game.cup } : {}) } : null;
 
   // Líneas de este jugador y mercado que ya han leído las casas (si el partido tiene cuotas)
   const casa = useMemo(() => playerLines(odds, player.name)[BASKET_MARKETS[market].label] ?? [], [odds, player.name, market]);
