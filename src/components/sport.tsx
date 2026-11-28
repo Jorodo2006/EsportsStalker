@@ -83,11 +83,13 @@ export function ModeSwitch<T extends 'games' | 'picks' | 'news'>({ value, onChan
     if (v === 'picks' && !seen) { setSeen(true); try { localStorage.setItem(PICKS_SEEN, '1'); } catch { /* sin almacenamiento */ } }
     onChange(v);
   };
-  const base = 'flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition sm:px-6';
+  // Con tres botones, en el móvil el icono va encima del texto y Recomendaciones lleva más ancho: en fila, a 375 px se cortaba
+  const base = cn('flex min-w-0 cursor-pointer items-center justify-center rounded-lg font-semibold transition',
+    news ? 'h-14 flex-col gap-0.5 whitespace-nowrap px-1 text-[12.5px] leading-4 sm:h-11 sm:flex-row sm:gap-2 sm:px-6 sm:text-sm' : 'h-11 gap-2 px-4 text-sm sm:px-6');
   const picks = value === 'picks';
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <div role="tablist" aria-label="Sección" className={cn('grid w-full gap-1 rounded-xl bg-zinc-900 p-1 ring-1 ring-inset ring-zinc-800 sm:inline-grid sm:w-auto', news ? 'grid-cols-3' : 'grid-cols-2')}>
+      <div role="tablist" aria-label="Sección" className={cn('grid w-full gap-1 rounded-xl bg-zinc-900 p-1 ring-1 ring-inset ring-zinc-800 sm:inline-grid sm:w-auto', news ? 'grid-cols-[1fr_1.35fr_1fr] sm:grid-cols-3' : 'grid-cols-2')}>
         <button type="button" role="tab" aria-selected={value === 'games'} onClick={() => go('games' as T)}
           className={cn(base, value === 'games' ? 'bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:text-zinc-100')}>
           <CalendarDays size={16} />Partidos

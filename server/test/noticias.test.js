@@ -168,3 +168,18 @@ test('lo que dice la frase es del jugador que está cerca, y si otra frase lo ni
   assert.deepStrictEqual(st('Tyler Herro scored 32 points, Myles Turner fouled out with a season-high 27', mil), []);
   assert.deepStrictEqual(st('Oviedo fan handed suspended prison sentence for racist abuse toward Mbappé', [{ name: 'Kylian Mbappé', team: '86' }]), []);
 });
+
+test('MMA: lo que se dice es del luchador de delante, no de su rival; ESPN da los luchadores por su id y avisa de todo el combate', () => {
+  const { playerStatuses } = require('../shared/news');
+  const ps = [{ name: 'Carlos Ulberg', team: '4695736' }, { name: 'Navajo Stirling', team: '5216713' }];
+  const st = t => playerStatuses(t, ps, { subject: true }).map(x => `${x.name}:${x.status}`).sort();
+  assert.deepStrictEqual(st('Carlos Ulberg pulls out of UFC 323 bout against Navajo Stirling'), ['Carlos Ulberg:out']);
+  assert.deepStrictEqual(st('Navajo Stirling se baja del combate ante Carlos Ulberg por una lesión'), ['Navajo Stirling:out']);
+  assert.deepStrictEqual(tagsOf('Carlos Ulberg withdraws from UFC 323'), ['baja']);
+  const rows = espnRows({ articles: [{ type: 'HeadlineNews', headline: 'Ulberg out', links: { web: { href: 'https://www.espn.com/mma/story/1' } }, published: '2026-11-27T10:00:00Z',
+    categories: [{ type: 'league', description: 'UFC' }, { type: 'athlete', athleteId: 4695736, description: 'Carlos Ulberg' }] }] }, String, true);
+  assert.deepStrictEqual(rows[0].teams, ['4695736']);
+  const { newsTargets } = require('../services/bets/alerts');
+  const bets = [{ user_id: 1, sport: 'mma', event: 'Carlos Ulberg vs Navajo Stirling', market: 'Ganador', selection: 'Stirling' }];
+  assert.deepStrictEqual(newsTargets('mma', { name: 'Carlos Ulberg', status: 'out', teamName: '' }, { bets }).map(x => x.userId), ['1']);
+});

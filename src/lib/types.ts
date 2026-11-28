@@ -728,6 +728,7 @@ export interface Api {
     picks(date: string, id: string): Promise<MmaPicks>;
     picksDay(date: string): Promise<MmaDayPick[]>;
     picksLines(date: string): Promise<MmaLineRow[]>;
+    news(teams: string[]): Promise<NewsItem[]>;
   };
   tennis: {
     games(date: string): Promise<TennisMatch[]>;

@@ -12,12 +12,13 @@ import { Badge, Empty, ErrorBox, Loading, TeamLogo, chip } from './ui';
 import { PickAvatar } from './PickParts';
 import { Panel } from './viz';
 
-export type NewsSport = 'football' | 'basket';
+export type NewsSport = 'football' | 'basket' | 'mma';
 export interface NewsTeam { key: string; name: string; logo?: string }
 
 const SOURCES: Record<NewsSport, string> = {
   football: 'ESPN, Mundo Deportivo, BBC Sport y The Guardian',
-  basket: 'ESPN, Mundo Deportivo, The Guardian y Gigantes del Basket'
+  basket: 'ESPN, Mundo Deportivo, The Guardian y Gigantes del Basket',
+  mma: 'ESPN, Sherdog, MMA Fighting y The Guardian'
 };
 
 // Las de unos equipos (los de un partido o los de un día). Se renuevan cada 5 min, como se leen en el servidor. El servidor
@@ -29,7 +30,7 @@ export function useTeamNews(sport: NewsSport, keys: string[], enabled = true) {
   return useQueries({
     queries: chunks.map(c => ({
       queryKey: ['news', sport, ...c], enabled, staleTime: 2 * 60e3, refetchInterval: 5 * 60e3,
-      queryFn: () => (sport === 'football' ? window.api.football.news(c) : window.api.basket.news(c))
+      queryFn: () => window.api[sport].news(c)
     })),
     combine: rs => ({
       data: rs.length && rs.every(r => r.data) ? rs.flatMap(r => r.data!) : rs.some(r => r.data) ? rs.flatMap(r => r.data ?? []) : undefined,
@@ -74,13 +75,13 @@ export function MatchNews({ sport, teams }: { sport: NewsSport; teams: NewsTeam[
   const key = all.filter(n => n.tags.some(t => KEY_TAGS.includes(t)));
   const list = only ? key : all;
   return (
-    <Panel title="Noticias de los dos equipos" aside={
+    <Panel title={sport === 'mma' ? 'Noticias de los dos luchadores' : 'Noticias de los dos equipos'} aside={
       <button type="button" onClick={() => setOnly(!only)} className={cn(chip(only), 'text-xs')} aria-pressed={only}>
         Bajas y alineaciones{key.length ? ` (${key.length})` : ''}
       </button>
     }>
       {!list.length
-        ? <Empty>{only ? 'Ninguna noticia de bajas, dudas ni alineaciones.' : 'Todavía no hay noticias de estos equipos.'} Se leen cada pocos minutos de {SOURCES[sport]}.</Empty>
+        ? <Empty>{only ? 'Ninguna noticia de bajas, dudas ni alineaciones.' : `Todavía no hay noticias de estos ${sport === 'mma' ? 'luchadores' : 'equipos'}.`} Se leen cada pocos minutos de {SOURCES[sport]}.</Empty>
         : list.map(n => <NewsRow key={n.id} n={n} teams={teams} />)}
       <div className="border-t border-zinc-800/70 px-4 py-2 text-[11px] text-zinc-600">
         Las etiquetas salen de las palabras del titular: léela antes de apostar. Sharpex no escribe estas noticias; el enlace lleva a su fuente.
@@ -138,7 +139,7 @@ const seenFirst = (n: NewsBasis) => {
 // sus bajas (con la foto del jugador, en el baloncesto) y las noticias de sus dos equipos. Antes iban dentro de las recomendaciones
 export interface NewsDayGame { id: string; title: string; when: string; teams: NewsTeam[]; outs?: { name: string; team: string; status: string; detail: string; photo: string | null }[] }
 export function NewsDay({ sport, games }: { sport: NewsSport; games: NewsDayGame[] }) {
-  if (!games.length) return <p className="text-[13px] text-zinc-400">No hay partidos este día.</p>;
+  if (!games.length) return <p className="text-[13px] text-zinc-400">No hay {sport === 'mma' ? 'combates' : 'partidos'} este día.</p>;
   return (
     <div className="flex flex-col gap-5">
       {games.map(g => (

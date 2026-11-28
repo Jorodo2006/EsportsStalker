@@ -242,6 +242,7 @@ export const api: Api = {
     picks: (date, id) => get('/api/mma/picks', { date, id, all: '1' }),
     // Las del día se registran para medir si el modelo acierta (las ven la lista de MMA y la portada Hoy)
     picksLines: date => get('/api/mma/picks/lines', { date }),
+    news: teams => get('/api/mma/news', { teams: teams.join(',') }),
     picksDay: date => get('/api/mma/picks/day', { date }).then((list: MmaDayPick[]) => {
       logPredictions(list.flatMap(d => mmaPredictions(d, [d.top, d.hard])));
       return list;

@@ -177,13 +177,18 @@ function MmaLineScanner({ date, onOpen }: { date: string; onOpen: (id: string) =
   );
 }
 
-// Las mejores del día en la lista de combates: cinco, y el resto al pulsar
-function MmaDayPicksInner({ date, onOpen }: { date: string; onOpen: (id: string) => void }) {
-  const [all, setAll] = useState(false);
-  const [lines, setLines] = useState(false);
+// Las mejores del día al lado de la lista de combates: cinco, y el resto al pulsar. page: la pantalla Recomendaciones, con todas y
+// las líneas abiertas
+function MmaDayPicksInner({ date, onOpen, page }: { date: string; onOpen: (id: string) => void; page?: boolean }) {
+  const [all, setAll] = useState(!!page);
+  const [lines, setLines] = useState(!!page);
   const q = useQuery({ queryKey: ['mma', 'picks-day', date], queryFn: () => window.api.mma.picksDay(date), staleTime: 3 * 60e3, refetchInterval: 5 * 60e3, retry: false });
   const data = q.data ?? [];
-  if (!data.length) return null;
+  if (!data.length) {
+    if (!page) return null;
+    return q.isLoading ? <Loading label="Calculando las recomendaciones…" /> : q.error ? <ErrorBox error={q.error} />
+      : <Empty>Ese día no hay combates con recomendaciones todavía. Salen cuando las casas dan sus cuotas, desde 48 h antes del combate.</Empty>;
+  }
   const list = all ? data : data.slice(0, 5);
   const row = (d: MmaDayPick) => (
     <button key={d.id} onClick={() => onOpen(d.id)} title={`${d.top.market}: ${d.top.selection}. ${d.top.why}`} className="group flex w-full cursor-pointer items-center gap-3 border-b border-zinc-800 px-4 py-2.5 text-left transition last:border-0 hover:bg-white/[.04]">
@@ -217,3 +222,5 @@ function MmaDayPicksInner({ date, onOpen }: { date: string; onOpen: (id: string)
 // Sin cuenta, en su lugar sale cómo conseguirlas (las recomendaciones piden cuenta: gateway/public.js)
 export const MmaPicksPanel = memberOnly(MmaPicksPanelInner, 'las recomendaciones del modelo');
 export const MmaDayPicks = memberOnly(MmaDayPicksInner, 'las recomendaciones del modelo', true);
+const MmaPicksPageInner = (p: { date: string; onOpen: (id: string) => void }) => <MmaDayPicksInner {...p} page />;
+export const MmaPicksPage = memberOnly(MmaPicksPageInner, 'las recomendaciones del modelo');

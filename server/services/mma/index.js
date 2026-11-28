@@ -10,6 +10,7 @@ const espn = require('./espn');
 const wow = require('./wow');
 const hist = require('./history');
 const { picksFor, scannable } = require('./picks');
+const { mmaNews } = require('./news');
 
 const getJSON = cachedJSON({ table: 'mma.cache', saveEvery: 60e3 });
 
@@ -107,6 +108,8 @@ const routes = [
   ['GET', '/api/mma/live', () => live()],
   ['GET', '/api/mma/match', ({ query: q }) => detail(q.id, q.date)],
   ['GET', '/api/mma/ranking', () => hist.ranking()],
+  // Noticias de unos luchadores (news.js), por su id: ?teams=4350812,wow:… (los dos de un combate, o los de un día)
+  ['GET', '/api/mma/news', ({ query: q }) => news.newsFor(String(q.teams || '').split(',').filter(x => /^(\d{1,12}|wow:[a-z0-9-]{1,80})$/.test(x)).slice(0, 40))],
   // Edad, altura, alcance, KO y sumisiones de un luchador de ESPN (los de WOW traen sus datos en el propio combate)
   ['GET', '/api/mma/profile', async ({ query: q }) => {
     if (!/^\d{1,12}$/.test(String(q.id || ''))) throw fail('Luchador desconocido');
@@ -153,6 +156,20 @@ const routes = [
   }]
 ];
 
+// Los luchadores de los combates de ayer a dentro de 14 días, para unir a ellos las noticias (news.js): en MMA las bajas se anuncian
+// semanas antes. Se guarda 10 min: los RSS se leen cada 2
+let fightersMemo = { t: 0, v: [] };
+async function upcomingFighters() {
+  if (Date.now() - fightersMemo.t < 10 * 60e3) return fightersMemo.v;
+  const t = madridDay(Date.now());
+  const list = await between(addDays(t, -1), addDays(t, 14));
+  const v = list.filter(f => !f.cancelled && f.state !== 'post')
+    .flatMap(f => [f.a, f.b].filter(x => x?.id && x.name).map(x => ({ key: String(x.id), id: String(x.id), name: x.name, match: { id: f.id, date: f.date } })));
+  fightersMemo = { t: Date.now(), v };
+  return v;
+}
+const news = mmaNews({ upcoming: upcomingFighters });
+
 // Combates de ayer a mañana y directos siempre preparados: el primero que entra no espera a ESPN
 warmEvery('mma', 4 * 60e3, () => { const t = madridDay(Date.now()); return Promise.all([between(addDays(t, -1), addDays(t, 1)), live()]); });
 
@@ -162,4 +179,5 @@ warmEvery('mma-historial', 5 * 3600e3, () => hist.all(), 15000);
 migrate('mma', path.join(__dirname, 'migrations'))
   .then(() => query(`DELETE FROM mma.cache WHERE key NOT LIKE 'hist:%' AND t < now() - interval '30 days'`))
   .then(() => start({ name: 'mma', port: Number(process.env.PORT) || 4007, routes, health: async () => (await query('SELECT 1'), true) }))
+  .then(() => news.start())
   .catch(e => { console.error(e); process.exit(1); });

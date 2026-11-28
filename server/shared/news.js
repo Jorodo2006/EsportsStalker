@@ -32,7 +32,7 @@ function rssItems(xml) {
 
 // Qué dice la noticia que puede mover un partido, en español y en inglés. Por palabras: ante la duda, sin etiqueta
 const TAGS = [
-  ['baja', /\b(bajas?|lesi[oó]n|lesionad[oa]s?|se pierde|se perder[aá]|descartad[oa]s?|rotura|operad[oa]|ruled out|out for|out indefinitely|season-ending|injur(?:y|ed|ies)|sidelined|will miss|to miss|surgery)\b/i],
+  ['baja', /\b(bajas?|lesi[oó]n|lesionad[oa]s?|se pierde|se perder[aá]|descartad[oa]s?|rotura|operad[oa]|ruled out|out for|out indefinitely|season-ending|injur(?:y|ed|ies)|sidelined|will miss|to miss|surgery|withdr[a-z]*|pull(?:s|ed)? out|forced out|off the card|se baja del|se cae del)\b/i],
   ['duda', /\b(duda|dudas|en el aire|molestias|tocad[oa]|doubts?|doubtful|questionable|day-to-day|game-time decision|fitness test|late fitness|touch and go)\b/i],
   ['vuelve', /\b(vuelve|regresa|recuperad[oa]|alta m[eé]dica|returns?|back in training|fit again|available again|cleared to play)\b/i],
   ['sancion', /\b(sancionad[oa]s?|sanci[oó]n|suspendid[oa]|suspended|suspension|banned|expulsad[oa]|acumulaci[oó]n de amarillas)\b/i],
@@ -54,7 +54,7 @@ const plain = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
 // decir a qué vuelve. Un «return from injury» o una operación dicen que está lesionado, no que vuelva ni cuándo
 const STATUS = [
   ['suspended', /\b(sancionado|sancionada|cumple sancion|suspendido|suspended|suspension|banned|acumulacion de amarillas)\b/],
-  ['out', /\b(es baja|sera baja|de baja|baja (?:para|ante|contra|por|en|del|de nuevo|segura|confirmada|varias|hasta|otra)|se pierde|se perdera|no jugara|no estara|no viaja|no entra en la convocatoria|fuera de la convocatoria|descartado|descartada|se rompe|rotura|lesion grave|adios a la temporada|ruled out|rul(?:e|es|ed) [a-z ]{0,40}\bout|out (?:for|against|vs|tonight|with|indefinitely)|will miss|to miss|misses|won t play|will not play|is out|sidelined|on (?:the )?sidelines|season ending|inactive)\b/],
+  ['out', /\b(es baja|sera baja|de baja|baja (?:para|ante|contra|por|en|del|de nuevo|segura|confirmada|varias|hasta|otra)|se pierde|se perdera|no jugara|no estara|no viaja|no entra en la convocatoria|fuera de la convocatoria|descartado|descartada|se rompe|rotura|lesion grave|adios a la temporada|ruled out|rul(?:e|es|ed) [a-z ]{0,40}\bout|out (?:for|against|vs|tonight|with|indefinitely)|will miss|to miss|misses|won t play|will not play|is out|sidelined|on (?:the )?sidelines|season ending|inactive|withdr(?:aws|ew|awn) from|pull(?:s|ed)? out of|pulling out of|forced out of|out of (?:ufc|pfl|the fight|the bout|his fight|her fight|the card|saturday|this weekend)|off (?:the )?(?:card|fight|bout)|se baja del|se cae del|fuera del (?:combate|cartel|evento))\b/],
   ['back', /\b(vuelve a (?:entrenar|los entrenamientos|la convocatoria|la lista|estar disponible|jugar|tener minutos)|vuelve tras|regresa a la convocatoria|reaparece|recuperado para|recibe el alta|alta medica|returns? to (?:training|practice|action|the lineup|lineup|full training)|back in (?:training|full training|the squad|the lineup)|cleared to (?:play|return)|available (?:again|to play|for)|fit again|will play|set to play|expected to play|is available|upgraded to available)\b/],
   ['doubt', /\b(duda|en duda|en el aire|molestias|tocado|tocada|questionable|doubtful|day to day|game time decision|fitness test|touch and go)\b/],
   ['injured', /\b(lesion|lesionado|lesionada|lesiones|injury|injured|hurt|operado|operada|surgery|rehab)\b/]
@@ -83,7 +83,9 @@ const NEAR = { out: 6, suspended: 6, back: 8, doubt: 10, injured: 10 };
 // jugador, por su nombre entero o por el apellido si sólo lo lleva él entre esos. Lo que dice tiene que estar en la misma frase (o
 // trozo entre guiones y dos puntos) y cerca de él (NEAR): «Herro anota 32 y Turner 27; X, out» no es de Herro. Si una
 // frase lo niega para él («no es baja», «gana el recurso»), en esa noticia no se dice nada de él. → [{ name, team, status }]
-function playerStatuses(text, players) {
+// opts.subject (MMA): sólo cuenta quien va delante de lo que se dice. «A se baja del combate contra B» es de A, no de B, que sale
+// a dos palabras y sin esto también quedaba fuera
+function playerStatuses(text, players, opts = {}) {
   const cands = players.map(p => ({ ...p, full: plain(p.name).split(' '), last: plain(p.name).split(' ').filter(w => w.length >= 4).at(-1) || '' }))
     .filter(p => p.full.join(' ').length >= 5);
   const lastCount = new Map();
@@ -108,7 +110,8 @@ function playerStatuses(text, players) {
       if (!spans.length) continue;
       const k = `${p.team}|${p.full.join(' ')}`;
       if (no) { denied.add(k); continue; }
-      if (!said || !spans.some(([i, j]) => Math.min(Math.abs(said.at - j), Math.abs(said.at - i)) <= NEAR[said.st])) continue;
+      const near = ([i, j]) => (opts.subject ? j < said.at && said.at - j <= NEAR[said.st] : Math.min(Math.abs(said.at - j), Math.abs(said.at - i)) <= NEAR[said.st]);
+      if (!said || !spans.some(near)) continue;
       // La frase más fuerte de la noticia gana (la primera de STATUS)
       if (!out.has(k) || rank(said.st) < rank(out.get(k).status)) out.set(k, { name: p.name, team: String(p.team), status: said.st });
     }
@@ -156,11 +159,12 @@ function rowOf(source, item, teams, players = [], outs = []) {
 }
 
 // Las noticias de ESPN (JSON de /news): el equipo y los jugadores vienen en las categorías. Los vídeos (Media) no dicen nada
-// antes del partido. keyOf: el id de ESPN → la clave del equipo en el servicio
-function espnRows(json, keyOf = id => String(id)) {
+// antes del partido. keyOf: el id de ESPN → la clave del equipo en el servicio. athletes (MMA): no hay equipos, la clave es la del
+// luchador (categorías athlete)
+function espnRows(json, keyOf = id => String(id), athletes = false) {
   return (json?.articles || []).filter(a => a.type !== 'Media' && a.headline).map(a => {
     const cats = a.categories || [];
-    const teams = [...new Set(cats.filter(c => c.type === 'team' && c.teamId).map(c => keyOf(c.teamId)))];
+    const teams = [...new Set(cats.filter(c => (athletes ? c.type === 'athlete' && c.athleteId : c.type === 'team' && c.teamId)).map(c => keyOf(athletes ? c.athleteId : c.teamId)))];
     const players = [...new Set(cats.filter(c => c.type === 'athlete' && c.description).map(c => c.description))];
     return rowOf('ESPN', { title: clean(a.headline), url: a.links?.web?.href || '', summary: clean(a.description || '').slice(0, 400), published: a.published }, teams, players);
   }).filter(r => r.teams.length && /^https?:\/\//.test(r.url));
@@ -185,14 +189,14 @@ async function fetchText(url) {
 // partidos ({ key?, id, name, short, alts, women? }); match: opciones de teamsIn; playersOf: (claves de equipo) => sus jugadores
 // ({ name, team }), para saber de quién habla; onNew: las noticias nuevas que dicen que alguien no juega, duda, está lesionado,
 // sancionado o vuelve (para avisar al momento)
-function newsStore({ schema, rss = [], espn = [], upcoming, match = {}, playersOf = async () => [], onNew = async () => {} }) {
+function newsStore({ schema, rss = [], espn = [], upcoming, match = {}, playersOf = async () => [], statusOpts = {}, onNew = async () => {} }) {
   const table = `${schema}.news`;
   // Los jugadores de los que habla y cómo están (los de ESPN ya vienen nombrados; también se buscan en la plantilla)
   async function withOuts(rows) {
     for (const r of rows) {
       const roster = await playersOf(r.teams).catch(() => []);
       const named = r.players.filter(n => !roster.some(p => plain(p.name) === plain(n))).map(name => ({ name, team: r.teams[0] }));
-      r.outs = playerStatuses(`${r.title}. ${r.summary}`, [...roster, ...named]);
+      r.outs = playerStatuses(`${r.title}. ${r.summary}`, [...roster, ...named], statusOpts);
     }
     return rows;
   }
@@ -227,7 +231,7 @@ function newsStore({ schema, rss = [], espn = [], upcoming, match = {}, playersO
     for (const s of espn) {
       try {
         const txt = await fetchText(s.url);
-        if (txt != null) await save(espnRows(JSON.parse(txt), s.keyOf));
+        if (txt != null) await save(espnRows(JSON.parse(txt), s.keyOf, s.athletes));
       } catch (e) { console.error(`[${schema}] noticias ESPN`, s.url, e.message); }
     }
   }
