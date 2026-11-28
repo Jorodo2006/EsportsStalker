@@ -52,6 +52,7 @@ export interface Bet {
 export interface PredictionIn {
   sport: Sport; match: string; key: string; out: string; start: string; group: string; title: string; event: string; league: string;
   book?: string; price: number; p: number; pModel?: number | null; pMarket?: number | null; ev: number; rel?: number;
+  photo?: string; // la foto del jugador o el escudo, para la notificación del aviso de valor
 }
 export interface PublicConfig {
   ads: { client: string; slots: { rect: string | null; half: string | null } } | null;

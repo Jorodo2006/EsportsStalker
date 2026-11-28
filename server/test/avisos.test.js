@@ -90,6 +90,14 @@ test('la notificación lleva a la dirección del partido (la de src/lib/route.ts
   assert.strictEqual(urlOf(7, { sport: 'basket', id: '401810123', date: '2026-11-21T01:00Z' }), '/baloncesto/partido/401810123?dia=2026-11-21&aviso=7');
   // Sin partido, o de LoL: la lista de su día
   assert.strictEqual(urlOf(8, { sport: 'tennis', date: '2026-11-21T10:00Z' }), '/tenis?dia=2026-11-21&aviso=8');
+  // La cara de la notificación de valor: el tenista o el luchador de la selección, o el escudo en fútbol; la de ESPN, pequeña
+  const { photoOf, iconOf } = require('../services/bets/alerts');
+  assert.strictEqual(photoOf('tennis', { a: { id: '3623' }, b: { id: '9' } }, { who: 'a' }), 'https://a.espncdn.com/i/headshots/tennis/players/full/3623.png');
+  assert.strictEqual(photoOf('mma', { a: { photo: 'https://a.espncdn.com/i/headshots/mma/players/full/1.png' }, b: {} }, { side: 'a' }), 'https://a.espncdn.com/i/headshots/mma/players/full/1.png');
+  assert.strictEqual(photoOf('football', { home: { logo: 'L' }, away: { logo: 'V' } }, { side: 'b' }), 'V');
+  assert.strictEqual(photoOf('football', { home: { logo: 'L' } }, { side: null }), null);
+  assert.strictEqual(iconOf('https://a.espncdn.com/i/headshots/nba/players/full/1966.png'), 'https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/1966.png&w=192');
+  assert.strictEqual(iconOf('http://x.com/a.png'), null);
   // Un aviso de valor lleva su línea: la ficha abre su análisis
   assert.strictEqual(urlOf(9, { sport: 'basket', id: '401810123', date: '2026-11-21T01:00Z', pick: { key: 'player|Puntos|nikola jokić|28.5', out: 'over' } }),
     '/baloncesto/partido/401810123?dia=2026-11-21&aviso=9&linea=player%7CPuntos%7Cnikola+joki%C4%87%7C28.5&lado=over');

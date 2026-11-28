@@ -8,7 +8,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { title: 'Sharpex', body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'Sharpex', {
-    body: d.body || '', tag: d.tag, icon: '/icon-192.png', badge: '/favicon-32.png', data: { url: d.url || '/' }
+    body: d.body || '', tag: d.tag, icon: d.icon || '/icon-192.png', badge: '/favicon-32.png', data: { url: d.url || '/' }
   }));
 });
 
@@ -24,7 +24,7 @@ self.addEventListener('notificationclick', e => {
     const list = all.filter(c => new URL(c.url).origin === self.location.origin);
     const open = list.find(c => c.focused) || list.find(c => c.visibilityState === 'visible') || list[0];
     if (open && id) { open.postMessage({ type: 'aviso', id, path: url.pathname + url.search }); return open.focus(); }
-    // El mensaje de un amigo (/amigos?con=<id>): su chat
+    // El mensaje de un amigo (/amigos?con=<id>): su chat; una solicitud de amistad (/amigos): Amigos
     if (open && url.pathname === '/amigos') { open.postMessage({ type: 'chat', path: url.pathname + url.search }); return open.focus(); }
     if (open) return open.navigate(url.href).then(c => (c || open).focus()).catch(() => open.focus());
     return self.clients.openWindow(url.href);

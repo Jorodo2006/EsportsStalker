@@ -138,6 +138,13 @@ async function prefsOf(userIds) {
 }
 
 // Guarda el aviso (si no se avisó ya de lo mismo hace poco), lo manda a la campana en vivo y, con la app cerrada, al móvil
+// La imagen de la notificación (a.icon): la de ESPN, pequeña (la original es de 500 px y el móvil la descarga entera); sólo https
+function iconOf(url) {
+  const u = String(url || '');
+  const m = /^https:\/\/a\.espncdn\.com(\/i\/[^?#]+\.(?:png|jpe?g))$/i.exec(u);
+  return m ? `https://a.espncdn.com/combiner/i?img=${m[1]}&w=192` : /^https:\/\/[^\s]{1,400}$/.test(u) ? u : null;
+}
+
 async function deliver(userId, a, { repeatMs = REPEAT_MS } = {}) {
   const dup = (await query(`SELECT 1 FROM bets.alerts WHERE user_id = $1 AND dedupe = $2 AND created_at > now() - ($3::bigint * interval '1 millisecond') LIMIT 1`,
     [userId, a.dedupe, repeatMs])).rows.length;
@@ -147,7 +154,8 @@ async function deliver(userId, a, { repeatMs = REPEAT_MS } = {}) {
   // Sólo el aviso de que hay algo nuevo, sin el texto: el gateway se lo manda sólo a ese usuario (data.to)
   notify('alerts:new', { to: String(userId) });
   const today = (await query(`SELECT count(*)::int AS n FROM bets.alerts WHERE user_id = $1 AND created_at > now() - interval '1 day'`, [userId])).rows[0].n;
-  if (today <= PUSH_PER_DAY) push.send(userId, { title: a.title, body: a.body, tag: a.dedupe, url: urlOf(rows[0].id, a.open) }).catch(() => {});
+  const icon = iconOf(a.icon);
+  if (today <= PUSH_PER_DAY) push.send(userId, { title: a.title, body: a.body, tag: a.dedupe, url: urlOf(rows[0].id, a.open), ...(icon ? { icon } : {}) }).catch(() => {});
   return true;
 }
 
@@ -244,6 +252,17 @@ async function fromNews(body) {
 }
 
 // ---------- Recomendaciones nuevas con valor ----------
+// La cara de la apuesta en la notificación: el tenista o el luchador de la selección, o el escudo de su equipo en fútbol (a: local).
+// Las del total del partido no son de nadie y llevan el icono de Sharpex. Las de baloncesto la traen guardada (predictions.photo)
+const espnTennis = id => (/^\d+$/.test(String(id || '')) ? `https://a.espncdn.com/i/headshots/tennis/players/full/${id}.png` : null);
+function photoOf(sport, d, pick) {
+  const s = pick?.who === 'a' || pick?.who === 'b' ? pick.who : pick?.side === 'a' || pick?.side === 'b' ? pick.side : null;
+  if (!s || !d) return null;
+  if (sport === 'tennis') return espnTennis(d[s]?.id);
+  if (sport === 'mma') return d[s]?.photo || d[s]?.flag || null;
+  if (sport === 'football') return (s === 'a' ? d.home : d.away)?.logo || null;
+  return null;
+}
 // Las del día y del siguiente de tenis, fútbol y MMA (las calcula cada servicio con las cuotas de ahora). De todas las líneas, no
 // de las de la portada: la «más fiable» de cada partido suele pagar poco y casi nunca tiene valor
 async function valuePicks() {
@@ -251,7 +270,7 @@ async function valuePicks() {
   const out = [];
   const take = (sport, d, pick, event, league) => {
     if (!d || !isValue(pick, sport) || +new Date(d.date) < Date.now()) return;
-    out.push({ sport, id: d.id, date: d.date, event, league, pick: { key: String(pick.id).split('#')[0], out: String(pick.id).split('#')[1], title: pick.title || pick.selection, market: pick.market, price: pick.price, book: pick.book, ev: pick.ev, p: pick.p } });
+    out.push({ sport, id: d.id, date: d.date, event, league, photo: photoOf(sport, d, pick), pick: { key: String(pick.id).split('#')[0], out: String(pick.id).split('#')[1], title: pick.title || pick.selection, market: pick.market, price: pick.price, book: pick.book, ev: pick.ev, p: pick.p } });
   };
   const get = (svc, path) => client.call(svc, 'GET', path, undefined, 90e3).catch(e => { console.warn(`avisos de valor (${svc}):`, e.message); return null; });
   for (const date of days) {
@@ -266,9 +285,9 @@ async function valuePicks() {
   }
   // Baloncesto: las líneas que han calculado los navegadores en las últimas 2 horas, de partidos que no han empezado (cada una se
   // avisa una vez)
-  const { rows } = await query(`SELECT match, key, out, start, grp, title, event, league, book, price, p, ev, rel FROM bets.predictions
+  const { rows } = await query(`SELECT match, key, out, start, grp, title, event, league, book, price, p, ev, rel, photo FROM bets.predictions
     WHERE sport = 'basket' AND last_at > now() - interval '2 hours' AND start > now() AND ev >= $1 AND rel >= $2`, [VALUE_BASKET.ev, VALUE_BASKET.rel]);
-  for (const r of rows) out.push({ sport: 'basket', id: r.match, date: r.start, event: r.event, league: r.league, pick: { key: r.key, out: r.out, title: r.title, market: r.grp, price: Number(r.price), book: r.book, ev: Number(r.ev), p: Number(r.p) } });
+  for (const r of rows) out.push({ sport: 'basket', id: r.match, date: r.start, event: r.event, league: r.league, photo: r.photo, pick: { key: r.key, out: r.out, title: r.title, market: r.grp, price: Number(r.price), book: r.book, ev: Number(r.ev), p: Number(r.p) } });
   return out;
 }
 
@@ -288,7 +307,7 @@ async function scanValue() {
         kind: 'value', sport: v.sport, dedupe: `value|${v.sport}|${v.id}|${v.pick.key}|${v.pick.out}`,
         title: `Con valor: ${v.pick.title} a ${odd(v.pick.price)}`,
         body: `${SPORT_NAME[v.sport]} · ${v.event}${v.league ? ` (${v.league})` : ''} · ${v.pick.market}. Probabilidad ${pct0(v.pick.p)}, valor ${pctOf(v.pick.ev)} en ${v.pick.book}.`,
-        open: { sport: v.sport, id: v.id, date: v.date, pick: { key: v.pick.key, out: v.pick.out } }
+        icon: v.photo, open: { sport: v.sport, id: v.id, date: v.date, pick: { key: v.pick.key, out: v.pick.out } }
       }, { repeatMs: 4 * 864e5 }); // una recomendación, una vez
       if (ok) { n++; sent++; }
     }
@@ -372,4 +391,11 @@ async function fromChat(toId, fromId, body) {
   return push.send(toId, { title: `${who} te ha escrito`, body: String(body || '').slice(0, 140), tag: `chat|${fromId}`, url: `/amigos?${new URLSearchParams({ con: String(fromId) })}` });
 }
 
-module.exports = { fromChat, fromSurebets, sureItems, fromNews, newsTargets, newsText, fromOdds, scanValue, list, markRead, getPrefs, setPrefs, setWatch, startAlerts, targetsOf, moveText, mentionsTeam, urlOf, cleanWatch, cleanPrefs, isValue };
+// Solicitudes de amistad (friends.js): con la app cerrada, quién te la manda. Con la misma preferencia que los mensajes (chat)
+async function fromFriendRequest(toId, fromId) {
+  if (!(await getPrefs(toId)).chat) return 0;
+  const { rows: [u] } = await query('SELECT username FROM bets.users WHERE id = $1', [fromId]);
+  return push.send(toId, { title: `${u?.username || 'Alguien'} quiere ser tu amigo`, body: 'Entra en Amigos para aceptar la solicitud.', tag: `friend|${fromId}`, url: '/amigos' });
+}
+
+module.exports = { fromFriendRequest, photoOf, iconOf, fromChat, fromSurebets, sureItems, fromNews, newsTargets, newsText, fromOdds, scanValue, list, markRead, getPrefs, setPrefs, setWatch, startAlerts, targetsOf, moveText, mentionsTeam, urlOf, cleanWatch, cleanPrefs, isValue };

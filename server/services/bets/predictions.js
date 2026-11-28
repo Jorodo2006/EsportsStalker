@@ -8,6 +8,9 @@ const SPORTS = ['basket', 'tennis', 'football', 'mma', 'lol'];
 // null y '' no son 0: una recomendación sin probabilidad de la casa no dice que la casa dé 0 %
 const num = (v, lo, hi) => { if (v == null || v === '') return null; const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
 const txt = (v, max) => String(v ?? '').trim().slice(0, max);
+// La foto del jugador o el escudo, para la notificación del aviso de valor (alerts.js). La manda el navegador de cualquiera: sólo de
+// las webs de donde salen las fotos de verdad (ESPN y la Euroliga), para que nadie meta una imagen suya en las notificaciones de otros
+const PHOTO = /^https:\/\/(?:a\.espncdn\.com|media-cdn\.incrowdsports\.com|media-cdn\.cortextech\.io)\/[^\s?#]{1,300}$/i;
 
 // Lo que llega lo manda el navegador de cualquier usuario con sesión: se valida todo y lo que no cuadra se descarta
 function clean(x) {
@@ -20,7 +23,8 @@ function clean(x) {
   return {
     sport, match, key, out, start, grp: txt(x.group, 60) || 'Otros', title: txt(x.title, 160) || key, event: txt(x.event, 120),
     league: txt(x.league, 60), book: txt(x.book, 30), price, p, pModel: num(x.pModel, 0, 1), pMarket: num(x.pMarket, 0, 1), ev,
-    rel: num(x.rel, 0, 100) == null ? null : Math.round(Number(x.rel))
+    rel: num(x.rel, 0, 100) == null ? null : Math.round(Number(x.rel)),
+    photo: PHOTO.test(String(x.photo || '')) ? String(x.photo) : null
   };
 }
 
@@ -30,13 +34,13 @@ async function record(list) {
   const rows = list.slice(0, 400).map(clean).filter(Boolean);
   for (const r of rows) {
     await query(`
-      INSERT INTO bets.predictions (sport, match, key, out, start, grp, title, event, league, book, price, first_price, p, p_model, p_market, ev, rel)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12,$13,$14,$15,$16)
+      INSERT INTO bets.predictions (sport, match, key, out, start, grp, title, event, league, book, price, first_price, p, p_model, p_market, ev, rel, photo)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12,$13,$14,$15,$16,$17)
       ON CONFLICT (match, key, out) DO UPDATE SET
         book = EXCLUDED.book, price = EXCLUDED.price, p = EXCLUDED.p, p_model = EXCLUDED.p_model, p_market = EXCLUDED.p_market,
-        ev = EXCLUDED.ev, rel = EXCLUDED.rel, title = EXCLUDED.title, last_at = now()
+        ev = EXCLUDED.ev, rel = EXCLUDED.rel, title = EXCLUDED.title, photo = coalesce(EXCLUDED.photo, bets.predictions.photo), last_at = now()
       WHERE bets.predictions.status = 'pending' AND (bets.predictions.start IS NULL OR now() < bets.predictions.start)`,
-    [r.sport, r.match, r.key, r.out, r.start, r.grp, r.title, r.event, r.league, r.book, r.price, r.p, r.pModel, r.pMarket, r.ev, r.rel]);
+    [r.sport, r.match, r.key, r.out, r.start, r.grp, r.title, r.event, r.league, r.book, r.price, r.p, r.pModel, r.pMarket, r.ev, r.rel, r.photo]);
   }
   return { saved: rows.length };
 }

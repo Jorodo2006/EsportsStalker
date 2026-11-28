@@ -71,6 +71,8 @@ async function request(me, username) {
     if (n.pending >= MAX_PENDING) throw fail('Tienes demasiadas solicitudes sin contestar');
     if (n.friends >= MAX_FRIENDS) throw fail(`Puedes tener hasta ${MAX_FRIENDS} amigos`);
     await c.query('INSERT INTO bets.friends (user_id, friend_id) VALUES ($1, $2)', [me, other]);
+    // La notificación al otro (alerts.js), fuera de la transacción: no necesita lo que se acaba de guardar
+    setImmediate(() => require('./alerts').fromFriendRequest(other, me).catch(() => {}));
     return { username: u.username, status: 'pending' };
   });
 }
