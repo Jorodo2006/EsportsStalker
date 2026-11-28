@@ -11,6 +11,9 @@ import { useBackLayer } from '@/lib/history';
 import { madridDay } from '@/lib/route';
 import type { BasketGame, BasketInjury, BasketLeagueId, BasketRosterPlayer, BoxTeam, MatchOdds } from '@/lib/types';
 import { BasketAnalyzer, LEAGUE_NAME, badInjury, esTime, type Picked } from '@/components/BasketAnalyzer';
+import { BASKET_MARKETS, type BasketMarket } from '@/lib/basket-model';
+import { basketPlayerLine, useAlertFocus } from '@/lib/alert-focus';
+import type { BasketSide } from '@/lib/types';
 import { SheetScroll, CompetitionBlock, DayStrip, LiveSection, MatchCard, MatchesTitle, ModeSwitch, OddsLegend, NoGames, Scoreboard, SheetTabs, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
 import { MatchNews, NewsDay } from '@/components/MatchNews';
 import { BasketOdds, matchOfGame, targetOfGame, useBasketOdds } from '@/components/BasketOdds';
@@ -200,10 +203,25 @@ function GameDetail({ game, injuries, from, onClose }: { game: BasketGame; injur
   // Abierto desde «Tus apuestas» con una línea de jugador: directo a sus estadísticas en el partido (lib/focus-player.ts)
   const [focus] = useState(() => focusedPlayer(game.id));
   useEffect(() => clearFocus(game.id), [game.id]);
-  const [tab, setTab] = useState<Tab>(focus ? 'stats' : from ? (from.who ? 'value' : 'points') : st === 'pre' ? 'picks' : 'stats');
+  // Abierto desde un aviso de valor: una línea de jugador va a su análisis (Valor de jugador); las de equipo, a las recomendaciones
+  const af = useAlertFocus(game.id), afLine = af ? basketPlayerLine(af.key) : null;
+  const [tab, setTab] = useState<Tab>(focus ? 'stats' : from ? (from.who ? 'value' : 'points') : afLine ? 'value' : st === 'pre' ? 'picks' : 'stats');
   const odds = useBasketOdds(game);
   const [player, setPlayer] = useState<Picked | null>(from?.who ? pickedOf(from) : null);
   const [teamPick, setTeamPick] = useState<BasketPick | null>(from && !from.who ? from : null);
+  // El jugador del aviso, por su nombre en la plantilla (la clave del comparador sólo lleva el nombre), con ese mercado y esa línea
+  const rosterOf = (t: BasketSide) => ({ queryKey: ['basket', 'roster', game.league, t.id], queryFn: () => window.api.basket.roster(game.league, t.id), staleTime: 30 * 60e3, enabled: !!afLine && !player });
+  const ra = useQuery(rosterOf(game.away)), rh = useQuery(rosterOf(game.home));
+  useEffect(() => {
+    if (!afLine || player) return;
+    for (const [q, t] of [[ra, game.away], [rh, game.home]] as const) {
+      const p = q.data?.find(x => x.name.toLowerCase() === afLine.name);
+      if (!p) continue;
+      const market = (Object.keys(BASKET_MARKETS) as BasketMarket[]).find(k => BASKET_MARKETS[k].label === afLine.label);
+      setPlayer({ id: p.id, name: p.name, league: game.league, headshot: p.headshot, teamId: t.id, game, market, line: afLine.line });
+      return;
+    }
+  }, [ra.data, rh.data]); // eslint-disable-line react-hooks/exhaustive-deps
   // «Valor de jugador» sin jugador elegido enseña las dos plantillas para elegirlo ahí mismo (antes mandaba a Plantillas)
   const pick = (p: { id: string; name: string; headshot?: string }, teamId: string) => { setPlayer({ id: p.id, name: p.name, league: game.league, headshot: p.headshot, teamId, game }); setTab('value'); };
   const openPick = (p: BasketPick) => {

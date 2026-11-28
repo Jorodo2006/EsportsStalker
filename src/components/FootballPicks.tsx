@@ -17,7 +17,8 @@ import { PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
 import { targetOfFootball } from '@/lib/odds-targets';
 import { RefreshOdds } from './RefreshOdds';
-import { PickNums, PickOdd, PickOddText, PicksTitle, p0, OpenHint, PickAvatar } from './PickParts';
+import { FromAlert, PickNums, PickOdd, PickOddText, PicksTitle, p0, OpenHint, PickAvatar } from './PickParts';
+import { useAlertFocus } from '@/lib/alert-focus';
 import { NewsHint, useTeamNews } from './MatchNews';
 import { keyNews, withNews, type KeyNews } from '@/lib/news';
 import type { NewsItem } from '@/lib/types';
@@ -53,6 +54,7 @@ export function useFootballAdd() {
 
 function FootballPicksPanelInner({ m, onOdds }: { m: FootballMatch; onOdds: () => void }) {
   const addPick = useFootballAdd();
+  const af = useAlertFocus(m.id);
   const pre = m.state === 'pre' && !m.off;
   const q = useQuery({
     queryKey: ['football', 'picks', m.id], queryFn: () => window.api.football.picks(madridDay(m.date), m.id), enabled: pre, refetchInterval: 60_000, retry: false
@@ -87,6 +89,7 @@ function FootballPicksPanelInner({ m, onOdds }: { m: FootballMatch; onOdds: () =
         </div>
       </TvHeader>
 
+      {(() => { const raw = af ? r.all?.find(p => p.id === `${af.key}#${af.out}`) : null; if (!raw) return null; const x = pickNews(raw, m, news); return <FromAlert><PickRow pick={x.p} onAdd={add} match={targetOfFootball(m).match} note={<NewsHint k={x.k?.player ? x.k : null} />} /></FromAlert>; })()}
       <TvBand>La más fiable</TvBand>
       {top ? (
         <div className="grid grid-cols-1 items-center gap-x-6 gap-y-3 px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto_auto_auto]">

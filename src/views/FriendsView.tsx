@@ -3,6 +3,7 @@
 // propio importe; una ya resuelta, no. Lo que se envía no lleva el importe ni las notas de quien la envía
 // (server/services/bets/friends.js). Las apuestas se pasan desde el chat o desde Mis apuestas (ShareDialog).
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { onChat, takeChat } from '@/lib/alert-focus';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, Copy, MessageCircle, Send, UserMinus, UserPlus, X } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
@@ -56,7 +57,9 @@ export default function FriendsView() {
   // Lo abierto a la derecha: el chat con un amigo o las apuestas recibidas. En pantallas anchas siempre hay algo abierto (la
   // conversación más reciente); en el móvil, primero la lista y al tocar una, la conversación a pantalla completa
   const wide = useMedia('(min-width: 768px)');
-  const [sel, setSel] = useState<string | null>(null);
+  // Desde la notificación de un mensaje se abre el chat de quien escribe (lib/alert-focus.ts), también con la pantalla ya abierta
+  const [sel, setSel] = useState<string | null>(() => takeChat());
+  useEffect(() => onChat(id => { takeChat(); setSel(id); }), []);
   const friends = f.data?.friends ?? [];
   // Un amigo que ya no está (lo has quitado) no deja la parte de la derecha vacía
   const valid = sel === RECEIVED || friends.some(u => u.id === sel) || !f.data;

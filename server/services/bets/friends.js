@@ -124,6 +124,7 @@ async function share(me, betId, to, note) {
   for (const id of ok) {
     await query('INSERT INTO bets.shared_bets (from_user, to_user, bet, note, bet_id) VALUES ($1, $2, $3::jsonb, $4, $5)', [me, id, payload, msg, bet.id]);
     notify('chat:new', { to: id });
+    require('./alerts').fromChat(id, me, `Te ha pasado una apuesta: ${[bet.event, bet.selection].filter(Boolean).join(' · ')}${msg ? ` · ${msg}` : ''}`).catch(() => {});
   }
   return { sent: ok.length };
 }
@@ -204,6 +205,8 @@ async function send(me, otherId, text) {
   const { rows: [r] } = await query('INSERT INTO bets.messages (from_user, to_user, body) VALUES ($1, $2, $3) RETURNING id, created_at', [me, other, body]);
   // Al otro sólo le llega que tiene algo nuevo, no el texto: lo pide él con su sesión
   notify('chat:new', { to: other });
+  // Y con la app cerrada, la notificación (alerts.js; se requiere aquí porque alerts no tiene que cargar el chat)
+  require('./alerts').fromChat(other, me, body).catch(() => {});
   return { kind: 'msg', id: `m${r.id}`, mine: true, body, created: r.created_at, read: false };
 }
 

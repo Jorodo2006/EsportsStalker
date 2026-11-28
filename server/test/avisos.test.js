@@ -61,7 +61,7 @@ test('el texto dice cuánto ha cambiado y por qué te avisa', () => {
 test('cupón, preferencias y valor', () => {
   const w = cleanWatch([{ sport: 'basket', a: 'Utah Jazz', b: 'LA Clippers', key: 'moneyline|0||', out: 'a', id: 'g1', date: '2026-11-18T03:30:00Z' }, { sport: 'golf', a: 'x', b: 'y', key: 'k', out: 'a' }, { a: '', b: 'y' }]);
   assert.strictEqual(w.length, 1);
-  assert.deepStrictEqual(cleanPrefs({ drop: false }), { drop: false, rise: true, value: true, news: true, sure: true });
+  assert.deepStrictEqual(cleanPrefs({ drop: false }), { drop: false, rise: true, value: true, news: true, sure: true, chat: true });
   assert.ok(isValue({ ev: 0.05, rel: { score: 60 }, price: 2 }, 'tennis'));
   assert.ok(!isValue({ ev: 0.05, rel: 60, price: 2 }, 'basket')); // en baloncesto, sólo las fuertes
   assert.ok(isValue({ ev: 0.09, rel: 70, price: 2 }, 'basket'));
@@ -90,6 +90,9 @@ test('la notificación lleva a la dirección del partido (la de src/lib/route.ts
   assert.strictEqual(urlOf(7, { sport: 'basket', id: '401810123', date: '2026-11-21T01:00Z' }), '/baloncesto/partido/401810123?dia=2026-11-21&aviso=7');
   // Sin partido, o de LoL: la lista de su día
   assert.strictEqual(urlOf(8, { sport: 'tennis', date: '2026-11-21T10:00Z' }), '/tenis?dia=2026-11-21&aviso=8');
+  // Un aviso de valor lleva su línea: la ficha abre su análisis
+  assert.strictEqual(urlOf(9, { sport: 'basket', id: '401810123', date: '2026-11-21T01:00Z', pick: { key: 'player|Puntos|nikola jokić|28.5', out: 'over' } }),
+    '/baloncesto/partido/401810123?dia=2026-11-21&aviso=9&linea=player%7CPuntos%7Cnikola+joki%C4%87%7C28.5&lado=over');
   assert.strictEqual(urlOf(9, { sport: 'lol', id: '1129', date: '2026-11-21T10:00Z' }), '/lol?dia=2026-11-21&aviso=9');
   // Sin nada que abrir, o algo raro: la portada, como antes
   assert.strictEqual(urlOf(10, null), '/?aviso=10');

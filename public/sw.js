@@ -24,6 +24,8 @@ self.addEventListener('notificationclick', e => {
     const list = all.filter(c => new URL(c.url).origin === self.location.origin);
     const open = list.find(c => c.focused) || list.find(c => c.visibilityState === 'visible') || list[0];
     if (open && id) { open.postMessage({ type: 'aviso', id, path: url.pathname + url.search }); return open.focus(); }
+    // El mensaje de un amigo (/amigos?con=<id>): su chat
+    if (open && url.pathname === '/amigos') { open.postMessage({ type: 'chat', path: url.pathname + url.search }); return open.focus(); }
     if (open) return open.navigate(url.href).then(c => (c || open).focus()).catch(() => open.focus());
     return self.clients.openWindow(url.href);
   }));

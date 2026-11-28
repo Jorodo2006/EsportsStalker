@@ -339,7 +339,7 @@ Más detalle en [`docs/specs/01-arquitectura.md`](docs/specs/01-arquitectura.md)
   una, cambia la otra). Con la app abierta, `sw.js` le pasa el número y la dirección por mensaje a la pestaña que se ve (navegar la
   pestaña falla si no la controla) y la app va directa; si no, la abre en esa dirección. `?aviso=<id>` lo lee `Alerts.tsx` al cargar
   el módulo, antes de que `startHistory` reescriba la dirección, para marcarlo leído. Las notificaciones viejas (a `/?aviso=<id>`)
-  siguen funcionando buscando el aviso.
+  siguen funcionando buscando el aviso. Los de valor llevan además su línea (`?linea=<clave>&lado=<selección>` y `open.pick`) y la ficha abre su análisis (`src/lib/alert-focus.ts`): en baloncesto, *Valor de jugador* con ese jugador, mercado y línea; en tenis, fútbol y MMA, esa recomendación arriba de las del partido (`FromAlert`). Los mensajes y apuestas de amigos también llegan como notificación, con quién escribe y el principio del texto (`fromChat`, preferencia `chat`; no van a la campana ni cuentan en `PUSH_PER_DAY`), y abren su chat (`/amigos?con=<id>`).
   Si a alguien no le llegan, *Tu cuenta → Probar* dice qué responde el servicio de push y rehace la suscripción si hace falta; una
   suscripción hecha con otras claves VAPID se rehace sola al abrir la app (`sameKey`). Sin `PUBLIC_URL` con https ni `VAPID_SUBJECT`,
   Apple rechaza todos los avisos a los iPhone (detalle en `docs/specs/07-backend.md`).

@@ -18,7 +18,8 @@ import { TvBand, TvFrame, TvHeader, TvStat } from './viz';
 import { PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
 import { useMember } from './AuthGate';
-import { PickNums, PickOdd, PickOddText, PicksTitle, p0, PickAvatar } from './PickParts';
+import { FromAlert, PickNums, PickOdd, PickOddText, PicksTitle, p0, PickAvatar } from './PickParts';
+import { useAlertFocus } from '@/lib/alert-focus';
 
 
 // El combate como lo pide el comparador (targetOfFight), para que el cupón y las recomendaciones puedan volver a leer la cuota
@@ -61,6 +62,7 @@ export function PredBlock({ m, pred }: { m: MmaFight; pred: MmaPred }) {
 
 function MmaPicksPanelInner({ m, onOdds }: { m: MmaFight; onOdds: () => void }) {
   const addPick = useMmaAdd();
+  const af = useAlertFocus(m.id);
   const pre = m.state === 'pre' && !m.cancelled;
   const q = usePicks(m);
   // Se registran para medir después si el modelo acierta
@@ -91,6 +93,7 @@ function MmaPicksPanelInner({ m, onOdds }: { m: MmaFight; onOdds: () => void }) 
         {f.pMarket != null && <div className="mt-1 text-[11px] text-zinc-400">Las casas dan {p0(f.pMarket)} a {surname(m.a.name)} (sin margen); el modelo pesa un {p0(f.weight)} en la mezcla.</div>}
       </TvHeader>
 
+      {(() => { const p = af ? r.all?.find(x => x.id === `${af.key}#${af.out}`) : null; return p ? <FromAlert><PickRow pick={p} onAdd={add} match={mmaMatchOf(m)} /></FromAlert> : null; })()}
       <TvBand>La más fiable</TvBand>
       {top ? (
         <div className="grid grid-cols-1 items-center gap-x-6 gap-y-3 px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto_auto_auto]">

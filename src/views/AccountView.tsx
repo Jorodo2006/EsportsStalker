@@ -206,10 +206,11 @@ function OddsAlertsCard() {
     ['rise', 'Subidas de cuota', 'Lo mismo cuando sube: si tienes apostado, el mercado se va en contra.'],
     ['value', 'Nuevas con valor', 'Cuando sale una recomendación con valor en tenis, fútbol o MMA, y las más fuertes de baloncesto. Como mucho cinco de golpe.'],
     ['sure', 'Surebets', 'Al momento, cuando Winamax y Betway juntas pagan más de lo apostado salga lo que salga (baloncesto, tenis, fútbol y el resto). Se buscan tras cada lectura de cuotas y cada 15 minutos; el mismo mercado no se repite en 6 h.'],
-    ['news', 'Noticias de bajas', 'En cuanto sale una noticia de que un jugador de tus apuestas pendientes o de tus favoritos no juega, está en duda, lesionado, sancionado o vuelve (fútbol y baloncesto). También si tu equipo favorito pierde a alguien.']
+    ['news', 'Noticias de bajas', 'En cuanto sale una noticia de que un jugador de tus apuestas pendientes o de tus favoritos no juega, está en duda, lesionado, sancionado o vuelve (fútbol, baloncesto y MMA). También si tu equipo favorito pierde a alguien.'],
+    ['chat', 'Mensajes de amigos', 'Cuando un amigo te escribe por el chat o te pasa una apuesta: quién es y el principio del mensaje. Al pulsarla se abre su chat.']
   ];
   async function flip(k: OddsAlertKind, on: boolean) {
-    const n: OddsAlertPrefs = { ...(prefs.data ?? { drop: true, rise: true, value: true, news: true, sure: true }), [k]: on };
+    const n: OddsAlertPrefs = { ...(prefs.data ?? { drop: true, rise: true, value: true, news: true, sure: true, chat: true }), [k]: on };
     qc.setQueryData(['alerts', 'prefs'], n);
     try { qc.setQueryData(['alerts', 'prefs'], await window.api.alerts.setPrefs(n)); } catch (e) { toast((e as Error).message); prefs.refetch(); }
   }

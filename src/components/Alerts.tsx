@@ -3,11 +3,12 @@
 // Un aviso nuevo llega en vivo (alerts:new) y, con la app cerrada, como notificación del sistema (src/lib/push.ts).
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, Newspaper, Scale, TrendingDown, TrendingUp, Sparkles } from 'lucide-react';
+import { Bell, MessageCircle, Newspaper, Scale, TrendingDown, TrendingUp, Sparkles } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import { cn } from '@/lib/format';
 import { resyncPush } from '@/lib/push';
 import { parseRoute } from '@/lib/route';
+import { openChatWith, setAlertFocus } from '@/lib/alert-focus';
 import type { OddsAlert, OddsWatch, Sport } from '@/lib/types';
 import { useMember } from './AuthGate';
 import { Button, Dialog, Empty } from './ui';
@@ -29,8 +30,8 @@ export function useAlerts() {
   return useQuery({ queryKey: ['alerts'], queryFn: () => window.api.alerts.list(), enabled: member, staleTime: 60e3, refetchInterval: 5 * 60e3 });
 }
 
-const ICON = { drop: TrendingDown, rise: TrendingUp, value: Sparkles, news: Newspaper, sure: Scale } as const;
-const TONE = { drop: 'text-rose-300', rise: 'text-emerald-400', value: 'text-amber-400', news: 'text-sky-300', sure: 'text-emerald-400' } as const;
+const ICON = { drop: TrendingDown, rise: TrendingUp, value: Sparkles, news: Newspaper, sure: Scale, chat: MessageCircle } as const;
+const TONE = { drop: 'text-rose-300', rise: 'text-emerald-400', value: 'text-amber-400', news: 'text-sky-300', sure: 'text-emerald-400', chat: 'text-zinc-300' } as const;
 
 // Avisos ya seguidos desde una notificación (compartido por las dos campanas)
 const followed = new Set<string>();
@@ -39,6 +40,16 @@ const followed = new Set<string>();
 // (bootAt: sólo queda marcarlo leído); las de antes llegaban a «/» y hay que buscar el aviso para saber adónde ir
 let bootAviso: string | null = (() => { try { return new URL(location.href).searchParams.get('aviso'); } catch { return null; } })();
 const bootAt = typeof location !== 'undefined' && location.pathname !== '/';
+// La línea del aviso de valor y el chat del mensaje de un amigo (lib/alert-focus.ts), también antes de que se limpie la dirección
+(() => {
+  try {
+    const u = new URL(location.href);
+    const key = u.searchParams.get('linea'), r = key ? parseRoute(u.pathname, u.search, 'football') : null;
+    if (key && r?.match) setAlertFocus(r.match, { key, out: u.searchParams.get('lado') || '' });
+    const con = u.pathname === '/amigos' ? u.searchParams.get('con') : null;
+    if (con) openChatWith(con);
+  } catch { /* sin dirección */ }
+})();
 
 export function AlertsBell({ className }: { className?: string }) {
   const member = useMember();
@@ -64,7 +75,11 @@ export function AlertsBell({ className }: { className?: string }) {
         // Surebet: a su pantalla (/surebets)
         if (r.view === 'plan' && r.param === 'surebets') { go('plan', 'surebets'); markRead(id); return; }
         if (r.view === 'matches') {
-          if (r.match) openGame(r.match, r.day, r.app);
+          if (r.match) {
+            const key = to.searchParams.get('linea');
+            if (key) setAlertFocus(r.match, { key, out: to.searchParams.get('lado') || '' });
+            openGame(r.match, r.day, r.app);
+          }
           else openList(r.app, r.day);
           markRead(id);
           return;
@@ -82,6 +97,12 @@ export function AlertsBell({ className }: { className?: string }) {
     }
     const onMessage = (e: MessageEvent) => {
       if (e.data?.type === 'aviso' && typeof e.data.id === 'string') follow(e.data.id, typeof e.data.path === 'string' ? e.data.path : undefined);
+      // El mensaje de un amigo: su chat (public/sw.js)
+      if (e.data?.type === 'chat' && typeof e.data.path === 'string') {
+        const con = new URL(e.data.path, location.origin).searchParams.get('con');
+        if (con) openChatWith(con);
+        go('friends');
+      }
     };
     navigator.serviceWorker?.addEventListener('message', onMessage);
     return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
@@ -100,7 +121,7 @@ export function AlertsBell({ className }: { className?: string }) {
     // El partido se abre en su dirección (src/lib/route.ts), con el día de su lista; los de LoL necesitan el partido entero, así
     // que se va a su lista
     const sport = a.open.sport as Sport, day = a.open.date ? madridDay(a.open.date) : undefined;
-    if (sport !== 'lol' && a.open.id) openGame(a.open.id, day, sport);
+    if (sport !== 'lol' && a.open.id) { if (a.open.pick) setAlertFocus(a.open.id, a.open.pick); openGame(a.open.id, day, sport); }
     else openList(sport, sport === 'lol' ? undefined : day);
   }
 

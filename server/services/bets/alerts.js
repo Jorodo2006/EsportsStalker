@@ -11,8 +11,8 @@ const client = require('../../shared/client');
 const push = require('./push');
 const { norm, mentionsTeam } = require('../../shared/mentions');
 
-const PREF_KEYS = ['drop', 'rise', 'value', 'news', 'sure'];
-const DEFAULT_PREFS = { drop: true, rise: true, value: true, news: true, sure: true };
+const PREF_KEYS = ['drop', 'rise', 'value', 'news', 'sure', 'chat'];
+const DEFAULT_PREFS = { drop: true, rise: true, value: true, news: true, sure: true, chat: true };
 const REPEAT_MS = 3 * 3600e3; // lo mismo (partido, mercado, selección, sentido) no se repite antes de 3 h
 const KEEP_DAYS = 14;
 const PUSH_PER_DAY = 20; // notificaciones con la app cerrada por usuario y día; el resto queda en la campana
@@ -39,7 +39,8 @@ function urlOf(id, open) {
   const slug = SPORT_SLUG[open?.sport];
   if (!slug) return `/?aviso=${id}`;
   const day = open.date && !isNaN(Date.parse(open.date)) ? madridDay(new Date(open.date)) : null;
-  const q = new URLSearchParams({ ...(day ? { dia: day } : {}), aviso: String(id) });
+  // La línea en la que se vio valor (open.pick): la ficha del partido abre su análisis (src/lib/alert-focus.ts)
+  const q = new URLSearchParams({ ...(day ? { dia: day } : {}), aviso: String(id), ...(open.pick?.key ? { linea: String(open.pick.key), lado: String(open.pick.out || '') } : {}) });
   const path = open.id && open.sport !== 'lol' ? `/${slug}/partido/${encodeURIComponent(String(open.id)).replace(/%3A/gi, ':')}` : `/${slug}`;
   return `${path}?${q}`;
 }
@@ -287,7 +288,7 @@ async function scanValue() {
         kind: 'value', sport: v.sport, dedupe: `value|${v.sport}|${v.id}|${v.pick.key}|${v.pick.out}`,
         title: `Con valor: ${v.pick.title} a ${odd(v.pick.price)}`,
         body: `${SPORT_NAME[v.sport]} · ${v.event}${v.league ? ` (${v.league})` : ''} · ${v.pick.market}. Probabilidad ${pct0(v.pick.p)}, valor ${pctOf(v.pick.ev)} en ${v.pick.book}.`,
-        open: { sport: v.sport, id: v.id, date: v.date }
+        open: { sport: v.sport, id: v.id, date: v.date, pick: { key: v.pick.key, out: v.pick.out } }
       }, { repeatMs: 4 * 864e5 }); // una recomendación, una vez
       if (ok) { n++; sent++; }
     }
@@ -361,4 +362,14 @@ function startAlerts() {
   setInterval(() => query(`DELETE FROM bets.alerts WHERE created_at < now() - interval '${KEEP_DAYS} days'`).catch(() => {}), 6 * 3600e3);
 }
 
-module.exports = { fromSurebets, sureItems, fromNews, newsTargets, newsText, fromOdds, scanValue, list, markRead, getPrefs, setPrefs, setWatch, startAlerts, targetsOf, moveText, mentionsTeam, urlOf, cleanWatch, cleanPrefs, isValue };
+// Mensajes de amigos (friends.js): con la app cerrada, quién escribe y el principio del mensaje. Va cifrado como el resto (push.js) y
+// sólo al destinatario. No va a la campana, que es de cuotas, ni cuenta en PUSH_PER_DAY: el chat ya frena a PER_MINUTE mensajes
+// por minuto. El tag es por amigo: varios mensajes seguidos de uno se sustituyen en vez de amontonarse
+async function fromChat(toId, fromId, body) {
+  if (!(await getPrefs(toId)).chat) return 0;
+  const { rows: [u] } = await query('SELECT username FROM bets.users WHERE id = $1', [fromId]);
+  const who = u?.username || 'Un amigo';
+  return push.send(toId, { title: `${who} te ha escrito`, body: String(body || '').slice(0, 140), tag: `chat|${fromId}`, url: `/amigos?${new URLSearchParams({ con: String(fromId) })}` });
+}
+
+module.exports = { fromChat, fromSurebets, sureItems, fromNews, newsTargets, newsText, fromOdds, scanValue, list, markRead, getPrefs, setPrefs, setWatch, startAlerts, targetsOf, moveText, mentionsTeam, urlOf, cleanWatch, cleanPrefs, isValue };

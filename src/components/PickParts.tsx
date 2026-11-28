@@ -1,6 +1,8 @@
 // Piezas comunes de las recomendaciones de los cinco deportes, para que todas se lean igual: probabilidad y valor con su
 // nombre debajo, la cuota con su casa entera y una ayuda (ⓘ) que explica cada cifra. Antes cada deporte lo pintaba a su
 // manera: en baloncesto las cifras iban sueltas («52 %», «+8,3 %», «2.10») y el tenis sí ponía «prob.» y «cuota»
+import type { ReactNode } from 'react';
+import { TvBand } from './viz';
 import { useState } from 'react';
 import { ChevronRight, Info } from 'lucide-react';
 import { sized } from '@/lib/img';
@@ -34,6 +36,10 @@ export function PickAvatar({ photo, name, badge, logo, pair, big }: { photo?: st
   );
 }
 // Que se vea que la recomendación se abre, como en el baloncesto
+// La recomendación del aviso de valor con el que se ha abierto el partido (lib/alert-focus.ts): arriba de las demás, con su nombre
+export const FromAlert = ({ children }: { children: ReactNode }) => (
+  <div className="bg-amber-500/[.07]"><TvBand>Del aviso: aquí se vio valor</TvBand>{children}</div>
+);
 export const OpenHint = ({ text = 'Pulsa para ver el partido', big }: { text?: string; big?: boolean }) => (
   <span className={cn('mt-1 flex items-center gap-0.5 whitespace-nowrap font-medium text-amber-400 group-hover:underline', big ? 'text-xs' : 'text-[11px] leading-[14px]')}>{text}<ChevronRight size={big ? 14 : 12} className="shrink-0" /></span>
 );

@@ -23,7 +23,8 @@ import { TvBand, TvFrame, TvHeader, TvStat, TvTabs, panel, surname } from './viz
 import { EASY_HINT, PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
 import { ChallengerBestRows, ChallengerBoard, challengerQuery } from './ChallengerPicks';
-import { OpenHint, PickAvatar, PickNums, PickOdd, PickOddText, PicksTitle, p0, signed } from './PickParts';
+import { FromAlert, OpenHint, PickAvatar, PickNums, PickOdd, PickOddText, PicksTitle, p0, signed } from './PickParts';
+import { useAlertFocus } from '@/lib/alert-focus';
 import { CircuitBadge, CircuitMark } from './tennis-logos';
 
 const SURFACE: Record<TennisSurface, string> = { Hard: 'Pista dura', Clay: 'Tierra', Grass: 'Hierba' };
@@ -456,6 +457,8 @@ export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtr
 // Pestaña Recomendaciones de la ficha de un partido
 function TennisPicksPanelInner({ m, date, onOdds }: { m: TennisMatch; date: string; onOdds: () => void }) {
   const q = useQuery({ queryKey: ['tennis', 'picks', m.id], queryFn: () => window.api.tennis.picks(date, m.id), enabled: m.state === 'pre', refetchInterval: 60_000, retry: false });
+  const af = useAlertFocus(m.id);
+  const add = usePickAdd();
   const r = q.data;
   const matches = useMemo(() => (r?.ready ? [{ ...r, m, day: date }] : []), [r, m, date]);
   if (m.state !== 'pre') return <Empty>Las recomendaciones son para antes de empezar: el modelo no sigue el marcador en directo.</Empty>;
@@ -466,7 +469,14 @@ function TennisPicksPanelInner({ m, date, onOdds }: { m: TennisMatch; date: stri
       ? <div className="flex flex-col items-center gap-2"><Empty>Todavía no hay cuotas de este partido, y sin ellas no se puede recomendar nada.</Empty><button onClick={onOdds} className="cursor-pointer text-[13px] text-amber-400 hover:underline">Ir a Cuotas y actualizarlas</button></div>
       : <Empty>Las recomendaciones son para antes de empezar: el modelo no sigue el marcador en directo.</Empty>;
   }
-  return <TennisPicksBoard matches={matches} />;
+  const hit = af ? matches.flatMap(boardPicks).find(p => p.id === `${af.key}#${af.out}`) : null;
+  if (!hit) return <TennisPicksBoard matches={matches} />;
+  return (
+    <div className="flex flex-col gap-2.5">
+      <TvFrame><FromAlert><PickRow pick={hit} onAdd={() => add(hit)} match={targetOfMatch(m).match} /></FromAlert></TvFrame>
+      <TennisPicksBoard matches={matches} />
+    </div>
+  );
 }
 
 // Pantalla Recomendaciones: todos los partidos con cuotas de las próximas 24 horas o del día que se elija
