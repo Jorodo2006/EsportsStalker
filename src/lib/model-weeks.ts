@@ -22,7 +22,8 @@ export function mondayOf(day: string) {
   d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
   return d.toISOString().slice(0, 10);
 }
-const profit = (r: PredictionRow) => (r.status === 'won' ? r.price - 1 : r.status === 'lost' ? -1 : 0);
+// Sin casa (líneas del modelo sin cuota, a la cuota justa: «Jugadores: remates y faltas» de fútbol) no hay beneficio que contar
+const profit = (r: PredictionRow) => (!r.book ? 0 : r.status === 'won' ? r.price - 1 : r.status === 'lost' ? -1 : 0);
 const sq = (p: number, r: PredictionRow) => (p - (r.status === 'won' ? 1 : 0)) ** 2;
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
@@ -49,7 +50,7 @@ export function weekly(rows: PredictionRow[], tuning: ModelTuningRow[], group: (
     const groups: WeekGroup[] = [...m].map(([key, xs]) => {
       const gpl = xs.reduce((s, r) => s + profit(r), 0);
       const b = brierOf(xs);
-      return { key, n: xs.length, pl: gpl, roi: gpl / xs.length, gain: b && b.n >= MIN_PRECISE ? b.market - b.app : null };
+      return { key, n: xs.length, pl: gpl, roi: gpl / Math.max(1, xs.filter(r => r.book).length), gain: b && b.n >= MIN_PRECISE ? b.market - b.app : null };
     });
     const big = groups.filter(g => g.n >= MIN_GROUP).sort((a, b) => b.pl - a.pl);
     const precise = groups.filter(g => g.gain != null).sort((a, b) => b.gain! - a.gain!)[0] ?? null;
@@ -64,7 +65,7 @@ export function weekly(rows: PredictionRow[], tuning: ModelTuningRow[], group: (
       week, n: rs.length, decided: d.length,
       hit: d.length ? d.filter(r => r.status === 'won').length / d.length : 0,
       said: d.length ? d.reduce((s, r) => s + r.p, 0) / d.length : 0,
-      pl, roi: rs.length ? pl / rs.length : 0,
+      pl, roi: rs.some(r => r.book) ? pl / rs.filter(r => r.book).length : 0,
       clv: mean(rs.filter(r => r.firstPrice > 1 && r.closePrice && r.closePrice > 1).map(r => r.firstPrice / r.closePrice! - 1)),
       brier: brierOf(rs),
       best: big[0] && big[0].pl > 0 ? big[0] : null,

@@ -223,6 +223,7 @@ export const api: Api = {
     standings: league => get(`/api/football/standings/${part(league)}`),
     seasonStats: league => get(`/api/football/season-stats/${part(league)}`),
     picks: (date, id) => get('/api/football/picks', { date, id, all: '1' }), // all: todas las líneas, para registrarlas
+    players: (date, id) => get('/api/football/picks/players', { date, id }),
     // Las del día se registran para medir si el modelo acierta (las ve la lista de fútbol y la portada Hoy)
     picksLines: date => get('/api/football/picks/lines', { date }),
     picksDay: date => get('/api/football/picks/day', { date }).then((list: FootballDayPick[]) => {

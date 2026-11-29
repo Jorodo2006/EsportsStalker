@@ -8,7 +8,8 @@ const { start, fail } = require('../../shared/service');
 const { migrate, query } = require('../../shared/db');
 const { cachedJSON, warmEvery } = require('../../shared/cached');
 const { photoOf, photosOf } = require('./photos');
-const { picksFor, scannable } = require('./picks');
+const { picksFor, scannable, oddsOfMatch, COUNT_MARKETS } = require('./picks');
+const Props = require('./props');
 const { hits, queryOf } = require('../../shared/search');
 const { footballNews } = require('./news');
 const season = require('./season');
@@ -416,6 +417,15 @@ const routes = [
     const m = (await between(valid(q.date), valid(q.date))).find(x => x.id === q.id);
     if (!m) throw fail('Partido no encontrado');
     return picksFor(m, BY_ID[m.league].espn, { all: q.all === '1', players: true, news: await newsOf(m) });
+  }],
+  // «Jugadores: remates y faltas» de un partido (props.js): lo de cada jugador en sus últimos partidos y la probabilidad del modelo,
+  // con o sin cuota de las casas. Va bajo /picks: como las recomendaciones, pide cuenta (gateway/public.js)
+  ['GET', '/api/football/picks/players', async ({ query: q }) => {
+    const m = (await between(valid(q.date), valid(q.date))).find(x => x.id === q.id);
+    if (!m) throw fail('Partido no encontrado');
+    if (m.state !== 'pre' || m.off) return { ready: false, reason: m.state === 'in' ? 'started' : 'finished', teams: [] };
+    const [d, odds] = await Promise.all([detail(m.id).catch(() => null), oddsOfMatch(m).catch(() => null)]);
+    return Props.propsFor(m, BY_ID[m.league].espn, { lineups: d?.lineups, odds, countMarkets: COUNT_MARKETS });
   }],
   ['GET', '/api/football/picks/day', async ({ query: q }) => {
     const date = valid(q.date);

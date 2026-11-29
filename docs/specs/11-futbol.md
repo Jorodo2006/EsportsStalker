@@ -270,6 +270,27 @@ Como el goleador, sólo en los partidos de hombres y de la A-League (con los rit
 circuito) los EV salen en torno a −36 %: es una cota conservadora, porque sin cuotas históricas no hay con qué fijar el margen real de esas listas. No se registran
 en `bets.predictions`.
 
+#### «Remates y faltas» de la ficha del partido (29-11-2026)
+
+`server/services/football/props.js`, `GET /api/football/picks/players?date=&id=` (pide cuenta, va bajo `/picks`), `src/lib/football-props.ts`
+(con pruebas) y `src/components/FootballProps.tsx`. Pestaña de la ficha antes de empezar, con o sin cuotas de las casas:
+
+- De cada jugador de campo de los dos equipos: lo que hizo en sus últimos 5, 10, 15 o 20 partidos (de las fichas del histórico, todas las
+  competiciones de su equipo; `matchPlayers`, ya en la caché), en remates, remates a puerta, faltas hechas y faltas recibidas, y la
+  probabilidad de hacer 1, 2 o 3 o más en este partido con `countModel` (el mismo modelo de arriba, ventana de 10 partidos). Ordenados por
+  esa probabilidad.
+- El usuario escribe la cuota de su casa y sale el valor con la probabilidad del modelo solo (no hay casa con la que mezclar); si Winamax
+  tiene leída la línea («Realiza N o más remates»…), va su cuota. «Apuntar» abre el formulario con el mercado de Winamax y el partido
+  (`wmx|<título>|`), que el resolvedor ya sabe resolver.
+- **Alineaciones:** con once titulares en la ficha, cada jugador sale como titular o suplente; el titular juega seguro (la probabilidad de
+  jugar pasa a 1) y el que no está convocado no sale. El suplente se queda con la del modelo. Es una decisión, no una medida.
+- **«Posible recomendación»:** la línea más alta que cumplió en sus 5 últimos partidos (2 o más en remates y faltas, 1 o más a puerta:
+  con 1 remate estaría en racha cualquier delantero). Arriba, todas las del partido, con la probabilidad de Sharpex al lado.
+- **Se mide:** el navegador registra todas las líneas en `bets.predictions` con la clave `fprop|<estadística>|<N>|<equipo>|<jugador>`
+  (id de ESPN), y `settle.js` las resuelve con las estadísticas del jugador (`evaluateFootballProp`; si la alineación está y no salió, es
+  perdida, porque la probabilidad del modelo cuenta la de no jugar). Sin cuota de Winamax van a la cuota justa y sin casa: en *Acierto del
+  modelo* cuentan para el acierto y la calibración, no para el beneficio ni el ROI, y sólo salen en «Todas las líneas».
+
 ## Femenino
 
 Champions Femenina, Liga F y WSL, con `women: true` en `LEAGUES`. En Winamax llevan "(F)" ("Champions League (F)"); la Liga F

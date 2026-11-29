@@ -18,8 +18,9 @@ type ScopeF = 'picks' | 'lines';
 type GroupF = 'league' | 'market' | 'price' | 'ev' | 'lead' | 'book' | 'sport';
 
 // De baloncesto se guardan todas las líneas que calcula el modelo; recomendadas son las que la app enseña como de valor
-// (hasValue en basket-picks.ts). De tenis, fútbol y MMA sólo se guardan las que enseña
-const isPick = (r: PredictionRow) => r.sport !== 'basket' || verdictOf(r.ev, r.rel ?? 0) === 'BET';
+// (hasValue en basket-picks.ts). De tenis, fútbol y MMA sólo se guardan las que enseña, salvo las de «Jugadores: remates y faltas»
+// de fútbol sin cuota de la casa (sin casa): ésas son para medir si el modelo acierta lo que dice, y sólo salen en «Todas las líneas»
+const isPick = (r: PredictionRow) => (r.sport !== 'basket' || verdictOf(r.ev, r.rel ?? 0) === 'BET') && !!r.book;
 
 const SPORT_NAME: Record<string, string> = { basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', lol: 'LoL' };
 const SPORT_ORDER: Sport[] = ['basket', 'tennis', 'football', 'mma', 'lol'];
@@ -35,8 +36,10 @@ const clv = (r: PredictionRow) => (r.firstPrice > 1 && r.price > 1 ? r.firstPric
 const clvClose = (r: PredictionRow) => (r.firstPrice > 1 && r.closePrice && r.closePrice > 1 ? r.firstPrice / r.closePrice - 1 : null);
 const decided = (r: PredictionRow) => r.status !== 'void';
 const won = (r: PredictionRow) => r.status === 'won';
-// Beneficio de apostar 1 unidad: la nula devuelve lo apostado
-const profit = (r: PredictionRow) => (r.status === 'won' ? r.price - 1 : r.status === 'lost' ? -1 : 0);
+// Beneficio de apostar 1 unidad: la nula devuelve lo apostado. Sin casa (líneas del modelo sin cuota, a la cuota justa) no hay
+// beneficio que contar: no entran en el beneficio ni en el ROI
+const priced = (r: PredictionRow) => !!r.book;
+const profit = (r: PredictionRow) => (!priced(r) ? 0 : r.status === 'won' ? r.price - 1 : r.status === 'lost' ? -1 : 0);
 
 // Resumen de un grupo: cuántas, acierto real frente al que esperaba y beneficio a 1 unidad
 type Sum = ReturnType<typeof sum>;
@@ -46,7 +49,8 @@ function sum(rows: PredictionRow[]) {
   const said = d.length ? d.reduce((s, r) => s + r.p, 0) / d.length : 0;
   const pl = rows.reduce((s, r) => s + profit(r), 0);
   const cl = rows.map(clvClose).filter((v): v is number => v != null);
-  return { n: rows.length, decided: d.length, hit, said, pl, roi: rows.length ? pl / rows.length : 0, ev: rows.length ? rows.reduce((s, r) => s + r.ev, 0) / rows.length : 0,
+  const withBook = rows.filter(priced);
+  return { n: rows.length, decided: d.length, hit, said, pl, roi: withBook.length ? pl / withBook.length : 0, ev: withBook.length ? withBook.reduce((s, r) => s + r.ev, 0) / withBook.length : 0,
     clv: cl.length ? cl.reduce((a, v) => a + v, 0) / cl.length : null, clvN: cl.length };
 }
 // Margen al 95 % de un porcentaje con n casos: con pocas, la diferencia no dice nada

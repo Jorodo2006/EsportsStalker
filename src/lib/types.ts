@@ -49,6 +49,21 @@ export interface Bet {
 
 // Una recomendación del modelo tal y como se registra: su partido y mercado (como el ref de una apuesta), lo que decía
 // (p, la probabilidad que enseña la app; pModel y pMarket, sus dos partes) y la cuota
+// «Jugadores: remates y faltas» de un partido de fútbol (server/services/football/props.js). games: lo suyo partido a partido, el
+// más reciente primero: [fecha, rival, minutos, remates, a puerta, faltas hechas, faltas recibidas, titular (1/0)]. p de cada
+// estadística: lines, la probabilidad del modelo de hacer 1, 2 y 3 o más; q, la de jugar. streak: la línea que cumplió en sus 5
+// últimos. odds: «<estadística>|<N>» → la cuota de Winamax si la tiene leída. lineup: con la alineación confirmada
+export type FootballPropStat = 'shots' | 'sot' | 'fouls' | 'suffered';
+export interface FootballPropPlayer {
+  key: string; id: string; name: string; pos: 'F' | 'M' | 'D' | 'G'; lineup: 'starter' | 'bench' | null; apps: number; min: number;
+  games: [string, string, number, number, number, number, number, number][];
+  p: Partial<Record<FootballPropStat, { mu: number; rate90: number; q: number; lines: number[] }>>;
+  streak: Partial<Record<FootballPropStat, number>>;
+  odds: Record<string, { price: number; book: string }>;
+}
+export interface FootballPropTeam { side: 'home' | 'away'; id: string; name: string; logo: string; n: number; confirmed: boolean; players: FootballPropPlayer[] }
+export interface FootballProps { ready: boolean; reason?: string; teams: FootballPropTeam[] }
+
 export interface PredictionIn {
   sport: Sport; match: string; key: string; out: string; start: string; group: string; title: string; event: string; league: string;
   book?: string; price: number; p: number; pModel?: number | null; pMarket?: number | null; ev: number; rel?: number;
@@ -714,6 +729,8 @@ export interface Api {
     standings(league: FootballLeagueId): Promise<FootballGroup[]>;
     seasonStats(league: FootballLeagueId): Promise<FootballSeasonStats>;
     picks(date: string, id: string): Promise<FootballPicks>;
+    // «Jugadores: remates y faltas» del partido (server/services/football/props.js)
+    players(date: string, id: string): Promise<FootballProps>;
     picksDay(date: string): Promise<FootballDayPick[]>;
     picksLines(date: string): Promise<FootballLineRow[]>;
   };
