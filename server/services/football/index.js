@@ -7,6 +7,7 @@ const path = require('path');
 const { start, fail } = require('../../shared/service');
 const { migrate, query } = require('../../shared/db');
 const { cachedJSON, warmEvery } = require('../../shared/cached');
+const { bookParam } = require('../../shared/books');
 const { photoOf, photosOf } = require('./photos');
 const { picksFor, scannable, oddsOfMatch, COUNT_MARKETS } = require('./picks');
 const Props = require('./props');
@@ -427,33 +428,36 @@ const routes = [
     const [d, odds] = await Promise.all([detail(m.id).catch(() => null), oddsOfMatch(m).catch(() => null)]);
     return Props.propsFor(m, BY_ID[m.league].espn, { lineups: d?.lineups, odds, countMarkets: COUNT_MARKETS });
   }],
+  // book: sólo con las cuotas de esa casa (filtro «Casa»); la caché va por día y casa
   ['GET', '/api/football/picks/day', async ({ query: q }) => {
-    const date = valid(q.date);
-    const hit = dayPicks.get(date);
+    const date = valid(q.date), book = bookParam(q.book), ck = `${date}|${book}`;
+    const hit = dayPicks.get(ck);
     if (hit && Date.now() - hit.t < 60e3) return hit.v;
     const list = (await between(date, date)).filter(m => m.state === 'pre' && !m.off);
     const out = [];
     for (const m of list) {
-      const r = await picksFor(m, BY_ID[m.league].espn, { news: await newsOf(m) }).catch(e => { console.error('[football] recomendaciones:', m.id, e.message); return null; });
+      const r = await picksFor(m, BY_ID[m.league].espn, { news: await newsOf(m), book }).catch(e => { console.error('[football] recomendaciones:', m.id, e.message); return null; });
       if (r?.ready && r.top) out.push({ id: m.id, league: m.league, leagueName: m.leagueName, date: m.date, home: m.home, away: m.away, top: r.top, hard: r.hard[0] ?? null });
     }
     out.sort((x, y) => y.top.p - x.top.p);
-    dayPicks.set(date, { t: Date.now(), v: out });
+    if (dayPicks.size > 30) dayPicks.clear();
+    dayPicks.set(ck, { t: Date.now(), v: out });
     return out;
   }],
   // Escáner de líneas: todas las líneas calculadas de los partidos del día con cuotas, de más a menos valor
   ['GET', '/api/football/picks/lines', async ({ query: q }) => {
-    const date = valid(q.date);
-    const hit = dayLines.get(date);
+    const date = valid(q.date), book = bookParam(q.book), ck = `${date}|${book}`;
+    const hit = dayLines.get(ck);
     if (hit && Date.now() - hit.t < 60e3) return hit.v;
     const list = (await between(date, date)).filter(m => m.state === 'pre' && !m.off);
     const out = [];
     for (const m of list) {
-      const r = await picksFor(m, BY_ID[m.league].espn, { all: true, players: true, news: await newsOf(m) }).catch(e => { console.error('[football] líneas:', m.id, e.message); return null; });
+      const r = await picksFor(m, BY_ID[m.league].espn, { all: true, players: true, news: await newsOf(m), book }).catch(e => { console.error('[football] líneas:', m.id, e.message); return null; });
       for (const pick of r?.ready ? r.all.filter(scannable) : []) out.push({ id: m.id, league: m.league, leagueName: m.leagueName, date: m.date, home: m.home, away: m.away, pick });
     }
     out.sort((x, y) => y.pick.ev - x.pick.ev);
-    dayLines.set(date, { t: Date.now(), v: out });
+    if (dayLines.size > 30) dayLines.clear();
+    dayLines.set(ck, { t: Date.now(), v: out });
     return out;
   }]
 ];

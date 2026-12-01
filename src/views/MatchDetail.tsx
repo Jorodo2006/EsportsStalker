@@ -256,7 +256,7 @@ function OddsPanel({ match, eventName }: { match: MatchEvent; eventName: string 
       {!visible.length ? (
         <Empty>
           Todavía no hay cuotas de este partido.<br />
-          Pulsa <b>Actualizar cuotas</b>: el lector las trae de Winamax y Betway sin abrir Chrome. Si el partido empieza en las próximas horas, se leen solas cada pocos minutos.
+          Pulsa <b>Actualizar cuotas</b>: el lector las trae de Winamax y Betway sin abrir Chrome, y las de Bet365 llegan unas pocas veces al día. Si el partido empieza en las próximas horas, se leen solas cada pocos minutos.
         </Empty>
       ) : (
         <>

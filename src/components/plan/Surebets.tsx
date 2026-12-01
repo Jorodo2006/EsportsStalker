@@ -9,7 +9,7 @@ import { Badge, Button, chip, Empty, ErrorBox, Field, Input, Loading, panelCls, 
 import type { SurebetMatch, Surebet } from '@/lib/types';
 import { filterSurebets, SUREBET_SPORTS, type SurebetSport } from '@/lib/surebets';
 
-// Surebets entre Winamax y Betway (server/services/odds/surebets.js): apostar a cada selección en la casa que mejor la paga y
+// Surebets entre Winamax, Betway y Bet365 (server/services/odds/surebets.js): apostar a cada selección en la casa que mejor la paga y
 // ganar salga lo que salga. Con las cuotas ya leídas: no lanza lecturas solas (las casas pueden bloquear), sólo la del partido que
 // se pida con «Volver a leer». El servidor las busca solo tras cada lectura y cada 15 minutos y avisa de las nuevas (campana y
 // notificación); la pantalla se recarga con ese aviso. Va en Plan porque, como el plan, es una pantalla de cálculo.
@@ -47,7 +47,7 @@ export function Surebets() {
     <div className="flex flex-col gap-4">
       <section className={cn(panelCls, 'flex flex-col gap-3 p-4')}>
         <p className="text-[13px] leading-5 text-zinc-300">
-          Una surebet es un mercado en el que Winamax y Betway no están de acuerdo: apostando a cada opción en la casa que mejor la paga,
+          Una surebet es un mercado en el que Winamax, Betway y Bet365 no están de acuerdo: apostando a cada opción en la casa que mejor la paga,
           con el reparto de abajo, se cobra más de lo apostado salga lo que salga. Salen pocas y duran poco.
           Se buscan solas tras cada lectura de cuotas y cada 15 minutos, y si sale una nueva te llega el aviso al momento
           (actívalo o quítalo en <b>Tu cuenta</b>).
@@ -82,7 +82,7 @@ export function Surebets() {
         : error ? <ErrorBox error={error} />
         : !items.length ? (
           <Empty>
-            <span>Ahora mismo no hay surebets{sport === 'all' ? '' : ` de ${SPORT[sport].toLowerCase()}`} entre Winamax y Betway.</span>
+            <span>Ahora mismo no hay surebets{sport === 'all' ? '' : ` de ${SPORT[sport].toLowerCase()}`} entre Winamax, Betway y Bet365.</span>
             <span className="mt-1 block text-xs text-zinc-500">Se buscan en los partidos de las próximas 48 h con cuotas de al menos dos casas. Te avisamos en cuanto salga una.</span>
           </Empty>
         ) : items.map(({ m, a }) => <SurebetCard key={`${m.match.a.name}|${m.match.b.name}|${a.key}`} m={m} a={a} amount={amount} cur={cur} />)}

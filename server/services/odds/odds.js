@@ -778,9 +778,16 @@ const isPeriodCopy = (imp, all) => imp.book === 'betway' && PERIOD_TAB.test(imp.
 const API_FRESH_MS = 3 * 3600e3;
 const freshImports = (list, now = Date.now()) => list.filter(imp => imp.source !== 'oddspapi' || now - (imp.ts || 0) <= API_FRESH_MS);
 
-// match = { a: {name, code}, b: {name, code}, start }. fresh: sin las lecturas de Bet365 de más de 3 h (para recomendar)
-async function getMatchOdds(match, { fresh = false } = {}) {
-  const raw = await bridge.forMatch(match);
+// El filtro «Casa» de las recomendaciones: sólo las lecturas de esa casa, para que la probabilidad de la casa y la cuota sean de la
+// misma web (AGENTS.md). Un nombre que no es de ninguna casa no filtra nada
+const BOOKS = ['Winamax', 'Betway', 'Bet365'];
+const bookOf = v => (BOOKS.includes(v) ? v : '');
+const onlyBookImports = (list, book) => (bookOf(book) ? list.filter(imp => BOOK_LABEL[imp.book] === book) : list);
+
+// match = { a: {name, code}, b: {name, code}, start }. fresh: sin las lecturas de Bet365 de más de 3 h (para recomendar).
+// book: sólo las cuotas de esa casa (Winamax, Betway o Bet365)
+async function getMatchOdds(match, { fresh = false, book: only = '' } = {}) {
+  const raw = onlyBookImports(await bridge.forMatch(match), only);
   const all = fresh ? freshImports(raw) : raw;
   const imports = all.filter(imp => !isPeriodCopy(imp, all));
   const book = new Book(match.a, match.b, match.sport || imports.find(i => i.sport)?.sport);
@@ -855,4 +862,4 @@ async function getBoardFor(events) {
   return out;
 }
 
-module.exports = { getMatchOdds, getBoardFor, afterImport, orient, winamaxInto, Book, intoBook, isPeriodCopy, dropImpossiblePeriods, freshImports, API_FRESH_MS };
+module.exports = { getMatchOdds, getBoardFor, afterImport, orient, winamaxInto, Book, intoBook, isPeriodCopy, dropImpossiblePeriods, freshImports, API_FRESH_MS, onlyBookImports, bookOf };

@@ -18,7 +18,9 @@ import { TvBand, TvFrame, TvHeader, TvStat } from './viz';
 import { PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
 import { useMember } from './AuthGate';
-import { FromAlert, PickNums, PickOdd, PickOddText, PicksTitle, p0, PickAvatar } from './PickParts';
+import { BookSelect, FromAlert, PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, PickAvatar, type TierDef } from './PickParts';
+import { bookQuery, usePickBook } from '@/lib/pick-book';
+import type { PickBook } from '@/lib/basket-picks';
 import { useAlertFocus } from '@/lib/alert-focus';
 
 
@@ -59,6 +61,12 @@ export function PredBlock({ m, pred }: { m: MmaFight; pred: MmaPred }) {
     </div>
   );
 }
+
+// Las de un combate, por perfil de riesgo (TierTabs, como en el baloncesto)
+const TIERS: TierDef<'easy' | 'hard'>[] = [
+  { value: 'easy', label: 'Más fáciles', short: 'Fáciles', hint: 'Las más probables: salen a menudo y pagan poco' },
+  { value: 'hard', label: 'Más complicadas', short: 'Complicadas', hint: 'Menos probables, con cuota alta' }
+];
 
 function MmaPicksPanelInner({ m, onOdds }: { m: MmaFight; onOdds: () => void }) {
   const addPick = useMmaAdd();
@@ -125,10 +133,8 @@ function MmaPicksPanelInner({ m, onOdds }: { m: MmaFight; onOdds: () => void }) 
         </p>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 lg:divide-x lg:divide-white/10">
-        <div><TvBand>Más fáciles</TvBand>{r.easy?.length ? r.easy.map(p => <PickRow key={p.id} pick={p} onAdd={add} match={mmaMatchOf(m)} />) : <p className="px-3 py-2 text-[13px] text-zinc-400">Ninguna que merezca la pena.</p>}</div>
-        <div><TvBand>Más complicadas</TvBand>{r.hard?.length ? r.hard.map(p => <PickRow key={p.id} pick={p} onAdd={add} match={mmaMatchOf(m)} />) : <p className="px-3 py-2 text-[13px] text-zinc-400">Ninguna que merezca la pena.</p>}</div>
-      </div>
+      <TierTabs tiers={TIERS} lists={{ easy: r.easy ?? [], hard: r.hard ?? [] }} remember="mma-picks-tier" empty="Ninguna que merezca la pena."
+        keyOf={p => p.id} row={p => <PickRow pick={p} onAdd={add} match={mmaMatchOf(m)} />} />
 
       {!!r.warnings?.length && <div className="flex flex-col gap-1 border-t border-white/10 px-3 py-1.5">{r.warnings.map(w => <div key={w} className="flex items-center gap-2 text-xs text-amber-300"><AlertTriangle size={12} />{w}</div>)}</div>}
       <p className="border-t border-white/10 px-3 py-1.5 text-[11px] text-zinc-400">
@@ -141,12 +147,12 @@ function MmaPicksPanelInner({ m, onOdds }: { m: MmaFight; onOdds: () => void }) 
 
 // Escáner de líneas: todas las que calcula el modelo de los combates del día con cuotas, de más a menos valor, con filtro por tipo de
 // mercado (la familia: Ganador, Método, Duración…), cuota mínima y "sólo con valor"
-function MmaLineScanner({ date, onOpen }: { date: string; onOpen: (id: string) => void }) {
+function MmaLineScanner({ date, onOpen, book }: { date: string; onOpen: (id: string) => void; book: PickBook }) {
   const add = useMmaAdd();
   const [kind, setKind] = useState('');
   const [minPrice, setMinPrice] = useState(1.5);
   const [onlyValue, setOnlyValue] = useState(true);
-  const q = useQuery({ queryKey: ['mma', 'picks-lines', date], queryFn: () => window.api.mma.picksLines(date), staleTime: 3 * 60e3, refetchInterval: 5 * 60e3, retry: false });
+  const q = useQuery({ queryKey: ['mma', 'picks-lines', date, book], queryFn: () => window.api.mma.picksLines(date, bookQuery(book)), staleTime: 3 * 60e3, refetchInterval: 5 * 60e3, retry: false });
   const rows = q.data ?? [];
   const kinds = [...new Set(rows.map(r => r.pick.family))].sort();
   const shown = rows.filter((r: MmaLineRow) => (!kind || r.pick.family === kind) && r.pick.price >= minPrice && (!onlyValue || verdictOf(r.pick.ev, r.pick.rel.score) === 'BET'));
@@ -163,7 +169,7 @@ function MmaLineScanner({ date, onOpen }: { date: string; onOpen: (id: string) =
         <button role="switch" aria-checked={onlyValue} onClick={() => setOnlyValue(v => !v)} className={chip(onlyValue)}>Sólo con valor</button>
       </div>
       {q.isLoading ? <Loading label="Calculando las líneas…" /> : q.error ? <ErrorBox error={q.error} /> : !rows.length
-        ? <p className="px-3 pb-3 text-[13px] text-zinc-400">Ese día no hay combates con cuotas leídas todavía.</p>
+        ? <p className="px-3 pb-3 text-[13px] text-zinc-400">{book === 'all' ? 'Ese día no hay combates con cuotas leídas todavía.' : `Ese día no hay combates con cuotas de ${book} todavía.`}</p>
         : !shown.length ? <p className="px-3 pb-3 text-[13px] text-zinc-400">Ninguna con esos filtros.</p>
         : shown.map(r => (
           <div key={`${r.id}|${r.pick.id}`} className="flex items-center gap-3 border-t border-zinc-800 px-3 py-2 transition hover:bg-zinc-800/30">
@@ -185,12 +191,16 @@ function MmaLineScanner({ date, onOpen }: { date: string; onOpen: (id: string) =
 function MmaDayPicksInner({ date, onOpen, page }: { date: string; onOpen: (id: string) => void; page?: boolean }) {
   const [all, setAll] = useState(!!page);
   const [lines, setLines] = useState(!!page);
-  const q = useQuery({ queryKey: ['mma', 'picks-day', date], queryFn: () => window.api.mma.picksDay(date), staleTime: 3 * 60e3, refetchInterval: 5 * 60e3, retry: false });
+  // El filtro «Casa» sólo está en la pantalla Recomendaciones; al lado de la lista de combates, siempre con todas
+  const [saved, setBook] = usePickBook('mma');
+  const book: PickBook = page ? saved : 'all';
+  const q = useQuery({ queryKey: book === 'all' ? ['mma', 'picks-day', date] : ['mma', 'picks-day', date, book], queryFn: () => window.api.mma.picksDay(date, bookQuery(book)), staleTime: 3 * 60e3, refetchInterval: 5 * 60e3, retry: false });
   const data = q.data ?? [];
+  const bookBar = page && <div className="flex justify-end"><BookSelect value={book} onChange={setBook} /></div>;
   if (!data.length) {
     if (!page) return null;
-    return q.isLoading ? <Loading label="Calculando las recomendaciones…" /> : q.error ? <ErrorBox error={q.error} />
-      : <Empty>Ese día no hay combates con recomendaciones todavía. Salen cuando las casas dan sus cuotas, desde 48 h antes del combate.</Empty>;
+    return <div className="flex flex-col gap-2.5">{bookBar}{q.isLoading ? <Loading label="Calculando las recomendaciones…" /> : q.error ? <ErrorBox error={q.error} />
+      : <Empty>{book === 'all' ? 'Ese día no hay combates con recomendaciones todavía. Salen cuando las casas dan sus cuotas, desde 48 h antes del combate.' : `Ese día no hay combates con cuotas de ${book} todavía. Elige «Todas» en Casa para ver las de las demás casas.`}</Empty>}</div>;
   }
   const list = all ? data : data.slice(0, 5);
   const row = (d: MmaDayPick) => (
@@ -205,9 +215,9 @@ function MmaDayPicksInner({ date, onOpen, page }: { date: string; onOpen: (id: s
       <ChevronRight size={14} className="shrink-0 text-zinc-600" />
     </button>
   );
-  return (
+  const frame = (
     <TvFrame>
-      <TvBand>Recomendaciones del día</TvBand>
+      <TvBand aside={book !== 'all' ? `sólo ${book}` : undefined}>Recomendaciones del día</TvBand>
       {list.map(row)}
       {data.length > 5 && (
         <button onClick={() => setAll(v => !v)} className="w-full cursor-pointer border-t border-zinc-800 px-4 py-2 text-left text-[13px] text-amber-400 hover:underline">
@@ -217,9 +227,10 @@ function MmaDayPicksInner({ date, onOpen, page }: { date: string; onOpen: (id: s
       <button onClick={() => setLines(v => !v)} aria-expanded={lines} className={cn('w-full cursor-pointer border-t border-zinc-800 px-4 py-2 text-left text-xs transition hover:text-zinc-100', lines ? 'text-zinc-100' : 'text-zinc-400')}>
         {lines ? 'Ocultar las líneas' : 'Ver todas las líneas'}
       </button>
-      {lines && <MmaLineScanner date={date} onOpen={onOpen} />}
+      {lines && <MmaLineScanner date={date} onOpen={onOpen} book={book} />}
     </TvFrame>
   );
+  return page ? <div className="flex flex-col gap-2.5">{bookBar}{frame}</div> : frame;
 }
 
 // Sin cuenta, en su lugar sale cómo conseguirlas (las recomendaciones piden cuenta: gateway/public.js)

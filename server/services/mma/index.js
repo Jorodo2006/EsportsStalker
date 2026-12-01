@@ -4,6 +4,7 @@ const path = require('path');
 const { start, fail } = require('../../shared/service');
 const { migrate, query } = require('../../shared/db');
 const { cachedJSON, warmEvery } = require('../../shared/cached');
+const { bookParam } = require('../../shared/books');
 const { hits, queryOf } = require('../../shared/search');
 const { dayStart, madridDay, addDays, compact } = require('./dates');
 const espn = require('./espn');
@@ -123,35 +124,36 @@ const routes = [
   }],
   // Recomendaciones de un combate (modelo + cuotas), o las mejores de un día entre los combates con cuotas leídas
   ['GET', '/api/mma/picks', async ({ query: q }) => { const f = await fightOf(q.date, q.id); return picksFor(f, await ctxFor(f), { all: q.all === '1' }); }],
+  // book: sólo con las cuotas de esa casa (filtro «Casa»); la caché va por día y casa
   ['GET', '/api/mma/picks/day', async ({ query: q }) => {
-    const date = valid(q.date);
-    const hit = dayPicks.get(date);
+    const date = valid(q.date), book = bookParam(q.book), ck = `${date}|${book}`;
+    const hit = dayPicks.get(ck);
     if (hit && Date.now() - hit.t < 60e3) return hit.v;
     const list = (await between(date, date)).filter(f => f.state === 'pre' && !f.cancelled);
     const out = [];
     for (const f of list) {
-      const r = await picksFor(f, await ctxFor(f)).catch(e => { console.error('[mma] recomendaciones:', f.id, e.message); return null; });
+      const r = await picksFor(f, await ctxFor(f), { book }).catch(e => { console.error('[mma] recomendaciones:', f.id, e.message); return null; });
       if (r?.ready && r.top) out.push({ id: f.id, org: f.org, orgName: f.orgName, date: f.date, a: f.a, b: f.b, top: r.top, hard: r.hard[0] ?? null });
     }
     out.sort((x, y) => y.top.p - x.top.p);
     if (dayPicks.size > 30) dayPicks.clear();
-    dayPicks.set(date, { t: Date.now(), v: out });
+    dayPicks.set(ck, { t: Date.now(), v: out });
     return out;
   }],
   // Escáner de líneas: todas las líneas calculadas de los combates del día con cuotas, de más a menos valor
   ['GET', '/api/mma/picks/lines', async ({ query: q }) => {
-    const date = valid(q.date);
-    const hit = dayLines.get(date);
+    const date = valid(q.date), book = bookParam(q.book), ck = `${date}|${book}`;
+    const hit = dayLines.get(ck);
     if (hit && Date.now() - hit.t < 60e3) return hit.v;
     const list = (await between(date, date)).filter(f => f.state === 'pre' && !f.cancelled);
     const out = [];
     for (const f of list) {
-      const r = await picksFor(f, await ctxFor(f), { all: true }).catch(e => { console.error('[mma] líneas:', f.id, e.message); return null; });
+      const r = await picksFor(f, await ctxFor(f), { all: true, book }).catch(e => { console.error('[mma] líneas:', f.id, e.message); return null; });
       for (const pick of r?.ready ? r.all.filter(scannable) : []) out.push({ id: f.id, org: f.org, orgName: f.orgName, date: f.date, a: f.a, b: f.b, pick });
     }
     out.sort((x, y) => y.pick.ev - x.pick.ev);
     if (dayLines.size > 30) dayLines.clear();
-    dayLines.set(date, { t: Date.now(), v: out });
+    dayLines.set(ck, { t: Date.now(), v: out });
     return out;
   }]
 ];

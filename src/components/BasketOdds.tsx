@@ -1,4 +1,4 @@
-// Cuotas de un partido de baloncesto, tenis o fútbol (Winamax y Betway, leídas por el lector de Docker): estado de cada casa,
+// Cuotas de un partido de baloncesto, tenis o fútbol (Winamax y Betway, leídas por el lector de Docker, y Bet365 por OddsPapi): estado de cada casa,
 // botón para leerlas ya, y los mercados por periodo con la mejor cuota marcada. En hándicaps y totales se enseñan
 // primero las líneas más igualadas, que son las que se suelen apostar.
 import { useEffect, useMemo, useState } from 'react';

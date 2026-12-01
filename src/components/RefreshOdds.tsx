@@ -40,7 +40,7 @@ export function RefreshOdds({ match, focus, className }: { match: Match; focus?:
     if (!member) { askLogin({ why: 'Leer las cuotas al momento lo hace el lector de Sharpex, y es para usuarios registrados. Sin cuenta ves las de la última lectura automática.' }); return; }
     if (busy) return;
     running.set(k, null); changed();
-    toast(focus ? 'Leyendo esta cuota en Winamax y Betway: unos segundos, o algo más si el lector está ocupado' : 'Leyendo este partido en Winamax y Betway: tarda alrededor de un minuto');
+    toast(focus ? 'Leyendo esta cuota en Winamax y Betway (y Bet365 si toca): unos segundos, o algo más si el lector está ocupado' : 'Leyendo este partido en Winamax y Betway (y Bet365 si toca): tarda alrededor de un minuto');
     try {
       const first = await window.api.odds.auto(match, focus);
       running.set(k, first); changed();

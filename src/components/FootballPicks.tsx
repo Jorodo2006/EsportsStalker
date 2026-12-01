@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ChevronRight, Plus } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
+import type { PickBook } from '@/lib/basket-picks';
 import { cn, odd } from '@/lib/format';
 import { footballPredictions, logPredictions } from '@/lib/predictions';
 import { verdictOf } from '@/lib/value';
@@ -17,7 +18,8 @@ import { PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
 import { targetOfFootball } from '@/lib/odds-targets';
 import { RefreshOdds } from './RefreshOdds';
-import { FromAlert, PickNums, PickOdd, PickOddText, PicksTitle, p0, OpenHint, PickAvatar } from './PickParts';
+import { BookSelect, FromAlert, PickLine, PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, PickAvatar, type TierDef } from './PickParts';
+import { bookQuery, usePickBook } from '@/lib/pick-book';
 import { useAlertFocus } from '@/lib/alert-focus';
 import { NewsHint, useTeamNews } from './MatchNews';
 import { keyNews, withNews, type KeyNews } from '@/lib/news';
@@ -51,6 +53,12 @@ export function useFootballAdd() {
     });
   };
 }
+
+// Las de un partido, por perfil de riesgo (TierTabs, como en el baloncesto)
+const MATCH_TIERS: TierDef<'easy' | 'hard'>[] = [
+  { value: 'easy', label: 'Más fáciles', short: 'Fáciles', hint: 'Las más probables: salen a menudo y pagan poco' },
+  { value: 'hard', label: 'Más complicadas', short: 'Complicadas', hint: 'Menos probables, con cuota alta' }
+];
 
 function FootballPicksPanelInner({ m, onOdds }: { m: FootballMatch; onOdds: () => void }) {
   const addPick = useFootballAdd();
@@ -122,10 +130,8 @@ function FootballPicksPanelInner({ m, onOdds }: { m: FootballMatch; onOdds: () =
         </p>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 lg:divide-x lg:divide-white/10">
-        <div><TvBand>Más fáciles</TvBand>{r.easy?.length ? r.easy.map(raw => { const x = pickNews(raw, m, news); return <PickRow key={raw.id} pick={x.p} onAdd={add} match={targetOfFootball(m).match} note={<NewsHint k={x.k?.player ? x.k : null} />} />; }) : <p className="px-3 py-2 text-[13px] text-zinc-400">Ninguna que merezca la pena.</p>}</div>
-        <div><TvBand>Más complicadas</TvBand>{r.hard?.length ? r.hard.map(raw => { const x = pickNews(raw, m, news); return <PickRow key={raw.id} pick={x.p} onAdd={add} match={targetOfFootball(m).match} note={<NewsHint k={x.k?.player ? x.k : null} />} />; }) : <p className="px-3 py-2 text-[13px] text-zinc-400">Ninguna que merezca la pena.</p>}</div>
-      </div>
+      <TierTabs tiers={MATCH_TIERS} lists={{ easy: r.easy ?? [], hard: r.hard ?? [] }} remember="football-picks-tier" empty="Ninguna que merezca la pena."
+        keyOf={p => p.id} row={raw => { const x = pickNews(raw, m, news); return <PickRow pick={x.p} onAdd={add} match={targetOfFootball(m).match} note={<NewsHint k={x.k?.player ? x.k : null} />} />; }} />
 
       {!!r.warnings?.length && <div className="flex flex-col gap-1 border-t border-white/10 px-3 py-1.5">{r.warnings.map(w => <div key={w} className="flex items-center gap-2 text-xs text-amber-300"><AlertTriangle size={12} />{w}</div>)}</div>}
       <p className="border-t border-white/10 px-3 py-1.5 text-[11px] text-zinc-400">
@@ -143,20 +149,12 @@ function BoardRow({ d, p: raw, onOpen, onAdd, news }: { d: FootballDayPick; p: F
   // La cara, como en el baloncesto: el escudo del equipo de la apuesta, o los dos en las del partido
   const side = p.side ?? p.who ?? null, team = side === 'a' ? d.home : side === 'b' ? d.away : null;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 transition hover:bg-white/[.04]">
-      <button onClick={() => onOpen(d.id)} title={`${p.market}: ${p.selection}. ${p.why}. Pulsa para abrir el partido`} className="group flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 text-left">
-        {team ? <PickAvatar logo={team.logo} /> : <PickAvatar pair={[d.home.logo, d.away.logo]} />}
-        <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 font-score text-[15px] font-semibold leading-[18px] text-white transition group-hover:text-amber-300">{p.title}</span>
-          <span className="block truncate text-[11px] text-zinc-400"><span className="tnum">{esTime(d.date)}</span> · {d.home.short || d.home.name} - {d.away.short || d.away.name} · {d.leagueName}</span>
-          <OpenHint />
-        </span>
-      </button>
-      <PickNums p={p.p} ev={p.ev} good={verdictOf(p.ev, p.rel.score) === 'BET'} />
-      <RefreshOdds match={targetOfFootball(d).match} focus={p.id.split('#')[0]} />
-      <PickOdd price={p.price} book={p.book} fair={p.fair} onAdd={() => onAdd(d, raw)} />
-      {k && <NewsHint k={k} className="basis-full" />}
-    </div>
+    <PickLine face={team ? <PickAvatar logo={team.logo} /> : <PickAvatar pair={[d.home.logo, d.away.logo]} />} title={p.title} tip={`${p.market}: ${p.selection}. ${p.why}`}
+      context={<><span className="tnum text-zinc-300">{esTime(d.date)}</span><span className="text-zinc-300"> · {d.home.short || d.home.name} - {d.away.short || d.away.name}</span> · {d.leagueName}</>}
+      onOpen={() => onOpen(d.id)}
+      nums={<PickNums p={p.p} ev={p.ev} good={verdictOf(p.ev, p.rel.score) === 'BET'} />}
+      odds={<><RefreshOdds match={targetOfFootball(d).match} focus={p.id.split('#')[0]} /><PickOdd price={p.price} book={p.book} fair={p.fair} onAdd={() => onAdd(d, raw)} /></>}
+      note={k && <NewsHint k={k} />} />
   );
 }
 
@@ -167,13 +165,13 @@ const kindOf = (family: string) => {
   const f = family.replace(/^1\.ª parte · /, '');
   return /^Goles de /.test(f) ? 'Goles de equipo' : f;
 };
-function LineScanner({ date, onOpen }: { date: string; onOpen: (id: string) => void }) {
+function LineScanner({ date, onOpen, book }: { date: string; onOpen: (id: string) => void; book: PickBook }) {
   const addPick = useFootballAdd();
   const [kind, setKind] = useState('');
   const [minPrice, setMinPrice] = useState(1.5);
   const [onlyValue, setOnlyValue] = useState(true);
   const [limit, setLimit] = useState(40);
-  const q = useQuery({ queryKey: ['football', 'picks-lines', date], queryFn: () => window.api.football.picksLines(date), staleTime: 3 * 60e3, refetchInterval: 5 * 60e3, retry: false });
+  const q = useQuery({ queryKey: ['football', 'picks-lines', date, book], queryFn: () => window.api.football.picksLines(date, bookQuery(book)), staleTime: 3 * 60e3, refetchInterval: 5 * 60e3, retry: false });
   const rows = q.data ?? [];
   const kinds = [...new Set(rows.map(r => kindOf(r.pick.family)))].sort();
   const shown = rows.filter(r => (!kind || kindOf(r.pick.family) === kind) && r.pick.price >= minPrice && (!onlyValue || verdictOf(r.pick.ev, r.pick.rel.score) === 'BET'));
@@ -193,7 +191,7 @@ function LineScanner({ date, onOpen }: { date: string; onOpen: (id: string) => v
         <button role="switch" aria-checked={onlyValue} onClick={() => { setOnlyValue(v => !v); setLimit(40); }} className={chip(onlyValue)}>Sólo con valor</button>
       </div>
       {q.isLoading ? <Loading label="Calculando las líneas…" /> : q.error ? <ErrorBox error={q.error} /> : !rows.length
-        ? <Empty>Ese día no hay partidos con cuotas leídas todavía.</Empty>
+        ? <Empty>{book === 'all' ? 'Ese día no hay partidos con cuotas leídas todavía.' : `Ese día no hay partidos con cuotas de ${book} todavía. Elige «Todas» en Casa para ver las de las demás casas.`}</Empty>
         : (
           <TvFrame>
             <TvHeader title="Líneas" sub={`${shown.length} de ${rows.length} líneas calculadas`} />
@@ -209,11 +207,19 @@ function LineScanner({ date, onOpen }: { date: string; onOpen: (id: string) => v
   );
 }
 
+// Las del día: la más fiable de cada partido o la más complicada de cada uno, en pestañas
+const DAY_TIERS: TierDef<'top' | 'hard'>[] = [
+  { value: 'top', label: 'La más fiable de cada partido', short: 'Más fiables', hint: 'Una por partido, de la más probable a la menos' },
+  { value: 'hard', label: 'Más complicadas', short: 'Complicadas', hint: 'La más complicada de cada partido, de la de más valor a la de menos' }
+];
+
 function FootballPicksPageInner({ days, onOpen }: { days: { value: string; label: string }[]; onOpen: (id: string) => void }) {
   const [date, setDate] = useState(days[0].value);
   const [view, setView] = useState<'best' | 'lines'>('best');
+  const [book, setBook] = usePickBook('football');
   const addPick = useFootballAdd();
-  const q = useQuery({ queryKey: ['football', 'picks-day', date], queryFn: () => window.api.football.picksDay(date), staleTime: 3 * 60e3, refetchInterval: 5 * 60e3, retry: false });
+  // Con «Todas», la misma consulta que la columna de la lista de partidos (footballDayQuery)
+  const q = useQuery({ queryKey: book === 'all' ? ['football', 'picks-day', date] : ['football', 'picks-day', date, book], queryFn: () => window.api.football.picksDay(date, bookQuery(book)), staleTime: 3 * 60e3, refetchInterval: 5 * 60e3, retry: false });
   const data = q.data ?? [];
   const tops = data.slice().sort((x, y) => y.top.p - x.top.p);
   const hard = data.filter(d => d.hard).sort((x, y) => y.hard!.ev - x.hard!.ev);
@@ -228,30 +234,25 @@ function FootballPicksPageInner({ days, onOpen }: { days: { value: string; label
             {d.label}
           </button>
         ))}
-        <span className={cn(segWrap, 'ml-auto')}>
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+        <BookSelect value={book} onChange={setBook} />
+        <span className={segWrap}>
           <button onClick={() => setView('best')} aria-pressed={view === 'best'} className={seg(view === 'best')}>Mejores</button>
           <button onClick={() => setView('lines')} aria-pressed={view === 'lines'} className={seg(view === 'lines')}>Todas las líneas</button>
         </span>
+        </span>
       </div>
-      {view === 'lines' ? <LineScanner date={date} onOpen={onOpen} /> : q.isLoading ? <Loading label="Calculando las recomendaciones…" /> : q.error ? <ErrorBox error={q.error} /> : !data.length
-        ? <Empty>Ese día no hay partidos con cuotas leídas todavía, y sin ellas no se puede recomendar nada. El lector las trae unas horas antes de cada partido.</Empty>
+      {view === 'lines' ? <LineScanner date={date} onOpen={onOpen} book={book} /> : q.isLoading ? <Loading label="Calculando las recomendaciones…" /> : q.error ? <ErrorBox error={q.error} /> : !data.length
+        ? <Empty>{book === 'all' ? 'Ese día no hay partidos con cuotas leídas todavía, y sin ellas no se puede recomendar nada. El lector las trae unas horas antes de cada partido.' : `Ese día no hay partidos con cuotas de ${book} todavía. Elige «Todas» en Casa para ver las de las demás casas.`}</Empty>
         : (
           <TvFrame>
-            <TvHeader title={<PicksTitle />} sub={`${data.length} ${data.length === 1 ? 'partido' : 'partidos'} con cuotas`}>
+            <TvHeader title={<PicksTitle />} sub={`${data.length} ${data.length === 1 ? 'partido' : 'partidos'} con cuotas${book !== 'all' ? ` de ${book}` : ''}`}>
               <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:flex sm:flex-wrap sm:gap-y-1">
                 <TvStat label="Con valor" value={[...tops.map(d => d.top), ...hard.map(d => d.hard!)].filter(p => verdictOf(p.ev, p.rel.score) === 'BET').length} sub="valor 2 % o más" />
               </div>
             </TvHeader>
-            <div className="grid grid-cols-1 divide-y divide-zinc-800 xl:grid-cols-2 xl:divide-x xl:divide-y-0">
-              <div className="min-w-0">
-                <TvBand aside={tops.length}>La más fiable de cada partido</TvBand>
-                {tops.map(d => <BoardRow key={d.id} d={d} p={d.top} onOpen={onOpen} onAdd={add} news={news} />)}
-              </div>
-              <div className="min-w-0">
-                <TvBand aside={hard.length || undefined}>Más complicadas</TvBand>
-                {hard.length ? hard.map(d => <BoardRow key={d.id} d={d} p={d.hard!} onOpen={onOpen} onAdd={add} news={news} />) : <p className="px-3 py-2 text-[13px] text-zinc-400">Ninguna que merezca la pena.</p>}
-              </div>
-            </div>
+            <TierTabs tiers={DAY_TIERS} lists={{ top: tops.map(d => ({ d, p: d.top })), hard: hard.map(d => ({ d, p: d.hard! })) }} remember="football-picks-day-tier" empty="Ninguna que merezca la pena."
+              keyOf={x => `${x.d.id}|${x.p.id}`} row={x => <BoardRow d={x.d} p={x.p} onOpen={onOpen} onAdd={add} news={news} />} />
             <p className="border-t border-white/10 px-3 py-1.5 text-[11px] text-zinc-400">
               Es una estimación, no una garantía: mezcla un modelo de goles con las casas, y las casas pesan más. En la ficha de cada partido están todas sus recomendaciones.
             </p>

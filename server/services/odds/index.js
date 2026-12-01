@@ -29,7 +29,7 @@ const routes = [
   // ---------- Para la app (vía gateway) ----------
   // quiet: sólo leer. Las recomendaciones miran muchos partidos y no deben pasar por "el último abierto" del lector
   // fresh: para las recomendaciones, sin las cuotas de Bet365 de más de 3 h (odds.js, freshImports)
-  ['POST', '/api/odds/match', async ({ body }) => { const m = matchOf(body); if (!body.quiet) await bridge.noteMatch(m); return odds.getMatchOdds(m, { fresh: !!body.fresh }); }],
+  ['POST', '/api/odds/match', async ({ body }) => { const m = matchOf(body); if (!body.quiet) await bridge.noteMatch(m); return odds.getMatchOdds(m, { fresh: !!body.fresh, book: odds.bookOf(body.book) }); }],
   ['POST', '/api/odds/board', ({ body }) => odds.getBoardFor(body?.events)],
   // Botón "Actualizar cuotas": trabajo inmediato (la app abre /auto?job=ID en Chrome)
   // focus: la clave del mercado que interesa (lectura ligera: el lector sólo lee sus pestañas de Betway, server/lector/foco.js)

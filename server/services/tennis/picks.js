@@ -350,7 +350,8 @@ function reason(p, c, r) {
 }
 
 // Las cuotas del partido, sólo leyendo lo guardado (quiet: no pide una lectura nueva)
-const oddsOf = m => client.call('odds', 'POST', '/api/odds/match', { match: { a: { name: m.a.name, code: '', alt: m.a.alt }, b: { name: m.b.name, code: '', alt: m.b.alt }, start: m.date, sport: 'tennis', league: m.tournament }, quiet: true, fresh: true });
+// book: sólo las cuotas de esa casa (filtro «Casa» de la pantalla Recomendaciones)
+const oddsOf = (m, book = '') => client.call('odds', 'POST', '/api/odds/match', { match: { a: { name: m.a.name, code: '', alt: m.a.alt }, b: { name: m.b.name, code: '', alt: m.b.alt }, start: m.date, sport: 'tennis', league: m.tournament }, quiet: true, fresh: true, ...(book ? { book } : {}) });
 
 // El partido según el modelo: la probabilidad de cada uno (mezclada con la casa si hay cuotas del ganador), el marcador final de
 // todos los resultados posibles y lo que no sale de él (saque, aces). Lo usan las recomendaciones (picksFor) y las líneas del
@@ -449,9 +450,9 @@ const warningsOf = c => {
 };
 const summaryOf = c => ({ pModel: c.f.pModel, pElo: c.f.pElo, pStats: c.f.pStats, pMarket: c.mlMarket, pFinal: c.pFinal, expectedGames: c.exp, holdA: c.hold.a, holdB: c.hold.b, weight: c.w });
 
-async function picksFor(match) {
+async function picksFor(match, { book = '' } = {}) {
   if (match.state !== 'pre') return { ready: false, reason: match.state === 'in' ? 'started' : 'finished' };
-  const odds = await oddsOf({ ...match, league: match.tournament });
+  const odds = await oddsOf({ ...match, league: match.tournament }, book);
   if (!odds?.markets?.length) return { ready: false, reason: 'noodds' };
   const c = await matchContext(match, odds);
   const { shown, considered } = picksOf(c, odds);

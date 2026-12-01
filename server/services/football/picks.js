@@ -202,9 +202,10 @@ async function playerPicks({ odds, m, pool, e, gap, age }) {
 }
 
 // Las cuotas ya leídas de un partido (las mismas para las recomendaciones y para «Jugadores: remates y faltas», props.js)
-function oddsOfMatch(m) {
+// book: sólo las cuotas de esa casa (filtro «Casa» de la pantalla Recomendaciones)
+function oddsOfMatch(m, book = '') {
   const ref = t => ({ name: t.name, code: '', alt: [...new Set([...(/\sII$/.test(t.name) ? [t.name.replace(/\sII$/, ' B')] : []), ...(t.alts || []).filter(x => x && x !== t.name && x !== t.abbr)])] });
-  return client.call('odds', 'POST', '/api/odds/match', { match: { a: ref(m.home), b: ref(m.away), start: m.date, sport: 'football', league: m.league }, quiet: true, fresh: true });
+  return client.call('odds', 'POST', '/api/odds/match', { match: { a: ref(m.home), b: ref(m.away), start: m.date, sport: 'football', league: m.league }, quiet: true, fresh: true, ...(book ? { book } : {}) });
 }
 
 // match: el de la lista de partidos (index.js, matchOf); espn: el id de su liga en ESPN
@@ -214,7 +215,7 @@ async function picksFor(match, espn, opts = {}) {
   if (m.state !== 'pre') return { ready: false, reason: m.state === 'in' ? 'started' : 'finished' };
   const pool = H.poolOf(espn);
   if (!pool) return { ready: false, reason: 'nomodel' };
-  const odds = await oddsOfMatch(m);
+  const odds = await oddsOfMatch(m, opts.book);
   if (!odds?.markets?.length) return { ready: false, reason: 'noodds' };
 
   const st = await stateOf(pool);

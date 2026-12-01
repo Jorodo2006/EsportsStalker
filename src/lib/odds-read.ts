@@ -28,7 +28,7 @@ export function jobStage(j: AutoJob | null): string {
   if (!j) return 'Pidiendo la lectura…';
   if (j.done) return 'Hecho';
   if (!j.picked) return 'En cola: el lector termina la lectura que está haciendo';
-  const books: Record<string, string> = { winamax: 'Winamax', betway: 'Betway' };
+  const books: Record<string, string> = { winamax: 'Winamax', betway: 'Betway', bet365: 'Bet365' };
   const busy = Object.entries(j.steps ?? {}).find(([, s]) => s && ['buscando', 'leyendo'].includes(s.estado));
   return busy ? `Leyendo ${books[busy[0]] ?? busy[0]}…` : 'Leyendo…';
 }

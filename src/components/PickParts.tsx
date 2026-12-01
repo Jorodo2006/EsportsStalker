@@ -2,12 +2,13 @@
 // nombre debajo, la cuota con su casa entera y una ayuda (ⓘ) que explica cada cifra. Antes cada deporte lo pintaba a su
 // manera: en baloncesto las cifras iban sueltas («52 %», «+8,3 %», «2.10») y el tenis sí ponía «prob.» y «cuota»
 import type { ReactNode } from 'react';
-import { TvBand } from './viz';
+import { TvBand, TvTabs } from './viz';
 import { useState } from 'react';
 import { ChevronRight, Info } from 'lucide-react';
 import { sized } from '@/lib/img';
 import { cn, odd } from '@/lib/format';
-import { Dialog } from './ui';
+import { PICK_BOOKS, type PickBook } from '@/lib/basket-picks';
+import { Dialog, Select } from './ui';
 
 // La cara de una recomendación, como la del baloncesto (PickFace de BasketPicks.tsx), para el tenis, el fútbol y la MMA: la foto del
 // jugador o luchador con su bandera o su escudo en la esquina (sin foto, sus iniciales); logo: un escudo solo (el equipo de la
@@ -100,7 +101,7 @@ export function PickHelp() {
       <dl className="flex flex-col gap-4">
         {item('Prob. (probabilidad)', 'Lo a menudo que debería salir: 60 % es 6 de cada 10 veces. Sale del modelo mezclado con lo que dicen las casas sin su margen, y las casas pesan más.')}
         {item('Valor', 'Lo que ganarías de media por cada euro si la probabilidad es buena: +5 % son 5 céntimos por euro a la larga. Si es negativo, a la larga gana la casa. «Con valor» es de +2 % o más y con un cálculo de fiar.')}
-        {item('Cuota y casa', 'La mejor cuota que hay ahora entre Winamax y Betway, y en qué casa está. Púlsala para añadirla al cupón.')}
+        {item('Cuota y casa', 'La mejor cuota que hay ahora entre Winamax, Betway y Bet365, y en qué casa está. Púlsala para añadirla al cupón. Con el filtro «Casa», sólo las de esa casa.')}
         {item('Cuota justa', 'La que debería pagar según la probabilidad. Si la casa paga más que la justa, hay valor.')}
         {item('Fiabilidad del cálculo', 'De 0 a 100, cuánto fiarse de la probabilidad: baja con pocos partidos, con bajas recientes o cuando el modelo y la casa no coinciden. No es lo mismo que la probabilidad: algo muy probable puede estar mal calculado.')}
         {item('Más fáciles, equilibradas y complicadas', 'Las mismas recomendaciones por riesgo: las fáciles salen a menudo y pagan poco; las complicadas, al revés.')}
@@ -113,3 +114,66 @@ export function PickHelp() {
 
 // El título de un panel de recomendaciones con su ⓘ
 export const PicksTitle = ({ children = 'Recomendaciones' }: { children?: string }) => <span className="inline-flex items-center gap-1.5">{children}<PickHelp /></span>;
+
+// ---------- Listas por perfil de riesgo, en pestañas ----------
+// Las mismas en los cuatro deportes: una columna ancha con pestañas se lee mejor que dos o tres listas estrechas apiladas (en el móvil
+// había que bajar tres pantallas para llegar a las complicadas). La pestaña elegida se recuerda (remember) y cada una dice su cuenta
+export interface TierDef<T extends string> { value: T; label: string; short?: string; hint?: string }
+export function TierTabs<T extends string, P>({ tiers, lists, row, keyOf, remember, page = 8, empty = 'Ninguna con estos filtros.' }: {
+  tiers: TierDef<T>[]; lists: Record<T, P[]>; row: (p: P) => ReactNode; keyOf: (p: P) => string; remember: string; page?: number; empty?: string;
+}) {
+  const load = (): T => { try { const v = localStorage.getItem(remember); return tiers.some(t => t.value === v) ? v as T : tiers[0].value; } catch { return tiers[0].value; } };
+  const [tier, setTier] = useState<T>(load);
+  const [all, setAll] = useState(false);
+  const pick = (t: T) => { setTier(t); setAll(false); try { localStorage.setItem(remember, t); } catch { /* sin almacenamiento */ } };
+  const list = lists[tier] ?? [];
+  const hint = tiers.find(t => t.value === tier)?.hint;
+  return (
+    <div className="border-t border-white/10">
+      <div className="flex flex-col gap-1.5 px-3 pb-2 pt-3">
+        <TvTabs tabs value={tier} onChange={pick} items={tiers.map(t => ({ value: t.value, label: <><span className="sm:hidden">{t.short ?? t.label}</span><span className="hidden sm:inline">{t.label}</span> <span className="tnum text-zinc-500">{lists[t.value]?.length ?? 0}</span></> }))} />
+        {hint && <p className="text-[11px] text-zinc-500">{hint}</p>}
+      </div>
+      {!list.length ? <p className="border-t border-white/10 px-3 py-3 text-[13px] text-zinc-400">{empty}</p>
+        : <div className="divide-y divide-white/10 border-t border-white/10">{(all ? list : list.slice(0, page)).map(p => <div key={keyOf(p)}>{row(p)}</div>)}</div>}
+      {list.length > page && <button onClick={() => setAll(!all)} className="w-full cursor-pointer border-t border-white/10 py-2 text-xs text-zinc-400 hover:text-zinc-100">{all ? `Ver sólo las ${page} primeras` : `Ver las ${list.length}`}</button>}
+    </div>
+  );
+}
+
+// ---------- Fila de una recomendación de varios partidos ----------
+// Como la del baloncesto: la cara, la apuesta y el partido; la fila entera abre el partido (la flecha lo dice, sin «Pulsa para…» en
+// cada una) y la cuota la lleva al cupón. En el móvil, las cifras van debajo, alineadas con el texto. note: lo que va debajo (noticia)
+export function PickLine({ face, title, context, tip, onOpen, nums, odds, note }: {
+  face: ReactNode; title: ReactNode; context: ReactNode; tip?: string; onOpen?: () => void; nums: ReactNode; odds: ReactNode; note?: ReactNode;
+}) {
+  const text = <>
+    {face}
+    <span className="min-w-0 flex-1">
+      <span className="line-clamp-2 font-score text-[15px] font-semibold leading-[18px] text-white transition group-hover:text-amber-300">{title}</span>
+      <span className="mt-0.5 line-clamp-2 text-[11px] leading-[14px] text-zinc-400">{context}</span>
+    </span>
+  </>;
+  return (
+    <div className="px-3 py-2.5 transition hover:bg-white/[.04]">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+        {onOpen
+          ? <button onClick={onOpen} title={tip ? `${tip}. Pulsa para abrir el partido` : 'Abrir el partido'} className="group flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left">{text}<ChevronRight size={16} className="hidden shrink-0 text-zinc-600 transition group-hover:text-amber-400 sm:block" /></button>
+          : <div title={tip} className="flex min-w-0 flex-1 items-center gap-2.5">{text}</div>}
+        <div className="flex items-center justify-end gap-2.5 pl-[50px] sm:pl-0">{nums}{odds}</div>
+      </div>
+      {note && <div className="mt-1.5 sm:pl-[50px]">{note}</div>}
+    </div>
+  );
+}
+
+// ---------- Filtro «Casa» ----------
+// Calcular sólo con las cuotas de una casa: la cuota, la probabilidad de la casa sin margen y el valor salen de ella y se pueden
+// comprobar en su web. Lo calcula el servidor (?book=); nunca se mezcla la cuota de una con la probabilidad de otra
+export function BookSelect({ value, onChange }: { value: PickBook; onChange: (b: PickBook) => void }) {
+  return (
+    <label className="flex items-center gap-2 text-[13px] text-zinc-400" title="Calcular sólo con las cuotas de una casa: la cuota, la probabilidad de la casa y el valor salen de ella, y se pueden comprobar en su web">Casa
+      <Select className="h-7 w-28 text-xs lg:h-7 lg:text-xs" value={value} onChange={e => onChange(e.target.value as PickBook)}>{PICK_BOOKS.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}</Select>
+    </label>
+  );
+}

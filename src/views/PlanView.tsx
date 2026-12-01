@@ -67,7 +67,7 @@ export default function PlanView() {
   );
   if (tab === 'sure') return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="Surebets" subtitle="Winamax y Betway no están de acuerdo: apostando a todo, se gana salga lo que salga." />
+      <PageHeader title="Surebets" subtitle="Las casas no están de acuerdo: apostando a todo, se gana salga lo que salga." />
       <div className="-mt-3">{tabs}</div>
       <Surebets />
     </div>

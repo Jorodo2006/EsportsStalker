@@ -92,7 +92,7 @@ export default function SettingsView() {
           <ul className="space-y-3 text-sm text-zinc-300">
             <li><b>Calendario, resultados y directo:</b> API de lolesports.com (no oficial, gratis).</li>
             <li><b>Stats de jugadores y equipos:</b> Leaguepedia (lol.fandom.com), gratis.</li>
-            <li><b>Cuotas:</b> Winamax y Betway, leídas de sus webs por el lector de Docker (Chromium sin cabeza), sin abrir tu Chrome. No se usa ninguna API de cuotas.</li>
+            <li><b>Cuotas:</b> Winamax y Betway, leídas de sus webs por el lector de Docker (Chromium sin cabeza), sin abrir tu Chrome. Bet365 bloquea al lector y llega por OddsPapi (plan gratuito, unas pocas lecturas al día): es la única API de cuotas.</li>
             <li><b>Datos guardados:</b> apuestas, ajustes, cuotas e histórico en PostgreSQL, en el backend de Docker (<code>npm run backend</code>).</li>
           </ul>
           {!!checks.length && (

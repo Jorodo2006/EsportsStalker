@@ -1,6 +1,6 @@
 // Tenis · Partidos: tira de días (hora de España) y filtro por estado arriba; debajo, los partidos agrupados por torneo
 // (cada torneo en su panel, con sus rondas) y, en pantallas anchas, al lado el partido elegido. Al abrir uno, su ficha:
-// marcador por sets, recomendaciones, cuotas de Winamax y Betway y la forma de los dos jugadores. Como en el baloncesto,
+// marcador por sets, recomendaciones, cuotas de Winamax, Betway y Bet365 y la forma de los dos jugadores. Como en el baloncesto,
 // el selector de arriba cambia a las recomendaciones de todos los partidos.
 import { useCardOdd } from '@/lib/card-odds';
 import { Fragment, useMemo, useState } from 'react';

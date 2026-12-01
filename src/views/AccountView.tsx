@@ -205,7 +205,7 @@ function OddsAlertsCard() {
     ['drop', 'Caídas de cuota', 'Cuando una cuota de tus apuestas pendientes, de tu cupón o del partido de un favorito baja un 10 % o más de una lectura a otra: suele ser dinero entrando o una noticia.'],
     ['rise', 'Subidas de cuota', 'Lo mismo cuando sube: si tienes apostado, el mercado se va en contra.'],
     ['value', 'Nuevas con valor', 'Cuando sale una recomendación con valor en tenis, fútbol o MMA, y las más fuertes de baloncesto. Como mucho cinco de golpe.'],
-    ['sure', 'Surebets', 'Al momento, cuando Winamax y Betway juntas pagan más de lo apostado salga lo que salga (baloncesto, tenis, fútbol y el resto). Se buscan tras cada lectura de cuotas y cada 15 minutos; el mismo mercado no se repite en 6 h.'],
+    ['sure', 'Surebets', 'Al momento, cuando Winamax, Betway y Bet365 juntas pagan más de lo apostado salga lo que salga (baloncesto, tenis, fútbol y el resto). Se buscan tras cada lectura de cuotas y cada 15 minutos; el mismo mercado no se repite en 6 h.'],
     ['news', 'Noticias de bajas', 'En cuanto sale una noticia de que un jugador de tus apuestas pendientes o de tus favoritos no juega, está en duda, lesionado, sancionado o vuelve (fútbol, baloncesto y MMA). También si tu equipo favorito pierde a alguien.'],
     ['chat', 'Amigos', 'Cuando un amigo te escribe por el chat o te pasa una apuesta (quién es y el principio del mensaje; al pulsarla se abre su chat) y cuando alguien te manda una solicitud de amistad.']
   ];

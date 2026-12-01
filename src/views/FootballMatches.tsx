@@ -1,7 +1,7 @@
 // Fútbol · Partidos: igual que en baloncesto y tenis. Tira de días (hora de España), filtro por estado, los partidos en juego
 // arriba y el resto por competición, con la cuota 1X2 en cada tarjeta, y en pantallas anchas las recomendaciones del día al
 // lado. El selector de arriba cambia a la pantalla Recomendaciones. Al pulsar un partido, su ficha: marcador grande con los
-// goleadores, resumen (goles, tarjetas y cambios), cuotas de Winamax y Betway, estadísticas, alineaciones, forma, cara a cara
+// goleadores, resumen (goles, tarjetas y cambios), cuotas de Winamax, Betway y Bet365, estadísticas, alineaciones, forma, cara a cara
 // y clasificación.
 import { useCardOdd } from '@/lib/card-odds';
 import { useMemo, useState } from 'react';

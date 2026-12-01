@@ -23,7 +23,9 @@ import { TvBand, TvFrame, TvHeader, TvStat, TvTabs, panel, surname } from './viz
 import { EASY_HINT, PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
 import { ChallengerBestRows, ChallengerBoard, challengerQuery } from './ChallengerPicks';
-import { FromAlert, OpenHint, PickAvatar, PickNums, PickOdd, PickOddText, PicksTitle, p0, signed } from './PickParts';
+import { BookSelect, FromAlert, PickAvatar, PickLine, PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, signed, type TierDef } from './PickParts';
+import { bookQuery, usePickBook } from '@/lib/pick-book';
+import type { PickBook } from '@/lib/basket-picks';
 import { useAlertFocus } from '@/lib/alert-focus';
 import { CircuitBadge, CircuitMark } from './tennis-logos';
 
@@ -34,7 +36,7 @@ const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS) ||
 const MIN_ODDS = [1.15, 1.3, 1.5, 1.7, 2, 2.5];
 const DEFAULT_MIN_ODDS = 1.15;
 const STALE_MS = 6 * 3600e3;
-const PAGE = 5;
+const PAGE = 8;
 const NEXT = 'next';
 const ago = (ms: number) => { const m = Math.round(ms / 60e3); return m < 1 ? 'recién leídas' : m < 60 ? `hace ${m} min` : `hace ${Math.round(m / 60)} h`; };
 const esTime = (iso: string) => new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
@@ -63,7 +65,8 @@ const usePickAdd = () => {
 };
 
 // ---------- Datos ----------
-const boardQuery = (date: string) => ({ queryKey: ['tennis', 'board', date], queryFn: () => window.api.tennis.picksBoard(date), staleTime: 60_000, refetchInterval: 3 * 60e3, retry: false });
+// book: sólo con las cuotas de esa casa (filtro «Casa» de la pantalla Recomendaciones); sin él, la misma consulta que la lista de partidos
+const boardQuery = (date: string, book: PickBook = 'all') => ({ queryKey: book === 'all' ? ['tennis', 'board', date] : ['tennis', 'board', date, book], queryFn: () => window.api.tennis.picksBoard(date, bookQuery(book)), staleTime: 60_000, refetchInterval: 3 * 60e3, retry: false });
 
 // Circuito de un partido para el filtro. Los Challenger tienen sus recomendaciones aparte (motor de los Challenger, ChallengerBoard)
 type Circuit = Tour | 'challenger';
@@ -71,10 +74,11 @@ const CIRCUITS: { value: Tour; label: string }[] = [{ value: 'atp', label: 'ATP'
 const circuitOf = (m: TennisMatch): Circuit => m.tour;
 const circuitOfId = (id: string): Circuit => (id.startsWith('wta:') ? 'wta' : 'atp');
 
-// Todas las líneas que el servicio no descarta (incluidas la más fiable, las fáciles y las complicadas) se registran para medir después si el modelo acierta
-function useLogPicks(matches: TennisBoardMatch[]) {
+// Todas las líneas que el servicio no descarta (incluidas la más fiable, las fáciles y las complicadas) se registran para medir después si el modelo acierta.
+// Las calculadas con una sola casa (filtro «Casa») no: el registro es con la mejor cuota de todas
+function useLogPicks(matches: TennisBoardMatch[], book: PickBook = 'all') {
   useEffect(() => {
-    if (matches.length) logPredictions(matches.flatMap(x => tennisPredictions(x.m, x.picks ?? [x.top, ...x.easy, ...x.hard])));
+    if (matches.length && book === 'all') logPredictions(matches.flatMap(x => tennisPredictions(x.m, x.picks ?? [x.top, ...x.easy, ...x.hard])));
   }, [matches]);
 }
 
@@ -84,8 +88,9 @@ export function useUpcomingTennis() {
   const [range, setRange] = useState(NEXT);
   const [tour, setTour] = useState<'all' | Circuit>('all');
   const [matchId, setMatchId] = useState('');
+  const [book] = usePickBook('tennis');
   const wanted = range === NEXT ? days.slice(0, 2) : [range];
-  const qs = useQueries({ queries: wanted.map(boardQuery) });
+  const qs = useQueries({ queries: wanted.map(d => boardQuery(d, book)) });
   const stamp = qs.map(q => q.dataUpdatedAt).join();
 
   const r = useMemo(() => {
@@ -96,10 +101,10 @@ export function useUpcomingTennis() {
     const byTour = all.filter(x => tour === 'all' || circuitOf(x.m) === tour).sort((a, b) => +new Date(a.m.date) - +new Date(b.m.date));
     const noOdds = matchId ? [] : qs.flatMap(q => q.data?.noOdds ?? []).filter(x => inRange(x.date) && (tour === 'all' || circuitOfId(x.id) === tour));
     return { tours, byTour, matches: byTour.filter(x => !matchId || x.m.id === matchId), noOdds };
-  }, [stamp, range, tour, matchId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [stamp, range, tour, matchId, book]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
-    ...r, days, range, tour, matchId,
+    ...r, days, range, tour, matchId, book,
     loading: qs.some(q => q.isLoading), error: qs.find(q => q.error)?.error,
     pickRange: (v: string) => { setRange(v); setMatchId(''); },
     pickTour: (t: 'all' | Circuit) => { setTour(t); setMatchId(''); },
@@ -111,6 +116,7 @@ export function useUpcomingTennis() {
 const tourTab = (c: Circuit) => (c === 'challenger' ? <><CircuitMark circuit="challenger" />Challenger</> : <CircuitMark circuit={c} className="h-2.5" />);
 
 function RangeFilters({ u }: { u: ReturnType<typeof useUpcomingTennis> }) {
+  const [book, setBook] = usePickBook('tennis');
   return (
     <div className={cn(panel, 'flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-2.5')}>
       <TvTabs value={u.range} onChange={u.pickRange} items={[{ value: NEXT, label: 'Próximas 24 h' }, ...u.days.map(d => ({ value: d, label: dayName(d) }))]} />
@@ -119,6 +125,7 @@ function RangeFilters({ u }: { u: ReturnType<typeof useUpcomingTennis> }) {
         <option value="">Todos los partidos con cuotas ({u.byTour.length})</option>
         {u.byTour.map(x => <option key={x.m.id} value={x.m.id}>{vsOf(x.m)}, {when(x.m.date)}</option>)}
       </Select>}
+      {u.tour !== 'challenger' && <BookSelect value={book} onChange={setBook} />}
     </div>
   );
 }
@@ -179,38 +186,21 @@ function TennisFace({ pick, big }: { pick: TennisBoardPick; big?: boolean }) {
 }
 
 function BoardRow({ pick, oneMatch, onOpen, onAdd }: RowProps & { pick: TennisBoardPick }) {
-  // Como las del baloncesto: la cara, la apuesta, el partido con la explicación y, debajo, las cifras y la cuota
-  const text = <span className="min-w-0 flex-1">
-    <span className="block font-score text-[15px] font-semibold leading-[18px] text-white transition group-hover:text-amber-300">{pick.title}</span>
-    <span className="mt-0.5 line-clamp-2 text-[11px] leading-[14px] text-zinc-400"><Context pick={pick} oneMatch={oneMatch} /></span>
-    {onOpen && <OpenHint />}
-  </span>;
   return (
-    <div className="px-3 py-2.5 transition hover:bg-white/[.04]">
-      {onOpen
-        ? <button onClick={() => onOpen(pick.match)} title={`${tip(pick)}. Pulsa para abrir el partido`} className="group flex w-full cursor-pointer items-start gap-2.5 text-left"><TennisFace pick={pick} />{text}</button>
-        : <div title={tip(pick)} className="flex items-start gap-2.5"><TennisFace pick={pick} />{text}</div>}
-      <div className="mt-1.5 flex items-center gap-2.5 pl-[50px]">
-        <span className="flex-1"><PickNums p={pick.p} ev={pick.ev} good={hasValue(pick)} /></span>
-        <RefreshOdds match={targetOfMatch(pick.match.m).match} focus={pick.id.split('#')[0]} />
-        <PickOdd price={pick.price} book={pick.book} fair={pick.fair} onAdd={() => onAdd(pick)} />
-      </div>
-      <div className="mt-1 h-[2px] rounded-full bg-zinc-800"><div className="h-full rounded-full bg-[var(--tv-mark)]" style={{ width: `${pick.p * 100}%` }} /></div>
-    </div>
+    <PickLine face={<TennisFace pick={pick} />} title={pick.title} context={<Context pick={pick} oneMatch={oneMatch} />} tip={tip(pick)}
+      onOpen={onOpen && (() => onOpen(pick.match))}
+      nums={<PickNums p={pick.p} ev={pick.ev} good={hasValue(pick)} />}
+      odds={<><RefreshOdds match={targetOfMatch(pick.match.m).match} focus={pick.id.split('#')[0]} /><PickOdd price={pick.price} book={pick.book} fair={pick.fair} onAdd={() => onAdd(pick)} /></>} />
   );
 }
 
-function PickList({ title, hint, items, ...props }: RowProps & { title: string; hint: string; items: TennisBoardPick[] }) {
-  const [all, setAll] = useState(false);
-  return (
-    <div className="min-w-0">
-      <TvBand aside={items.length || undefined}>{title}</TvBand>
-      <p className="px-3 pt-1 text-[11px] text-zinc-500">{hint}</p>
-      {!items.length ? <p className="px-3 py-2 text-[13px] text-zinc-400">Ninguna con estos filtros.</p> : (all ? items : items.slice(0, PAGE)).map(p => <BoardRow key={`${p.match.m.id}:${p.id}`} pick={p} {...props} />)}
-      {items.length > PAGE && <button onClick={() => setAll(!all)} className="w-full cursor-pointer py-1.5 text-xs text-zinc-500 hover:text-zinc-200">{all ? `Ver sólo las ${PAGE} primeras` : `Ver las ${items.length}`}</button>}
-    </div>
-  );
-}
+// Las tres listas por perfil de riesgo, en pestañas (TierTabs, como en el baloncesto)
+type Tier = 'easy' | 'mid' | 'hard';
+const TIERS: TierDef<Tier>[] = [
+  { value: 'easy', label: 'Más fáciles', short: 'Fáciles', hint: `Probabilidad de 60 % o más: ${EASY_HINT}` },
+  { value: 'mid', label: 'Equilibradas', short: 'Equilibradas', hint: 'Probabilidad de 45 a 60 %' },
+  { value: 'hard', label: 'Más complicadas', short: 'Complicadas', hint: 'Probabilidad de menos de 45 %, cuota de 2,20 o más' }
+];
 
 function TopPick({ pick, oneMatch, onOpen, onAdd }: RowProps & { pick: TennisBoardPick }) {
   const text = <>
@@ -342,8 +332,9 @@ function Arrival({ c, m }: { c: TennisFormContext; m: TennisMatch }) {
 // matches: un partido (pestaña de su ficha) o varios (pantalla de recomendaciones). onOpen: abrir el partido de una recomendación.
 // split: en pantallas anchas, la más fiable y las más fiables del día van a una columna al lado y en el centro quedan los filtros
 // y las listas; sideExtra, lo que va debajo en esa columna (un anuncio)
-export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtra }: {
-  matches: TennisBoardMatch[]; noOdds?: TennisBoard['noOdds']; onOpen?: (x: TennisBoardMatch) => void; split?: boolean; sideExtra?: ReactNode;
+// book: la casa del filtro «Casa» con la que se han calculado (pantalla Recomendaciones)
+export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtra, book = 'all' }: {
+  matches: TennisBoardMatch[]; noOdds?: TennisBoard['noOdds']; onOpen?: (x: TennisBoardMatch) => void; split?: boolean; sideExtra?: ReactNode; book?: PickBook;
 }) {
   const one = matches.length === 1 && !noOdds.length ? matches[0] : null;
   const oneMatch = !!one;
@@ -356,7 +347,7 @@ export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtr
   useEffect(() => { try { localStorage.setItem(PREFS, JSON.stringify({ group, scope, order, minOdds, onlyValue })); } catch { /* sin almacenamiento */ } }, [group, scope, order, minOdds, onlyValue]);
 
   const add = usePickAdd();
-  useLogPicks(matches);
+  useLogPicks(matches, book);
   const all = useMemo(() => matches.flatMap(boardPicks), [matches]);
   const filters: TennisFilters = { group, scope, order, minOdds, onlyValue };
   const A = useMemo(() => arrangeTennis(all, filters, oneMatch), [all, group, scope, order, minOdds, onlyValue, oneMatch]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -369,7 +360,7 @@ export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtr
   const heading = tours.length === 1 ? tours[0].toUpperCase() : 'ATP y WTA';
   const sub = one
     ? [one.surface ? SURFACE[one.surface] : 'Superficie sin confirmar', one.indoor ? 'bajo techo' : '', `al mejor de ${one.bestOf}`, `cuotas ${ago(one.oddsAge)}`].filter(Boolean).join(' · ')
-    : [`${matches.length} de ${matches.length + noOdds.length} partidos con cuotas`, youngest != null ? `cuotas ${ago(youngest)}` : ''].filter(Boolean).join(' · ');
+    : [`${matches.length} de ${matches.length + noOdds.length} partidos con cuotas${book !== 'all' ? ` de ${book}` : ''}`, youngest != null ? `cuotas ${ago(youngest)}` : ''].filter(Boolean).join(' · ');
   const stale = matches.filter(x => x.oddsAge > STALE_MS);
   const notes = one ? one.warnings : [
     ...(noOdds.length ? [`Sin cuotas todavía: ${list(noOdds.map(x => vs(x.a, x.b)))}. El lector las trae solo unas horas antes de cada partido.`] : []),
@@ -425,13 +416,8 @@ export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtr
 
         {!split && <><TvBand>La más fiable</TvBand>{A.top ? <TopPick pick={A.top} {...props} /> : noTop}</>}
 
-        <div className="@container border-t border-zinc-800">
-          <div className="grid grid-cols-1 divide-y divide-zinc-800 @4xl:grid-cols-3 @4xl:divide-x @4xl:divide-y-0">
-            <PickList title="Más fáciles" hint={`Probabilidad de 60 % o más: ${EASY_HINT}`} items={A.easy} {...props} />
-            <PickList title="Equilibradas" hint="Probabilidad de 45 a 60 %" items={A.mid} {...props} />
-            <PickList title="Más complicadas" hint="Probabilidad de menos de 45 %, cuota de 2,20 o más" items={A.hard} {...props} />
-          </div>
-        </div>
+        <TierTabs tiers={TIERS} lists={{ easy: A.easy, mid: A.mid, hard: A.hard }} remember="tennis-picks-tier" page={PAGE}
+          keyOf={p => `${p.match.m.id}:${p.id}`} row={p => <BoardRow pick={p} {...props} />} />
 
         {!!notes.length && <div className="flex flex-col gap-1 border-t border-zinc-800 px-3 py-1.5">{notes.map(n => <Note key={n}>{n}</Note>)}</div>}
         <p className="border-t border-zinc-800 px-3 py-1.5 text-[11px] text-zinc-400">
@@ -493,10 +479,12 @@ function TennisPicksPageInner({ onOpen, onOpenChallenger }: { onOpen: (x: Tennis
     <div className="flex flex-col gap-2.5">
       <RangeFilters u={u} />
       {u.loading ? <Loading label="Calculando las recomendaciones…" /> : u.error ? restart(u.error) : !u.matches.length
-        ? <Empty icon={<CalendarX size={26} />}>{u.noOdds.length
+        ? <Empty icon={<CalendarX size={26} />}>{u.noOdds.length && u.book !== 'all'
+          ? `${u.book} no tiene cuotas de estos partidos (${list(u.noOdds.map(x => vs(x.a, x.b)), 3)}). Elige «Todas» en Casa para ver las de las demás casas.`
+          : u.noOdds.length
           ? `Todavía no hay cuotas de estos partidos (${list(u.noOdds.map(x => vs(x.a, x.b)), 3)}), y sin ellas no se puede recomendar nada. El lector las trae solo unas horas antes de cada partido.`
           : 'No quedan partidos de la ATP ni de la WTA por empezar en ese intervalo. Prueba con otro día.'}</Empty>
-        : <TennisPicksBoard matches={u.matches} noOdds={u.noOdds} onOpen={onOpen} split={split} sideExtra={!wide && <AdSlot size="rect" />} />}
+        : <TennisPicksBoard matches={u.matches} noOdds={u.noOdds} onOpen={onOpen} split={split} sideExtra={!wide && <AdSlot size="rect" />} book={u.book} />}
       {challengers}
     </div>
   );

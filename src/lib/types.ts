@@ -233,7 +233,7 @@ export interface TeamRef { name: string; code: string; alt?: string[] } // alt: 
 export interface Bet365Edge { key: string; market: string; out: string; label: string; price: number; other: { book: string; price: number }; diff: number; p: number; ev: number }
 export interface Bet365EdgeMatch { match: { a: TeamRef; b: TeamRef; start: string; sport: Sport; league: string }; read: number | null; edges: Bet365Edge[] }
 export interface Bet365EdgeScan { at: string; matches: number; list: Bet365EdgeMatch[] }
-// Surebets entre Winamax y Betway (server/services/odds/surebets.js): cada selección del mercado con la casa que mejor la paga.
+// Surebets entre Winamax, Betway y Bet365 (server/services/odds/surebets.js): cada selección del mercado con la casa que mejor la paga.
 // edge: lo que se gana sobre lo apostado si se reparte bien; check: 3 % o más, que conviene comprobar antes de apostar
 export interface SurebetLeg { id: string; label: string; book: string; price: number }
 export interface Surebet { key: string; market: string; legs: SurebetLeg[]; sum: number; edge: number; check: boolean }
@@ -719,7 +719,7 @@ export interface Api {
     autoStatus(): Promise<AutoStatus>;
     // Histórico de cuotas del partido (odds.price_history): una fila cada vez que cambia una cuota de una casa
     history(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string }): Promise<PriceHistoryRow[]>;
-    // Surebets entre Winamax y Betway con las cuotas ya leídas (pide cuenta)
+    // Surebets entre Winamax, Betway y Bet365 con las cuotas ya leídas (pide cuenta)
     surebets(force?: boolean): Promise<SurebetScan>; // force: sin la caché de 2 min del servidor
     bet365(force?: boolean): Promise<Bet365EdgeScan>; // «Bet365 paga más» (server/services/odds/bet365-edges.js)
   };
@@ -744,8 +744,8 @@ export interface Api {
     picks(date: string, id: string): Promise<FootballPicks>;
     // «Jugadores: remates y faltas» del partido (server/services/football/props.js)
     players(date: string, id: string): Promise<FootballProps>;
-    picksDay(date: string): Promise<FootballDayPick[]>;
-    picksLines(date: string): Promise<FootballLineRow[]>;
+    picksDay(date: string, book?: string): Promise<FootballDayPick[]>;
+    picksLines(date: string, book?: string): Promise<FootballLineRow[]>;
   };
   mma: {
     leagues(): Promise<MmaLeague[]>;
@@ -757,8 +757,8 @@ export interface Api {
     ranking(): Promise<MmaRank[]>;
     profile(id: string): Promise<MmaProfile>;
     picks(date: string, id: string): Promise<MmaPicks>;
-    picksDay(date: string): Promise<MmaDayPick[]>;
-    picksLines(date: string): Promise<MmaLineRow[]>;
+    picksDay(date: string, book?: string): Promise<MmaDayPick[]>;
+    picksLines(date: string, book?: string): Promise<MmaLineRow[]>;
     news(teams: string[]): Promise<NewsItem[]>;
   };
   tennis: {
@@ -780,7 +780,7 @@ export interface Api {
     surface(tour: SheetTour, name: string, city: string): Promise<TennisSurface | null>;
     picks(date: string, id: string): Promise<TennisPicks>;
     picksDay(date: string): Promise<TennisDayPick[]>;
-    picksBoard(date: string): Promise<TennisBoard>;
+    picksBoard(date: string, book?: string): Promise<TennisBoard>;
   };
   // Motor de los Challenger (servicio challenger): las recomendaciones de los Challenger de un día
   challenger: {
