@@ -131,26 +131,27 @@ const setAfterImport = fn => { afterImport = fn; };
 async function read(sport, tournaments, reason) {
   const ids = tournaments.slice(0, MAX_PER_CALL);
   let fixtures = [], matched = 0, error = null;
+  const missed = [], unknown = new Set();
   try {
     // verbosity=3: con el detalle de los mercados, como en sus ejemplos (sin él la respuesta puede venir sin las cuotas)
     const data = await api.call(sport, 'odds-by-tournaments', { tournamentIds: ids.join(','), bookmaker: BOOKMAKER, language: 'en', verbosity: 3 });
     fixtures = Array.isArray(data) ? data : [];
     const [d, upcoming] = await Promise.all([dictionary(), upcomingOf(sport, 50)]);
     let withOdds = 0;
-    const missed = [];
     for (const f of fixtures) {
       const markets = f.bookmakerOdds?.[BOOKMAKER]?.markets;
       if (!markets || !Object.keys(markets).length) continue;
       withOdds++;
       const hit = matchFor(f, upcoming);
       if (!hit) { missed.push(`${f.participant1Name} - ${f.participant2Name} (${f.tournamentId}, ${f.startTime})`); continue; }
-      const { std, props } = convert(markets, d, sport, hit.swapped);
-      if (!std.length && !props.length) {
+      const { std, props, wmx, unknown: unk } = convert(markets, d, sport, hit.swapped);
+      for (const u of unk) unknown.add(u);
+      if (!std.length && !props.length && !wmx.length) {
         // Para ver qué ha llegado: el primero que no da nada, con 5 de sus mercados
         if (!matched) await store('debug:empty', { ...f, bookmakerOdds: { [BOOKMAKER]: { ...f.bookmakerOdds[BOOKMAKER], markets: Object.fromEntries(Object.entries(markets).slice(0, 5)) } } }).catch(() => {});
         continue;
       }
-      const entry = await bridge.addApi(hit.match, { type: 'API', source: 'oddspapi', book: 'bet365', sport, fixtureId: f.fixtureId, std, props });
+      const entry = await bridge.addApi(hit.match, { type: 'API', source: 'oddspapi', book: 'bet365', sport, fixtureId: f.fixtureId, std, props, wmx });
       if (afterImport) afterImport(hit.match, entry).catch(e => console.warn('Bet365 tras importar:', api.redact(e.message)));
       matched++;
     }
@@ -163,8 +164,9 @@ async function read(sport, tournaments, reason) {
   } catch (e) {
     error = api.redact(e.message).slice(0, 300);
   }
-  await query('INSERT INTO odds.api_reads (sport, tournaments, reason, fixtures, matched, error) VALUES ($1, $2, $3, $4, $5, $6)',
-    [sport, ids, reason, fixtures.length, matched, error]);
+  // Los sin emparejar y los mercados de jugador no reconocidos, para Administración → Bet365 (migración 004)
+  await query('INSERT INTO odds.api_reads (sport, tournaments, reason, fixtures, matched, error, missed, unknown) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+    [sport, ids, reason, fixtures.length, matched, error, missed.slice(0, 30), [...unknown].slice(0, 30)]);
   if (error) console.warn(`Bet365 (${sport}, ${reason}):`, error);
   return { fixtures: fixtures.length, matched, error };
 }
@@ -241,9 +243,11 @@ function start() {
 
 // Para Administración: el cupo de cada clave y las últimas lecturas
 async function status() {
-  const [keys, { rows }] = await Promise.all([api.status(), query(`SELECT sport, tournaments, reason, fixtures, matched, error, at FROM odds.api_reads
-    WHERE tournaments <> '{}' ORDER BY at DESC LIMIT 20`)]);
-  return { keys, reads: rows };
+  const [keys, { rows }, unk] = await Promise.all([api.status(), query(`SELECT sport, tournaments, reason, fixtures, matched, error, missed, at FROM odds.api_reads
+    WHERE tournaments <> '{}' ORDER BY at DESC LIMIT 20`),
+  // Mercados de jugador de fútbol que no se supo convertir en la última semana (sus nombres en OddsPapi no se conocían)
+  query(`SELECT DISTINCT unnest(unknown) AS name FROM odds.api_reads WHERE at > now() - interval '7 days' ORDER BY 1 LIMIT 40`)]);
+  return { keys, reads: rows, unknown: unk.rows.map(r => r.name) };
 }
 
 module.exports = { start, tick, manual, status, read, setUpcoming, setAfterImport, matchFor, preMatchDue, todays, tournamentOf };

@@ -29,6 +29,7 @@ import { BasketWithout, absencesOf } from './BasketWithout';
 import { BasketCupRotation } from './BasketCupRotation';
 import { useBasketWeights } from '@/lib/basket-weights';
 import { keyNews, withNews, type KeyNews } from '@/lib/news';
+import { withoutStale } from '@/lib/book-age';
 
 // La noticia que puede cambiar una recomendación (la del jugador, si la nombra; lib/news.ts). La del equipo sale sólo bajo la
 // mejor opción; en las filas, sólo las que nombran a su jugador (si no, la misma se repetía en todas las de ese partido)
@@ -79,11 +80,13 @@ export function useBasketPicks(games: BasketGame[], injuries: BasketInjury[], bo
   const logsKey = logs.map(q => idOf(q.data)).join(), pointsKey = points.map(q => idOf(q.data)).join();
   // Las cuotas de la casa elegida, una vez por lectura: si se rehicieran en cada vuelta, se recalcularía todo cada vez
   const views = useRef(new WeakMap<object, Map<PickBook, MatchOdds>>());
+  // Con «Todas», sin las cuotas de Bet365 leídas hace más de 3 h (lib/book-age.ts): saldrían como la mejor sin estar ya. Si se
+  // elige Bet365 a propósito, se quedan (con su antigüedad a la vista)
   const view = (o?: MatchOdds) => {
-    if (!o || book === 'all') return o;
+    if (!o) return o;
     let m = views.current.get(o.markets);
     if (!m) views.current.set(o.markets, (m = new Map()));
-    if (!m.has(book)) m.set(book, onlyBook(o, book));
+    if (!m.has(book)) m.set(book, book === 'all' ? withoutStale(o) : onlyBook(o, book));
     return m.get(book);
   };
 

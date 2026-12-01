@@ -249,6 +249,14 @@ Más detalle en [`docs/specs/01-arquitectura.md`](docs/specs/01-arquitectura.md)
   frecuencia. Pide `odds-by-tournaments` con `verbosity=3` (sin él no vienen las cuotas). Si cambias una clave de mercado en `odds.js`,
   cámbiala también en `convert` y sus pruebas. La imagen del servidor la construye el servicio `gateway`: para probar un cambio de
   `server/`, `docker compose up -d --build gateway odds` (sólo con `odds` el contenedor sigue con el código viejo).
+  Una lectura de Bet365 de más de 3 h no cuenta para recomendar (`getMatchOdds(m, { fresh: true })`, que piden las recomendaciones
+  de fútbol, tenis y MMA; en baloncesto, `withoutStale` de `src/lib/book-age.ts`) y en el comparador sale apagada, con su antigüedad.
+  Los de jugador de fútbol van con las claves de Winamax, sufijo incluido (`wmx|Realiza 2 o más remates|count=2`): así caen en la misma
+  fila, en «Remates y faltas» y en la resolución; `Book.add` junta al jugador por el nombre y se queda el id de Winamax. Los nombres
+  de esos mercados en OddsPapi se suponen: los que no se reconocen salen en *Administración → Bet365* (`unknown`, migración 004),
+  con los partidos sin emparejar (`missed`). *Plan → Bet365 paga más* (`bet365-edges.js`, `/api/odds/bet365`): donde Bet365 paga un
+  8-50 % más que la mejor de las otras, con el valor frente a la probabilidad sin margen de ellas; no gasta cupo. Las apuestas hechas
+  en Bet365 miden su CLV con el cierre de Bet365 (`bookOf` de `bets/closing.js`).
 - **Mismos equipos otra vez** (`server/services/odds/otro-partido.js`, `runJob` en `server/lector/runner.js`): las direcciones de las
   casas (`odds.book_urls`) se guardan por los nombres, y en la NBA, el tenis o LoL los mismos equipos se repiten. Una lectura de
   Winamax de otro partido (más de 12 h de diferencia, o terminado cuando el nuestro no ha empezado) se rechaza y se olvida su

@@ -141,7 +141,7 @@ async function picksFor(f, ctx, opts = {}) {
   if (f.state !== 'pre') return { ready: false, reason: f.state === 'in' ? 'started' : 'finished' };
   const pred = M.predict(ctx.a, ctx.b, { org: f.org, rounds: f.rounds, weightClass: f.weightClass });
   const mk = x => ({ name: x.name, code: '', alt: x.alt });
-  const odds = await client.call('odds', 'POST', '/api/odds/match', { match: { a: mk(f.a), b: mk(f.b), start: f.date, sport: 'mma', league: f.org }, quiet: true });
+  const odds = await client.call('odds', 'POST', '/api/odds/match', { match: { a: mk(f.a), b: mk(f.b), start: f.date, sport: 'mma', league: f.org }, quiet: true, fresh: true });
   const r = buildPicks(f, pred, odds);
   if (!odds?.markets?.length) return { ready: false, reason: 'noodds', pred: { pA: pred.pA, pB: pred.pB, method: pred.method, goesDistance: pred.goesDistance, reliability: pred.reliability } };
   const { all, ...rest } = r;

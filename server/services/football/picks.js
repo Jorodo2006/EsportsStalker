@@ -204,7 +204,7 @@ async function playerPicks({ odds, m, pool, e, gap, age }) {
 // Las cuotas ya leídas de un partido (las mismas para las recomendaciones y para «Jugadores: remates y faltas», props.js)
 function oddsOfMatch(m) {
   const ref = t => ({ name: t.name, code: '', alt: [...new Set([...(/\sII$/.test(t.name) ? [t.name.replace(/\sII$/, ' B')] : []), ...(t.alts || []).filter(x => x && x !== t.name && x !== t.abbr)])] });
-  return client.call('odds', 'POST', '/api/odds/match', { match: { a: ref(m.home), b: ref(m.away), start: m.date, sport: 'football', league: m.league }, quiet: true });
+  return client.call('odds', 'POST', '/api/odds/match', { match: { a: ref(m.home), b: ref(m.away), start: m.date, sport: 'football', league: m.league }, quiet: true, fresh: true });
 }
 
 // match: el de la lista de partidos (index.js, matchOf); espn: el id de su liga en ESPN

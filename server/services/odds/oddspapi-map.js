@@ -3,9 +3,11 @@
 // recomendaciones, del histórico, de los avisos y de la resolución de apuestas. Puro: sin red ni base de datos
 // (pruebas en server/test/oddspapi-map.test.js).
 //
-// Lo que no tiene equivalente en la app no se convierte: resultado exacto, goleadores, remates o tarjetas de jugador en fútbol
-// (sólo se resuelven solos los de Winamax) y las líneas de jugador de un cuarto (la clave de jugador no lleva periodo y caerían
-// en la fila del partido entero).
+// Lo que no tiene equivalente en la app no se convierte: resultado exacto y las líneas de jugador de un cuarto (la clave de jugador
+// no lleva periodo y caerían en la fila del partido entero). Los de jugador de fútbol (remates, a puerta, faltas hechas y recibidas,
+// goleador y tarjeta) van con los títulos de los de Winamax («Realiza 2 o más remates»…, clave wmx|título|): así caen en la misma
+// fila del comparador, en «Remates y faltas» (football/props.js) y en la resolución. Sus nombres en OddsPapi no se han visto con
+// una lectura de verdad: se reconocen por patrones y los que no, se devuelven en unknown para verlos en Administración.
 
 // La casa que se pide: la web española de Bet365
 const BOOKMAKER = 'bet365.es';
@@ -29,6 +31,18 @@ const BASKET_STATS = [
   [/3 point/i, 'Triples anotados'], [/rebounds/i, 'Rebotes'], [/assists/i, 'Asistencias'], [/steals/i, 'Robos'], [/points/i, 'Puntos']
 ];
 
+// Mercados de jugador de fútbol → el título de Winamax de «N o más» (el mismo que lee football/props.js y resuelve settle.js). El
+// orden importa: «shots on target» antes que «shots» y «fouls won» antes que «fouls»
+const FOOTBALL_COUNT = [
+  [/shots?\s*on\s*(target|goal)|ontarget|\bsot\b/i, n => `Realiza ${n} o más remates a puerta`],
+  [/shots?/i, n => `Realiza ${n} o más remates`],
+  [/fouls?\s*(won|drawn|suffered|received)|fouled/i, n => `Recibe ${n} o más faltas`],
+  [/fouls?/i, n => `Comete ${n} o más faltas`]
+];
+const FOOTBALL_SCORER = /anytime\s*goal|to\s*score|goalscorer/i;
+const FOOTBALL_CARD = /to\s*be\s*(booked|carded)|player\s*(cards?|booked)|booked/i;
+const MAX_N = 5;
+
 // «Mitchell, Donovan» → «Donovan Mitchell»; «Oubre Jr., Kelly» → «Kelly Oubre Jr.»
 function playerName(n) {
   const s = String(n || '').trim();
@@ -44,9 +58,10 @@ function priceOf(outcome) {
 
 // Convierte las cuotas de un partido de OddsPapi (bookmakerOdds[BOOKMAKER].markets) con el diccionario de /v4/markets
 // (marketId → { marketType, marketName, period, handicap, playerProp, outcomes: [{ outcomeId, outcomeName }] }).
-// swapped: el primer equipo de OddsPapi (el local) es el b de la app. Devuelve { std, props } para Book.addStd y addPlayerLine
+// swapped: el primer equipo de OddsPapi (el local) es el b de la app. Devuelve { std, props } para Book.addStd y addPlayerLine, wmx
+// (los de jugador de fútbol, { title, suffix, players: [{ name, price }] }, con el sufijo de la clave de Winamax) y unknown (los de jugador de fútbol que no se han reconocido)
 function convert(markets, dict, sport, swapped = false) {
-  const std = [], props = new Map();
+  const std = [], props = new Map(), wmx = new Map(), unknown = new Set();
   const A = swapped ? 'b' : 'a', B = swapped ? 'a' : 'b';
   const periods = PERIOD[sport] || {};
   for (const [mid, mk] of Object.entries(markets || {})) {
@@ -55,6 +70,36 @@ function convert(markets, dict, sport, swapped = false) {
     const names = Object.fromEntries((info.outcomes || []).map(o => [String(o.outcomeId), String(o.outcomeName)]));
     const type = String(info.marketType || '');
     const line = Number(info.handicap) || 0;
+
+    // ---------- Jugadores de fútbol: con los títulos de Winamax ----------
+    if (info.playerProp && sport === 'football') {
+      const name = `${info.marketName || ''} ${type}`;
+      if (!['fulltime', 'result'].includes(info.period)) continue;
+      const count = FOOTBALL_COUNT.find(([re]) => re.test(name));
+      const title = !count && FOOTBALL_SCORER.test(name) ? () => ['Goleador', 'type=prematch'] : !count && FOOTBALL_CARD.test(name) ? () => ['El jugador recibe una o más tarjetas', ''] : null;
+      if (!count && !title) { unknown.add(String(info.marketName || type)); continue; }
+      for (const [oid, o] of Object.entries(mk.outcomes || {})) {
+        const label = names[oid] || '';
+        for (const [pk, p] of Object.entries(o.players || {})) {
+          if (pk === '0' || p.active === false || !(Number(p.price) > 1) || !p.playerName) continue;
+          let t = null;
+          if (count) {
+            // «Over» con línea (más de 1,5 = 2 o más) o escalera «2+»; el «menos» no tiene título en Winamax
+            const ladder = /^(\d+)\+$/.exec(label);
+            const n = ladder ? Number(ladder[1]) : /^over$/i.test(label) && line > 0 ? Math.floor(line) + 1 : null;
+            if (n == null || n < 1 || n > MAX_N) continue;
+            t = [count[1](n), `count=${n}`];
+          } else if (/^(yes|anytime)$/i.test(label) || !label) t = title();
+          if (!t) continue;
+          // La clave de Winamax lleva el título y su sufijo (wmx|Realiza 2 o más remates|count=2): con el mismo, la misma fila
+          const id = `${t[0]}|${t[1]}`;
+          const list = wmx.get(id) || wmx.set(id, new Map()).get(id);
+          const who = playerName(p.playerName);
+          if (!(list.get(who) >= Number(p.price))) list.set(who, Number(p.price));
+        }
+      }
+      continue;
+    }
 
     // ---------- Líneas de jugador (sólo baloncesto, del partido entero) ----------
     if (info.playerProp) {
@@ -119,7 +164,7 @@ function convert(markets, dict, sport, swapped = false) {
       add('corners', ou(), line);
     }
   }
-  return { std, props: [...props.values()] };
+  return { std, props: [...props.values()], wmx: [...wmx].map(([id, m]) => { const [title, suffix] = id.split('|'); return { title, suffix, players: [...m].map(([name, price]) => ({ name, price })) }; }), unknown: [...unknown] };
 }
 
 // Torneos de tenis del día con partidos próximos, del circuito principal (ATP y WTA): ni ITF, ni Challenger, ni dobles

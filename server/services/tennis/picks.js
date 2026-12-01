@@ -350,7 +350,7 @@ function reason(p, c, r) {
 }
 
 // Las cuotas del partido, sólo leyendo lo guardado (quiet: no pide una lectura nueva)
-const oddsOf = m => client.call('odds', 'POST', '/api/odds/match', { match: { a: { name: m.a.name, code: '', alt: m.a.alt }, b: { name: m.b.name, code: '', alt: m.b.alt }, start: m.date, sport: 'tennis', league: m.tournament }, quiet: true });
+const oddsOf = m => client.call('odds', 'POST', '/api/odds/match', { match: { a: { name: m.a.name, code: '', alt: m.a.alt }, b: { name: m.b.name, code: '', alt: m.b.alt }, start: m.date, sport: 'tennis', league: m.tournament }, quiet: true, fresh: true });
 
 // El partido según el modelo: la probabilidad de cada uno (mezclada con la casa si hay cuotas del ganador), el marcador final de
 // todos los resultados posibles y lo que no sale de él (saque, aces). Lo usan las recomendaciones (picksFor) y las líneas del

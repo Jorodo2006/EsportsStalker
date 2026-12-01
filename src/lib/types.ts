@@ -110,8 +110,9 @@ export interface PredictionRow {
 export interface PredictionQueue { resolved: number; upcoming: number; playing: number; waiting: number; unknown: number; oldestWaiting: string | null }
 // Bet365 por OddsPapi (server/services/odds/oddspapi-sync.js): el cupo de cada clave y las últimas lecturas
 export interface Bet365Key { sports: string[]; limit?: number; used?: number; today?: number; usedToday?: number; error?: string }
-export interface Bet365Read { sport: string; tournaments: number[]; reason: 'morning' | 'prematch' | 'manual'; fixtures: number; matched: number; error: string | null; at: string }
-export interface Bet365Status { keys: Bet365Key[]; reads: Bet365Read[] }
+export interface Bet365Read { sport: string; tournaments: number[]; reason: 'morning' | 'prematch' | 'manual'; fixtures: number; matched: number; error: string | null; missed?: string[]; at: string }
+// unknown: mercados de jugador de fútbol de la última semana que no se supo convertir (sus nombres en OddsPapi no se conocían)
+export interface Bet365Status { keys: Bet365Key[]; reads: Bet365Read[]; unknown?: string[] }
 export interface PredictionReport { pending: number; unknown: number; since: string | null; queue: PredictionQueue & { bySport: Partial<Record<Sport, PredictionQueue>> }; rows: PredictionRow[] }
 
 // fromSlip: la combinada viene del boleto (se vacía al guardarla)
@@ -227,6 +228,11 @@ export interface MatchOdds {
 
 export interface TeamRef { name: string; code: string; alt?: string[] } // alt: otros nombres del equipo en las casas
 
+// «Bet365 paga más» (server/services/odds/bet365-edges.js): una selección en la que Bet365 paga claramente más que la mejor de las
+// otras casas. p: la probabilidad sin el margen de las otras; ev: el valor de la cuota de Bet365 con ella; diff: cuánto paga de más
+export interface Bet365Edge { key: string; market: string; out: string; label: string; price: number; other: { book: string; price: number }; diff: number; p: number; ev: number }
+export interface Bet365EdgeMatch { match: { a: TeamRef; b: TeamRef; start: string; sport: Sport; league: string }; read: number | null; edges: Bet365Edge[] }
+export interface Bet365EdgeScan { at: string; matches: number; list: Bet365EdgeMatch[] }
 // Surebets entre Winamax y Betway (server/services/odds/surebets.js): cada selección del mercado con la casa que mejor la paga.
 // edge: lo que se gana sobre lo apostado si se reparte bien; check: 3 % o más, que conviene comprobar antes de apostar
 export interface SurebetLeg { id: string; label: string; book: string; price: number }
@@ -715,6 +721,7 @@ export interface Api {
     history(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string }): Promise<PriceHistoryRow[]>;
     // Surebets entre Winamax y Betway con las cuotas ya leídas (pide cuenta)
     surebets(force?: boolean): Promise<SurebetScan>; // force: sin la caché de 2 min del servidor
+    bet365(force?: boolean): Promise<Bet365EdgeScan>; // «Bet365 paga más» (server/services/odds/bet365-edges.js)
   };
   football: {
     leagues(): Promise<FootballLeague[]>;

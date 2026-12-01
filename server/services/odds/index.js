@@ -8,6 +8,7 @@ const odds = require('./odds');
 const scheduler = require('./scheduler');
 const closing = require('./closing');
 const surebets = require('./surebets');
+const edges365 = require('./bet365-edges');
 const bet365 = require('./oddspapi-sync');
 const { AUTO_PAGE } = require('./auto-page');
 
@@ -27,7 +28,8 @@ async function receive(payload) {
 const routes = [
   // ---------- Para la app (vía gateway) ----------
   // quiet: sólo leer. Las recomendaciones miran muchos partidos y no deben pasar por "el último abierto" del lector
-  ['POST', '/api/odds/match', async ({ body }) => { const m = matchOf(body); if (!body.quiet) await bridge.noteMatch(m); return odds.getMatchOdds(m); }],
+  // fresh: para las recomendaciones, sin las cuotas de Bet365 de más de 3 h (odds.js, freshImports)
+  ['POST', '/api/odds/match', async ({ body }) => { const m = matchOf(body); if (!body.quiet) await bridge.noteMatch(m); return odds.getMatchOdds(m, { fresh: !!body.fresh }); }],
   ['POST', '/api/odds/board', ({ body }) => odds.getBoardFor(body?.events)],
   // Botón "Actualizar cuotas": trabajo inmediato (la app abre /auto?job=ID en Chrome)
   // focus: la clave del mercado que interesa (lectura ligera: el lector sólo lee sus pestañas de Betway, server/lector/foco.js)
@@ -46,6 +48,8 @@ const routes = [
   ['GET', '/api/odds/auto/status', () => scheduler.status()],
   // Surebets entre Winamax y Betway con las cuotas ya leídas (surebets.js). Pide cuenta (gateway/public.js)
   ['GET', '/api/odds/surebets', ({ query: q }) => surebets.scan(odds.getMatchOdds, bridge.fresh, q.fresh === '1')],
+  // «Bet365 paga más» (bet365-edges.js): donde Bet365 paga claramente más que Winamax y Betway. Pide cuenta (gateway/public.js)
+  ['GET', '/api/odds/bet365', ({ query: q }) => edges365.scan(odds.getMatchOdds, bridge.fresh, q.fresh === '1')],
   // Primer arranque con backend: direcciones aprendidas que había en casas-urls.json
   ['POST', '/api/odds/legacy-urls', ({ body }) => bridge.importUrls(body?.urls)],
 

@@ -14,6 +14,7 @@ import { ODDS_FALLBACK, oddsMeta } from '@/lib/odds-live';
 import { oddsExplanation } from '@/lib/odds-window';
 import { askLogin, useMember } from './AuthGate';
 import { jobFailed, jobStage, waitJob } from '@/lib/odds-read';
+import { SLOW_BOOKS, ageOf, ageText, isStale } from '@/lib/book-age';
 
 // El partido tal y como lo guardan el lector y el comparador: visitante (a) contra local (b)
 export const matchOfGame = (g: BasketGame) => ({
@@ -67,6 +68,8 @@ export function SportOdds({ target }: { target: OddsTarget }) {
   }), [m.a.name, m.b.name, target.id, target.sport, qc]);
   const running = !!job && !job.done;
   const books = data?.books.length ? data.books : ['Winamax', 'Betway'];
+  // Bet365 (OddsPapi) leída hace más de 3 h: sus cuotas salen apagadas y no cuentan como la mejor (lib/book-age.ts)
+  const stale = books.filter(b => isStale(data, b));
   // Con su ref (partido, clave del mercado y selección): el servidor la resolverá sola cuando acabe el partido
   const pick = (market: string, sel: string, bk: string, price: number, key: string, out: string) =>
     addToSlip({
@@ -116,6 +119,7 @@ export function SportOdds({ target }: { target: OddsTarget }) {
                 step?.estado === 'error' ? 'border-rose-500/40 text-rose-300' : st?.ok ? 'border-zinc-700 bg-zinc-900 text-zinc-100' : 'border-dashed border-zinc-700 text-zinc-500')}>
               {busy ? <Loader2 size={12} className="animate-spin text-amber-400" /> : <BookIcon name={name} size={16} className={cn(!st?.ok && 'opacity-40 grayscale')} />}
               {name}{busy && step?.msg && <span className="max-w-40 truncate font-normal text-zinc-500">{step.msg}</span>}
+              {!busy && SLOW_BOOKS.includes(name) && ageOf(data, name) != null && <span className={cn('font-normal', isStale(data, name) ? 'text-amber-300' : 'text-zinc-500')}>{ageText(ageOf(data, name)!)}</span>}
             </span>
           );
         })}
@@ -137,8 +141,9 @@ export function SportOdds({ target }: { target: OddsTarget }) {
             </button>
           ))}
         </div>
+        {!!stale.length && <p className="text-xs text-amber-300/90">Las cuotas de {stale.join(' y ')} son de {ageText(ageOf(data, stale[0])!)}: salen apagadas y no cuentan como la mejor, porque pueden haber cambiado. Bet365 se lee unas pocas veces al día.</p>}
         <div className="grid grid-cols-1 gap-3 2xl:grid-cols-2">
-          {groups.map(([group, lines]) => <OddsCard key={group} group={group} lines={lines} books={books} moves={moves} onPick={pick} />)}
+          {groups.map(([group, lines]) => <OddsCard key={group} group={group} lines={lines} books={books} stale={stale} moves={moves} onPick={pick} />)}
         </div>
       </>}
     </div>
@@ -146,9 +151,11 @@ export function SportOdds({ target }: { target: OddsTarget }) {
 }
 
 // Una tarjeta de mercado: filas de selecciones y una columna por casa. Clic: al cupón
-function OddsCard({ group, lines, books, moves, onPick }: {
-  group: string; lines: MarketLine[]; books: string[]; moves: Map<string, Move>; onPick: (market: string, sel: string, bk: string, price: number, key: string, out: string) => void;
+function OddsCard({ group, lines, books, stale, moves, onPick }: {
+  group: string; lines: MarketLine[]; books: string[]; stale: string[]; moves: Map<string, Move>; onPick: (market: string, sel: string, bk: string, price: number, key: string, out: string) => void;
 }) {
+  // Las casas que cuentan para la mejor cuota y la probabilidad: sin las de lectura vieja
+  const live = books.filter(b => !stale.includes(b));
   const [all, setAll] = useState(false);
   // Líneas más igualadas primero (la principal de la casa suele ser la de menos diferencia entre lados)
   const gap = (l: MarketLine) => {
@@ -167,7 +174,7 @@ function OddsCard({ group, lines, books, moves, onPick }: {
       </div>
       <div className="divide-y divide-zinc-800">
         {shown.map(l => {
-          const bests = l.outcomes.map(o => Math.max(0, ...books.map(b => o.prices[b] || 0)));
+          const bests = l.outcomes.map(o => Math.max(0, ...live.map(b => o.prices[b] || 0)));
           const inv = bests.map(p => (p ? 1 / p : 0)), sum = inv.reduce((s, x) => s + x, 0);
           return l.outcomes.map((o, i) => (
             <div key={l.key + o.id} className="flex items-center gap-2 px-3 py-1 hover:bg-zinc-900/70">
@@ -180,8 +187,8 @@ function OddsCard({ group, lines, books, moves, onPick }: {
                 const move = p && mv && Math.abs(mv.now - p) < 0.005 ? mv : null;
                 return (
                   <button key={bk} disabled={!p} onClick={() => p && onPick(group, o.label, bk, p, l.key, o.id)}
-                    title={p ? `${bk}: ${o.label}.${move ? ` Antes ${odd(move.before)}, cambió ${ago(move.at)}.` : ''} Clic para añadirla al cupón (otra vez para quitarla)` : undefined}
-                    className={cn(oddBtn(!!p && p === bests[i] && l.outcomes.some(x => Object.keys(x.prices).length > 1)), 'relative h-8 w-[72px] text-[13px]', !p && 'bg-transparent text-zinc-700 hover:bg-transparent')}>
+                    title={p ? `${bk}: ${o.label}.${move ? ` Antes ${odd(move.before)}, cambió ${ago(move.at)}.` : ''}${stale.includes(bk) ? ' Leída hace más de 3 h: puede haber cambiado.' : ''} Clic para añadirla al cupón (otra vez para quitarla)` : undefined}
+                    className={cn(oddBtn(!!p && !stale.includes(bk) && p === bests[i] && l.outcomes.some(x => Object.keys(x.prices).length > 1)), 'relative h-8 w-[72px] text-[13px]', !p && 'bg-transparent text-zinc-700 hover:bg-transparent', !!p && stale.includes(bk) && 'opacity-45')}>
                     {p ? odd(p) : '–'}
                     {move && <span aria-label={move.now > move.before ? 'ha subido' : 'ha bajado'} className={cn('absolute right-1 top-0.5 text-[8px] leading-none', move.now > move.before ? 'text-emerald-400' : 'text-rose-400')}>{move.now > move.before ? '▲' : '▼'}</span>}
                   </button>

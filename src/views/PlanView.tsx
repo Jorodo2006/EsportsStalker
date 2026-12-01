@@ -5,6 +5,7 @@ import { buildPlan, leagueKey, leaguesOf, parseEuros, parseOdds, poolStats, targ
 import { money, odd, pct } from '@/lib/format';
 import { Empty, Loading, PageHeader, panelCls, PlayNotice, Tabs } from '@/components/ui';
 import { Surebets } from '@/components/plan/Surebets';
+import { Bet365Edges } from '@/components/plan/Bet365Edges';
 import { usePlanPool } from '@/components/plan/usePlanPool';
 import { PlanSetup, PLAN_SPORTS, QUICK_ODDS, type PlanInputs } from '@/components/plan/PlanSetup';
 import { BestCard, OptionCard } from '@/components/plan/OptionCard';
@@ -53,9 +54,17 @@ export default function PlanView() {
   // Plan o Surebets (components/plan/Surebets.tsx): las dos son pantallas de cálculo. Surebets tiene su dirección (/surebets, la
   // de sus avisos), así que la pestaña sale de la ruta
   const { viewParam, go } = useApp();
-  const tab: 'plan' | 'sure' = viewParam === 'surebets' ? 'sure' : 'plan';
-  const setTab = (v: 'plan' | 'sure') => go('plan', v === 'sure' ? 'surebets' : undefined);
-  const tabs = <Tabs value={tab} onChange={setTab} items={[{ value: 'plan', label: 'Plan' }, { value: 'sure', label: 'Surebets' }]} />;
+  // «Bet365 paga más» (components/plan/Bet365Edges.tsx) va junto a las surebets: también compara casas con las cuotas ya leídas
+  const tab: 'plan' | 'sure' | 'b365' = viewParam === 'surebets' ? 'sure' : viewParam === 'bet365' ? 'b365' : 'plan';
+  const setTab = (v: 'plan' | 'sure' | 'b365') => go('plan', v === 'sure' ? 'surebets' : v === 'b365' ? 'bet365' : undefined);
+  const tabs = <Tabs value={tab} onChange={setTab} items={[{ value: 'plan', label: 'Plan' }, { value: 'sure', label: 'Surebets' }, { value: 'b365', label: 'Bet365 paga más' }]} />;
+  if (tab === 'b365') return (
+    <div className="flex flex-col gap-5">
+      <PageHeader title="Bet365 paga más" subtitle="Donde Bet365 va tarde y paga claramente más que Winamax y Betway." />
+      <div className="-mt-3">{tabs}</div>
+      <Bet365Edges />
+    </div>
+  );
   if (tab === 'sure') return (
     <div className="flex flex-col gap-5">
       <PageHeader title="Surebets" subtitle="Winamax y Betway no están de acuerdo: apostando a todo, se gana salga lo que salga." />

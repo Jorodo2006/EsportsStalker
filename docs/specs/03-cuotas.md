@@ -269,4 +269,25 @@ API de cuotas del proyecto, por decisión del equipo.
 - **Emparejar** (`matchFor`): misma competición, hora a menos de 12 h y los equipos con `orient`; en OddsPapi el primero es el
   local. Se guarda como una importación de la casa `bet365` (`bridge.addApi`, página `oddspapi`) que dura 20 h, y pasa por
   `afterImport` como las demás. En las surebets, Bet365 sólo cuenta con una lectura de menos de una hora (`API_MAX_AGE`).
-- **Administración → Bet365**: el cupo de cada clave y las últimas lecturas (`odds.api_reads`), con cuántos partidos emparejó.
+- **Administración → Bet365**: el cupo de cada clave, cuánto se habrá gastado a fin de mes a este ritmo (`projectMonth` de
+  `src/lib/bet365-quota.ts`, desde el día 3), las últimas lecturas (`odds.api_reads`) con cuántos partidos emparejó, los partidos que
+  no se emparejaron (`missed`) y los mercados de jugador de fútbol que no se supo convertir (`unknown`), migración 004.
+
+### Lo que se saca de cada lectura (diciembre de 2026)
+
+- **Antigüedad** (`src/lib/book-age.ts`): Bet365 se lee pocas veces al día. En el comparador lleva «hace 2 h» junto a su nombre y, con
+  más de 3 h, sus cuotas salen apagadas y no cuentan como la mejor. Para recomendar no se usan: `getMatchOdds(m, { fresh: true })`
+  (`freshImports`), que piden `football`, `tennis` y `mma` en sus `picks.js`; en baloncesto, que se calcula en el navegador,
+  `withoutStale` en `useBasketPicks` (salvo con el filtro *Casa: Bet365*, que las enseña igual).
+- **Jugadores de fútbol** (`convert` → `wmx`): remates, remates a puerta, faltas hechas y recibidas («Over» con línea o escalera «2+»),
+  goleador y tarjeta, con los títulos y sufijos de Winamax (`count=N`, `type=prematch`). Caen en la misma fila del comparador
+  (`Book.add` junta por el nombre y se queda el id de Winamax; los de sólo Bet365 llevan `b365-…`), salen en «Remates y faltas» con su
+  cuota y se resuelven como los de Winamax. **Los nombres de estos mercados en OddsPapi no se han visto con una lectura real**: se
+  reconocen por patrones (`FOOTBALL_COUNT`), y los que no, salen en Administración para añadirlos.
+- **Bet365 paga más** (`bet365-edges.js`, `GET /api/odds/bet365`, pide cuenta; *Plan → Bet365 paga más*, dirección `/bet365-paga-mas`):
+  selecciones en las que Bet365 (leída hace menos de 3 h) paga un 8 % o más que la mejor de Winamax y Betway, hasta un 50 % (más
+  suele ser una línea mal emparejada). El valor se mide con la probabilidad sin margen de las otras casas en ese mercado, no con el
+  modelo. Sólo mercados completos (los de `surebets.js`). No lee nada ni gasta cupo.
+- **Cuota de cierre**: la lectura de antes del partido (45-120 min) queda en el histórico como cualquier otra, y `bets/closing.js`
+  (`bookOf`) mide con ella el CLV de las apuestas hechas en Bet365, en vez de con la mejor de las otras casas.
+- **Avisos de caídas y subidas**: van solos, porque cada lectura pasa por `afterImport` (`movesOf` compara con la anterior de Bet365).

@@ -45,3 +45,15 @@ test('el cupo se reparte entre los días que faltan, con reserva', () => {
   // Gastado de más: nada, nunca negativo
   assert.equal(allowance({ limit: 250, usedAtDayStart: 240, now: Date.parse('2026-12-20T10:00:00Z') }), 0);
 });
+
+test('para recomendar, fuera las lecturas de Bet365 de más de 3 h; las del lector y las recientes se quedan', () => {
+  process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://nadie@localhost/nada';
+  const { freshImports } = require('../services/odds/odds');
+  const now = Date.parse('2026-12-01T18:00:00Z');
+  const list = [
+    { id: 1, source: 'oddspapi', ts: now - 4 * 3600e3 }, // Bet365 de la mañana: fuera
+    { id: 2, source: 'oddspapi', ts: now - 2 * 3600e3 }, // Bet365 de antes del partido: dentro
+    { id: 3, book: 'winamax', ts: now - 5 * 3600e3 } // del lector: no se toca (caduca por su cuenta)
+  ];
+  assert.deepEqual(freshImports(list, now).map(x => x.id), [2, 3]);
+});
