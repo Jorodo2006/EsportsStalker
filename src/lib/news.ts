@@ -66,3 +66,27 @@ export function withNews(rel: Reliability, k: KeyNews | null): Reliability {
   const what = k.status ? PLAYER_STATUS[k.status].label : k.top.tags.filter(t => RISK_TAGS.includes(t)).map(t => NEWS_TAG[t].label.toLowerCase()).join(', ');
   return { ...rel, score, label, warnings: [...rel.warnings, `Según la noticia, ${what}: ${k.top.title}`] };
 }
+
+// Quién vuelve de una lesión o sanción según las noticias de los últimos días: la noticia más reciente de cada jugador tiene que
+// decir que vuelve (si después otra dice que no juega o que está en duda, no vuelve). keys: los equipos del partido. Sin los de
+// noticias de hace más de maxDays
+export interface NewsBack { name: string; team: string; title: string; url: string; source: string; published: string; status: PlayerNewsStatus }
+export const backsFromNews = (list: NewsItem[], keys: string[], now = Date.now(), maxDays = 4) => playersFromNews(list, keys, ['back'], now, maxDays);
+// Quién no juega según las noticias (no juega o sancionado), con la misma regla: lo último que se dice de cada uno
+export const outsFromNews = (list: NewsItem[], keys: string[], now = Date.now(), maxDays = 4) => playersFromNews(list, keys, ['out', 'suspended'], now, maxDays);
+function playersFromNews(list: NewsItem[], keys: string[], want: PlayerNewsStatus[], now: number, maxDays: number): NewsBack[] {
+  const mine = new Set(keys);
+  const seen = new Set<string>();
+  const out: NewsBack[] = [];
+  const recent = list.filter(n => now - +new Date(n.published) <= maxDays * 864e5 && n.teams.some(k => mine.has(k)))
+    .sort((a, b) => +new Date(b.published) - +new Date(a.published));
+  for (const n of recent) {
+    for (const o of n.outs ?? []) {
+      const k = o.name.toLowerCase();
+      if (seen.has(k) || (o.team && !mine.has(o.team))) continue;
+      seen.add(k);
+      if (want.includes(o.status)) out.push({ name: o.name, team: o.team, title: n.title, url: n.url, source: n.source, published: n.published, status: o.status });
+    }
+  }
+  return out;
+}

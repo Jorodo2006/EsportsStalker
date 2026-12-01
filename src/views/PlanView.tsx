@@ -9,10 +9,11 @@ import { Bet365Edges } from '@/components/plan/Bet365Edges';
 import { usePlanPool } from '@/components/plan/usePlanPool';
 import { PlanSetup, PLAN_SPORTS, QUICK_ODDS, type PlanInputs } from '@/components/plan/PlanSetup';
 import { BestCard, OptionCard } from '@/components/plan/OptionCard';
+import { PICK_BOOKS } from '@/lib/basket-picks';
 
 const KEY = 'plan-inputs';
 const MODES: PlanMode[] = ['combo', 'single'];
-const DEFAULTS: PlanInputs = { budget: '', odds: '2', mode: 'combo', sports: PLAN_SPORTS.map(s => s.id), hours: 48, skipLeagues: [] };
+const DEFAULTS: PlanInputs = { budget: '', odds: '2', mode: 'combo', sports: PLAN_SPORTS.map(s => s.id), hours: 48, skipLeagues: [], book: 'all' };
 
 // Las muy fiables juntas: cuánto sube la cuota y cuánto baja la probabilidad, para que el usuario lo vea antes de probarlo
 function JoinCard({ join }: { join: Join }) {
@@ -42,7 +43,8 @@ function saved(): PlanInputs {
       mode: MODES.includes(o.mode) ? o.mode : DEFAULTS.mode,
       sports: sports.length ? sports : DEFAULTS.sports,
       hours: (WINDOWS as readonly number[]).includes(o.hours) ? o.hours : DEFAULTS.hours,
-      skipLeagues: Array.isArray(o.skipLeagues) ? o.skipLeagues.filter((x: unknown) => typeof x === 'string').slice(0, 60) : []
+      skipLeagues: Array.isArray(o.skipLeagues) ? o.skipLeagues.filter((x: unknown) => typeof x === 'string').slice(0, 60) : [],
+      book: PICK_BOOKS.some(b => b.value === o.book) ? o.book : 'all'
     };
   } catch { return DEFAULTS; }
 }
@@ -80,7 +82,7 @@ function PlanScreen({ tabs }: { tabs: ReactNode }) {
   const cur = useCurrency();
   const [inp, setInp] = useState(saved);
   const [custom, setCustom] = useState(() => !QUICK_ODDS.some(o => String(o) === inp.odds));
-  const { pool, sports, updatedAt } = usePlanPool(inp.sports);
+  const { pool, sports, updatedAt } = usePlanPool(inp.sports, inp.book);
   const [now] = useState(() => Date.now());
 
   const set = (patch: Partial<PlanInputs>) => setInp(prev => {
@@ -127,7 +129,7 @@ function PlanScreen({ tabs }: { tabs: ReactNode }) {
   ) : (
     <Empty>
       <span>{plan.warnings[0] ?? 'No hay apuestas para armar un plan ahora mismo.'}</span>
-      <span className="mt-1 block text-xs text-zinc-500">Entran partidos con cuotas leídas, fiabilidad suficiente y cuota entre 1,10 y 15. Prueba con más horas, otra cuota u otro deporte.</span>
+      <span className="mt-1 block text-xs text-zinc-500">Entran partidos con cuotas leídas, fiabilidad suficiente y cuota entre 1,10 y 15. Prueba con más horas, otra cuota u otro deporte{inp.book !== 'all' ? `, o elige «Todas» en Dónde apuestas: ahora sólo cuentan las cuotas de ${inp.book}` : ''}.</span>
     </Empty>
   );
 
@@ -152,7 +154,7 @@ function PlanScreen({ tabs }: { tabs: ReactNode }) {
           <PlanSetup inp={inp} set={set} custom={custom} setCustom={setCustom} balance={wallet.balance}
             target={target} toReturn={budget && target !== null ? budget + target : null} counts={counts} leagues={leagues} loading={loading} />
           <p className="px-1 text-[11px] text-zinc-500">
-            Con las cuotas ya leídas{mins !== null ? `, de hace ${mins} min` : ''}. LoL no entra: no tiene recomendaciones.{errors.length ? ` No se pudo cargar: ${errors.join(', ')}.` : ''}
+            Con las cuotas ya leídas{inp.book !== 'all' ? ` de ${inp.book}` : ''}{mins !== null ? `, de hace ${mins} min` : ''}. LoL no entra: no tiene recomendaciones.{errors.length ? ` No se pudo cargar: ${errors.join(', ')}.` : ''}
           </p>
         </div>
         <div id="plan-resultado" className="flex min-w-0 scroll-mt-24 flex-col gap-4">
