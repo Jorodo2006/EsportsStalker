@@ -69,10 +69,10 @@ export function Surebets() {
           <Button variant="secondary" disabled={isFetching} onClick={() => refetch()}>
             <RefreshCw size={15} className={cn(isFetching && 'animate-spin')} />Buscar otra vez
           </Button>
-          {data && <span className="pb-2 text-xs text-zinc-500">Revisados {data.matches} partidos con cuotas de las dos casas · {fmtTime(data.at)}</span>}
+          {data && <span className="pb-2 text-xs text-zinc-500">Revisados {data.matches} partidos con cuotas de al menos dos casas · {fmtTime(data.at)}</span>}
         </div>
         <ul className="list-disc space-y-0.5 pl-4 text-xs text-zinc-500">
-          <li>Antes de apostar, comprueba las cuotas en las dos casas: pueden haber cambiado desde la lectura. Si una ya no está, no apuestes la otra.</li>
+          <li>Antes de apostar, comprueba las cuotas en cada casa: pueden haber cambiado desde la lectura. Si una ya no está, no apuestes las otras. Las de Bet365 sólo cuentan si se leyeron hace menos de una hora.</li>
           <li>Las casas limitan las cuentas que hacen surebets a menudo.</li>
           <li>Cada casa tiene sus reglas si el partido se suspende o un tenista se retira: en ese caso una apuesta puede anularse y la otra no.</li>
         </ul>
@@ -83,7 +83,7 @@ export function Surebets() {
         : !items.length ? (
           <Empty>
             <span>Ahora mismo no hay surebets{sport === 'all' ? '' : ` de ${SPORT[sport].toLowerCase()}`} entre Winamax y Betway.</span>
-            <span className="mt-1 block text-xs text-zinc-500">Se buscan en los partidos de las próximas 48 h con cuotas de las dos casas. Te avisamos en cuanto salga una.</span>
+            <span className="mt-1 block text-xs text-zinc-500">Se buscan en los partidos de las próximas 48 h con cuotas de al menos dos casas. Te avisamos en cuanto salga una.</span>
           </Empty>
         ) : items.map(({ m, a }) => <SurebetCard key={`${m.match.a.name}|${m.match.b.name}|${a.key}`} m={m} a={a} amount={amount} cur={cur} />)}
       <PlayNotice />

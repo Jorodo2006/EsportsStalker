@@ -241,3 +241,32 @@ cuotas gracias al paso `capturas` de `docker-compose.yml`, que abre la carpeta a
   la página; si sigue bloqueada, revisar `capturas/captura-bet365-pestana-N.json`.
 - El lector de mercados generales de bet365 se ha escrito sin captura delante: si algún mercado no sale o sale mal,
   ajustarlo con `capturas/captura-bet365-pestana-1.json`.
+
+
+## Bet365 por OddsPapi (diciembre de 2026)
+
+Bet365 bloquea al lector de Docker (Cloudflare responde 403 a la primera visita, también a `curl`), y saltárselo es justo lo que
+prohíbe la regla 1. Por eso sus cuotas de **bet365.es** llegan de la API de OddsPapi (https://oddspapi.io/docs, v4), la única
+API de cuotas del proyecto, por decisión del equipo.
+
+- **Claves** (`server/services/odds/oddspapi.js`): `ODDSPAPI_KEY` y una por deporte si la hay (`ODDSPAPI_KEY_TENNIS`…). Dos cuentas
+  para el mismo proyecto, sólo con el permiso por escrito de OddsPapi: sus condiciones prohíben compartir claves. La clave va en la
+  dirección (`?apiKey=`) y nunca sale en un mensaje (`redact`).
+- **Cupo**: 250 peticiones al mes por clave en el plan gratis (`/v4/account` lo dice y no gasta). Cada día se puede gastar lo que
+  queda ÷ los días del mes que faltan, con 20 de reserva (`allowance`); con cuánto empezó el día se guarda en `odds.api_cache`
+  para que un reinicio no dé otra vez el cupo entero. Una petición de `/v4/odds-by-tournaments` trae hasta 5 competiciones
+  enteras de una casa, con todos sus mercados y las líneas de jugador (con `verbosity=3`: sin él no vienen las cuotas).
+- **Cuándo se lee** (`oddspapi-sync.js`): por la mañana, desde las 9 de España, las competiciones con partidos en 24 h (como mucho
+  con la mitad del cupo del día); antes de los partidos, la competición con uno en 45-120 min sin leer en 3 h; y con «Actualizar
+  cuotas», si no se ha leído en 2 h. El tenis sólo por la mañana, con su clave: los torneos ATP y WTA del día (`tennisTournaments`).
+  Competiciones: `LEAGUES` de `oddspapi-map.js`. `ODDSPAPI_SYNC=off` en el `.env` de los ordenadores, para no gastar el cupo dos veces.
+- **Conversión** (`oddspapi-map.js`, pruebas en `server/test/oddspapi-map.test.js`): a las claves de siempre (`tipo|periodo|lado|línea`
+  y `player|estadística|jugador|línea`), con el diccionario de `/v4/markets` (se guarda un mes). Fútbol: 1X2, doble oportunidad,
+  empate no válido, ambos marcan, total, goles de equipo y córners, del partido y de cada mitad. Baloncesto: ganador, hándicap,
+  total y puntos de equipo, del partido y de la 1.ª mitad, y líneas de jugador (puntos, rebotes, asistencias, triples, robos).
+  Bet365 sólo ofrece el «más» en las de jugador; sus escaleras («20+») son «más de 19,5». No se convierten las de jugador de un
+  cuarto (la clave de jugador no lleva periodo) ni las de jugador de fútbol (sólo se resuelven solas las de Winamax).
+- **Emparejar** (`matchFor`): misma competición, hora a menos de 12 h y los equipos con `orient`; en OddsPapi el primero es el
+  local. Se guarda como una importación de la casa `bet365` (`bridge.addApi`, página `oddspapi`) que dura 20 h, y pasa por
+  `afterImport` como las demás. En las surebets, Bet365 sólo cuenta con una lectura de menos de una hora (`API_MAX_AGE`).
+- **Administración → Bet365**: el cupo de cada clave y las últimas lecturas (`odds.api_reads`), con cuántos partidos emparejó.

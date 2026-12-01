@@ -1,5 +1,5 @@
-// Cuotas por partido (LoL y baloncesto), comparando casas. Llegan del lector de Docker o del marcador de Chrome
-// (Winamax y Betway): no se usa ninguna API de cuotas.
+// Cuotas por partido, comparando casas. Winamax y Betway llegan del lector de Docker o del marcador de Chrome; Bet365, de
+// OddsPapi (la única API de cuotas, ver la regla 1 de AGENTS.md), ya convertida a las claves de aquí (apiInto).
 // Se normalizan a cuotas decimales y se orientan según los equipos A/B del partido.
 const bridge = require('./bridge');
 const client = require('../../shared/client');
@@ -705,8 +705,17 @@ function marketsInto(book, imp, match) {
   return n;
 }
 
+// Bet365 por OddsPapi: ya viene con las claves de la app y orientada al partido (oddspapi-map.js, oddspapi-sync.js)
+function apiInto(book, imp) {
+  const BK = BOOK_LABEL[imp.book] || 'Bet365';
+  for (const s of imp.std || []) book.addStd(s.type, s.period, s.line, BK, s.prices, s.main, s.side || undefined);
+  for (const p of imp.props || []) addPlayerLine(book, BK, p.stat, p.who, p.line, p.over, p.under);
+  return (imp.std || []).length + (imp.props || []).length;
+}
+
 // Mete una importación (una casa, una página) en el acumulador; devuelve cuántos mercados ha leído
 function intoBook(book, match, imp) {
+  if (imp.source === 'oddspapi') return apiInto(book, imp);
   const football = book.sport === 'football', mma = book.sport === 'mma';
   if (imp.book === 'winamax') {
     const found = orient(match.a, match.b, imp.home, imp.away);

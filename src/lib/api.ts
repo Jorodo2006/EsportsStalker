@@ -134,7 +134,8 @@ export const api: Api = {
     deleteUser: (id, confirm) => call('DELETE', `/api/admin/users/${part(id)}`, { confirm }),
     log: p => get('/api/admin/log', p),
     authEvents: p => get('/api/admin/auth-events', p),
-    predictions: () => get('/api/admin/predictions')
+    predictions: () => get('/api/admin/predictions'),
+    bet365: () => get('/api/admin/bet365')
   },
   publicConfig: () => get('/api/public/config'),
   friends: {

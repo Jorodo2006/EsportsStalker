@@ -22,9 +22,12 @@ un Chromium sin cabeza dentro de Docker (contenedor `lector`).
 1. **Nada de APIs de pago ni APIs de cuotas.** Todas las fuentes son gratuitas. Las cuotas se leen de las páginas
    de las casas con el lector de Docker (`server/lector`, Chromium sin cabeza) o, de reserva, con el marcador o la
    extensión en el Chrome del usuario; nunca de una API de cuotas (OddsPapi, Pinnacle, The Odds API… se quitaron a
-   propósito; ver `OBSOLETE` en `server/services/bets/store.js`). **Sin trucos anti-bot:** si una casa bloquea el
+   propósito; ver `OBSOLETE` en `server/services/bets/store.js`). **Única excepción, decidida por el equipo en diciembre de 2026:**
+   las cuotas de bet365.es por OddsPapi (`server/services/odds/oddspapi.js`), porque Bet365 bloquea al lector (Cloudflare, 403).
+   Plan gratis, 250 peticiones al mes por clave que el servicio reparte solo; una clave por deporte (`ODDSPAPI_KEY_TENNIS`…) con el
+   permiso por escrito de OddsPapi, que en sus condiciones prohíbe compartir claves: no añadas cuentas sin pedirlo. **Sin trucos anti-bot:** si una casa bloquea el
    lector, el trabajo termina con error y se ve en la app; no se disfraza el navegador.
-2. **Casas soportadas: Winamax y Betway.** Bet365 se quitó porque no se deja leer desde Docker; William Hill y el
+2. **Casas soportadas: Winamax y Betway**, leídas por el lector, **y Bet365 por OddsPapi** (regla 1). Bet365 no se deja leer desde Docker; William Hill y el
    resto, a petición del usuario.
 3. **La interfaz y los comentarios van en español.** Textos de la UI, mensajes de error y comentarios del código.
 4. **Ningún dato personal en el repo:** ni volcados de la base de datos, ni `data.json`, ni capturas
@@ -241,6 +244,11 @@ Más detalle en [`docs/specs/01-arquitectura.md`](docs/specs/01-arquitectura.md)
   nunca de la pestaña (la "1er Tiempo" de Betway repite los mercados del partido). El 1X2 lleva empate (`x`). Los nombres
   del partido (`targetOfFootball` y `upcomingFootball`) tienen que coincidir, porque son la clave en `odds`
   (`docs/specs/11-futbol.md`). Las selecciones (`national: true` en `LEAGUES`) se piden a ESPN en español y llevan en `NATIONAL` los nombres que ESPN deja en inglés y los de las casas ("República Checa", "Holanda").
+- **Bet365 por OddsPapi** (`server/services/odds/oddspapi.js`, `oddspapi-map.js`, `oddspapi-sync.js`; `docs/specs/03-cuotas.md`): el cupo es
+  de 250 peticiones al mes por clave y se reparte solo; no añadas lecturas que se salten `api.call` (que mira el cupo) ni subas su
+  frecuencia. Pide `odds-by-tournaments` con `verbosity=3` (sin él no vienen las cuotas). Si cambias una clave de mercado en `odds.js`,
+  cámbiala también en `convert` y sus pruebas. La imagen del servidor la construye el servicio `gateway`: para probar un cambio de
+  `server/`, `docker compose up -d --build gateway odds` (sólo con `odds` el contenedor sigue con el código viejo).
 - **Mismos equipos otra vez** (`server/services/odds/otro-partido.js`, `runJob` en `server/lector/runner.js`): las direcciones de las
   casas (`odds.book_urls`) se guardan por los nombres, y en la NBA, el tenis o LoL los mismos equipos se repiten. Una lectura de
   Winamax de otro partido (más de 12 h de diferencia, o terminado cuando el nuestro no ha empezado) se rechaza y se olvida su

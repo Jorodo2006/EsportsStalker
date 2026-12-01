@@ -2,7 +2,7 @@
 // ficha) y, cuando acaba, vuelve a pedir las cuotas y las recomendaciones, que se recalculan con lo nuevo. Uno a uno a propósito:
 // leer todos los partidos del día de golpe serían decenas de lecturas seguidas, y las casas pueden bloquear.
 // Un partido puede tener muchas recomendaciones, cada una con su botón: todos los del mismo partido comparten la lectura en curso
-// (giran a la vez y no se lanza otra). Tarda alrededor de un minuto: espera a que el lector acabe la que está haciendo y lee las dos casas.
+// (giran a la vez y no se lanza otra). Tarda alrededor de un minuto: espera a que el lector acabe la que está haciendo y lee Winamax y Betway (Bet365, por OddsPapi, sólo si su competición no se ha leído hace poco).
 import { useSyncExternalStore } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';

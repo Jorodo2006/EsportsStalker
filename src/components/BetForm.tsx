@@ -40,7 +40,7 @@ const MMA_MARKETS: Option[] = ['Ganador', 'Método de victoria', 'Gana por KO/TK
 const FOOTBALL_MARKETS: Option[] = ['1X2', 'Doble oportunidad', 'Empate no válido', 'Total de goles', 'Ambos marcan', 'Hándicap asiático',
   'Hándicap europeo', 'Resultado exacto', 'Descanso / Final', '1.ª parte · 1X2', '1.ª parte · Total de goles', 'Goles de un equipo',
   'Goleador', 'Total de córners', 'Total de tarjetas'].map(value => ({ value, group: 'Fútbol' }));
-const BOOKS = ['Winamax', 'Betway'];
+const BOOKS = ['Winamax', 'Betway', 'Bet365'];
 
 const today = () => new Date().toISOString().slice(0, 10);
 // Qué se escribe en la selección: el equipo o jugador del mercado

@@ -21,7 +21,7 @@ import { espnLeague, gameMinutes } from '@/lib/basket-leagues';
 import { sized } from '@/lib/img';
 import { useBasketWeights } from '@/lib/basket-weights';
 
-const BOOKS = ['Winamax', 'Betway'];
+const BOOKS = ['Winamax', 'Betway', 'Bet365'];
 export const LEAGUE_NAME: Record<BasketLeagueId, string> = { nba: 'NBA', wnba: 'WNBA', euroleague: 'Euroliga', eurocup: 'EuroCup', nbl: 'NBL' };
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
 export const esTime = (iso: string) => new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });

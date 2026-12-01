@@ -1,5 +1,6 @@
 // Puente de las cuotas: recibe lo que leen de las páginas de Winamax y Betway el lector de Docker (server/lector),
-// la extensión o el marcador de Chrome, y lleva los trabajos de lectura. Bet365 se quitó (no se deja leer desde Docker).
+// la extensión o el marcador de Chrome, y lleva los trabajos de lectura. Bet365 no se deja leer desde Docker: llega por
+// OddsPapi (oddspapi-sync.js, addApi), sin trabajos del lector.
 // Todo se guarda en PostgreSQL (esquema odds); el gateway publica estas rutas en 127.0.0.1:47365.
 const { movesOf } = require('./moves');
 const { isOtherMatch } = require('./otro-partido');
@@ -13,8 +14,11 @@ const { orient } = require('./equipos');
 // 2 horas de cada 8. No se alarga para los cercanos: una línea que la casa ya ha quitado seguiría saliendo más tiempo
 const TTL_SQL = `interval '6 hours'`;
 const TTL_FAR_SQL = `interval '16 hours'`;
+// Bet365 (OddsPapi) se lee pocas veces al día por el cupo: su lectura de la mañana tiene que llegar a los partidos de la noche.
+// La app enseña de cuándo es cada cuota
+const TTL_API_SQL = `interval '20 hours'`;
 // Condición de vigencia de una importación (alias i) según el inicio de su partido (subconsulta a odds.matches)
-const fresh = `i.ts > now() - CASE WHEN (SELECT start FROM odds.matches WHERE key = i.match_key) > now() + interval '20 hours' THEN ${TTL_FAR_SQL} ELSE ${TTL_SQL} END`;
+const fresh = `i.ts > now() - CASE WHEN i.book = 'bet365' THEN ${TTL_API_SQL} WHEN (SELECT start FROM odds.matches WHERE key = i.match_key) > now() + interval '20 hours' THEN ${TTL_FAR_SQL} ELSE ${TTL_SQL} END`;
 const HISTORY_DAYS = 365; // lo que se guarda del histórico de cuotas
 const SAME_MATCH = 12 * 3600; // misma pareja con el inicio a menos de 12 h: es el mismo partido, aunque se haya movido la hora
 const BOOKS = ['winamax', 'betway'];
@@ -89,6 +93,21 @@ async function add(payload) {
   notify('odds:imported', { matchKey, book: payload.book });
   const entry = { ...payload, id, map, matchKey, ts: Date.now() };
   return { res: { ok: true, partido: m ? `${m.a.name} vs ${m.b.name}` : null }, match: m, entry };
+}
+
+// Una lectura de OddsPapi (Bet365), ya convertida a las claves de la app (oddspapi-map.js) y emparejada con su partido. Sustituye a
+// la anterior de Bet365 de ese partido. Devuelve la entrada para afterImport (histórico, avisos y surebets, como las demás)
+async function addApi(match, payload) {
+  await noteMatch(match);
+  const matchKey = keyOf(match);
+  const id = await tx(async c => {
+    await c.query(`DELETE FROM odds.imports WHERE match_key = $1 AND book = 'bet365'`, [matchKey]);
+    const r = await c.query(`INSERT INTO odds.imports (match_key, book, page, map, payload) VALUES ($1, 'bet365', 'oddspapi', 1, $2::jsonb) RETURNING id`,
+      [matchKey, JSON.stringify(payload)]);
+    return r.rows[0].id;
+  });
+  notify('odds:imported', { matchKey, book: 'bet365' });
+  return { ...payload, id, map: 1, matchKey, ts: Date.now() };
 }
 
 const toImport = r => ({ ...r.payload, id: r.id, map: r.map, matchKey: r.match_key, ts: ms(r.ts) });
@@ -239,7 +258,7 @@ async function nextJob() {
 
 // Limpieza periódica: importaciones caducadas, histórico antiguo, trabajos viejos y programados que nadie ha cogido
 async function cleanup() {
-  await query(`DELETE FROM odds.imports WHERE ts < now() - ${TTL_FAR_SQL}`);
+  await query(`DELETE FROM odds.imports WHERE ts < now() - CASE WHEN book = 'bet365' THEN ${TTL_API_SQL} ELSE ${TTL_FAR_SQL} END`);
   await query(`DELETE FROM odds.price_history WHERE ts < now() - interval '${HISTORY_DAYS} days'`);
   await query(`DELETE FROM odds.jobs WHERE created < now() - interval '2 days'`);
   const { rows } = await query(`UPDATE odds.jobs SET done_at = now(), error = 'ningún lector lo ha cogido'
@@ -264,6 +283,6 @@ async function importUrls(urls) {
 
 module.exports = {
   fresh,
-  BOOKS, keyOf, noteMatch, add, forMatch, lastJob, setMoneyline, moneylines, recordPrices, priceHistory, saveSnapshot,
+  BOOKS, keyOf, noteMatch, add, addApi, forMatch, lastJob, setMoneyline, moneylines, recordPrices, priceHistory, saveSnapshot,
   newJob, getJob, pickJob, nextJob, jobProgress, cleanup, importUrls, lastPoll: () => lastPoll
 };

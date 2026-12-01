@@ -8,6 +8,7 @@ const odds = require('./odds');
 const scheduler = require('./scheduler');
 const closing = require('./closing');
 const surebets = require('./surebets');
+const bet365 = require('./oddspapi-sync');
 const { AUTO_PAGE } = require('./auto-page');
 
 const matchOf = body => {
@@ -30,7 +31,13 @@ const routes = [
   ['POST', '/api/odds/board', ({ body }) => odds.getBoardFor(body?.events)],
   // Botón "Actualizar cuotas": trabajo inmediato (la app abre /auto?job=ID en Chrome)
   // focus: la clave del mercado que interesa (lectura ligera: el lector sólo lee sus pestañas de Betway, server/lector/foco.js)
-  ['POST', '/api/odds/jobs', async ({ body }) => { const m = matchOf(body); await bridge.noteMatch(m); return bridge.newJob(m, 'manual', body.focus); }],
+  // Bet365 no lo lee el lector: va por OddsPapi, sólo si su competición no se ha leído hace poco y queda cupo (oddspapi-sync.js)
+  ['POST', '/api/odds/jobs', async ({ body }) => {
+    const m = matchOf(body);
+    await bridge.noteMatch(m);
+    bet365.manual(m).catch(e => console.warn('Bet365 a mano:', e.message));
+    return bridge.newJob(m, 'manual', body.focus);
+  }],
   // Cómo va una lectura: la interfaz lo pregunta por si se pierde el aviso en vivo (odds:auto)
   ['GET', '/api/odds/jobs/:id', async ({ params }) => { const j = await bridge.getJob(params.id); if (!j) throw fail('No existe esa lectura', 404); return j; }],
   // Pegar del marcador: lo que el marcador copió al portapapeles cuando Chrome no le dejó enviarlo
@@ -45,6 +52,8 @@ const routes = [
   // ---------- Entre servicios (el gateway no las reparte) ----------
   // Cuota de cierre de apuestas y recomendaciones, para el CLV (bets/closing.js)
   ['POST', '/internal/odds/closing', ({ body }) => closing.closingFor(body?.items)],
+  // Cupo de OddsPapi y últimas lecturas de Bet365, para Administración (bets lo pide en /api/admin/bet365)
+  ['GET', '/internal/odds/bet365', () => bet365.status()],
 
   // ---------- Para el marcador y la extensión de Chrome ----------
   ['GET', '/ping', () => ({ ok: true })],
@@ -63,6 +72,9 @@ migrate('odds', path.join(__dirname, 'migrations'))
   .then(() => {
     start({ name: 'odds', port: Number(process.env.PORT) || 4002, routes, health: async () => (await query('SELECT 1'), true) });
     scheduler.start();
+    bet365.setUpcoming(scheduler.upcoming);
+    bet365.setAfterImport(odds.afterImport);
+    bet365.start();
     surebets.watch(odds.getMatchOdds, bridge.fresh); // cada 15 min, con aviso de las nuevas
   })
   .catch(e => { console.error(e); process.exit(1); });

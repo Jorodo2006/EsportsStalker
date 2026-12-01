@@ -34,8 +34,8 @@ export interface BasketPick {
 // Las cuotas de una sola casa. Con las dos juntas, cada línea cogía la mejor cuota de cualquiera y la probabilidad de la casa
 // mezclaba las dos: una recomendación así no se puede comprobar en ninguna web. Con una casa elegida, la cuota, su probabilidad sin
 // margen y el valor son sólo de ella, y lo que no tiene no sale. 'all': tal cual
-export type PickBook = 'all' | 'Winamax' | 'Betway';
-export const PICK_BOOKS: { value: PickBook; label: string }[] = [{ value: 'all', label: 'Las dos' }, { value: 'Winamax', label: 'Winamax' }, { value: 'Betway', label: 'Betway' }];
+export type PickBook = 'all' | 'Winamax' | 'Betway' | 'Bet365';
+export const PICK_BOOKS: { value: PickBook; label: string }[] = [{ value: 'all', label: 'Todas' }, { value: 'Winamax', label: 'Winamax' }, { value: 'Betway', label: 'Betway' }, { value: 'Bet365', label: 'Bet365' }];
 export function onlyBook(odds: MatchOdds, book: PickBook): MatchOdds {
   if (book === 'all') return odds;
   const markets = odds.markets

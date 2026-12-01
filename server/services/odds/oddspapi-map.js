@@ -1,0 +1,133 @@
+// De OddsPapi a las claves de mercado de la app (las mismas que Winamax y Betway en odds.js: tipo|periodo|lado|línea y
+// player|estadística|jugador|línea), para que las cuotas de Bet365 caigan en las mismas filas del comparador, de las
+// recomendaciones, del histórico, de los avisos y de la resolución de apuestas. Puro: sin red ni base de datos
+// (pruebas en server/test/oddspapi-map.test.js).
+//
+// Lo que no tiene equivalente en la app no se convierte: resultado exacto, goleadores, remates o tarjetas de jugador en fútbol
+// (sólo se resuelven solos los de Winamax) y las líneas de jugador de un cuarto (la clave de jugador no lleva periodo y caerían
+// en la fila del partido entero).
+
+// La casa que se pide: la web española de Bet365
+const BOOKMAKER = 'bet365.es';
+
+// Competiciones de la app (id de liga de cada servicio) → tournamentId de OddsPapi. El tenis va aparte: sus torneos cambian
+// cada semana y se buscan por nombre (tennisTournaments)
+const LEAGUES = {
+  basket: { nba: 132, euroleague: 138, eurocup: 141, nbl: 1524 },
+  football: { laliga: 8, segunda: 54, premier: 17, seriea: 23, bundesliga: 35, ligue1: 34, champions: 7, europa: 679, conference: 34480, copa: 329 }
+};
+
+// Periodos de OddsPapi → los de la app (0 partido, 1-2 mitades). En baloncesto «result» es con la prórroga, como la app
+const PERIOD = {
+  football: { fulltime: 0, p1: 1, p2: 2 },
+  basket: { result: 0, 'p1+p2': 1 },
+  tennis: { result: 0, fulltime: 0 }
+};
+
+// Estadísticas de jugador de baloncesto, con los nombres de BASKET_MARKETS (los que usa el modelo y la resolución)
+const BASKET_STATS = [
+  [/3 point/i, 'Triples anotados'], [/rebounds/i, 'Rebotes'], [/assists/i, 'Asistencias'], [/steals/i, 'Robos'], [/points/i, 'Puntos']
+];
+
+// «Mitchell, Donovan» → «Donovan Mitchell»; «Oubre Jr., Kelly» → «Kelly Oubre Jr.»
+function playerName(n) {
+  const s = String(n || '').trim();
+  const i = s.indexOf(',');
+  return i > 0 ? `${s.slice(i + 1).trim()} ${s.slice(0, i).trim()}`.trim() : s;
+}
+
+// La cuota de una selección sin jugador (players["0"]), si está activa
+function priceOf(outcome) {
+  const p = outcome?.players?.['0'];
+  return p && p.active !== false && Number(p.price) > 1 ? { price: Number(p.price), main: !!p.mainLine } : null;
+}
+
+// Convierte las cuotas de un partido de OddsPapi (bookmakerOdds[BOOKMAKER].markets) con el diccionario de /v4/markets
+// (marketId → { marketType, marketName, period, handicap, playerProp, outcomes: [{ outcomeId, outcomeName }] }).
+// swapped: el primer equipo de OddsPapi (el local) es el b de la app. Devuelve { std, props } para Book.addStd y addPlayerLine
+function convert(markets, dict, sport, swapped = false) {
+  const std = [], props = new Map();
+  const A = swapped ? 'b' : 'a', B = swapped ? 'a' : 'b';
+  const periods = PERIOD[sport] || {};
+  for (const [mid, mk] of Object.entries(markets || {})) {
+    const info = dict[mid] || dict[Number(mid)];
+    if (!info || mk.marketActive === false) continue;
+    const names = Object.fromEntries((info.outcomes || []).map(o => [String(o.outcomeId), String(o.outcomeName)]));
+    const type = String(info.marketType || '');
+    const line = Number(info.handicap) || 0;
+
+    // ---------- Líneas de jugador (sólo baloncesto, del partido entero) ----------
+    if (info.playerProp) {
+      if (sport !== 'basket' || info.period !== 'result') continue;
+      const name = String(info.marketName || '');
+      if (/double|triple|first/i.test(name)) continue;
+      const stat = (BASKET_STATS.find(([re]) => re.test(name)) || [])[1];
+      if (!stat) continue;
+      const ou = /^over under/i.test(name);
+      for (const [oid, o] of Object.entries(mk.outcomes || {})) {
+        const label = names[oid] || '';
+        for (const [pk, p] of Object.entries(o.players || {})) {
+          if (pk === '0' || p.active === false || !(Number(p.price) > 1) || !p.playerName) continue;
+          // Escalera «20+» = más de 19,5, sólo con el Más (como las escaleras de Winamax)
+          const ladder = !ou && /^(\d+)\+$/.exec(label);
+          const L = ou ? line : ladder ? Number(ladder[1]) - 0.5 : null;
+          const side = ou ? (/^over$/i.test(label) ? 'over' : /^under$/i.test(label) ? 'under' : null) : ladder ? 'over' : null;
+          if (L == null || !side) continue;
+          const who = playerName(p.playerName);
+          const k = `${stat}|${who.toLowerCase()}|${L}`;
+          const cur = props.get(k) || { stat, who, line: L };
+          cur[side] = Number(p.price);
+          props.set(k, cur);
+        }
+      }
+      continue;
+    }
+
+    if (!(info.period in periods)) continue;
+    const period = periods[info.period];
+    const out = {}; let main = false;
+    for (const [oid, o] of Object.entries(mk.outcomes || {})) {
+      const pr = priceOf(o);
+      if (!pr) continue;
+      out[names[oid]] = pr.price;
+      main = main || pr.main;
+    }
+    if (!Object.keys(out).length) continue;
+    const add = (t, prices, l = null, side) => {
+      const clean = Object.fromEntries(Object.entries(prices).filter(([, v]) => v > 1));
+      if (Object.keys(clean).length) std.push({ type: t, period, line: l, side: side || null, prices: clean, main });
+    };
+    const ou = () => ({ over: out.Over, under: out.Under });
+
+    if (type === 'moneyline' || type === '1x2') {
+      // En fútbol el 1X2 lleva empate; en baloncesto y tenis, sólo los dos
+      add('moneyline', { [A]: out['1'], [B]: out['2'], ...(sport === 'football' ? { x: out.X } : {}) });
+    } else if (type === 'doublechance') {
+      add('double', swapped ? { x2: out['1X'], 12: out['12'], '1x': out['2X'] } : { '1x': out['1X'], 12: out['12'], x2: out['2X'] });
+    } else if (type === 'drawnobet') {
+      add('dnb', { [A]: out['1'], [B]: out['2'] });
+    } else if (type === 'bothteamsscore') {
+      add('btts', { yes: out.Yes, no: out.No });
+    } else if (type === 'spreads') {
+      // El hándicap va referido al primer equipo de OddsPapi; en la app, al a
+      add('spread', swapped ? { a: out['2'], b: out['1'] } : { a: out['1'], b: out['2'] }, swapped ? -line : line);
+    } else if (type === 'totals') {
+      add('total', ou(), line);
+    } else if (type === 'teamtotals-team1' || type === 'teamtotals-team2') {
+      add('team_total', ou(), line, type.endsWith('1') ? A : B);
+    } else if (type === 'totals-corners' && sport === 'football') {
+      add('corners', ou(), line);
+    }
+  }
+  return { std, props: [...props.values()] };
+}
+
+// Torneos de tenis del día con partidos próximos, del circuito principal (ATP y WTA): ni ITF, ni Challenger, ni dobles
+function tennisTournaments(list, max = 5) {
+  return (list || [])
+    .filter(t => (t.upcomingFixtures || t.futureFixtures) && /^(atp|wta)$/i.test(String(t.categoryName || '').trim()) && !/doubles|qualif|challenger|itf/i.test(t.tournamentName || ''))
+    .sort((x, y) => (y.upcomingFixtures || 0) - (x.upcomingFixtures || 0))
+    .slice(0, max);
+}
+
+module.exports = { BOOKMAKER, LEAGUES, PERIOD, convert, playerName, tennisTournaments };
