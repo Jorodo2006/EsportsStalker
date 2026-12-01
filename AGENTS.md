@@ -172,6 +172,9 @@ Más detalle en [`docs/specs/01-arquitectura.md`](docs/specs/01-arquitectura.md)
   inicial y deporte favorito) y al cerrarla se guarda `welcomed`; no sale a quien ya tiene banca o apuestas. Sin banca inicial, la
   cartera no enseña un saldo (saldría en negativo con la primera apuesta) sino «Pon tu banca», que lleva a *Tu cuenta*.
   *Mis apuestas* empieza por las que están en juego (`Pending`) y, sin ninguna apuesta del deporte, por cómo apuntar la primera.
+  Las combinadas de varios deportes (`sport: 'mix'`) salen en la lista de cada deporte, pero sus cifras y gráficas (beneficio, ROI,
+  evolución, meses, desglose) sólo cuentan las de ese deporte (`counted` en `BetsView.tsx`): contadas en los cinco, la evolución
+  del beneficio salía casi igual en todos. Con «Todo», todas.
   El historial va por semanas (`src/views/bets/History.tsx`, `src/lib/bet-weeks.ts`), con su barra y calendario (`WeekBar`); con el
   buscador, el estado o un periodo (`src/lib/bet-period.ts`) se ve todo agrupado por semanas y arriba lo que suman las que quedan.
   Las simples pendientes se resuelven desde la lista: ganada y perdida a la vista, y nula (azul, como su etiqueta) en el menú «⋯» de
