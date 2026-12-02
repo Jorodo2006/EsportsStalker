@@ -7,12 +7,13 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { AlertTriangle, CalendarX, ChevronRight, Plus } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
+import { useMember } from './AuthGate';
 import { logPredictions, tennisPredictions } from '@/lib/predictions';
 import { cn, odd } from '@/lib/format';
 import { targetOfMatch } from '@/lib/odds-targets';
 import { RefreshOdds } from './RefreshOdds';
 import type { SlipLive } from '@/lib/types';
-import { TENNIS_GROUPS, TENNIS_SCOPES, arrangeTennis, boardPicks, dayBest, hasValue, type TennisBoardPick, type TennisFilters, type TennisGroup, type TennisOrder, type TennisScope } from '@/lib/tennis-picks';
+import { TENNIS_GROUPS, TENNIS_SCOPES, arrangeTennis, boardPicks, capOf, dayBest, hasValue, type TennisBoardPick, type TennisFilters, type TennisGroup, type TennisOrder, type TennisScope } from '@/lib/tennis-picks';
 import type { TennisBoard, TennisBoardMatch, TennisForm, TennisFormContext, TennisMatch, TennisPick, TennisSurface, Tour } from '@/lib/types';
 import { useMedia } from '@/lib/use-media';
 import { AdSlot } from './AdSlot';
@@ -340,8 +341,9 @@ function Arrival({ c, m }: { c: TennisFormContext; m: TennisMatch }) {
 // split: en pantallas anchas, la más fiable y las más fiables del día van a una columna al lado y en el centro quedan los filtros
 // y las listas; sideExtra, lo que va debajo en esa columna (un anuncio)
 // book: la casa del filtro «Casa» con la que se han calculado (pantalla Recomendaciones)
-export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtra, book = 'all' }: {
-  matches: TennisBoardMatch[]; noOdds?: TennisBoard['noOdds']; onOpen?: (x: TennisBoardMatch) => void; split?: boolean; sideExtra?: ReactNode; book?: PickBook;
+// circuit 'challenger': las de los Challenger que calcula este modelo (sets, total de juegos y hándicap; el ganador es de su motor)
+export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtra, book = 'all', circuit }: {
+  matches: TennisBoardMatch[]; noOdds?: TennisBoard['noOdds']; onOpen?: (x: TennisBoardMatch) => void; split?: boolean; sideExtra?: ReactNode; book?: PickBook; circuit?: 'challenger';
 }) {
   const one = matches.length === 1 && !noOdds.length ? matches[0] : null;
   const oneMatch = !!one;
@@ -364,14 +366,16 @@ export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtr
   // Con varios partidos, la cabecera dice de qué circuitos son, con sus logos, como la de los Challenger debajo (ChallengerBoard):
   // antes las dos se llamaban casi igual y no se veía dónde acababa una y empezaba la otra
   const tours = (['atp', 'wta'] as const).filter(t => matches.some(x => x.m.tour === t));
-  const heading = tours.length === 1 ? tours[0].toUpperCase() : 'ATP y WTA';
+  const heading = circuit ? 'Challenger · sets, juegos y hándicap' : tours.length === 1 ? tours[0].toUpperCase() : 'ATP y WTA';
   const sub = one
     ? [one.surface ? SURFACE[one.surface] : 'Superficie sin confirmar', one.indoor ? 'bajo techo' : '', `al mejor de ${one.bestOf}`, `cuotas ${ago(one.oddsAge)}`].filter(Boolean).join(' · ')
     : [`${matches.length} de ${matches.length + noOdds.length} partidos con cuotas${book !== 'all' ? ` de ${book}` : ''}`, youngest != null ? `cuotas ${ago(youngest)}` : ''].filter(Boolean).join(' · ');
   const stale = matches.filter(x => x.oddsAge > STALE_MS);
   const notes = one ? one.warnings : [
     ...(noOdds.length ? [`Sin cuotas todavía: ${list(noOdds.map(x => vs(x.a, x.b)))}. El lector las trae solo unas horas antes de cada partido.`] : []),
-    ...(stale.length ? [`Cuotas de hace más de 6 h en ${list(stale.map(x => vsOf(x.m)))}: actualízalas antes de apostar.`] : [])
+    ...(stale.length ? [`Cuotas de hace más de 6 h en ${list(stale.map(x => vsOf(x.m)))}: actualízalas antes de apostar.`] : []),
+    // Fuera de temporada (diciembre) o con un solo torneo, que no parezca que el modelo no encuentra nada
+    ...(matches.length && matches.length <= 8 ? [`Hoy hay pocos partidos ${circuit ? 'de Challenger' : 'de ATP y WTA'} con cuotas (${matches.length}): por eso salen menos que en baloncesto. Con tan pocos, cada lista enseña hasta ${capOf(matches.length)} de cada partido.`] : [])
   ];
   // Sin ninguna en este partido, lo normal es que el modelo y las casas no se pongan de acuerdo sobre quién gana
   const gap = one && one.summary.pMarket != null ? Math.abs(one.summary.pModel - one.summary.pMarket) : 0;
@@ -407,8 +411,8 @@ export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtr
   const main = (
       <TvFrame>
         {one?.context && <Arrival c={one.context} m={one.m} />}
-        <TvHeader title={<PicksTitle>{one ? 'Recomendaciones' : heading}</PicksTitle>} sub={sub}
-          media={!one && <span className="flex shrink-0 gap-1.5">{tours.map(t => <CircuitBadge key={t} circuit={t} />)}</span>}>
+        <TvHeader title={<PicksTitle>{one ? (circuit ? 'Sets, juegos y hándicap' : 'Recomendaciones') : heading}</PicksTitle>} sub={sub}
+          media={!one && <span className="flex shrink-0 gap-1.5">{(circuit ? (['challenger'] as const) : tours).map(t => <CircuitBadge key={t} circuit={t} />)}</span>}>
           {one ? <MatchStats x={one} /> : (
             <>
             <p className="w-full text-xs text-zinc-400 sm:hidden">{A.count} opciones · {A.withValue} con valor</p>
@@ -446,6 +450,19 @@ export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtr
   );
 }
 
+// ---------- Challenger: sets, total de juegos y hándicap ----------
+// Del modelo de tenis con los datos de los Challenger (challengerBoardOf del servicio tennis); el ganador lo recomienda su motor aparte
+// (ChallengerBoard, ChallengerPicksPanel). days: los de la pantalla; id: sólo ese partido (su pestaña Recomendaciones)
+export function ChallengerMarkets({ days, until, id, onOpen }: { days: string[]; until?: number; id?: string; onOpen?: (x: TennisBoardMatch) => void }) {
+  const member = useMember(); // piden cuenta, como el resto de recomendaciones (la pestaña del partido la ve también quien no la tiene)
+  const qs = useQueries({ queries: days.map(d => ({ enabled: member, queryKey: ['tennis', 'board', d, 'challenger'], queryFn: () => window.api.tennis.picksBoard(d, undefined, 'challenger'), staleTime: 60_000, refetchInterval: 3 * 60e3, retry: false })) });
+  const stamp = qs.map(q => q.dataUpdatedAt).join();
+  const matches = useMemo(() => qs.flatMap(q => q.data?.matches ?? []).filter(x => (!id || x.m.id === id) && (!until || +new Date(x.m.date) <= until)), [stamp, id, until]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (qs.some(q => q.isLoading)) return <Loading label="Calculando sets, juegos y hándicap…" />;
+  if (!matches.length) return null;
+  return <TennisPicksBoard matches={matches} circuit="challenger" onOpen={id ? undefined : onOpen} />;
+}
+
 // ---------- Pantallas ----------
 // Pestaña Recomendaciones de la ficha de un partido
 function TennisPicksPanelInner({ m, date, onOdds }: { m: TennisMatch; date: string; onOdds: () => void }) {
@@ -480,7 +497,7 @@ function TennisPicksPageInner({ onOpen, onOpenChallenger }: { onOpen: (x: Tennis
   const wide = useMedia('(min-width: 1400px)'); // con la columna del cupón y los anuncios a la derecha (App.tsx)
   const chDays = u.range === NEXT ? u.days.slice(0, 2) : [u.range];
   const until = useMemo(() => (u.range === NEXT ? Date.now() + 24 * 3600e3 : undefined), [u.range]);
-  const challengers = (u.tour === 'all' || u.tour === 'challenger') && !u.matchId && <ChallengerBoard days={chDays} until={until} onOpen={onOpenChallenger} />;
+  const challengers = (u.tour === 'all' || u.tour === 'challenger') && !u.matchId && <><ChallengerBoard days={chDays} until={until} onOpen={onOpenChallenger} /><ChallengerMarkets days={chDays} until={until} onOpen={x => onOpenChallenger(x.m.id, x.day)} /></>;
   if (u.tour === 'challenger') return <div className="flex flex-col gap-2.5"><RangeFilters u={u} />{challengers}</div>;
   return (
     <div className="flex flex-col gap-2.5">

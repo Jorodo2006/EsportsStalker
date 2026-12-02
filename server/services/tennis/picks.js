@@ -450,12 +450,19 @@ const warningsOf = c => {
 };
 const summaryOf = c => ({ pModel: c.f.pModel, pElo: c.f.pElo, pStats: c.f.pStats, pMarket: c.mlMarket, pFinal: c.pFinal, expectedGames: c.exp, holdA: c.hold.a, holdB: c.hold.b, weight: c.w });
 
-async function picksFor(match, { book = '' } = {}) {
+// Los mercados de los Challenger que calcula este modelo (el ganador es del motor de los Challenger): sets, total de juegos y
+// hándicap de juegos, del partido entero. Sin más submercados, por decisión de Hugo (2-12-2026)
+const CHALLENGER_FAMILIES = ['Hándicap de juegos', 'Total de juegos', 'Resultado en sets', 'Gana un set', 'Número de sets', 'Hándicap de sets'];
+
+// families: sólo esos tipos de apuesta, del partido entero (los Challenger)
+async function picksFor(match, { book = '', families = null } = {}) {
   if (match.state !== 'pre') return { ready: false, reason: match.state === 'in' ? 'started' : 'finished' };
   const odds = await oddsOf({ ...match, league: match.tournament }, book);
   if (!odds?.markets?.length) return { ready: false, reason: 'noodds' };
   const c = await matchContext(match, odds);
-  const { shown, considered } = picksOf(c, odds);
+  const all = picksOf(c, odds);
+  const shown = families ? all.shown.filter(x => x.scope === 'match' && families.includes(x.family)) : all.shown;
+  const considered = all.considered;
   const classic = classicOf(shown, c.pFinal);
   return {
     ready: true, surface: c.surfaceName, indoor: String(c.edition?.indoor).toUpperCase() === 'I', bestOf: c.m.bestOf, oddsAge: c.age,
@@ -517,4 +524,4 @@ function classicOf(list, pFinal) {
   return { top, easy, hard };
 }
 
-module.exports = { picksFor, playerLines };
+module.exports = { picksFor, playerLines, CHALLENGER_FAMILIES };

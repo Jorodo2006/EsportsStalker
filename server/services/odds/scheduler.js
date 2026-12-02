@@ -97,7 +97,9 @@ async function upcomingTennis(hours) {
 // 12 h antes (la cuota de la mañana, para buscar valor) y la de cierre, a 20 min de la hora prevista. Si a esa hora sigue
 // sin empezar (las horas de LiveScore son aproximadas), otra cada 40 min, hasta 5 h después: la última antes de empezar
 // es la de cierre. Unas 2 o 3 por partido, 50-75 al día de las ~2.400 que puede hacer el lector. Con ellas, el motor de
-// los Challenger (servicio challenger, /api/challenger/comparar) mide si gana a la casa. Sólo el cuadro final
+// los Challenger (servicio challenger, /api/challenger/comparar) mide si gana a la casa. Cuadro final y previa: hasta el 2-12-2026 sólo
+// el cuadro final, y la previa, que entra en las recomendaciones desde el 23-11 y Winamax la da entera, salía siempre sin cuotas.
+// Con ella, el fin de semana y el lunes son hasta el doble de lecturas, lejos todavía de lo que puede el lector
 const CH_EARLY_HOURS = 12;
 const CH_CLOSE_MINUTES = 20;
 const CH_LATE_EVERY = 40;
@@ -113,7 +115,7 @@ async function upcomingChallenger() {
   const seen = new Set();
   return games.filter(g => {
     const t = new Date(g.date).getTime();
-    if (g.level !== 'challenger' || g.state !== 'pre' || /^previa/i.test(g.round || '') || !g.a?.name || !g.b?.name || TBD.test(g.a.name) || TBD.test(g.b.name) || seen.has(g.id)) return false;
+    if (g.level !== 'challenger' || g.state !== 'pre' || !g.a?.name || !g.b?.name || TBD.test(g.a.name) || TBD.test(g.b.name) || seen.has(g.id)) return false;
     seen.add(g.id);
     return t <= now + CH_EARLY_HOURS * 3600e3 && t >= now - CH_LATE_HOURS * 3600e3;
   }).map(g => ({ id: g.id, league: g.tournament, start: g.date, sport: 'tennis', turn: 'challenger', a: p(g.a), b: p(g.b) }))

@@ -15,7 +15,7 @@ import { AdSlot } from '@/components/AdSlot';
 import { SportOdds } from '@/components/BasketOdds';
 import { targetOfMatch } from '@/lib/odds-targets';
 import { TennisPlayerSheet } from '@/components/TennisPlayerSheet';
-import { TennisDayPicks, TennisPicksPage, TennisPicksPanel } from '@/components/TennisPicks';
+import { TennisDayPicks, TennisPicksPage, TennisPicksPanel, ChallengerMarkets } from '@/components/TennisPicks';
 import { Flag, TennisSpotlight, TournamentGroup, countriesOf } from '@/components/TennisList';
 import { ChallengerPicksPanel } from '@/components/ChallengerPicks';
 import { TennisCompare } from '@/components/TennisStats';
@@ -211,7 +211,7 @@ function MatchDetail({ m, date, initialTab, onClose }: { m: TennisMatch; date: s
         ]} right={<Button size="sm" onClick={() => openBet({ sport: 'tennis', league: m.tournament, event: t.event })}><Plus size={14} /><span className="max-sm:sr-only">Apuesta</span></Button>} />
       </Scoreboard>
       {m.fixed && <p className="flex items-center gap-2 text-xs text-amber-300"><AlertTriangle size={13} className="shrink-0" />{m.fixed}</p>}
-      {tab === 'score' ? <><Sets m={m} />{!m.doubles && <TennisMatchStats m={m} onForm={form ? () => setTab('form') : undefined} />}</> : tab === 'odds' ? <SportOdds target={t} /> : tab === 'picks' ? (full ? <TennisPicksPanel m={m} date={date} onOdds={() => setTab('odds')} /> : <ChallengerPicksPanel id={m.id} date={date} onOdds={() => setTab('odds')} />) : <Form m={m} tour={sheetTour} onPlayer={setSheet} />}
+      {tab === 'score' ? <><Sets m={m} />{!m.doubles && <TennisMatchStats m={m} onForm={form ? () => setTab('form') : undefined} />}</> : tab === 'odds' ? <SportOdds target={t} /> : tab === 'picks' ? (full ? <TennisPicksPanel m={m} date={date} onOdds={() => setTab('odds')} /> : <div className="flex flex-col gap-2.5"><ChallengerPicksPanel id={m.id} date={date} onOdds={() => setTab('odds')} />{!m.doubles && <ChallengerMarkets days={[date]} id={m.id} />}</div>) : <Form m={m} tour={sheetTour} onPlayer={setSheet} />}
     </div>
   );
 }

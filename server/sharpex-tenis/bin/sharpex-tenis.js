@@ -118,10 +118,10 @@ try {
       const testTo = a.hasta && a.hasta !== true ? a.hasta : undefined;
       if (testTo && !/^\d{4}-\d{2}-\d{2}$/.test(testTo)) throw new Error('--hasta tiene que ser AAAA-MM-DD');
       // Variables de la fase 2 que se ajustan (con --ajustar o --pesos): todas si no se dice
-      const VARS = { actividad: 'weeks5', semana: 'lastWeek', local: 'home' };
+      const VARS = { actividad: 'weeks5', semana: 'lastWeek', local: 'home', edad: 'age' };
       const vars = list(a.variables, Object.keys(VARS));
       const features = vars.includes('ninguna') ? [] : vars.map((v) => {
-        if (!VARS[v]) throw new Error(`Variable desconocida: ${v} (actividad, semana, local o ninguna)`);
+        if (!VARS[v]) throw new Error(`Variable desconocida: ${v} (actividad, semana, local, edad o ninguna)`);
         return VARS[v];
       });
       const venues = venueSurfaces(matches);
@@ -140,8 +140,8 @@ try {
         // Los pesos del Elo, de saque y resto, la cola y los de las variables, en el mismo periodo
         const w = fitWeights(matches, { tuneFrom, tuneTo: testFrom, scoreLevels, modelOptions, features, venues });
         if (w) {
-          const { wElo, wStats, tailSlope, bWeeks, bLastWeek, bHome } = w;
-          modelOptions = { ...modelOptions, wElo, wStats, tailSlope, bWeeks, bLastWeek, bHome };
+          const { wElo, wStats, tailSlope, bWeeks, bLastWeek, bHome, bAge } = w;
+          modelOptions = { ...modelOptions, wElo, wStats, tailSlope, bWeeks, bLastWeek, bHome, bAge };
         }
         console.log(`Variables: ${features.length ? vars.join(', ') : 'ninguna'}. Se evalúa con los mejores de ${tuneFrom} a ${testFrom}: ${JSON.stringify(modelOptions)}`);
       }

@@ -179,7 +179,7 @@ export function TennisSpotlight({ m, odds, date, onOpen }: { m: TennisMatch; odd
     enabled: member && st === 'pre' && !m.level && !m.doubles
   });
   const top = board.data?.matches.find(x => x.m.id === m.id)?.top ?? null;
-  // En los Challenger, la de alta probabilidad de su motor aparte (sin ventaja sobre la casa). Los dobles no tienen recomendaciones
+  // En los Challenger, la más probable de su motor aparte (sin ventaja sobre la casa). Los dobles no tienen recomendaciones
   const chTop = useChallengerTop(m.id, date, member && st === 'pre' && !!m.level && !m.doubles);
   const n = Math.max(m.a.sets.length, m.b.sets.length);
   const pts = st === 'live' ? m.points ?? null : null;
@@ -272,7 +272,7 @@ export function TennisSpotlight({ m, odds, date, onOpen }: { m: TennisMatch; odd
         <button onClick={() => onOpen('picks')} title="Ver las recomendaciones del partido"
           className="flex w-full cursor-pointer items-center gap-3 border-t border-zinc-800 px-4 py-3 text-left transition hover:bg-zinc-900/70">
           <span className="min-w-0 flex-1">
-            <span className="block text-[11px] font-medium text-zinc-500">Alta probabilidad · sin ventaja sobre la casa</span>
+            <span className="block text-[11px] font-medium text-zinc-500">Más probable · sin ventaja sobre la casa</span>
             <span className="block truncate text-[14px] font-semibold text-zinc-50">Gana {chTop.jugador}</span>
           </span>
           <span className="shrink-0 text-right">

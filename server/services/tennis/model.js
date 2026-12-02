@@ -23,11 +23,19 @@ const PARAMS = {
   aceHalfLife: 365, // días hasta que un partido pesa la mitad en los aces: es de lo más estable de un jugador
   acePrior: 5, // aces ficticios en la media: con poca muestra manda la media del circuito en esa pista
   aceSize: 8, // dispersión de los aces de un partido (binomial negativa): unos días entra el saque y otros no
-  aceScale: 1.04 // corrección de la media: los puntos al saque de los tie-breaks no se cuentan uno a uno
+  aceScale: 1.04, // corrección de la media: los puntos al saque de los tie-breaks no se cuentan uno a uno
+  // Puntos del ranking y edad (predict): wL multiplica el logit de lo de antes, wPts el log del cociente de puntos y wAge la diferencia
+  // de edad en años. Ajustados con 2023-2024 y comprobados con 2025-2026 (docs/specs/09-tenis.md)
+  wL: 0.80, wPts: 0.149, wAge: -0.027
 };
 
 // Los pesos se aprendieron con 2024 y se evaluaron con 2025 y 2026, por separado en cada circuito
-const paramsOf = tour => (tour === 'wta' ? { ...PARAMS, wElo: 0.33, wStats: 0.73, aceScale: 1.035 } : PARAMS);
+// Challenger (sets, juegos y hándicap, desde el 2-12-2026; el ganador es del motor de los Challenger): con los parámetros de la ATP el
+// modelo se queda corto de confianza (dice 65 % y gana el 69 %) y pone 0,4 juegos de más. kWin y serveShift, ajustados con los
+// Challengers de 2023 y comprobados con los de 2024-2026 (13.690, Sackmann): log-loss del total de juegos 0,6695 → 0,6688, del hándicap
+// 0,6348 → 0,6340 y del resultado en sets 0,6664 → 0,6655 (docs/specs/09-tenis.md)
+const paramsOf = tour => (tour === 'wta' ? { ...PARAMS, wElo: 0.33, wStats: 0.73, aceScale: 1.035, wL: 0.91, wPts: 0.146, wAge: -0.033 }
+  : tour === 'challenger' ? { ...PARAMS, kWin: 1.131, serveShift: -0.005 } : PARAMS);
 
 // Cuadratura de Gauss-Hermite: promedia sobre el estado de forma del día con cinco valores en vez de simular
 const FORM = [[0, 0.5333], [0.9586, 0.2221], [-0.9586, 0.2221], [2.0202, 0.01126], [-2.0202, 0.01126]];
@@ -325,6 +333,11 @@ function replay(rows, onMatch, P = PARAMS) {
       }
     }
     w.last = l.last = day;
+    // Puntos del ranking y edad de la última vez que se le vio (predict los usa): la edad, con su fecha, para crecerla hasta el partido
+    for (const [pl, pts, age] of [[w, num(m.winner_rank_points), num(m.winner_age)], [l, num(m.loser_rank_points), num(m.loser_age)]]) {
+      if (pts > 0) pl.pts = pts;
+      if (age > 0) { pl.age = age; pl.ageDay = day; }
+    }
   }
   return { players, avgOf };
 }
@@ -339,14 +352,22 @@ function predict(a, b, surface, day, avg, bestOf = 3, P = PARAMS) {
   const sb = clamp(avg.sv + rb.sv - ra.ret + P.serveShift, 0.35, 0.9);
   const pStats = matchWinMix(sa, sb, 3, P);
   // El Elo y las estadísticas se aprenden casi siempre a tres sets: se traducen a puntos y de ahí al formato del partido
-  const p3 = sigmoid(P.wElo * logit(clamp(pElo, 0.005, 0.995)) + P.wStats * logit(clamp(pStats, 0.005, 0.995)));
+  const p0 = sigmoid(P.wElo * logit(clamp(pElo, 0.005, 0.995)) + P.wStats * logit(clamp(pStats, 0.005, 0.995)));
+  // Puntos del ranking (lo de las últimas 52 semanas, que pesa más los torneos grandes) y edad: el Elo va con retraso con los que suben,
+  // que suelen ser jóvenes, y con los que bajan. Ajustado con 2023-2024 y comprobado con 2025-2026: log-loss de la ATP 0,6168 → 0,6096 y
+  // de la WTA 0,6054 → 0,6029, unas cinco veces lo que daba la forma (FORM_BETA de picks.js). Sin ninguno de los dos datos, como antes
+  const lp = a.pts > 0 && b.pts > 0 ? Math.log(a.pts / b.pts) : 0;
+  const da = a.age > 0 && b.age > 0 ? (a.age + (day - a.ageDay) / 365.25) - (b.age + (day - b.ageDay) / 365.25) : 0;
+  const pAdj = lp || da ? sigmoid((P.wL ?? 1) * logit(clamp(p0, 0.005, 0.995)) + (P.wPts ?? 0) * lp + (P.wAge ?? 0) * da) : p0;
+  // kWin: más confianza en el favorito donde el modelo se queda corto (los Challenger, paramsOf)
+  const p3 = (P.kWin ?? 1) === 1 ? pAdj : sigmoid(P.kWin * logit(clamp(pAdj, 0.005, 0.995)));
   const [xa, xb] = anchor(sa, sb, p3, 3, P);
   const pModel = bestOf === 3 ? p3 : matchWinMix(xa, xb, bestOf, P);
   // Aces por punto al saque de cada uno en este partido: la media de la pista, lo que saca él y lo que le hacen al otro
   const ka = aceRates(a, day, P), kb = aceRates(b, day, P);
   const base = (avg.ace ?? 0.07) * (P.aceScale ?? 1);
   const aces = { a: base * ka.f * kb.g, b: base * kb.f * ka.g, seen: Math.min(ka.seen, kb.seen) };
-  return { pElo, pStats, pModel, sa, sb, serveA: xa, serveB: xb, ra, rb, ea, eb, bestOf, aces };
+  return { pElo, pStats, pBase: p0, pModel, sa, sb, serveA: xa, serveB: xb, ra, rb, ea, eb, bestOf, aces };
 }
 
 module.exports = {

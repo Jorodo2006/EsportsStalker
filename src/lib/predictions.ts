@@ -69,11 +69,11 @@ export function basketPrediction(p: BasketPick): PredictionIn | null {
 const KNOWN = /^(moneyline|total|team_total|spread|double|dnb|btts|player|method|distance|total_rounds)\|/;
 
 // Tenis: el id de cada recomendación es "<clave del mercado>#<selección>"
-export function tennisPredictions(m: { id: string; date: string; tournament?: string; a: { name: string }; b: { name: string } }, picks: (TennisPick | null | undefined)[]): PredictionIn[] {
+export function tennisPredictions(m: { id: string; date: string; tournament?: string; level?: string; a: { name: string }; b: { name: string } }, picks: (TennisPick | null | undefined)[]): PredictionIn[] {
   return picks.filter((x): x is TennisPick => !!x).map((x): PredictionIn => {
     const [key, out] = x.id.split('#');
     return {
-      sport: 'tennis', match: m.id, start: m.date, key, out, group: x.market, title: x.title, event: `${m.a.name} - ${m.b.name}`,
+      sport: 'tennis', match: m.id, start: m.date, key, out, group: m.level === 'challenger' ? `Challenger · ${x.market}` : x.market, title: x.title, event: `${m.a.name} - ${m.b.name}`,
       league: m.tournament ?? '', book: x.book, price: x.price, p: x.p, pModel: x.pModel, pMarket: x.pMarket, ev: x.ev, rel: x.rel.score
     };
   }).filter(x => x.key && x.out && KNOWN.test(x.key));
@@ -84,7 +84,7 @@ export function tennisPredictions(m: { id: string; date: string; tournament?: st
 export function challengerPredictions(m: ChallengerMatchPicks, which: (p: ChallengerPick) => boolean = () => true): PredictionIn[] {
   return m.picks.filter(which).map((p): PredictionIn => ({
     sport: 'tennis', match: m.id, start: m.fecha, key: 'moneyline|0||', out: p.lado,
-    group: `Challenger · ${p.tipo === 'valor' ? 'Valor' : 'Alta probabilidad'} · cuota ${p.tramo}`, title: `Gana ${p.jugador}`,
+    group: `Challenger · ${p.tipo === 'valor' ? 'Valor' : 'Más probables'} · cuota ${p.tramo}`, title: `Gana ${p.jugador}`,
     event: `${m.a} - ${m.b}`, league: m.torneo, book: p.casa, price: p.cuota, p: p.p, pModel: p.pModelo, pMarket: p.pCasa, ev: p.valor, rel: p.fiabilidad
   }));
 }

@@ -376,7 +376,7 @@ export interface TennisMatch {
   id: string; tour: Tour; tournament: string; tournamentId: string; major: boolean; date: string; state: 'pre' | 'in' | 'post';
   status: string; round: string; court: string; city: string; bestOf: number; note: string; a: TennisPlayer; b: TennisPlayer;
   points?: TennisPoints | null; // sólo en juego, si cuadra con los juegos de ESPN
-  level?: 'challenger'; // ATP Challenger (LiveScore): sin modelo, recomendaciones ni fichas de jugador
+  level?: 'challenger'; // ATP Challenger (LiveScore): el ganador lo recomienda su motor; sets, juegos y hándicap, el modelo de tenis
   fixed?: string; // el rival de ESPN no cuadraba con LiveScore y se ha cambiado (checkRivals en el servicio): qué daba cada uno
   // Dobles (server/services/tennis/doubles.js, id "dbl:…"): sin modelo, recomendaciones ni fichas, y sus cuotas sólo se leen a mano.
   // mtb: el tercer set es un super tie-break (llega como un set 1-0 con los puntos en tiebreaks)
@@ -790,7 +790,7 @@ export interface Api {
     surface(tour: SheetTour, name: string, city: string): Promise<TennisSurface | null>;
     picks(date: string, id: string): Promise<TennisPicks>;
     picksDay(date: string): Promise<TennisDayPick[]>;
-    picksBoard(date: string, book?: string): Promise<TennisBoard>;
+    picksBoard(date: string, book?: string, tour?: 'challenger'): Promise<TennisBoard>; // tour: los Challenger, sólo sets, juegos y hándicap
   };
   // Motor de los Challenger (servicio challenger): las recomendaciones de los Challenger de un día
   challenger: {

@@ -1,7 +1,8 @@
 // Recomendaciones de los Challenger (fase 3 de docs/superpowers/specs/2026-11-19-motor-challenger-v2-design.md): la probabilidad
 // del modelo se mezcla con la de la casa sin margen y salen dos tipos, cada uno en su tramo de cuota:
 //  - Valor: valor esperado por encima de un mínimo con la probabilidad mezclada.
-//  - Alta probabilidad: muy probable y sin regalar el margen, pero sin ventaja sobre la casa (lo dice siempre).
+//  - Más probables (antes «Alta probabilidad»): el favorito de cada partido sin regalar más que el margen de la casa, pero sin ventaja
+//    sobre ella (lo dice siempre).
 //
 // Fase 0 (19-11-2026, 155 Challengers del cuadro final de producción, del 12 al 18 de noviembre): la mezcla mejora un poco a la
 // casa de cierre (log-loss 0,5932 → 0,5900 al 25 %, sin margen suficiente para darlo por seguro), el mejor peso del modelo en la
@@ -15,21 +16,24 @@ import { RETIRE } from './form.js';
 export const PICKS = {
   w: 0.2, // peso del modelo frente a la casa en la mezcla (fase 0)
   maxGap: 0.2, // más diferencia con la casa sobre quién gana: casi siempre una cuota mal leída o algo que el modelo no sabe
-  // alta: la probabilidad mínima de «Alta probabilidad» en cada tramo. Con un 75 % en todos sólo salían cuotas de 1,15-1,25 (la
-  // justa de un 75 % es 1,33 y la casa se queda su margen); el 23-11-2026 se bajó, por tramos, para que salgan cuotas de 1,50 a 2,00
+  // alta: la probabilidad mínima de «Más probables» en cada tramo. Con un 75 % en todos sólo salían cuotas de 1,15-1,25 (la justa de
+  // un 75 % es 1,33 y la casa se queda su margen); el 23-11-2026 se bajó a 72 % y 58 %, y aun así quedaban huecos: los favoritos a
+  // 1,33-1,50 (rondan el 66-70 %) y a 1,65-2,00 no entraban nunca, y un lunes con cuatro torneos salían cuatro o cinco. Desde el
+  // 2-12-2026 entra el favorito de cada partido: 62 % hasta 1,50 (lo que es cualquier favorito a esa cuota) y 50 % hasta 2,00
   tramos: [
     // valor: el mínimo de valor esperado. El 23-11-2026 se igualó a la regla del resto de la app (2 %, BET_EV de src/lib/value.ts;
     // 4 % en cuotas altas): con 3-7 % y el modelo pesando un 20 %, no salía ninguna
-    { id: 'baja', min: 1.15, max: 1.5, valor: 0.02, alta: 0.72 },
-    { id: 'media', min: 1.5, max: 2.0, valor: 0.02, alta: 0.58 },
-    { id: 'alta', min: 2.0, max: 6, valor: 0.04, alta: null }, // en cuotas altas no hay "alta probabilidad"
+    { id: 'baja', min: 1.15, max: 1.5, valor: 0.02, alta: 0.62 },
+    { id: 'media', min: 1.5, max: 2.0, valor: 0.02, alta: 0.5 },
+    { id: 'alta', min: 2.0, max: 6, valor: 0.04, alta: null }, // en cuotas altas no hay «más probables»
   ],
   relValor: 55,
-  relAlta: 65,
-  // Alta probabilidad: que no regale más que el margen normal de la casa (en cuotas de 1,50-2,00 es un 4-6 %: con −3 % no pasaba
-  // ninguna) y que el modelo y la casa estén de acuerdo
+  // La misma fiabilidad que Valor desde el 2-12-2026 (antes 65: dejaba fuera a casi todos los de la previa)
+  relAlta: 55,
+  // Más probables: que no regale más que el margen normal de la casa (en cuotas de 1,50-2,00 es un 4-6 %: con −3 % no pasaba
+  // ninguna) y que el modelo y la casa estén de acuerdo (12 puntos desde el 2-12-2026; con 8 se quedaba fuera un partido de cada tres)
   altaMinEv: -0.06,
-  altaMaxGap: 0.08,
+  altaMaxGap: 0.12,
   staleMs: 6 * 3600e3,
 };
 // Valor se enseña desde el 23-11-2026 por decisión del usuario (Hugo), con el aviso de que en la fase 0 no ganó a la cuota de cierre
@@ -119,7 +123,7 @@ export function picksOfMatch({ pred, market, surfaceKnown = true }, o = PICKS) {
   const base = { pModel, pMarket, pFinal, gap, rel, avisos, who, retirada };
   if (pred.lowData) return { ...base, picks: [], excluded: 'pocos_datos' };
   if (gap > o.maxGap) return { ...base, picks: [], excluded: 'discrepancia' };
-  // Avisos físicos (retirada reciente, tiempo muerto médico, ranking protegido): sin alta probabilidad para quien lo tiene. El
+  // Avisos físicos (retirada reciente, tiempo muerto médico, ranking protegido): sin «más probables» para quien lo tiene. El
   // de su rival no la quita: su riesgo de retirada ya está en el valor esperado (con la regla de la casa) y, si se retira, gana
   const physicalOf = (side) => PHYSICAL.some((a) => who[a]?.includes(side));
   const picks = [];

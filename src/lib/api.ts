@@ -273,7 +273,7 @@ export const api: Api = {
       logPredictions(list.flatMap(d => tennisPredictions(d, [d.top, d.hard])));
       return list;
     }),
-    picksBoard: (date, book) => get('/api/tennis/picks/board', { date, book }) // book: sólo con las cuotas de esa casa (filtro «Casa»)
+    picksBoard: (date, book, tour) => get('/api/tennis/picks/board', { date, book, tour }) // book: sólo con las cuotas de esa casa (filtro «Casa»)
   },
   challenger: {
     picks: date => get('/api/challenger/recomendaciones', { fecha: date })

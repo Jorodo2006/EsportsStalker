@@ -438,7 +438,12 @@ test('recomendaciones de los Challenger: alta probabilidad, valor oculto, avisos
   assert.equal(valor[0].tramo, 'media');
   assert.ok(valor[0].ev >= 0.04);
   assert.equal(valor[0].visible, VALUE_VISIBLE);
-  assert.equal(v.picks.some((x) => x.tipo === 'probabilidad'), false, 'con 10 puntos de diferencia no hay alta probabilidad');
+  assert.equal(picksOfMatch({ pred: pred(0.67), market: market(0.52, 1.95, 1.9) }).picks.some((x) => x.tipo === 'probabilidad'), false, 'con 15 puntos de diferencia no hay más probables');
+  // Los huecos que había: el favorito a 1,40 (unos 68 %) y el de un partido igualado a 1,85 ya entran en «Más probables»
+  const f140 = picksOfMatch({ pred: pred(0.7), market: market(0.68, 1.4, 2.9) }).picks.filter((x) => x.tipo === 'probabilidad');
+  assert.deepEqual(f140.map((x) => [x.side, x.tramo]), [['a', 'baja']]);
+  const f185 = picksOfMatch({ pred: pred(0.55), market: market(0.51, 1.85, 1.95) }).picks.filter((x) => x.tipo === 'probabilidad');
+  assert.deepEqual(f185.map((x) => [x.side, x.tramo]), [['a', 'media']]);
   // Descartes
   assert.equal(picksOfMatch({ pred: pred(0.8), market: market(0.5, 1.9, 1.9) }).excluded, 'discrepancia');
   assert.equal(picksOfMatch({ pred: pred(0.8, { lowData: true }), market: market(0.79, 1.25, 4.2) }).excluded, 'pocos_datos');

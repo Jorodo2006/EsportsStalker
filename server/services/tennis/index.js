@@ -7,7 +7,7 @@ const { cachedJSON, warmEvery } = require('../../shared/cached');
 const { bookParam } = require('../../shared/books');
 const tml = require('./tml');
 const { photoOf } = require('./photos');
-const { picksFor, playerLines } = require('./picks');
+const { picksFor, playerLines, CHALLENGER_FAMILIES } = require('./picks');
 const { withPoints } = require('./points');
 const { matchStats } = require('./matchstats');
 const ls = require('./livescore');
@@ -309,6 +309,30 @@ async function profile(tour, id) {
 // Mirar todo el día cuesta: se guarda un minuto, y las pantallas que lo piden a la vez esperan al mismo cálculo
 const boards = new Map();
 // book: sólo con las cuotas de esa casa (filtro «Casa» de la pantalla Recomendaciones); la caché va por día y casa
+// Los Challenger de un día con cuotas, con los mercados que calcula este modelo (CHALLENGER_FAMILIES): el ganador lo recomienda su
+// motor aparte. El modelo con los datos de los Challenger (circuito 'challenger' de tml.js y paramsOf), también la previa
+function challengerBoardOf(date, book = '') {
+  const ck = `ch|${date}|${book}`;
+  const hit = boards.get(ck);
+  if (hit && Date.now() - hit.t < 60e3) return hit.v;
+  const v = (async () => {
+    const known = p => p.name && !/^(tbd|por determinar)$/i.test(p.name);
+    const all = await withChallengers(await withQualifying(await between(date, date), date, date), date, date);
+    const list = all.filter(m => m.level === 'challenger' && m.state === 'pre' && !String(m.id).startsWith('dbl:') && known(m.a) && known(m.b));
+    const matches = [], noOdds = [];
+    for (const m of list) {
+      const r = await picksFor({ ...m, tour: 'challenger' }, { book, families: CHALLENGER_FAMILIES }).catch(e => { console.error('[tennis] Challenger, mercados:', m.id, e.message); return null; });
+      if (r?.ready && r.picks.length) matches.push({ m, day: date, ...r });
+      else if (r?.reason === 'noodds') noOdds.push({ id: m.id, date: m.date, a: m.a.name, b: m.b.name });
+    }
+    return { matches, noOdds };
+  })();
+  if (boards.size > 30) boards.clear();
+  boards.set(ck, { t: Date.now(), v });
+  v.catch(() => boards.delete(ck));
+  return v;
+}
+
 function boardOf(date, book = '') {
   const ck = `${date}|${book}`;
   const hit = boards.get(ck);
@@ -411,7 +435,8 @@ const routes = [
     if (!m) throw fail('Partido no encontrado');
     return picksFor(m);
   }],
-  ['GET', '/api/tennis/picks/board', ({ query: q }) => boardOf(valid(q.date), bookParam(q.book))],
+  // tour=challenger: los Challenger, sólo sets, total de juegos y hándicap (challengerBoardOf)
+  ['GET', '/api/tennis/picks/board', ({ query: q }) => (q.tour === 'challenger' ? challengerBoardOf : boardOf)(valid(q.date), bookParam(q.book))],
   ['GET', '/api/tennis/picks/day', async ({ query: q }) => (await boardOf(valid(q.date))).matches.filter(x => x.top)
     .map(({ m, top, hard }) => ({ id: m.id, tour: m.tour, tournament: m.tournament, round: m.round, date: m.date, a: m.a, b: m.b, top, hard: hard[0] ?? null }))
     .sort((x, y) => y.top.p - x.top.p)],

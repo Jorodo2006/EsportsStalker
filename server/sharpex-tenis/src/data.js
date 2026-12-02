@@ -3,7 +3,8 @@
 // Formato interno de un partido:
 //   { date: 'YYYY-MM-DD', tourney, tourneyId, level, surface, round,
 //     winnerId, winnerName, winnerIoc, winnerEntry, loserId, loserName, loserIoc, loserEntry, completed, retired,
-//     serve: [puntos al saque del ganador, ganados, puntos al saque del perdedor, ganados] | null }
+//     serve: [puntos al saque del ganador, ganados, puntos al saque del perdedor, ganados] | null, winnerAge, loserAge }
+// Age: la edad ese día en años (Sackmann y TennisMyLife la traen), o null; la usa la variable edad (elo.js).
 // Ioc: el país del jugador; Entry: cómo entró al cuadro ('WC' invitado, 'Q' de la previa, 'PR' ranking protegido…, o '').
 // retired: acabó porque el perdedor se retiró (RET en el marcador), para el riesgo de retirada (fase 4).
 //
@@ -180,6 +181,8 @@ export function fromSackmann(r, { levels = ['C'], source = 'sk', intern = same }
     completed: isCompleted(r.score),
     retired: isRetired(r.score),
     serve: serveOf(r),
+    winnerAge: Number(r.winner_age) > 0 ? Number(r.winner_age) : null,
+    loserAge: Number(r.loser_age) > 0 ? Number(r.loser_age) : null,
   };
 }
 

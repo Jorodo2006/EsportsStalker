@@ -80,7 +80,7 @@ export function tune(matches, { tuneFrom, tuneTo, scoreLevels = null, grid } = {
 }
 
 // Variables de la fase 2 que se pueden ajustar (src/form.js), con su peso en las opciones del modelo
-export const FEATURES = { weeks5: 'bWeeks', lastWeek: 'bLastWeek', home: 'bHome' };
+export const FEATURES = { weeks5: 'bWeeks', lastWeek: 'bLastWeek', home: 'bHome', age: 'bAge' };
 
 /**
  * Pesos de la mezcla (wElo, wStats), pendiente de la cola (tailSlope) y pesos de las variables pedidas en features (de
@@ -97,32 +97,32 @@ export function fitWeights(matches, { tuneFrom, tuneTo, scoreLevels = null, mode
   for (const m of matches) {
     const inTune = m.date >= tuneFrom && m.date < tuneTo && (!scoreLevels || scoreLevels.includes(m.level));
     const p = model.update(m, { predict: inTune });
-    if (inTune && !p.lowData) xs.push([p.pElo, p.pStats, diffsOf(p.factors) ?? { weeks: 0, lastWeek: 0, home: 0 }]); // desde el ganador: el resultado es siempre 1
+    if (inTune && !p.lowData) xs.push([p.pElo, p.pStats, diffsOf(p.factors) ?? { weeks: 0, lastWeek: 0, home: 0, age: 0 }]); // desde el ganador: el resultado es siempre 1
   }
   if (!xs.length) return null;
   const k = model.o.tailFrom, lg = (p) => Math.log(Math.min(0.995, Math.max(0.005, p)) / (1 - Math.min(0.995, Math.max(0.005, p))));
-  const on = { weeks: features.includes('weeks5'), lastWeek: features.includes('lastWeek'), home: features.includes('home') };
-  const pts = xs.map(([e, s, d]) => [lg(e), stats ? lg(s) : 0, on.weeks ? d.weeks : 0, on.lastWeek ? d.lastWeek : 0, on.home ? d.home : 0]);
+  const on = { weeks: features.includes('weeks5'), lastWeek: features.includes('lastWeek'), home: features.includes('home'), age: features.includes('age') };
+  const pts = xs.map(([e, s, d]) => [lg(e), stats ? lg(s) : 0, on.weeks ? d.weeks : 0, on.lastWeek ? d.lastWeek : 0, on.home ? d.home : 0, on.age ? d.age : 0]);
   // Descenso por gradiente de la log-loss. z0 = wE·le + wS·ls; por encima de k, la cola: z = k + t·(|z0| − k) con su signo;
   // y a z se le suman las variables: bW·Δsemanas + bL·Δsemana anterior + bH·Δcasa
-  let wE = 1, wS = 0, t = 1, bW = 0, bL = 0, bH = 0;
+  let wE = 1, wS = 0, t = 1, bW = 0, bL = 0, bH = 0, bA = 0;
   for (let it = 0; it < 3000; it++) {
-    let gE = 0, gS = 0, gT = 0, gW = 0, gL = 0, gH = 0;
-    for (const [le, ls, dw, dl, dh] of pts) {
+    let gE = 0, gS = 0, gT = 0, gW = 0, gL = 0, gH = 0, gA = 0;
+    for (const [le, ls, dw, dl, dh, da] of pts) {
       const z0 = wE * le + wS * ls, a = Math.abs(z0), tail = a > k;
-      const z = (tail ? Math.sign(z0) * (k + t * (a - k)) : z0) + bW * dw + bL * dl + bH * dh;
+      const z = (tail ? Math.sign(z0) * (k + t * (a - k)) : z0) + bW * dw + bL * dl + bH * dh + bA * da;
       const d = 1 / (1 + Math.exp(-z)) - 1; // derivada de −log σ(z)
       const dz0 = tail ? t : 1;
       gE += d * dz0 * le; gS += d * dz0 * ls;
       if (tail) gT += d * Math.sign(z0) * (a - k);
-      gW += d * dw; gL += d * dl; gH += d * dh;
+      gW += d * dw; gL += d * dl; gH += d * dh; gA += d * da;
     }
     const lr = 1 / pts.length;
     wE -= lr * gE; if (stats) wS -= lr * gS; t = Math.min(1.5, Math.max(0.2, t - lr * gT));
-    bW -= lr * gW; bL -= lr * gL; bH -= lr * gH;
+    bW -= lr * gW; bL -= lr * gL; bH -= lr * gH; bA -= lr * gA;
   }
-  const o = { ...model.o, wElo: wE, wStats: wS, tailSlope: t, bWeeks: bW, bLastWeek: bL, bHome: bH };
-  const logLoss = pts.reduce((s, [, , dw, dl, dh], i) => s - Math.log(combine(xs[i][0], xs[i][1], o, { weeks: dw, lastWeek: dl, home: dh })), 0) / xs.length;
+  const o = { ...model.o, wElo: wE, wStats: wS, tailSlope: t, bWeeks: bW, bLastWeek: bL, bHome: bH, bAge: bA };
+  const logLoss = pts.reduce((s, [, , dw, dl, dh, da], i) => s - Math.log(combine(xs[i][0], xs[i][1], o, { weeks: dw, lastWeek: dl, home: dh, age: da })), 0) / xs.length;
   const r3 = (v) => Math.round(v * 1000) / 1000;
-  return { wElo: r3(wE), wStats: r3(wS), tailSlope: r3(t), bWeeks: r3(bW), bLastWeek: r3(bL), bHome: r3(bH), n: xs.length, logLoss };
+  return { wElo: r3(wE), wStats: r3(wS), tailSlope: r3(t), bWeeks: r3(bW), bLastWeek: r3(bL), bHome: r3(bH), bAge: r3(bA), n: xs.length, logLoss };
 }

@@ -24,12 +24,14 @@ export const DEFAULTS = {
   // Pesos de la mezcla, ajustados con los Challengers de 2023 (fitWeights) junto con los de la actividad y el factor local. En
   // los 28.117 de 2024 a noviembre de 2026: log-loss 0,6184 (Elo solo) → 0,6157 (fase 1, con saque y resto: wElo 0,691,
   // wStats 0,28, tailSlope 0,916) → 0,6134 (fase 2), y Brier 0,2152 → 0,2141 → 0,2131. Cifras de cada pieza en el README
-  wElo: 0.69,
-  wStats: 0.294,
+  // Con la edad (diciembre de 2026) se ajustaron todos juntos otra vez con 2023: 0,6133 → 0,6117 y Brier 0,2130 → 0,2124 en los
+  // 28.590 Challengers de 2024 a noviembre de 2026, con la misma calibración
+  wElo: 0.707,
+  wStats: 0.289,
   // Cola: por encima de |z| = tailFrom (logit 1,1 ≈ 75 %), z crece sólo tailSlope por cada unidad, para no pasarse de confiado
   // con los favoritos claros. Con el Elo solo no cambiaba nada (0,6184 igual); con saque y resto quita 0,0004
   tailFrom: 1.1,
-  tailSlope: 0.875,
+  tailSlope: 0.887,
   // Actividad y factor local (fase 2, src/form.js): lo que suma a z cada unidad de diferencia entre los dos.
   //  - bWeeks: torneos en las 5 semanas anteriores (0 a 4). Es lo que más aporta: 0,6157 → 0,6138 por sí sola, en los dos
   //    tramos (Sackmann hasta mayo de 2026 y TennisMyLife desde junio). Uno que ha jugado 4 frente a uno que ha jugado 1: +7 pts
@@ -37,13 +39,20 @@ export const DEFAULTS = {
   //  - bHome: jugar en su país: 0,6157 → 0,6153 por sí sola; con la actividad, 0,6134. Unos 2,7 pts.
   //  - bLastWeek: partidos de la semana anterior. Por sí sola casi nada (0,6155) y con la actividad nada (0,6139 frente a
   //    0,6138): no entra (0).
-  bWeeks: 0.101,
+  bWeeks: 0.1,
   bLastWeek: 0,
-  bHome: 0.107,
+  bHome: 0.097,
+  // Edad (diciembre de 2026): diferencia de edad en unidades de 5 años (diffsOf). El Elo va con retraso con los jóvenes que suben y
+  // con los veteranos que bajan. Medida antes con el Elo solo (Challengers 2024-2026, ajuste 2023): 0,6310 → 0,6290, y sobre la
+  // actividad y el factor local 0,6293 → 0,6275; los puntos del ranking y su posición no aportaban nada (el Elo ya cuenta ATP e ITF)
+  // Con 5 años más que el rival, −0,086 en z: unos 2 puntos menos a igualdad de lo demás
+  bAge: -0.086,
   stats: STATS_DEFAULTS,
   minMatches: 10, // por debajo, la predicción se marca como "poca info"
   inactivityDays: 120, // tras este parón, el K vuelve a subir un poco (vuelta de lesión)
 };
+
+const ageOn = (p, ref) => (p.age > 0 && p.ageDay != null ? p.age + (ref - p.ageDay) / 365.25 : null);
 
 export function expected(ra, rb) {
   return 1 / (1 + Math.pow(10, (rb - ra) / 400));
@@ -64,14 +73,16 @@ export function combine(pElo, pStats, o, d = null) {
   let z = o.wElo * logit(clampP(pElo)) + o.wStats * logit(clampP(pStats));
   const a = Math.abs(z);
   if (a > o.tailFrom) z = Math.sign(z) * (o.tailFrom + o.tailSlope * (a - o.tailFrom));
-  if (d) z += (o.bWeeks || 0) * d.weeks + (o.bLastWeek || 0) * d.lastWeek + (o.bHome || 0) * d.home;
+  if (d) z += (o.bWeeks || 0) * d.weeks + (o.bLastWeek || 0) * d.lastWeek + (o.bHome || 0) * d.home + (o.bAge || 0) * (d.age || 0);
   return 1 / (1 + Math.exp(-z));
 }
 
 /** De los factores de predict, la diferencia entre A y B de cada uno (sin país del torneo, el factor local es 0). */
 export function diffsOf(f) {
   if (!f) return null;
-  return { weeks: f.weeks5[0] - f.weeks5[1], lastWeek: f.lastWeek[0] - f.lastWeek[1], home: (f.home[0] ?? 0) - (f.home[1] ?? 0) };
+  // La edad, en unidades de 5 años: con años a secas el ajuste por gradiente de fitWeights se dispara (varía 25 veces más que el resto)
+  const age = f.age && f.age[0] != null && f.age[1] != null ? (f.age[0] - f.age[1]) / 5 : 0;
+  return { weeks: f.weeks5[0] - f.weeks5[1], lastWeek: f.lastWeek[0] - f.lastWeek[1], home: (f.home[0] ?? 0) - (f.home[1] ?? 0), age };
 }
 
 export class EloModel {
@@ -151,6 +162,8 @@ export class EloModel {
     return {
       weeks5: [xa.weeks5, xb.weeks5], lastWeek: [xa.lastWeek, xb.lastWeek],
       home: [homeOf(iocA || a.ioc, venue), homeOf(iocB || b.ioc, venue)], venue, stale,
+      // La edad de la última vez que se le vio, crecida hasta el partido (null si no se sabe)
+      age: [ageOn(a, ref), ageOn(b, ref)],
       retire: [ra.r, rb.r], recentRet: [ra.recent, rb.recent], pr: [ra.pr, rb.pr],
     };
   }
@@ -205,6 +218,9 @@ export class EloModel {
     if (m.loserIoc) l.ioc = m.loserIoc;
     if (m.retired) l.lastRet = m.date; // riesgo de retirada (form.js)
     this.lastDate = m.date;
+    // La edad de ese día, con su fecha: factors la crece hasta el partido siguiente
+    if (m.winnerAge > 0) { w.age = m.winnerAge; w.ageDay = dayNum(m.date); }
+    if (m.loserAge > 0) { l.age = m.loserAge; l.ageDay = dayNum(m.date); }
     return pred;
   }
 
@@ -245,7 +261,7 @@ export class EloModel {
     if (o.wElo == null) Object.assign(o, { wElo: o.confidence ?? 1, wStats: 0, tailSlope: 1 });
     delete o.confidence;
     // Uno de antes de la actividad y el factor local: no cuentan, para que prediga igual que cuando se guardó
-    for (const k of ['bWeeks', 'bLastWeek', 'bHome']) o[k] ??= 0;
+    for (const k of ['bWeeks', 'bLastWeek', 'bHome', 'bAge']) o[k] ??= 0;
     const m = new EloModel(o, obj.statsTotals ?? {});
     m.lastDate = obj.lastDate;
     m.venues = obj.venues ?? {}; // superficie del último Challenger de cada ciudad (venueSurfaces en data.js)

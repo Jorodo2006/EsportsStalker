@@ -58,16 +58,21 @@ const hardOk = (x: TennisBoardPick) => x.price >= HARD_MIN_PRICE && (x.fav !== f
 export interface TennisFilters { group: TennisGroup | 'all'; scope: TennisScope; minOdds: number; onlyValue: boolean; order: TennisOrder }
 
 // Con "Todo", una línea por tipo de apuesta y partido: cinco hándicaps seguidos del mismo partido no son cinco ideas. Con un tipo
-// elegido salen todas sus líneas para comparar. Con varios partidos, como mucho dos de cada uno por lista
-function diversify(list: TennisBoardPick[], oneMatch: boolean, group: TennisFilters['group']) {
+// elegido salen todas sus líneas para comparar. Con varios partidos, como mucho unas pocas de cada uno por lista (capOf), para que
+// uno no tape a los demás
+function diversify(list: TennisBoardPick[], oneMatch: boolean, group: TennisFilters['group'], cap = 2) {
   const families = new Set<string>(), perMatch = new Map<string, number>();
   return list.filter(x => {
     const id = x.match.m.id, family = `${id}|${x.family}`, n = perMatch.get(id) ?? 0;
-    if ((group === 'all' && families.has(family)) || (!oneMatch && n >= 2)) return false;
+    if ((group === 'all' && families.has(family)) || (!oneMatch && n >= cap)) return false;
     families.add(family); perMatch.set(id, n + 1);
     return true;
   });
 }
+
+// Cuántas de cada partido por lista: con dos de cada uno, un día con pocos partidos (fuera de temporada o con un solo torneo, como
+// diciembre) dejaba cuatro o cinco opciones en total frente a las decenas del baloncesto. Con muchos, dos, para que se vean todos
+export const capOf = (matches: number) => (matches <= 3 ? 8 : matches <= 8 ? 4 : 2);
 
 export function arrangeTennis(all: TennisBoardPick[], f: TennisFilters, oneMatch: boolean) {
   const shown = all.filter(x => x.price >= f.minOdds && (f.group === 'all' || x.group === f.group) && (f.scope === 'all' || x.scope === f.scope) && (!f.onlyValue || hasValue(x)));
@@ -75,7 +80,8 @@ export function arrangeTennis(all: TennisBoardPick[], f: TennisFilters, oneMatch
   const top = shown.filter(worthTop).sort((a, b) => score(b) - score(a))[0] ?? null;
   const by = f.order === 'p' ? (a: TennisBoardPick, b: TennisBoardPick) => b.p - a.p || b.ev - a.ev : (a: TennisBoardPick, b: TennisBoardPick) => b.ev - a.ev || b.p - a.p;
   const rest = shown.filter(x => x !== top).sort(by);
-  const d = (l: TennisBoardPick[]) => diversify(l, oneMatch, f.group);
+  const cap = capOf(new Set(all.map(x => x.match.m.id)).size);
+  const d = (l: TennisBoardPick[]) => diversify(l, oneMatch, f.group, cap);
   return {
     top,
     easy: d(rest.filter(x => x.p >= EASY && decent(x))),

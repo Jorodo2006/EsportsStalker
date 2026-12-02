@@ -84,6 +84,22 @@ Con más historial hay menos jugadores con pocos datos, así que se pueden puntu
 - Entrenar sigue cabiendo en 256 MB: 8 s y un `model.json` de 2,9 MB (de cada jugador se guardan sólo sus torneos de las últimas semanas).
 - El ranking protegido (que en Sackmann restaba 7,8 puntos) no entra: desde junio de 2026 TennisMyLife no dice cómo entró cada uno al cuadro y en directo nadie lo da. Queda para los avisos de la fase 4.
 
+**Edad** (diciembre de 2026; `validar --desde 2024-01-01 --pesos --variables actividad,local,edad`, 28.590 Challengers): la diferencia de
+edad de los dos, con la de la última vez que se vio a cada uno (Sackmann y TennisMyLife la traen) crecida hasta el partido, en unidades de
+5 años (`diffsOf`). El Elo va con retraso con los jóvenes que suben y con los veteranos que bajan.
+
+| Modelo | Log-loss | Brier | Acierto |
+|---|---|---|---|
+| Fase 2 (actividad y factor local) | 0,6133 | 0,2130 | 65,8 % |
+| **+ edad (el de ahora)** | **0,6117** | **0,2124** | 65,8 % |
+
+- Pesos (2023, ajustados todos juntos): `wElo` 0,707, `wStats` 0,289, `tailSlope` 0,887, `bWeeks` 0,1, `bHome` 0,097 y `bAge` −0,086
+  (5 años más que el rival: unos 2 puntos menos a igualdad de lo demás). Misma calibración en todos los tramos.
+- Entrenar sigue cabiendo en 256 MB (14 s) y `model.json` pasa de 2,9 a 3,3 MB.
+- Los **puntos del ranking** y su **posición** se midieron a la vez y no aportan nada sobre el Elo (0,6310 → 0,6311 con el Elo solo):
+  el Elo del motor ya cuenta los partidos ATP e ITF de cada uno. En el modelo de la ATP y la WTA (`server/services/tennis/model.js`),
+  que sólo ve el circuito principal, los puntos sí aportan.
+
 **Lo que se ha probado y no se ha metido** (Challengers 2024-2026, ajuste con 2023):
 
 | Idea | Log-loss | Por qué no |

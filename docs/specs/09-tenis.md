@@ -76,7 +76,7 @@ ESPN no los trae (de la ATP sólo el torneo principal). Salen de la API de la ap
   PDF de ProTennisLive, que ya dan el del COI, pasan casi tal cual. Gran Bretaña llega como `NON`: va por el nombre. Cada código se
   comprobó contra el CDN de ESPN (un código que no existe da 404 y queda el hueco).
 - **Motor propio (servicio `challenger`, `server/sharpex-tenis`):** Elo con saque y resto, actividad y factor local, con el histórico de Sackmann y TennisMyLife, en `/api/challenger`. En la app (`src/components/ChallengerPicks.tsx`): pestaña *Recomendaciones* de cada Challenger, el circuito *Challenger* de la pantalla *Recomendaciones*, *Las más fiables del día* y la columna del partido elegido, con `GET /api/challenger/recomendaciones?fecha=`. Salen *Alta probabilidad* (siempre con «sin ventaja sobre la casa») y *Valor*, que está oculto mientras la fase 0 no diga que el modelo gana a la cuota de cierre (`docs/superpowers/specs/2026-11-19-motor-challenger-v2-design.md`). `GET /api/challenger/comparar?fecha=AAAA-MM-DD` da, para cada Challenger del día, la probabilidad del modelo, la superficie (por la ciudad del torneo) y las cuotas de apertura y de cierre de cada casa con la probabilidad del mercado sin margen: con los resultados, dirá si el modelo gana a la casa antes de enseñar picks.
-- **Cuotas:** son decenas al día, así que no se leen como el resto del tenis. Sólo los del cuadro final, dos veces (`scheduler.js`, ajuste `challengerOddsEnabled`, *Ajustes → Cuotas automáticas → Leer los Challenger*): una hasta 12 h antes y la de cierre, a 20 min de la hora prevista; si sigue sin empezar, otra cada 40 min hasta 5 h después (las horas de LiveScore son aproximadas). Unas 50-75 lecturas al día. También se pueden pedir con *Actualizar cuotas*, si las casas los tienen.
+- **Cuotas:** son decenas al día, así que no se leen como el resto del tenis. Los del cuadro final y, desde el 2-12-2026, los de la previa (entra en las recomendaciones desde el 23-11 y Winamax la da entera; antes salía siempre sin cuotas), dos veces (`scheduler.js`, ajuste `challengerOddsEnabled`, *Ajustes → Cuotas automáticas → Leer los Challenger*): una hasta 12 h antes y la de cierre, a 20 min de la hora prevista; si sigue sin empezar, otra cada 40 min hasta 5 h después (las horas de LiveScore son aproximadas). Unas 50-75 lecturas al día. También se pueden pedir con *Actualizar cuotas*, si las casas los tienen.
 - **Códigos:** `Eps` es el estado (`NS`, `S1`-`S5`, `FT`, `Ret.`, `W.O.`, `Canc.`, que no se enseña). `ErnInf` es la ronda: `4xxx` dieciseisavos, `5xxx` octavos, `6xxx` cuartos, `7xxx` semifinales y `final`, deducidos contando los partidos de cada código. En la ATP y la WTA la previa va en el nombre de la fase (`: Qualification`).
 - **La previa de los Challenger no la tiene LiveScore** (comprobado el 16-11-2026): no sale en los días de previa (sólo las finales de
   la semana anterior), no existe como fase (`/stage/.../<torneo>-qualification` da 410, como un nombre inventado) y la web del
@@ -336,19 +336,31 @@ Del resto, en la interfaz:
 - *Equilibradas*: probabilidad de 45 a 60 %, con los mismos mínimos.
 - *Más complicadas*: probabilidad < 45 % y cuota ≥ 2,20. Contra el favorito, sólo con valor ≥ 3 %.
 - *Con valor*: valor ≥ 2 % y fiabilidad ≥ 55, lo mismo que en el baloncesto.
-- Repeticiones: con *Todo* sale una línea por tipo de mercado y partido. Con un tipo elegido salen todas sus líneas, para compararlas. En la pantalla de varios partidos, como mucho dos de cada partido por lista.
+- Repeticiones: con *Todo* sale una línea por tipo de mercado y partido. Con un tipo elegido salen todas sus líneas, para compararlas. En la pantalla de varios partidos, como mucho unas pocas de cada partido por lista (`capOf`): 8 con hasta 3 partidos, 4 con hasta 8 y 2 con más. Con dos siempre, un día con pocos partidos (diciembre, fuera de temporada) dejaba cuatro o cinco opciones en total; con 8 partidos o menos, la pantalla lo dice.
 - Fiabilidad 0-100: datos de los jugadores, acuerdo modelo-casa sobre el ganador, tipo de mercado y cuotas. Se descarta lo que discrepa más de 20 puntos de la casa: suele ser un mercado mal leído o algo que el modelo no sabe.
 
 **Comprobación** (`node server/services/tennis/backtest.js <carpeta CSV> atp|wta 20250101`). Sobre partidos de 2025 y 2026, no usados para ajustar:
 
-| | ATP (5.276) | WTA (4.798) |
+| | ATP (5.391) | WTA (4.899) |
 |---|---|---|
-| Brier del ranking | 0,2212 | 0,2187 |
-| Brier del Elo | 0,2218 | 0,2153 |
-| Brier del modelo | 0,2145 | 0,2090 |
-| Dice 75 % → pasa | 73,4 % | 75,1 % |
-| Dice 84 % → pasa | 82,4 % | 84,9 % |
-| Juegos por partido: real / modelo | 26,05 / 26,11 | 22,04 / 22,11 |
+| Brier del ranking | 0,2210 | 0,2186 |
+| Brier del Elo | 0,2217 | 0,2159 |
+| Brier del modelo sin puntos ni edad | 0,2144 | 0,2094 |
+| Brier del modelo | 0,2111 | 0,2086 |
+| Log-loss del modelo (sin → con puntos y edad) | 0,6164 → 0,6084 | 0,6051 → 0,6029 |
+| Dice 75 % → pasa | 74,6 % | 73,6 % |
+| Dice 84 % → pasa | 83,5 % | 83,9 % |
+| Juegos por partido: real / modelo | 25,99 / 26,09 | 22,03 / 22,04 |
+
+**Puntos del ranking y edad (desde el 2-12-2026, `wL`, `wPts` y `wAge` en `model.js`).** Sobre la probabilidad del Elo y las
+estadísticas se añaden el log del cociente de los puntos del ranking y la diferencia de edad, con los datos de la última vez que se vio
+a cada jugador en los CSV (la edad, crecida hasta el día del partido), como se sabrían en la app. El Elo va con retraso con los que
+suben, que suelen ser jóvenes, y con los que bajan; los puntos resumen las 52 semanas y pesan más los torneos grandes. Ajustado con
+2023-2024 y comprobado con 2025-2026 (script de medida fuera del repo, regresión logística): de las variables probadas, sólo los puntos
+y la edad bajaban el log-loss de forma clara (ATP: puntos −0,0032, edad −0,0049, juntos −0,0072; WTA: −0,0018, −0,0009, −0,0025). No
+aportaban casi nada (menos de 0,001): días sin jugar, volver tras 60 días, experiencia, venir de la previa, invitación y altura. Mejoran
+también el hándicap, el primer set y los juegos de cada jugador; «ganar sin perder set» empeora un poco en la ATP (Brier 0,2293 → 0,2302).
+Sin puntos ni edad de alguno de los dos (jugadores nuevos), la probabilidad es la de antes.
 
 Aces (2025-2026; los parámetros, con 2024):
 
@@ -363,6 +375,28 @@ En la WTA se pasa algo de confiado en lo más alto. Set a cero (ATP): dice 13 % 
 Los pesos y `formSd` se ajustaron sólo con 2024, pero el sesgo bajo techo y en hierba se vio mirando 2025-26, así que esta comprobación no es del todo ciega. Queda algo de sesgo en hierba (ATP: 24,97 juegos reales, 24,34 del modelo).
 
 Dice si las probabilidades son correctas, **no si se gana dinero**: para eso harían falta cuotas de cierre históricas. El margen medido de las casas es de un 3-4 % en el ganador y de un 8-10 % en los mercados secundarios, así que casi nada sale con valor positivo. Sin modelar todavía: dobles faltas, lesiones y cansancio. El primer juego al saque, los primeros juegos y el primer break no se pueden comprobar con el marcador final de los CSV: en la fiabilidad cuentan menos (`trustOf`). Sólo hay partidos del circuito principal: los jugadores de WTA 125 e ITF salen sin histórico y mandan las casas.
+
+### Challenger: sets, total de juegos y hándicap (diciembre de 2026)
+
+El motor de los Challenger sólo calcula el ganador, así que de cada partido salía como mucho una recomendación. Desde el 2-12-2026, este
+modelo calcula también sus **sets** (resultado, número de sets, gana un set, hándicap de sets), **total de juegos** y **hándicap de
+juegos** del partido entero; ningún otro submercado, por decisión de Hugo. Con los datos del circuito `'challenger'` de `tml.js` (Challenger
+y ATP de los tres últimos años) y la probabilidad mezclada con la casa como en la ATP, en `/api/tennis/picks/board?tour=challenger`
+(`challengerBoardOf`), también la previa. Se ven debajo de las del motor, con las mismas listas que la ATP y la WTA.
+
+Medido con 13.690 Challengers de cuadro final de 2024-2026 (Sackmann), con la distribución anclada a la probabilidad del ganador como en
+la app. Con los parámetros de la ATP el modelo se queda corto de confianza (dice 65 % y gana el 69 %; 84 % y gana el 88 %) y pone
+0,4 juegos de más. `paramsOf('challenger')`: `kWin` 1,131 (más confianza en el favorito, ajustada con los Challengers de 2023) y
+`serveShift` −0,005:
+
+| Mercado (log-loss) | Parámetros de la ATP | `paramsOf('challenger')` |
+|---|---|---|
+| Ganador | 0,6268 | 0,6259 |
+| Total de juegos | 0,6695 | 0,6688 |
+| Hándicap de juegos | 0,6348 | 0,6340 |
+| Resultado en sets (2-0) | 0,6664 | 0,6655 |
+
+Juegos por partido: 22,73 reales, 22,94 del modelo. Con `serveShift` −0,015 cuadran (22,76), pero empeoran el hándicap y los sets.
 
 ### Cansancio y actividad reciente: medido, no añadido (noviembre de 2026)
 

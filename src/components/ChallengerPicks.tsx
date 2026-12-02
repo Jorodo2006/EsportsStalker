@@ -1,10 +1,11 @@
 // Recomendaciones de los Challenger, del motor aparte (servicio challenger, server/sharpex-tenis/src/picks.js): la probabilidad del
 // modelo mezclada con la de la casa, en dos tipos y tres tramos de cuota.
-//  - Alta probabilidad: muy probable y sin regalar el margen, pero sin ventaja sobre la casa. Se dice siempre: sin valor, a la
+//  - Más probables (antes «Alta probabilidad»): el favorito de cada partido sin regalar más que el margen, pero sin ventaja sobre la
+//    casa. Se dice siempre: sin valor, a la
 //    larga se pierde de media el margen de la casa.
 //  - Valor: visible desde el 23-11-2026 (valorVisible), siempre con el aviso de que en la fase 0 no ganó a la cuota de cierre.
 // Salen en la pestaña Recomendaciones de cada Challenger, en la pantalla Recomendaciones del tenis y en las más fiables del día.
-// Fase 4: el riesgo de retirada de cada uno y los avisos físicos (retirada reciente, ranking protegido), que quitan la alta probabilidad.
+// Fase 4: el riesgo de retirada de cada uno y los avisos físicos (retirada reciente, ranking protegido), que lo quitan de «Más probables».
 // Las dos se registran para medir su acierto por tipo y tramo (Administración → Acierto del modelo).
 import { useEffect, useMemo } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
@@ -37,11 +38,11 @@ const WHY: Record<NonNullable<ChallengerMatchPicks['descartado']>, string> = {
   ninguna: 'Ninguna llega al nivel: hace falta un 72 % o más en cuotas de hasta 1,50 o un 58 % hasta 2,00, estar de acuerdo con la casa y no regalar su margen.'
 };
 const PHYSICAL: ChallengerAviso[] = ['retirada_reciente', 'ranking_protegido', 'tmo_reciente'];
-// Sin alta probabilidad por un aviso físico del favorito: el del rival no la quita (su riesgo ya está en el valor esperado)
+// Fuera de «Más probables» por un aviso físico del favorito: el del rival no la quita (su riesgo ya está en el valor esperado)
 function physicalWhy(m: ChallengerMatchPicks) {
   const fav = m.final == null ? null : m.final >= 0.5 ? 'a' : 'b';
   if (!fav || !PHYSICAL.some(a => m.quien?.[a]?.includes(fav))) return null;
-  return `${surname(m[fav])} tiene un aviso físico (una retirada reciente o el ranking protegido) y a quien lo tiene no se le da alta probabilidad. Si el aviso es sólo de su rival, sí puede salir.`;
+  return `${surname(m[fav])} tiene un aviso físico (una retirada reciente o el ranking protegido) y a quien lo tiene no se le pone entre las más probables. Si el aviso es sólo de su rival, sí puede salir.`;
 }
 const p1 = (v: number) => `${(v * 100).toFixed(1).replace('.', ',')} %`;
 // La etiqueta de un aviso con su jugador ("Retirada reciente: Kwon"); las físicas en rojo
@@ -54,7 +55,7 @@ const RETIRE_NOTE = 'Si un jugador se retira, Winamax anula la apuesta al ganado
 const VALUE_NOTE = 'Valor: de momento no se enseña. Con las cuotas de 155 Challengers de noviembre de 2026, lo que el modelo veía como valor no ganó a la cuota de cierre. Se sigue midiendo antes de enseñarlo.';
 // Va siempre con las de Valor: todavía no han demostrado ganar dinero
 const VALUE_WARN = 'Sin demostrar: en la prueba de noviembre de 2026 (155 Challengers), las que el modelo veía con valor perdieron un 7,2 % frente a la cuota de cierre. Apuesta poco hasta que se vea cómo van.';
-const DISCLAIMER = 'Alta probabilidad no es una apuesta segura ni rentable: sin ventaja sobre la casa, a la larga se pierde de media su margen. La probabilidad mezcla el modelo de los Challenger con las casas, y las casas pesan más.';
+const DISCLAIMER = '«Más probables» no es una apuesta segura ni rentable: sin ventaja sobre la casa, a la larga se pierde de media su margen. La probabilidad mezcla el modelo de los Challenger con las casas, y las casas pesan más.';
 
 export const challengerQuery = (date: string) => ({
   queryKey: ['challenger', 'picks', date], queryFn: () => window.api.challenger.picks(date),
@@ -91,7 +92,7 @@ function PickRow({ m, p, withMatch, onOpen, onAdd }: { m: ChallengerMatchPicks; 
     <span className="block truncate text-[14px] font-semibold text-zinc-50">Gana {p.jugador}</span>
     <span className="block truncate text-[11px] text-zinc-400">
       {withMatch && <span className="text-zinc-300"><CircuitMark circuit="challenger" className="mr-1.5" /><span className="tnum">{hhmm(m.fecha)}</span> · {surname(m.a)} - {surname(m.b)} · </span>}
-      {p.tipo === 'probabilidad' ? `Alta probabilidad · ${TRAMO[p.tramo]} · sin ventaja sobre la casa` : `Valor · ${TRAMO[p.tramo]}`}
+      {p.tipo === 'probabilidad' ? `Más probables · ${TRAMO[p.tramo]} · sin ventaja sobre la casa` : `Valor · ${TRAMO[p.tramo]}`}
     </span>
   </>;
   const tip = `Modelo ${p0(p.pModelo)}, casa ${p0(p.pCasa)} sin margen. Fiabilidad ${p.fiabilidad}/100`;
@@ -147,7 +148,7 @@ function ChallengerPicksPanelInner({ id, date, onOdds }: { id: string; date: str
         </div>
       )}
 
-      <TvBand>Alta probabilidad</TvBand>
+      <TvBand>Más probables</TvBand>
       {alta.length ? alta.map(p => <PickRow key={p.lado + p.tipo} m={m} p={p} onAdd={() => add(m, p)} />) : (
         <div className="px-4 py-3 text-[13px] text-zinc-300">
           {m.descartado && m.descartado !== 'ninguna' ? WHY[m.descartado] : physicalWhy(m) ?? WHY.ninguna}
@@ -188,10 +189,10 @@ export function ChallengerBoard({ days, until, onOpen }: { days: string[]; until
     <TvFrame>
       <TvHeader title="Challenger" sub={`${r.list.length} partidos sin empezar · ${r.conCuotas} con cuotas · motor de los Challenger`} media={<CircuitBadge circuit="challenger" />}>
         <div className="flex flex-wrap gap-x-3 gap-y-1">
-          <TvStat label="Alta probabilidad" value={r.alta.length} sub="sin ventaja sobre la casa" />
+          <TvStat label="Más probables" value={r.alta.length} sub="sin ventaja sobre la casa" />
         </div>
       </TvHeader>
-      <TvBand aside={r.alta.length || undefined}>Alta probabilidad</TvBand>
+      <TvBand aside={r.alta.length || undefined}>Más probables</TvBand>
       {r.alta.length
         ? r.alta.map(x => <PickRow key={x.m.id + x.p.lado} m={x.m} p={x.p} withMatch onOpen={() => onOpen(x.m.id, x.day)} onAdd={() => add(x.m, x.p)} />)
         : <p className="px-4 py-3 text-[13px] text-zinc-300">{!r.list.length
@@ -208,7 +209,7 @@ export function ChallengerBoard({ days, until, onOpen }: { days: string[]; until
 }
 
 // ---------- Las más fiables del día: las de los Challenger ----------
-// Filas para la banda de la lista de partidos: las de alta probabilidad del día, de la más probable a la menos
+// Filas para la banda de la lista de partidos: las más probables del día, de la más probable a la menos
 export function ChallengerBestRows({ date, max = 3, onOpen }: { date: string; max?: number; onOpen: (id: string, day: string) => void }) {
   const q = useQuery(challengerQuery(date));
   useLogChallenger([q.data]);
@@ -216,7 +217,7 @@ export function ChallengerBestRows({ date, max = 3, onOpen }: { date: string; ma
     .sort((a, b) => b.p.p - a.p.p).slice(0, max);
   if (!best.length) return null;
   return <>
-    <TvBand><CircuitMark circuit="challenger" className="mr-2" />Challenger · alta probabilidad</TvBand>
+    <TvBand><CircuitMark circuit="challenger" className="mr-2" />Challenger · más probables</TvBand>
     {best.map(({ m, p }) => (
       <button key={m.id + p.lado} onClick={() => onOpen(m.id, date)} title={`Modelo ${p0(p.pModelo)}, casa ${p0(p.pCasa)}. Sin ventaja sobre la casa`}
         className="flex w-full cursor-pointer items-center gap-3 border-b border-zinc-800 px-4 py-2.5 text-left transition hover:bg-zinc-800/40">
@@ -235,7 +236,7 @@ export function ChallengerBestRows({ date, max = 3, onOpen }: { date: string; ma
 // Sin cuenta, en su lugar sale cómo conseguirlas (las recomendaciones piden cuenta: gateway/public.js)
 export const ChallengerPicksPanel = memberOnly(ChallengerPicksPanelInner, 'las recomendaciones del modelo');
 
-// La mejor de alta probabilidad de un Challenger, para la columna del partido elegido
+// La más probable de un Challenger, para la columna del partido elegido
 export function useChallengerTop(id: string, date: string, enabled: boolean) {
   const q = useQuery({ ...challengerQuery(date), enabled: enabled && date >= today() && !!window.api.challenger });
   const m = q.data?.partidos.find(x => x.id === id);

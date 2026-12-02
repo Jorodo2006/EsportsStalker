@@ -70,7 +70,7 @@ programadas, de LoL, baloncesto y tenis). Todo lo leído se guarda en PostgreSQL
   minuto (el lector hace unas 60 por hora).
 
   Los dos tramos lejanos se apagan con `oddsFarEnabled`. Si `oddsRefreshMinutes` es mayor, manda ese valor.
-- **Challenger** (sólo cuadro final, con `challengerOddsEnabled`): no siguen la tabla. Una lectura cuando faltan 12 h o
+- **Challenger** (cuadro final y, desde el 2-12-2026, previa, con `challengerOddsEnabled`): no siguen la tabla. Una lectura cuando faltan 12 h o
   menos (una al día) y la de cierre a 20 min de la hora prevista; si sigue sin empezar, cada 40 min hasta 5 h después.
   Van en su propio turno: el cierre con los cercanos y la de la mañana con los lejanos. Lo leído lo usa el motor de
   los Challenger (`/api/challenger/comparar`) para medirse con la casa.
