@@ -52,6 +52,12 @@ export function noFreshUnder(v: Verdict, mates: string[]): Verdict {
 }
 
 // mateShift: compañeros importantes de baja hoy y por cuánto cambia su proyección sin ellos (basket-mate-shift.ts)
+// Lo que se aconseja mirar cuando el modelo se aleja mucho de la casa (verdict con farWarn y la recomendación, basket-picks.ts)
+export const FAR_WARN = {
+  player: 'infórmate de cómo viene el jugador, su equipo y el rival, por si juega menos minutos.',
+  team: 'infórmate de las bajas y de cómo vienen los dos equipos antes de apostar.'
+};
+
 export interface BasketCtx extends GameCtx { currentSeason: number; home: boolean | null; opp: string | null; injury: string | null; matesOut?: string[]; cup?: 'group' | 'ko'; mateShift?: { f: number; names: string[] } | null }
 // Los mercados en los que se aplica mateShift: los medidos (puntos, rebotes, asistencias, triples, PRA) y sus sumas
 export const MATE_SHIFT_MARKETS: ReadonlySet<BasketMarket> = new Set<BasketMarket>(['pts', 'reb', 'ast', 'fg3m', 'pra', 'pr', 'pa', 'ra']);
@@ -216,7 +222,9 @@ export function analyze(games: G[], market: BasketMarket, line: number, odds: Li
   if (ctx.debut && ctx.back === 1) penalties.push({ pts: 15, warning: `Vuelve tras ${ctx.missed ?? 'varios'} partidos de baja, su primero esta temporada: en estas vueltas suelen jugar bastante menos minutos de lo proyectado` });
   if (ctx.cup === 'ko') penalties.push({ pts: 10, warning: 'Eliminatoria de la NBA Cup: hay muy pocos partidos así para saber cómo rinden (la temporada pasada, algo menos de lo proyectado, sin confirmar)' });
   const far = sides.find(s => s.gap != null && tooFar(s.pModel, s.pModel - s.gap));
-  if (far) penalties.push({ pts: 25, warning: `El modelo se aleja mucho de la casa (${Math.round(far.pModel * 100)} % frente a ${Math.round((far.pModel - far.gap!) * 100)} %): lo normal es que ella sepa algo que él no` });
+  // 10 puntos, no 25: con 25 casi todas se quedaban por debajo de la fiabilidad mínima y, medidas en producción, no salieron peores que
+  // las de «Apostar» (docs/specs/08-baloncesto.md). El aviso de mirar cómo viene va en el veredicto y en la recomendación
+  if (far) penalties.push({ pts: 10, warning: `El modelo se aleja mucho de la casa (${Math.round(far.pModel * 100)} % frente a ${Math.round((far.pModel - far.gap!) * 100)} %): mira cómo viene antes de apostar` });
   const relFactors = [
     { label: 'Muestra esta temporada', value01: cur.length / 10, max: 25, note: `${cur.length} partido${cur.length === 1 ? '' : 's'} de liga regular` },
     { label: 'Historial total', value01: pool.length / 40, max: 15, note: `${pool.length} partidos analizados` },
@@ -262,7 +270,7 @@ export function analyze(games: G[], market: BasketMarket, line: number, odds: Li
     mu, sigma, projMin: P.projMin, factors: P.factors,
     pOver, pUnder, pPush, fairOver: (1 - pPush) / pOver, fairUnder: (1 - pPush) / pUnder,
     modelOver: model.over, histOver: empOver, market: mk, sides, rel, relBySide,
-    verdict: noFreshUnder(verdict(sides, rel.score, line, pOver >= pUnder ? 'over' : 'under'), mates),
+    verdict: noFreshUnder(verdict(sides, rel.score, line, pOver >= pUnder ? 'over' : 'under', FAR_WARN.player), mates),
     splits, ladder
   };
 }

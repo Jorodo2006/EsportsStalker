@@ -6,7 +6,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useQuery } from '@tanstack/react-query';
 import { cn, odd, pct, tone } from '@/lib/format';
-import { verdictOf } from '@/lib/value';
+import { tooFar, verdictOf } from '@/lib/value';
 import { MIN_GROUP, MIN_PRECISE, tuningHealth, weekly, type TuningHealth, type WeekGroup, type WeekSummary } from '@/lib/model-weeks';
 import type { PredictionQueue, PredictionReport, PredictionRow, Sport } from '@/lib/types';
 import { Button, chip, Empty, ErrorBox, Loading, Tabs } from '@/components/ui';
@@ -15,7 +15,7 @@ import { Panel, panel, TvTabs } from '@/components/viz';
 type SportF = 'all' | Sport;
 type RangeF = '30' | '90' | 'all';
 type ScopeF = 'picks' | 'lines';
-type GroupF = 'league' | 'market' | 'price' | 'ev' | 'lead' | 'book' | 'sport';
+type GroupF = 'league' | 'market' | 'price' | 'ev' | 'lead' | 'book' | 'gap' | 'sport';
 
 // De baloncesto se guardan todas las líneas que calcula el modelo; recomendadas son las que la app enseña como de valor
 // (hasValue en basket-picks.ts). De tenis, fútbol y MMA sólo se guardan las que enseña, salvo las de «Jugadores: remates y faltas»
@@ -65,6 +65,10 @@ const EV_BANDS: [number, number, string][] = [[-99, 0, 'Valor negativo'], [0, 0.
 // Antelación: cuántas horas antes del partido se recomendó por primera vez. Con el CLV dice si conviene apostar pronto (la
 // cuota de la primera vez bate al cierre) o esperar
 const LEAD_BANDS: [number, number, string][] = [[-1e9, 3, 'Menos de 3 h antes'], [3, 12, '3 a 12 h antes'], [12, 24, '12 a 24 h antes'], [24, 48, '24 a 48 h antes'], [48, 1e9, 'Más de 48 h antes']];
+// Lo lejos que estaba el modelo de la casa (tooFar, como en las recomendaciones): las de baloncesto «muy por encima» salen desde
+// diciembre de 2026 con un aviso y aquí se miden aparte, para saber si con más datos ganan (basket-picks.ts, farAbove)
+const gapOf = (r: PredictionRow) => r.pModel == null || r.pMarket == null ? 'Sin probabilidad de la casa'
+  : !tooFar(r.pModel, r.pMarket) ? 'Cerca de la casa' : r.pModel > r.pMarket ? 'Muy por encima de la casa' : 'Muy por debajo de la casa';
 const leadOf = (r: PredictionRow) => (r.firstAt ? (+new Date(r.start) - +new Date(r.firstAt)) / 3600e3 : NaN);
 // Casos con cuota de cierre por debajo de los cuales el CLV de un grupo no dice mucho
 const CLV_MIN = 30;
@@ -172,6 +176,7 @@ export default function ModelTab() {
     ev: { label: 'Valor que veía', rows: bands(rows, EV_BANDS, r => r.ev) },
     lead: { label: 'Antelación', rows: bands(rows.filter(r => !Number.isNaN(leadOf(r))), LEAD_BANDS, leadOf) },
     book: { label: 'Casa', rows: groupRows(rows, r => r.book || 'Sin casa') },
+    gap: { label: 'Frente a la casa', rows: groupRows(rows, r => (sport === 'all' ? `${SPORT_NAME[r.sport] ?? r.sport} · ` : '') + gapOf(r)) },
     sport: { label: 'Deporte', rows: groupRows(rows, r => SPORT_NAME[r.sport] ?? r.sport) }
   };
 

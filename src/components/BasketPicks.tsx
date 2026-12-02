@@ -7,7 +7,7 @@ import { useApp } from '@/lib/app-context';
 import { cn, odd } from '@/lib/format';
 import { injuryEs } from '@/lib/basket-labels';
 import { parseLine } from '@/lib/basket-model';
-import { PICK_BOOKS, PICK_GROUPS, arrangePicks, bestPicks, hasValue, onlyBook, pickVerdict, playerKeyOf, playerPicks, returningPicks, saneLine, teamPicks, type BasketPick, type PickBook, type PickFilters, type PickGroup } from '@/lib/basket-picks';
+import { PICK_BOOKS, PICK_GROUPS, arrangePicks, bestPicks, farAbove, farNote, hasValue, onlyBook, pickVerdict, playerKeyOf, playerPicks, returningPicks, saneLine, teamPicks, type BasketPick, type PickBook, type PickFilters, type PickGroup } from '@/lib/basket-picks';
 import { VERDICT_LABEL } from '@/lib/value';
 import { teamOuts } from '@/lib/basket-absences';
 import { basketPrediction, logPredictions } from '@/lib/predictions';
@@ -222,6 +222,7 @@ function PickRow({ pick, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; o
           <PickOdd price={pick.price} book={pick.book} fair={pick.fair} onAdd={() => onAdd(pick)} />
         </div>
       </div>
+      {farAbove(pick) && <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-[14px] text-amber-300 sm:pl-[50px]"><AlertTriangle size={12} className="mt-px shrink-0" />{farNote(pick)}</p>}
       {news && <NewsHint k={news} className="mt-1.5 sm:pl-[50px]" />}
     </div>
   );

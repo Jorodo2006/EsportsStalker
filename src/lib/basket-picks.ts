@@ -2,7 +2,7 @@
 // separa por perfil de riesgo. Dentro de cada perfil manda el valor, no la probabilidad: una cuota de 1,11 muy probable no da dinero.
 // Funciones puras: components/BasketPicks.tsx pide los datos y lo enseña. Es una estimación: no hay cuotas históricas de baloncesto
 // con las que comprobar si a la larga se gana dinero.
-import { BASKET_MARKETS, MATE_SHIFT_MARKETS, fmtLine, gameExtras, missedByPlayer, playerLines, playerOut, scanLine, type BasketMarket } from './basket-model';
+import { BASKET_MARKETS, FAR_WARN, MATE_SHIFT_MARKETS, fmtLine, gameExtras, missedByPlayer, playerLines, playerOut, scanLine, type BasketMarket } from './basket-model';
 import { POINT_PERIODS, analyzePoints, pointLines, projectGame, type PointKind, type PointPeriod, type PointProjection } from './basket-teams';
 import { outsText, withOuts, type TeamOuts } from './basket-absences';
 import { gameCtx, teamGamesOf } from './basket-context';
@@ -139,8 +139,16 @@ export function teamPicks(game: BasketGame, d: BasketLeagueGames, odds: MatchOdd
   return out;
 }
 
-// Lo que no se recomienda nunca: una discrepancia enorme con la casa suele ser un error del modelo, no una oportunidad
-export const saneLine = (x: BasketPick) => x.price >= MIN_PRICE && x.price <= MAX_PRICE && x.rel.score >= MIN_REL && x.ev >= MIN_EV && (x.pMarket == null || !tooFar(x.pModel, x.pMarket));
+// El modelo muy por encima de la casa en esta línea (tooFar). Hasta diciembre de 2026 no salían nunca, por si era un error del modelo;
+// medidas en producción (12-11 a 2-12-2026, una por jugador y partido: −3 € por cada 100 €, ±5 €) no salieron peores que las de
+// «Apostar», pero tampoco ganan seguro. Salen en las listas con el aviso de mirar antes cómo viene (farNote), nunca como la mejor
+// opción, en «Las mejores de las próximas 24 h» ni en el plan. «Acierto del modelo» las mide aparte (Frente a la casa)
+export const farAbove = (x: BasketPick) => x.pMarket != null && x.pModel > x.pMarket && tooFar(x.pModel, x.pMarket);
+export const farNote = (x: BasketPick) =>
+  `El modelo ve mucho más que la casa (${Math.round(x.pModel * 100)} % frente a ${Math.round(x.pMarket! * 100)} %): ${x.kind === 'player' ? FAR_WARN.player : FAR_WARN.team}`;
+
+// Lo que no se recomienda nunca: el modelo muy por debajo de la casa en el lado que se apostaría
+export const saneLine = (x: BasketPick) => x.price >= MIN_PRICE && x.price <= MAX_PRICE && x.rel.score >= MIN_REL && x.ev >= MIN_EV && (x.pMarket == null || !tooFar(x.pModel, x.pMarket) || x.pModel > x.pMarket);
 
 // Sólo se llama valor a lo que lo tiene y además tiene detrás un cálculo fiable (lo mismo que en tenis)
 export const hasValue = (x: BasketPick) => verdictOf(x.ev, x.rel.score) === 'BET';
@@ -152,8 +160,8 @@ export interface PickFilters { group: PickGroup | 'all'; side: Side | 'all'; lin
 const score = (x: BasketPick) => x.ev + 0.1 * (x.rel.score / 100) + 0.1 * x.p;
 // Para destacar una: que salga rentable y sea de fiar. Robos y tapones son lo que peor calibra el modelo (docs/specs/08-baloncesto.md):
 // salen en las listas, pero no como la mejor opción salvo que se pidan
-// Lo que el análisis llamaría «No apostar» no se destaca nunca
-const worthTop = (x: BasketPick, group?: PickGroup | 'all') => pickVerdict(x) !== 'PASS' && x.p >= 0.3 && (x.group !== 'def' || group === 'def');
+// Lo que el análisis llamaría «No apostar» no se destaca nunca, ni las que se alejan mucho de la casa (farAbove)
+const worthTop = (x: BasketPick, group?: PickGroup | 'all') => pickVerdict(x) !== 'PASS' && !farAbove(x) && x.p >= 0.3 && (x.group !== 'def' || group === 'def');
 const ownerOf = (x: BasketPick) => x.who?.id ?? `${x.game.id}:${x.period}:${x.pointKind}`;
 
 // Dos líneas del mismo mercado de un jugador no son dos ideas distintas, ni cinco apuestas del mismo jugador son cinco opciones

@@ -1,5 +1,5 @@
 import type { BasketLeagueId, BetRef, FootballLineRow, MmaLineRow, TennisBoard, TennisPick } from '@/lib/types';
-import { playerKeyOf, type BasketPick } from '@/lib/basket-picks';
+import { farAbove, playerKeyOf, type BasketPick } from '@/lib/basket-picks';
 import type { PlanPick, PlanSport } from '@/lib/plan';
 
 // Adaptadores: pasan todas las líneas calculadas de cada deporte (no sólo la más fiable de cada partido) a la forma común del
@@ -55,7 +55,8 @@ export function fromBasket(picks: BasketPick[]): PlanPick[] {
   for (const pk of picks) {
     const g = pk.game;
     const id = `basket:${g.id}:${pk.id}`;
-    if (out.has(id)) continue;
+    // Las que se alejan mucho de la casa no entran: el plan busca lo más probable y ahí la probabilidad sale inflada
+    if (out.has(id) || farAbove(pk)) continue;
     out.set(id, {
       id, sport: 'basket', match: `basket:${g.id}`, event: `${g.away.name} @ ${g.home.name}`, league: BASKET_LEAGUE[g.league] ?? g.league,
       title: pk.title, start: g.date, book: pk.book ?? '', price: pk.price, p: pk.p, ev: pk.ev, rel: pk.rel.score,

@@ -67,6 +67,23 @@ describe('veredicto', () => {
     expect(s.ev).toBeGreaterThan(0.3);
     expect(verdict([s], 80, 37.5, 'under').code).toBe('PASS');
   });
+  it('en baloncesto (farWarn), muy por encima de la casa lleva su veredicto de siempre y el aviso; muy por debajo, no se apuesta', () => {
+    const s = sideValue('under', 0.69, 0, 1.96, 0.31, 'Winamax', 1);
+    const v = verdict([s], 80, 37.5, 'under', 'mira cómo viene.');
+    expect(v.code).toBe('BET');
+    expect(v.far).toBe('El modelo ve mucho más que la casa (69 % frente a 31 %): mira cómo viene.');
+    // Con poca fiabilidad, el veredicto que toque, también con el aviso
+    expect(verdict([s], 40, 37.5, 'under', 'mira cómo viene.')).toMatchObject({ code: 'PASS', far: expect.stringContaining('mucho más') });
+    // El modelo muy por debajo de la casa en el lado con más valor: no se apuesta aunque haya farWarn
+    const low = sideValue('over', 0.1, 0, 12, 0.3, 'Winamax', 1);
+    expect(low.ev).toBeGreaterThan(0);
+    const lv = verdict([low], 80, 9.5, 'over', 'mira cómo viene.');
+    expect(lv.code).toBe('PASS');
+    expect(lv.far).toBeUndefined();
+    expect(lv.text).toContain('se aleja demasiado');
+    // Cerca de la casa no hay aviso
+    expect(verdict([sideValue('over', 0.56, 0, 2.1, 0.5, 'Winamax', 1)], 80, 9.5, 'over', 'mira cómo viene.').far).toBeUndefined();
+  });
   it('sin cuotas dice la tendencia', () => {
     expect(verdict([], 70, 9.5, 'over').code).toBe('NOODDS');
   });

@@ -48,6 +48,7 @@ export function ValuePanel({ v, bank, onBet, onSlip, side: chosen, onSide }: {
           <div className="label-data font-bold opacity-90">{VERDICT_LABEL[vd.code]}</div>
           <div className="text-lg font-bold text-zinc-50">{vd.title}</div>
           <div className="text-sm text-zinc-400">{vd.text}</div>
+          {vd.far && <div className="mt-1.5 flex items-start gap-1.5 text-xs text-amber-300"><AlertTriangle size={13} className="mt-px shrink-0" />{vd.far}</div>}
         </div>
         {stake > 0 && (
           <div className="text-right">

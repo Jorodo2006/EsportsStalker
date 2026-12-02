@@ -117,7 +117,8 @@ export const relCommon = {
 
 // ---------- veredicto ----------
 export type VerdictCode = 'BET' | 'LEAN' | 'PASS' | 'NOODDS';
-export interface Verdict { code: VerdictCode; title: string; text: string; best: SideValue | null }
+// far: el aviso cuando el modelo se aleja mucho de la casa y aun así se da el veredicto (baloncesto, con farWarn)
+export interface Verdict { code: VerdictCode; title: string; text: string; best: SideValue | null; far?: string }
 
 export const VERDICT_LABEL: Record<VerdictCode, string> = { BET: 'Apostar', LEAN: 'Valor ligero', PASS: 'No apostar', NOODDS: 'Sin cuota' };
 
@@ -128,18 +129,23 @@ export const BET_EV = 0.02, BET_REL = 55, LEAN_EV = 0.01, LEAN_REL = 45;
 export const verdictOf = (ev: number, rel: number): 'BET' | 'LEAN' | 'PASS' =>
   ev >= BET_EV && rel >= BET_REL ? 'BET' : ev >= LEAN_EV && rel >= LEAN_REL ? 'LEAN' : 'PASS';
 
-export function verdict(sides: SideValue[], rel: number, line: number, lean: Side): Verdict {
+// farWarn: qué hacer cuando el modelo se aleja tanto de la casa (tooFar). Sin él (LoL, tenis) no se apuesta: lo normal es que ella
+// sepa algo que él no. El baloncesto lo pasa: medido en producción (12-11 a 2-12-2026, docs/specs/08-baloncesto.md), esas líneas no
+// salieron peores que las de «Apostar», así que llevan su veredicto de siempre con el aviso de mirar antes cómo viene (far). Si el
+// modelo está muy por debajo de la casa en el lado con más valor, tampoco se apuesta
+export function verdict(sides: SideValue[], rel: number, line: number, lean: Side, farWarn?: string): Verdict {
   const best = sides.slice().sort((a, b) => b.ev - a.ev)[0] ?? null;
   const name = (s: Side) => `${SIDE_LABEL[s]} de ${line}`;
   if (!best) return { code: 'NOODDS', title: `Tendencia: ${name(lean)}`, text: 'Pon la cuota de la casa para calcular si hay valor.', best };
-  // Tan lejos de la casa suele ser que al modelo le falta algo: las recomendaciones no las enseñan, y aquí tampoco se dice que se apueste
-  if (best.gap != null && tooFar(best.pModel, best.pModel - best.gap))
+  const isFar = best.gap != null && tooFar(best.pModel, best.pModel - best.gap);
+  if (isFar && (!farWarn || best.gap! < 0))
     return { code: 'PASS', title: 'No apostar', best, text: 'El modelo se aleja demasiado de la casa: lo normal es que ella sepa algo que él no (una baja, un cambio de rol).' };
+  const far = isFar ? `El modelo ve mucho más que la casa (${Math.round(best.pModel * 100)} % frente a ${Math.round((best.pModel - best.gap!) * 100)} %): ${farWarn}` : undefined;
   const code = verdictOf(best.ev, rel);
-  if (code === 'BET') return { code, title: name(best.side), text: 'Hay valor y la muestra respalda el pronóstico.', best };
-  if (code === 'LEAN') return { code, title: `${name(best.side)} (valor ligero)`, text: 'Ventaja pequeña: stake bajo o espera a una cuota mejor.', best };
+  if (code === 'BET') return { code, title: name(best.side), text: 'Hay valor y la muestra respalda el pronóstico.', best, far };
+  if (code === 'LEAN') return { code, title: `${name(best.side)} (valor ligero)`, text: 'Ventaja pequeña: stake bajo o espera a una cuota mejor.', best, far };
   return {
-    code, title: 'No apostar', best,
+    code, title: 'No apostar', best, far,
     text: best.ev < LEAN_EV ? 'La cuota no paga lo suficiente para la probabilidad estimada.' : 'Hay algo de valor, pero la fiabilidad es baja.'
   };
 }

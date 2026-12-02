@@ -1,6 +1,6 @@
 // Puntos de los equipos de baloncesto: medias por tramo, tabla de la liga y proyección del total y de los puntos de cada
 // equipo de un partido, con la probabilidad de cualquier línea y el valor frente a la cuota (funciones comunes de value.ts).
-import { wmean, wvar } from './basket-model';
+import { FAR_WARN, wmean, wvar } from './basket-model';
 import type { BasketLeagueGames, BasketPointSide, MatchOdds } from './types';
 import { devig, devigBooks, lineProbs, relCommon, reliability, sideValue, verdict, type SideValue, type ValueData } from './value';
 import type { TeamOuts } from './basket-absences';
@@ -215,7 +215,7 @@ export function analyzePoints(P: PointProjection, kind: PointKind, line: number,
   ], [...(gap >= TOO_FAR ? [{ pts: 25, warning: `El modelo se aleja mucho de la casa (${Math.round(gap * 100)} puntos de probabilidad): lo normal es que ella sepa algo que él no` }] : []), ...outWarn]);
   return {
     line, pOver, pUnder, pPush, fairOver: (1 - pPush) / pOver, fairUnder: (1 - pPush) / pUnder, margin: mk.margin, exact: mk.exact, sides, rel,
-    verdict: verdict(sides, rel.score, line, pOver >= pUnder ? 'over' : 'under'), mu, sd, modelOver: model.over, histOver
+    verdict: verdict(sides, rel.score, line, pOver >= pUnder ? 'over' : 'under', FAR_WARN.team), mu, sd, modelOver: model.over, histOver
   };
 }
 
