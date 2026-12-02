@@ -22,6 +22,7 @@ import { esTime } from '@/components/football';
 import { Button, ErrorBox, Loading } from '@/components/ui';
 import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
+import { SavedPicksPanel } from '@/components/SavedPicks';
 import { stateOf } from './football/shared';
 import { MatchHeader } from './football/MatchHeader';
 import { Timeline } from './football/Timeline';
@@ -142,6 +143,7 @@ export default function FootballMatches() {
       <MatchesTitle date={date} />
       {modes}
       <MyBetsLive />
+      <SavedPicksPanel />
       <FavoritesStrip />
       <StateFilterBar above={<DayStrip value={date} onChange={setDate} counts={days.data} />} value={filter} onChange={setFilter} counts={counts}>
         <Toggle on={showOdds} onChange={v => { setShowOdds(v); saveFlag('football-odds', v); }} label="Cuotas" />

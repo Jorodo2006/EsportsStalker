@@ -14,6 +14,8 @@ import { RefreshOdds } from './RefreshOdds';
 import { PickRow, ValueChip } from './TennisPicks';
 import { ReliabilityMeter } from './ValuePanel';
 import { Empty, ErrorBox, Loading, Select, chip } from './ui';
+import { SaveStar } from './SavedPicks';
+import { mmaPlanPick } from '@/lib/plan-sources';
 import { TvBand, TvFrame, TvHeader, TvStat } from './viz';
 import { PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
@@ -101,7 +103,7 @@ function MmaPicksPanelInner({ m, onOdds }: { m: MmaFight; onOdds: () => void }) 
         {f.pMarket != null && <div className="mt-1 text-[11px] text-zinc-400">Las casas dan {p0(f.pMarket)} a {surname(m.a.name)} (sin margen); el modelo pesa un {p0(f.weight)} en la mezcla.</div>}
       </TvHeader>
 
-      {(() => { const p = af ? r.all?.find(x => x.id === `${af.key}#${af.out}`) : null; return p ? <FromAlert><PickRow pick={p} onAdd={add} match={mmaMatchOf(m)} /></FromAlert> : null; })()}
+      {(() => { const p = af ? r.all?.find(x => x.id === `${af.key}#${af.out}`) : null; return p ? <FromAlert><PickRow pick={p} onAdd={add} match={mmaMatchOf(m)} save={mmaPlanPick(m, p)} /></FromAlert> : null; })()}
       <TvBand>La más fiable</TvBand>
       {top ? (
         <div className="grid grid-cols-1 items-center gap-x-6 gap-y-3 px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
@@ -124,6 +126,7 @@ function MmaPicksPanelInner({ m, onOdds }: { m: MmaFight; onOdds: () => void }) 
               <span className="flex items-center gap-1 font-score text-[24px] font-bold leading-none tnum"><Plus size={15} />{odd(top.price)}</span>
               <span className="text-[11px] font-medium">{top.book}</span>
             </button>
+            <SaveStar pick={mmaPlanPick(m, top)} className="h-[58px]" />
           </div>
           <PickWhy p={top.p} ev={top.ev} rel={top.rel.score} by="reliability" className="md:col-span-4" />
         </div>
@@ -134,7 +137,7 @@ function MmaPicksPanelInner({ m, onOdds }: { m: MmaFight; onOdds: () => void }) 
       )}
 
       <TierTabs tiers={TIERS} lists={{ easy: r.easy ?? [], hard: r.hard ?? [] }} remember="mma-picks-tier" empty="Ninguna que merezca la pena."
-        keyOf={p => p.id} row={p => <PickRow pick={p} onAdd={add} match={mmaMatchOf(m)} />} />
+        keyOf={p => p.id} row={p => <PickRow pick={p} onAdd={add} match={mmaMatchOf(m)} save={mmaPlanPick(m, p)} />} />
 
       {!!r.warnings?.length && <div className="flex flex-col gap-1 border-t border-white/10 px-3 py-1.5">{r.warnings.map(w => <div key={w} className="flex items-center gap-2 text-xs text-amber-300"><AlertTriangle size={12} />{w}</div>)}</div>}
       <p className="border-t border-white/10 px-3 py-1.5 text-[11px] text-zinc-400">
@@ -180,6 +183,7 @@ function MmaLineScanner({ date, onOpen, book }: { date: string; onOpen: (id: str
             <PickNums p={r.pick.p} ev={r.pick.ev} good={verdictOf(r.pick.ev, r.pick.rel.score) === 'BET'} />
             <RefreshOdds match={mmaMatchOf(r)} focus={r.pick.id.split('#')[0]} />
             <PickOdd price={r.pick.price} book={r.pick.book} fair={r.pick.fair} onAdd={() => add(r, r.pick)} />
+            <SaveStar pick={mmaPlanPick(r, r.pick)} />
           </div>
         ))}
     </div>

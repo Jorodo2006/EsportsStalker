@@ -19,6 +19,9 @@ import { AdSlot } from './AdSlot';
 import { ReliabilityMeter } from './ValuePanel';
 import { Toggle, addDays, dayName, isoDay, today } from './sport';
 import { Empty, ErrorBox, FoldOnPhone, Loading, Select } from './ui';
+import { SaveStar } from './SavedPicks';
+import { tennisHeadshot, tennisPlanPick } from '@/lib/plan-sources';
+import type { PlanPick } from '@/lib/plan';
 import { TvBand, TvFrame, TvHeader, TvStat, TvTabs, panel, surname } from './viz';
 import { EASY_HINT, PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
@@ -141,7 +144,8 @@ export function ValueChip({ pick }: { pick: TennisPick }) {
 }
 
 // note: lo que va debajo (la noticia que puede cambiarla, NewsHint)
-export function PickRow({ pick, onAdd, match, note }: { pick: TennisPick; onAdd: (p: TennisPick) => void; match?: SlipLive['match']; note?: ReactNode }) {
+// save: la línea en la forma del plan, para la estrella de las favoritas (plan-sources.ts)
+export function PickRow({ pick, onAdd, match, note, save }: { pick: TennisPick; onAdd: (p: TennisPick) => void; match?: SlipLive['match']; note?: ReactNode; save?: PlanPick }) {
   return (
     <div className="px-3 py-2 transition hover:bg-white/[.04]" title={`${pick.market}: ${pick.selection}. Modelo ${p0(pick.pModel)}, casa ${p0(pick.pMarket)}`}>
       <div className="text-[14px] font-semibold leading-[18px] text-zinc-50">{pick.title}</div>
@@ -150,6 +154,7 @@ export function PickRow({ pick, onAdd, match, note }: { pick: TennisPick; onAdd:
         <PickNums p={pick.p} ev={pick.ev} good={hasValue(pick)} />
         {match && <RefreshOdds match={match} focus={pick.id.split('#')[0]} />}
         <PickOdd price={pick.price} book={pick.book} fair={pick.fair} onAdd={() => onAdd(pick)} />
+        {save && <SaveStar pick={save} />}
       </div>
       {note && <div className="mt-1">{note}</div>}
       <div className="mt-1 h-[2px] bg-zinc-800"><div className="h-full bg-[var(--tv-mark)]" style={{ width: `${pick.p * 100}%` }} /></div>
@@ -179,7 +184,7 @@ interface RowProps { oneMatch: boolean; onOpen?: (x: TennisBoardMatch) => void; 
 
 // La cara de la recomendación, como en el baloncesto: la foto del jugador de la apuesta (ESPN, por su id) con su bandera; en las del
 // partido (totales), las dos banderas
-const headshot = (id: string) => (/^\d+$/.test(id) ? `https://a.espncdn.com/i/headshots/tennis/players/full/${id}.png` : null);
+const headshot = (id: string) => tennisHeadshot(id) ?? null;
 function TennisFace({ pick, big }: { pick: TennisBoardPick; big?: boolean }) {
   const m = pick.match.m, side = pick.side ?? (pick.who === 'a' || pick.who === 'b' ? pick.who : null);
   return side ? <PickAvatar photo={headshot(m[side].id)} name={m[side].name} badge={m[side].flag} big={big} /> : <PickAvatar pair={[m.a.flag, m.b.flag]} big={big} />;
@@ -190,7 +195,7 @@ function BoardRow({ pick, oneMatch, onOpen, onAdd }: RowProps & { pick: TennisBo
     <PickLine face={<TennisFace pick={pick} />} title={pick.title} context={<Context pick={pick} oneMatch={oneMatch} />} tip={tip(pick)}
       onOpen={onOpen && (() => onOpen(pick.match))}
       nums={<PickNums p={pick.p} ev={pick.ev} good={hasValue(pick)} />}
-      odds={<><RefreshOdds match={targetOfMatch(pick.match.m).match} focus={pick.id.split('#')[0]} /><PickOdd price={pick.price} book={pick.book} fair={pick.fair} onAdd={() => onAdd(pick)} /></>} />
+      odds={<><RefreshOdds match={targetOfMatch(pick.match.m).match} focus={pick.id.split('#')[0]} /><PickOdd price={pick.price} book={pick.book} fair={pick.fair} onAdd={() => onAdd(pick)} /><SaveStar pick={tennisPlanPick(pick.match.m, pick)} /></>} />
   );
 }
 
@@ -227,6 +232,7 @@ function TopPick({ pick, oneMatch, onOpen, onAdd }: RowProps & { pick: TennisBoa
           <span className="flex items-center gap-1 font-score text-[24px] font-bold leading-none tnum"><Plus size={15} />{odd(pick.price)}</span>
           <span className="text-[11px] font-medium">{pick.book}</span>
         </button>
+        <SaveStar pick={tennisPlanPick(pick.match.m, pick)} className="h-[58px]" />
       </div>
       <PickWhy p={pick.p} ev={pick.ev} rel={pick.rel.score} by="reliability" className="col-span-2 md:col-span-4" />
     </div>
@@ -255,6 +261,7 @@ function TopCard({ pick, oneMatch, onOpen, onAdd }: RowProps & { pick: TennisBoa
             <span className="flex items-center gap-1 font-score text-[22px] font-bold leading-none tnum"><Plus size={14} />{odd(pick.price)}</span>
             <span className="text-[11px] font-medium">{pick.book}</span>
           </button>
+          <SaveStar pick={tennisPlanPick(pick.match.m, pick)} className="h-[52px]" />
         </div>
       </div>
       <div>
@@ -459,7 +466,7 @@ function TennisPicksPanelInner({ m, date, onOdds }: { m: TennisMatch; date: stri
   if (!hit) return <TennisPicksBoard matches={matches} />;
   return (
     <div className="flex flex-col gap-2.5">
-      <TvFrame><FromAlert><PickRow pick={hit} onAdd={() => add(hit)} match={targetOfMatch(m).match} /></FromAlert></TvFrame>
+      <TvFrame><FromAlert><PickRow pick={hit} onAdd={() => add(hit)} match={targetOfMatch(m).match} save={tennisPlanPick(m, hit)} /></FromAlert></TvFrame>
       <TennisPicksBoard matches={matches} />
     </div>
   );

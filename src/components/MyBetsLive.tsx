@@ -22,7 +22,7 @@ type Leg = Pick<BetLeg, 'event' | 'market' | 'selection' | 'odds' | 'status' | '
 const SPORT_NAME: Record<Sport, string> = { lol: 'LoL', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
 type Row = { bet: Bet; legs: Leg[] };
 // El partido de una selección como lo enseña la fila, y lo que necesita el seguimiento
-type Snap = { live: LiveGame; label: string; status: string };
+export type Snap = { live: LiveGame; label: string; status: string };
 
 const inWindow = (ref: BetRef, now: number) => !!ref.start && +new Date(ref.start) > now - AFTER && +new Date(ref.start) < now + BEFORE;
 
@@ -94,27 +94,10 @@ function mmaSnap(f: MmaFight): Snap {
   };
 }
 
-export function MyBetsLive() {
-  const { app, openGame, openList, go } = useApp();
-  const cur = useCurrency();
-  const bets = useBets();
-
-  // Las pendientes con algún partido de hoy de este deporte. Una combinada sale entera (todas sus selecciones, de cualquier
-  // deporte y también las ya resueltas), en cada deporte que tenga alguna selección suya por jugarse: una de tenis y fútbol, en los dos
-  const rows = useMemo<Row[]>(() => {
-    const now = Date.now();
-    return (bets.data ?? []).filter(b => b.status === 'pending').flatMap(b => {
-      if (b.legs?.length) {
-        const mine = b.legs.some(l => l.ref && l.status === 'pending' && l.ref.sport === app && inWindow(l.ref, now));
-        return mine ? [{ bet: b, legs: b.legs.map(l => ({ event: l.event, market: l.market, selection: l.selection, odds: l.odds, status: l.status, sport: l.sport, ref: l.ref })) }] : [];
-      }
-      return b.ref?.sport === app && inWindow(b.ref, now)
-        ? [{ bet: b, legs: [{ event: b.event, market: b.market, selection: b.selection, odds: b.odds, status: 'pending' as const, sport: b.ref.sport, ref: b.ref }] }] : [];
-    });
-  }, [bets.data, app]);
-
-  // Sólo hace falta el partido de las que aún se juegan
-  const refs = rows.flatMap(r => r.legs.filter(l => l.status === 'pending').map(l => l.ref)).filter((r): r is BetRef => !!r?.start && r.sport !== 'lol');
+// El partido de cada selección (marcador y cómo va), con las listas del día de su deporte (y la ficha de baloncesto cuando hace falta):
+// lo usan «Tus apuestas» y las apuestas favoritas (SavedPicks.tsx). Sólo las que saben su partido y su hora
+export function useRefSnaps(all: (BetRef | undefined)[]) {
+  const refs = all.filter((r): r is BetRef => !!r?.start && r.sport !== 'lol');
   const lists = [...new Map(refs.map(r => [listId(r), r])).values()];
   // ¿Alguna en juego ahora? Por la hora (el estado llega con la propia consulta): empezada hace menos de 4 h
   const anyLive = refs.some(r => { const t = +new Date(r.start!); return t < Date.now() && t > Date.now() - 4 * 3600e3; });
@@ -140,7 +123,7 @@ export function MyBetsLive() {
   });
   const boxes = new Map(boxIds.map((id, i) => [id, boxQs[i]?.data]));
 
-  const snapOf = (ref?: BetRef): Snap | null => {
+  return (ref?: BetRef): Snap | null => {
     if (!ref) return null;
     const g = games.get(`${ref.sport}|${ref.match}`);
     if (!g) return null;
@@ -150,6 +133,30 @@ export function MyBetsLive() {
     if (ref.sport === 'mma') return mmaSnap(g as MmaFight);
     return null;
   };
+}
+
+export function MyBetsLive() {
+  const { app, openGame, openList, go } = useApp();
+  const cur = useCurrency();
+  const bets = useBets();
+
+  // Las pendientes con algún partido de hoy de este deporte. Una combinada sale entera (todas sus selecciones, de cualquier
+  // deporte y también las ya resueltas), en cada deporte que tenga alguna selección suya por jugarse: una de tenis y fútbol, en los dos
+  const rows = useMemo<Row[]>(() => {
+    const now = Date.now();
+    return (bets.data ?? []).filter(b => b.status === 'pending').flatMap(b => {
+      if (b.legs?.length) {
+        const mine = b.legs.some(l => l.ref && l.status === 'pending' && l.ref.sport === app && inWindow(l.ref, now));
+        return mine ? [{ bet: b, legs: b.legs.map(l => ({ event: l.event, market: l.market, selection: l.selection, odds: l.odds, status: l.status, sport: l.sport, ref: l.ref })) }] : [];
+      }
+      return b.ref?.sport === app && inWindow(b.ref, now)
+        ? [{ bet: b, legs: [{ event: b.event, market: b.market, selection: b.selection, odds: b.odds, status: 'pending' as const, sport: b.ref.sport, ref: b.ref }] }] : [];
+    });
+  }, [bets.data, app]);
+
+  // Sólo hace falta el partido de las que aún se juegan
+  const refs = rows.flatMap(r => r.legs.filter(l => l.status === 'pending').map(l => l.ref)).filter((r): r is BetRef => !!r?.start && r.sport !== 'lol');
+  const snapOf = useRefSnaps(refs);
 
   if (!rows.length) return null;
 
@@ -255,7 +262,7 @@ function LegRow({ leg, snap, stake, other, onOpen }: { leg: Leg; snap: Snap | nu
 }
 
 // La cifra frente a la línea. En un «más de», la barra se llena hasta la línea; en un «menos de», también, y pasarla es perderla
-function TrackBar({ t }: { t: Extract<Track, { kind: 'bar' }> }) {
+export function TrackBar({ t }: { t: Extract<Track, { kind: 'bar' }> }) {
   const fill = Math.min(1, t.line > 0 ? t.value / t.line : 1);
   const v = String(t.value).replace('.', ',');
   const note = t.dnp ? 'No ha jugado'

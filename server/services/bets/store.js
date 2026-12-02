@@ -14,6 +14,7 @@ const DEFAULT_SETTINGS = {
   refreshSeconds: 30,
   favoriteLeagues: [],
   favorites: [], // equipos, jugadores y luchadores que sigue cada usuario: [{ sport, name, logo }]
+  savedPicks: [], // apuestas favoritas de cada usuario (la estrella de las recomendaciones y del plan): cleanSavedPicks
   marketAliases: {}, // mercados enseñados por cada usuario (cleanAliases)
   welcomed: false, // ya vio la bienvenida de la cuenta nueva (banca inicial y deporte): no se le vuelve a enseñar
   unitSize: 0, // lo que vale una unidad en Mis apuestas (beneficio en unidades); 0 = el 1 % de la banca inicial
@@ -29,7 +30,7 @@ const DEFAULT_SETTINGS = {
 // Los ajustes son de la app entera: sólo los cambia el administrador y valen para todos (migración 010). De cada usuario
 // quedan su banca inicial (cada uno tiene su cartera), lo que vale su unidad, el filtro de ligas de la lista de LoL, sus
 // favoritos, si ya vio la bienvenida de la cuenta nueva y los mercados que ha enseñado (marketAliases), que no son ajustes de la app
-const USER_KEYS = ['initialBankroll', 'unitSize', 'favoriteLeagues', 'favorites', 'welcomed', 'marketAliases'];
+const USER_KEYS = ['initialBankroll', 'unitSize', 'favoriteLeagues', 'favorites', 'savedPicks', 'welcomed', 'marketAliases'];
 
 // Una cantidad de dinero que manda el navegador: un número de 0 en adelante con dos decimales (lo que no lo es, 0)
 const cleanAmount = v => Math.round(Math.min(1e9, Math.max(0, Number(v) || 0)) * 100) / 100;
@@ -50,6 +51,47 @@ function cleanFavorites(v) {
     const logo = typeof x.logo === 'string' && /^https:\/\/[^\s"'<>]{1,300}$/.test(x.logo) ? x.logo : undefined;
     out.push(logo ? { sport, name, logo } : { sport, name });
     if (out.length >= MAX_FAVORITES) break;
+  }
+  return out;
+}
+// Apuestas favoritas (components/SavedPicks.tsx): las manda el navegador, así que se limpian. Sólo textos cortos, números con
+// sentido, imágenes https y su partido (ref, para seguirla en directo). Se quitan solas 36 h después de empezar su partido (en la
+// app, en cuanto acaba) y como mucho MAX_SAVED
+const SAVED_SPORTS = ['basket', 'tennis', 'football', 'mma'];
+const MAX_SAVED = 40, SAVED_KEEP = 36 * 3600e3;
+const txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const https = v => (typeof v === 'string' && /^https:\/\/[^\s"'<>]{1,300}$/.test(v) ? v : undefined);
+const num = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null; };
+function cleanFace(f) {
+  if (!f || typeof f !== 'object') return undefined;
+  const out = {};
+  for (const k of ['photo', 'badge', 'logo']) if (https(f[k])) out[k] = f[k];
+  if (txt(f.name, 80)) out.name = txt(f.name, 80);
+  const pair = Array.isArray(f.pair) ? f.pair.map(https).filter(Boolean).slice(0, 2) : [];
+  if (pair.length) out.pair = pair;
+  return Object.keys(out).length ? out : undefined;
+}
+function cleanSavedPicks(v, now = Date.now()) {
+  if (!Array.isArray(v)) throw fail('Las apuestas favoritas tienen que ser una lista');
+  const seen = new Set(), out = [];
+  for (const x of v) {
+    const sport = String(x?.sport || ''), id = txt(x?.id, 200), match = txt(x?.match, 120), start = Date.parse(x?.start);
+    const price = num(x?.price, 1, 1000);
+    if (!SAVED_SPORTS.includes(sport) || !id || !match || !Number.isFinite(start) || price == null || seen.has(id)) continue;
+    if (start < now - SAVED_KEEP) continue;
+    seen.add(id);
+    const r = x.ref;
+    const ref = r && r.sport === sport && txt(r.match, 120) && txt(r.key, 200) && txt(r.out, 40)
+      ? { sport, match: txt(r.match, 120), key: txt(r.key, 200), out: txt(r.out, 40), start: new Date(start).toISOString() } : undefined;
+    const face = cleanFace(x.face);
+    out.push({
+      id, sport, match, event: txt(x.event, 120), league: txt(x.league, 80), title: txt(x.title, 160) || id, start: new Date(start).toISOString(),
+      book: txt(x.book, 40), price, p: num(x.p, 0, 1) ?? 0, ev: num(x.ev, -1, 10) ?? 0, rel: Math.round(num(x.rel, 0, 100) ?? 0),
+      ...(txt(x.market, 160) ? { market: txt(x.market, 160) } : {}), ...(txt(x.selection, 160) ? { selection: txt(x.selection, 160) } : {}),
+      ...(ref ? { ref } : {}), ...(face ? { face } : {}),
+      savedAt: Number.isFinite(Date.parse(x.savedAt)) ? new Date(Date.parse(x.savedAt)).toISOString() : new Date(now).toISOString()
+    });
+    if (out.length >= MAX_SAVED) break;
   }
   return out;
 }
@@ -89,7 +131,7 @@ async function getSettings(userId) {
 // común recibe un 403: la interfaz no se lo enseña, así que sería una petición a mano
 async function setSettings(userId, isAdmin, patch) {
   const entries = Object.entries(patch || {}).filter(([k, v]) => k in DEFAULT_SETTINGS && v !== undefined)
-    .map(([k, v]) => [k, k === 'favorites' ? cleanFavorites(v) : k === 'marketAliases' ? cleanAliases(v) : k === 'welcomed' ? v === true : k === 'unitSize' ? cleanAmount(v) : v]);
+    .map(([k, v]) => [k, k === 'favorites' ? cleanFavorites(v) : k === 'savedPicks' ? cleanSavedPicks(v) : k === 'marketAliases' ? cleanAliases(v) : k === 'welcomed' ? v === true : k === 'unitSize' ? cleanAmount(v) : v]);
   if (!isAdmin && entries.some(([k]) => !USER_KEYS.includes(k))) throw fail('Sólo el administrador puede cambiar los ajustes', 403);
   await tx(async c => {
     for (const [k, v] of entries) {
@@ -321,4 +363,4 @@ function normalizeCombo(b, legs, money, text, oddsOf) {
   };
 }
 
-module.exports = { USER_KEYS, cleanAmount, cleanFavorites,getOwnBet, getSettings, setSettings, claimExisting, getBet, listBets, saveBet, deleteBet, importBets, normalizeBet, DEFAULT_SETTINGS, OBSOLETE, SECRET_KEYS };
+module.exports = { USER_KEYS, cleanAmount, cleanFavorites, cleanSavedPicks,getOwnBet, getSettings, setSettings, claimExisting, getBet, listBets, saveBet, deleteBet, importBets, normalizeBet, DEFAULT_SETTINGS, OBSOLETE, SECRET_KEYS };

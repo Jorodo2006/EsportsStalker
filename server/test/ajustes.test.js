@@ -7,8 +7,8 @@ const assert = require('node:assert');
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://nadie@localhost/nada'; // el pool no conecta hasta usarse
 const store = require('../services/bets/store');
 
-test('de cada usuario sólo quedan la banca inicial, la unidad, el filtro de ligas, los favoritos, la bienvenida y los mercados enseñados', () => {
-  assert.deepStrictEqual([...store.USER_KEYS].sort(), ['favoriteLeagues', 'favorites', 'initialBankroll', 'marketAliases', 'unitSize', 'welcomed']);
+test('de cada usuario sólo quedan la banca inicial, la unidad, el filtro de ligas, los favoritos, las apuestas favoritas, la bienvenida y los mercados enseñados', () => {
+  assert.deepStrictEqual([...store.USER_KEYS].sort(), ['favoriteLeagues', 'favorites', 'initialBankroll', 'marketAliases', 'savedPicks', 'unitSize', 'welcomed']);
 });
 
 test('la unidad se guarda como cantidad: de 0 en adelante y con dos decimales', () => {
@@ -35,6 +35,31 @@ test('los favoritos se limpian: deporte conocido, sin repetidos y el escudo sól
   ]);
   assert.throws(() => store.cleanFavorites('Lakers'), /lista/);
   assert.strictEqual(store.cleanFavorites(Array.from({ length: 100 }, (_, i) => ({ sport: 'lol', name: `Equipo ${i}` }))).length, 60);
+});
+
+test('las apuestas favoritas se limpian: deporte con recomendaciones, sin repetidas, imágenes https y fuera las de hace más de 36 h', () => {
+  const now = Date.parse('2026-12-02T12:00:00Z');
+  const ok = {
+    id: 'basket:401:x', sport: 'basket', match: 'basket:401', event: ' MIL @ PHI ', league: 'NBA', title: 'Rollins: más de 19,5 pts + reb + ast',
+    start: '2026-12-02T19:00:00Z', book: 'Winamax', price: 2.25, p: 0.48, ev: 0.089, rel: 80, market: 'PRA · Ryan Rollins', selection: 'Más de 19.5',
+    ref: { sport: 'basket', match: '401', key: 'player|PRA|ryan rollins|19.5', out: 'over', start: '2026-12-02T19:00:00Z' },
+    face: { photo: 'https://a.espncdn.com/rollins.png', name: 'Ryan Rollins', badge: 'javascript:alert(1)', pair: ['https://a.png', 'http://b.png'] }
+  };
+  const out = store.cleanSavedPicks([
+    ok, { ...ok, title: 'repetida' },
+    { ...ok, id: 'lol:1', sport: 'lol' },
+    { ...ok, id: 'vieja', start: '2026-11-30T12:00:00Z' },
+    { ...ok, id: 'sin cuota', price: 'mucha' },
+    { ...ok, id: 'ref de otro deporte', ref: { ...ok.ref, sport: 'tennis' } },
+    'basura'
+  ], now);
+  assert.deepStrictEqual(out.map(x => x.id), ['basket:401:x', 'ref de otro deporte']);
+  assert.strictEqual(out[0].event, 'MIL @ PHI');
+  assert.deepStrictEqual(out[0].face, { photo: 'https://a.espncdn.com/rollins.png', name: 'Ryan Rollins', pair: ['https://a.png'] });
+  assert.deepStrictEqual(out[0].ref, { ...ok.ref, start: '2026-12-02T19:00:00.000Z' });
+  assert.strictEqual(out[1].ref, undefined);
+  assert.throws(() => store.cleanSavedPicks('Rollins'), /lista/);
+  assert.strictEqual(store.cleanSavedPicks(Array.from({ length: 60 }, (_, i) => ({ ...ok, id: `n${i}` })), now).length, 40);
 });
 
 test('quien no es administrador no puede cambiar un ajuste común', async () => {

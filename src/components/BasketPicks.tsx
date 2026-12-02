@@ -36,6 +36,8 @@ import { withoutStale } from '@/lib/book-age';
 type NewsOf = (p: BasketPick) => KeyNews | null;
 const newsKeys = (g: BasketGame) => [`${g.league}:${g.away.id}`, `${g.league}:${g.home.id}`];
 import { memberOnly } from './MemberOnly';
+import { SaveStar } from './SavedPicks';
+import { basketPlanPick } from '@/lib/plan-sources';
 import { PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, signed, type TierDef } from './PickParts';
 
 const PREFS = 'basket-picks';
@@ -220,6 +222,7 @@ function PickRow({ pick, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; o
           <PickNums p={pick.p} ev={pick.ev} good={good} />
           <RefreshOdds match={matchOfGame(pick.game)} focus={playerKeyOf(pick)} />
           <PickOdd price={pick.price} book={pick.book} fair={pick.fair} onAdd={() => onAdd(pick)} />
+          <SaveStar pick={basketPlanPick(pick)} />
         </div>
       </div>
       {farAbove(pick) && <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-[14px] text-amber-300 sm:pl-[50px]"><AlertTriangle size={12} className="mt-px shrink-0" />{farNote(pick)}</p>}
@@ -269,6 +272,7 @@ function TopPick({ pick, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; o
           <span className="flex items-center gap-1 font-score text-[24px] font-bold leading-none tnum"><Plus size={15} />{odd(pick.price)}</span>
           <span className="text-[11px] font-medium">{pick.book}</span>
         </button>
+        <SaveStar pick={basketPlanPick(pick)} className="h-[58px]" />
       </div>
       <PickWhy p={pick.p} ev={pick.ev} rel={pick.rel.score} by="value" className="col-span-2 md:col-span-4" />
       {newsOf && <NewsHint k={newsOf(pick)} className="col-span-2 md:col-span-4" />}
@@ -300,6 +304,7 @@ function Returning({ list, oneGame, onOpen, onAdd }: { list: ReturnType<typeof r
             </span>
             <RefreshOdds match={matchOfGame(pick.game)} focus={playerKeyOf(pick)} />
             <PickOdd price={pick.price} book={pick.book} fair={pick.fair} onAdd={() => onAdd(pick)} />
+            <SaveStar pick={basketPlanPick(pick)} />
           </div>
         </div>
       ))}

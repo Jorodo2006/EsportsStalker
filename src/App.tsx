@@ -9,6 +9,7 @@ import type { BackendStatus } from '@/lib/types';
 import { BetFormDialog } from '@/components/BetForm';
 import { Welcome } from '@/components/Welcome';
 import { Coupon } from '@/components/Coupon';
+import { SavedPicksPanel } from '@/components/SavedPicks';
 import { LEAGUE_NAME } from '@/components/BasketAnalyzer';
 import { LiveDot } from '@/components/sport';
 import { panelCls } from '@/components/ui';
@@ -209,6 +210,7 @@ export default function App() {
             {wide && (
               <aside className="sticky top-5 flex max-h-[calc(100dvh-2.5rem)] w-[300px] shrink-0 flex-col gap-4 overflow-y-auto no-scrollbar">
                 <Coupon docked />
+                <SavedPicksPanel docked />
                 <AdSlot size="rect" />
                 <LiveNow items={liveItems} onAll={() => go('matches')} />
                 <AdSlot size="half" />

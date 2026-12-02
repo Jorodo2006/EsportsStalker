@@ -244,6 +244,26 @@ solas con el resultado del partido.
 - Pulsar una abre su partido. Si es una línea de jugador de baloncesto, la ficha se abre en *Estadísticas* con el partido de
   ese jugador (`BasketPlayerGameDialog`): el jugador se pasa con `focusPlayer` (`src/lib/focus-player.ts`), no por la dirección,
   y caduca a los 15 s. Se busca en la ficha con `findPlayer`, el mismo criterio que la resolución.
+- El seguimiento de los partidos (las listas del día, la ficha de baloncesto y `snapOf`) está en `useRefSnaps`, que usan también
+  las apuestas favoritas.
+
+## Apuestas favoritas (`src/components/SavedPicks.tsx`)
+
+- La estrella (`SaveStar`) de las filas de recomendaciones de baloncesto, tenis, fútbol y MMA (las listas, la de arriba y las de la
+  ficha del partido) y de cada selección del plan guarda esa línea para tenerla a mano. Se guarda en la cuenta, en el ajuste de
+  usuario `savedPicks` (`USER_KEYS`), así que son las mismas en el móvil y en el ordenador; sin cuenta, pide entrar.
+- Se guarda la línea en la forma del plan (`PlanPick`, de `basketPlanPick`, `tennisPlanPick`, `footballPlanPick` y `mmaPlanPick` de
+  `src/lib/plan-sources.ts`): título, partido, casa, cuota, probabilidad y valor de cuando se guardó, su cara (`face`, la misma de
+  `PickAvatar`) y su `ref` para seguirla. Las de puntos de equipo de baloncesto llevan la clave de `bets.predictions` (`basketPrediction`).
+- El servidor la limpia (`cleanSavedPicks` de `store.js`, pruebas en `server/test/ajustes.test.js`): sólo esos cuatro deportes, textos
+  cortos, cuota de 1 a 1000, imágenes https y un `ref` del mismo deporte; sin repetidas, como mucho 40, y fuera las que empezaron hace
+  más de 36 h.
+- Salen en «Apuestas favoritas»: en la columna derecha desde 1400 px (`SavedPicksPanel docked`, bajo el cupón, con una línea que dice
+  cómo se guardan si no hay ninguna) y, por debajo, arriba de *Partidos* de cada deporte, junto a «Tus apuestas». Con su partido en
+  directo y cómo va (`useRefSnaps` y `trackOf`, como «Tus apuestas»), primero las que se juegan. Se quitan de la vista al acabar su
+  partido y, si no se sabe cómo acabó, 12 h después de empezar.
+- Pulsar una abre su partido (en baloncesto, la línea de un jugador abre sus estadísticas). No se lleva al cupón desde ahí: la cuota es
+  la de cuando se guardó y no lleva `live`, así que se coge la de ahora en el partido.
 
 ## Acierto del modelo (`bets.predictions`, `server/services/bets/predictions.js`)
 

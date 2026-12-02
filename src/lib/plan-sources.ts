@@ -1,5 +1,6 @@
-import type { BasketLeagueId, BetRef, FootballLineRow, MmaLineRow, TennisBoard, TennisPick } from '@/lib/types';
+import type { BasketLeagueId, BetRef, FootballLineRow, FootballTeam, MmaFighter, MmaLineRow, PickFaceData, TennisBoard, TennisMatch, TennisPick } from '@/lib/types';
 import { farAbove, playerKeyOf, type BasketPick } from '@/lib/basket-picks';
+import { basketPrediction } from '@/lib/predictions';
 import type { PlanPick, PlanSport } from '@/lib/plan';
 
 // Adaptadores: pasan todas las líneas calculadas de cada deporte (no sólo la más fiable de cada partido) a la forma común del
@@ -14,21 +15,45 @@ export function windowDays(now: number): string[] {
   return [...new Set([0, 1, 2, 3, 4].map(i => fmt(now + i * HALF_DAY)))];
 }
 
-interface Row { matchId: string; start: string; event: string; league: string; pick: TennisPick }
-
-function adapt(sport: PlanSport, rows: Row[]): PlanPick[] {
-  const out = new Map<string, PlanPick>();
-  for (const { matchId, start, event, league, pick: pk } of rows) {
-    const id = `${sport}:${matchId}:${pk.id}`;
-    if (out.has(id)) continue;
-    out.set(id, {
-      id, sport, match: `${sport}:${matchId}`, event, league, title: pk.title, start, book: pk.book,
-      price: pk.price, p: pk.p, ev: pk.ev, rel: pk.rel.score, market: pk.market, selection: pk.selection,
-      ...refOf(sport, matchId, start, pk.id)
-    });
+// La parte de la apuesta, a o b: la selección de un jugador o equipo (side) o la de quien se habla en una línea suya (who)
+type Side = 'a' | 'b' | null;
+const sideOf = (pk: { side?: 'a' | 'b' | null; who?: 'a' | 'b' | null }): Side => pk.side ?? (pk.who === 'a' || pk.who === 'b' ? pk.who : null);
+const https = (v?: string | null) => (v && /^https:\/\//.test(v) ? v : undefined);
+// Las caras, como en las recomendaciones de cada deporte (PickAvatar) y en los avisos de valor (photoOf de alerts.js): el jugador
+// o el luchador de la selección con su bandera; en fútbol, el escudo del equipo; en las del partido entero, los dos
+export const tennisHeadshot = (id: string) => (/^\d+$/.test(id) ? `https://a.espncdn.com/i/headshots/tennis/players/full/${id}.png` : undefined);
+const pair = (a?: string | null, b?: string | null): PickFaceData => ({ pair: [https(a), https(b)].filter((x): x is string => !!x) });
+export const tennisFace = (m: Pick<TennisMatch, 'a' | 'b'>, pk: TennisPick): PickFaceData => {
+  const s = sideOf(pk);
+  return s ? { photo: tennisHeadshot(m[s].id), name: m[s].name, badge: https(m[s].flag) } : pair(m.a.flag, m.b.flag);
+};
+export const footballFace = (r: { home: Pick<FootballTeam, 'logo'>; away: Pick<FootballTeam, 'logo'> }, pk: TennisPick & { who?: Side }): PickFaceData => {
+  const s = sideOf(pk), team = s === 'a' ? r.home : s === 'b' ? r.away : null;
+  return team?.logo ? { logo: https(team.logo) } : pair(r.home.logo, r.away.logo);
+};
+export const mmaFace = (r: { a: Pick<MmaFighter, 'name' | 'photo' | 'flag'>; b: Pick<MmaFighter, 'name' | 'photo' | 'flag'> }, pk: TennisPick & { who?: Side }): PickFaceData => {
+  const s = sideOf(pk);
+  return s ? { photo: https(r[s].photo), name: r[s].name, badge: https(r[s].flag) } : pair(r.a.flag, r.b.flag);
+};
+export const basketFace = (pk: BasketPick): PickFaceData => {
+  const g = pk.game;
+  if (pk.who) {
+    const team = g.home.id === pk.who.teamId ? g.home : g.away.id === pk.who.teamId ? g.away : null;
+    return { photo: https(pk.who.headshot), name: pk.who.name, badge: https(team?.logo) };
   }
-  return [...out.values()];
+  if (pk.pointKind === 'home' || pk.pointKind === 'away') return { logo: https(g[pk.pointKind].logo) };
+  return pair(g.away.logo, g.home.logo);
+};
+
+// Una línea de tenis, fútbol o MMA en la forma del plan. El id de la línea es «clave#selección» (como en las recomendaciones)
+function one(sport: Exclude<PlanSport, 'basket'>, matchId: string, start: string, event: string, league: string, pk: TennisPick, face: PickFaceData): PlanPick {
+  return {
+    id: `${sport}:${matchId}:${pk.id}`, sport, match: `${sport}:${matchId}`, event, league, title: pk.title, start, book: pk.book,
+    price: pk.price, p: pk.p, ev: pk.ev, rel: pk.rel.score, market: pk.market, selection: pk.selection, face,
+    ...refOf(sport, matchId, start, pk.id)
+  };
 }
+const unique = (list: PlanPick[]) => [...new Map(list.map(p => [p.id, p])).values()];
 
 // El id de una línea es «clave#selección» (como en las recomendaciones de cada deporte)
 function refOf(sport: PlanSport, match: string, start: string, id: string): { ref?: BetRef } {
@@ -36,33 +61,33 @@ function refOf(sport: PlanSport, match: string, start: string, id: string): { re
   return key && out ? { ref: { sport, match, key, out, start } } : {};
 }
 
-export const fromTennisBoard = (board: TennisBoard): PlanPick[] =>
-  adapt('tennis', board.matches.flatMap(x => x.picks.map(pick => ({
-    matchId: x.m.id, start: x.m.date, event: `${x.m.a.name} vs ${x.m.b.name}`, league: x.m.tournament, pick
-  }))));
+// Una sola línea de cada deporte (la estrella de las recomendaciones la guarda así) y todas las de su pantalla (el plan)
+export const tennisPlanPick = (m: Pick<TennisMatch, 'id' | 'date' | 'tournament' | 'a' | 'b'>, pk: TennisPick) =>
+  one('tennis', m.id, m.date, `${m.a.name} vs ${m.b.name}`, m.tournament, pk, tennisFace(m, pk));
+export const fromTennisBoard = (board: TennisBoard): PlanPick[] => unique(board.matches.flatMap(x => x.picks.map(pk => tennisPlanPick(x.m, pk))));
 
-export const fromFootballLines = (rows: FootballLineRow[]): PlanPick[] =>
-  adapt('football', rows.map(r => ({ matchId: r.id, start: r.date, event: `${r.home.name} vs ${r.away.name}`, league: r.leagueName, pick: r.pick })));
+type FootballRow = Pick<FootballLineRow, 'id' | 'date' | 'leagueName' | 'home' | 'away'>;
+export const footballPlanPick = (r: FootballRow, pk: FootballLineRow['pick']) =>
+  one('football', r.id, r.date, `${r.home.name} vs ${r.away.name}`, r.leagueName, pk, footballFace(r, pk));
+export const fromFootballLines = (rows: FootballLineRow[]): PlanPick[] => unique(rows.map(r => footballPlanPick(r, r.pick)));
 
-export const fromMmaLines = (rows: MmaLineRow[]): PlanPick[] =>
-  adapt('mma', rows.map(r => ({ matchId: r.id, start: r.date, event: `${r.a.name} vs ${r.b.name}`, league: r.orgName, pick: r.pick })));
+type MmaRow = Pick<MmaLineRow, 'id' | 'date' | 'orgName' | 'a' | 'b'>;
+export const mmaPlanPick = (r: MmaRow, pk: MmaLineRow['pick']) => one('mma', r.id, r.date, `${r.a.name} vs ${r.b.name}`, r.orgName, pk, mmaFace(r, pk));
+export const fromMmaLines = (rows: MmaLineRow[]): PlanPick[] => unique(rows.map(r => mmaPlanPick(r, r.pick)));
 
 const BASKET_LEAGUE: Record<BasketLeagueId, string> = { nba: 'NBA', wnba: 'WNBA', euroleague: 'Euroliga', eurocup: 'EuroCup', nbl: 'NBL' };
 
-// Baloncesto: las recomendaciones que calcula el navegador (useBasketPicks), jugadores y puntos de equipo
-export function fromBasket(picks: BasketPick[]): PlanPick[] {
-  const out = new Map<string, PlanPick>();
-  for (const pk of picks) {
-    const g = pk.game;
-    const id = `basket:${g.id}:${pk.id}`;
-    // Las que se alejan mucho de la casa no entran: el plan busca lo más probable y ahí la probabilidad sale inflada
-    if (out.has(id) || farAbove(pk)) continue;
-    out.set(id, {
-      id, sport: 'basket', match: `basket:${g.id}`, event: `${g.away.name} @ ${g.home.name}`, league: BASKET_LEAGUE[g.league] ?? g.league,
-      title: pk.title, start: g.date, book: pk.book ?? '', price: pk.price, p: pk.p, ev: pk.ev, rel: pk.rel.score,
-      market: pk.market, selection: pk.selection,
-      ...(() => { const key = playerKeyOf(pk); return key ? { ref: { sport: 'basket' as const, match: g.id, key, out: pk.side, start: g.date } } : {}; })()
-    });
-  }
-  return [...out.values()];
+// Baloncesto: las recomendaciones que calcula el navegador (useBasketPicks), jugadores y puntos de equipo. El ref de las de jugador
+// lleva la clave del cupón (playerKeyOf); las de puntos, la de bets.predictions (basketPrediction), con la que también se siguen
+export function basketPlanPick(pk: BasketPick): PlanPick {
+  const g = pk.game;
+  const key = playerKeyOf(pk) ?? basketPrediction(pk)?.key;
+  return {
+    id: `basket:${g.id}:${pk.id}`, sport: 'basket', match: `basket:${g.id}`, event: `${g.away.name} @ ${g.home.name}`, league: BASKET_LEAGUE[g.league] ?? g.league,
+    title: pk.title, start: g.date, book: pk.book ?? '', price: pk.price, p: pk.p, ev: pk.ev, rel: pk.rel.score,
+    market: pk.market, selection: pk.selection, face: basketFace(pk),
+    ...(key ? { ref: { sport: 'basket' as const, match: g.id, key, out: pk.side, start: g.date } } : {})
+  };
 }
+// Las que se alejan mucho de la casa no entran: el plan busca lo más probable y ahí la probabilidad sale inflada
+export const fromBasket = (picks: BasketPick[]): PlanPick[] => unique(picks.filter(pk => !farAbove(pk)).map(basketPlanPick));

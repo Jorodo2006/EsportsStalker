@@ -21,6 +21,7 @@ import { Badge, Button, ErrorBox, Loading } from '@/components/ui';
 import { Panel, TvFrame, TvHeader, panel } from '@/components/viz';
 import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
+import { SavedPicksPanel } from '@/components/SavedPicks';
 import { cardNote } from '@/lib/odds-window';
 
 const stateOf = (f: MmaFight): MatchState => (f.state === 'in' ? 'live' : f.state);
@@ -125,6 +126,7 @@ export default function MmaFights() {
       <MatchesTitle date={date} title="Combates" />
       {modes}
       <MyBetsLive />
+      <SavedPicksPanel />
       <FavoritesStrip />
       <StateFilterBar above={<DayStrip value={date} onChange={setDate} counts={days.data} />} value={filter} onChange={setFilter} counts={counts}>
         {ORGS.map(o => <Toggle key={o.id} on={orgs[o.id]} onChange={v => setOrg(o.id, v)} label={o.label} />)}

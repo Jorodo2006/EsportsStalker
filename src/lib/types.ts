@@ -75,6 +75,15 @@ export interface PublicConfig {
 }
 // Un favorito: se identifica por deporte y nombre; el escudo es para pintarlo
 export interface Favorite { sport: Sport; name: string; logo?: string }
+// La cara de una apuesta (PickAvatar): foto del jugador o luchador con su bandera o escudo, el escudo del equipo o, en las del
+// partido entero, las dos banderas o escudos
+export interface PickFaceData { photo?: string; name?: string; badge?: string; logo?: string; pair?: string[] }
+// Una apuesta favorita (la estrella de las recomendaciones y del plan; ajuste de usuario savedPicks, cleanSavedPicks de store.js).
+// La forma del plan (PlanPick): id único de la línea, su partido (match) y lo que se vio al guardarla
+export interface SavedPick {
+  id: string; sport: Exclude<Sport, 'lol'>; match: string; event: string; league: string; title: string; start: string; book: string;
+  price: number; p: number; ev: number; rel: number; market?: string; selection?: string; ref?: BetRef; face?: PickFaceData; savedAt: string;
+}
 // Amigos (server/services/bets/friends.js): los aceptados, las solicitudes que te han hecho y las que has hecho tú
 export interface Friend { id: string; username: string; since: string }
 // De los aceptados, también los mensajes sin leer y cuándo fue lo último de la conversación
@@ -135,6 +144,7 @@ export interface Settings {
   refreshSeconds: number;
   favoriteLeagues: string[];
   favorites?: Favorite[]; // equipos, jugadores y luchadores que sigue el usuario (components/Favorites.tsx)
+  savedPicks?: SavedPick[]; // sus apuestas favoritas (components/SavedPicks.tsx)
   marketAliases?: Record<string, string>; // mercados que el usuario ha enseñado: { texto sin acentos: mercado de la app } (MarketHint)
   oddsAutoEnabled: boolean; // lecturas de cuotas programadas (las hace el lector de Docker)
   oddsFarEnabled: boolean; // leer también, más espaciados, los partidos de hasta 48 h

@@ -1,7 +1,7 @@
 // Plan de apuestas por objetivo: reparte el dinero entre las recomendaciones de las próximas 48 h para intentar llegar a un
 // beneficio, y dice con qué probabilidad se llega. Todo son funciones puras (sin red ni reloj propio), con sus pruebas en plan.test.ts.
 
-import type { BetRef } from './types';
+import type { BetRef, PickFaceData } from './types';
 
 export type PlanSport = 'tennis' | 'football' | 'mma' | 'basket';
 
@@ -14,6 +14,8 @@ export interface PlanPick {
   market?: string; selection?: string;
   // Su partido y mercado, como el ref de una apuesta: al llevarla al cupón, la apuesta se sigue y se resuelve sola
   ref?: BetRef;
+  // La cara (PickAvatar): el jugador, el luchador o el escudo de la apuesta
+  face?: PickFaceData;
 }
 
 // Una apuesta sencilla (1 pata) o una combinada: cuota y probabilidad son el producto de las patas

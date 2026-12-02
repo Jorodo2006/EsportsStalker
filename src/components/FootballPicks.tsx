@@ -13,6 +13,8 @@ import type { FootballDayPick, FootballLineRow, FootballMatch, FootballPick } fr
 import { PickRow, ValueChip } from './TennisPicks';
 import { ReliabilityMeter } from './ValuePanel';
 import { Empty, ErrorBox, Loading, Select, chip, seg, segWrap } from './ui';
+import { SaveStar } from './SavedPicks';
+import { footballPlanPick } from '@/lib/plan-sources';
 import { TvBand, TvFrame, TvHeader, TvStat } from './viz';
 import { PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
@@ -97,7 +99,7 @@ function FootballPicksPanelInner({ m, onOdds }: { m: FootballMatch; onOdds: () =
         </div>
       </TvHeader>
 
-      {(() => { const raw = af ? r.all?.find(p => p.id === `${af.key}#${af.out}`) : null; if (!raw) return null; const x = pickNews(raw, m, news); return <FromAlert><PickRow pick={x.p} onAdd={add} match={targetOfFootball(m).match} note={<NewsHint k={x.k?.player ? x.k : null} />} /></FromAlert>; })()}
+      {(() => { const raw = af ? r.all?.find(p => p.id === `${af.key}#${af.out}`) : null; if (!raw) return null; const x = pickNews(raw, m, news); return <FromAlert><PickRow pick={x.p} onAdd={add} match={targetOfFootball(m).match} note={<NewsHint k={x.k?.player ? x.k : null} />} save={footballPlanPick(m, x.p)} /></FromAlert>; })()}
       <TvBand>La más fiable</TvBand>
       {top ? (
         <div className="grid grid-cols-1 items-center gap-x-6 gap-y-3 px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
@@ -120,6 +122,7 @@ function FootballPicksPanelInner({ m, onOdds }: { m: FootballMatch; onOdds: () =
               <span className="flex items-center gap-1 font-score text-[24px] font-bold leading-none tnum"><Plus size={15} />{odd(top.price)}</span>
               <span className="text-[11px] font-medium">{top.book}</span>
             </button>
+            <SaveStar pick={footballPlanPick(m, top)} className="h-[58px]" />
           </div>
           <PickWhy p={top.p} ev={top.ev} rel={top.rel.score} by="reliability" className="md:col-span-4" />
           <NewsHint k={T!.k} className="md:col-span-4" />
@@ -131,7 +134,7 @@ function FootballPicksPanelInner({ m, onOdds }: { m: FootballMatch; onOdds: () =
       )}
 
       <TierTabs tiers={MATCH_TIERS} lists={{ easy: r.easy ?? [], hard: r.hard ?? [] }} remember="football-picks-tier" empty="Ninguna que merezca la pena."
-        keyOf={p => p.id} row={raw => { const x = pickNews(raw, m, news); return <PickRow pick={x.p} onAdd={add} match={targetOfFootball(m).match} note={<NewsHint k={x.k?.player ? x.k : null} />} />; }} />
+        keyOf={p => p.id} row={raw => { const x = pickNews(raw, m, news); return <PickRow pick={x.p} onAdd={add} match={targetOfFootball(m).match} note={<NewsHint k={x.k?.player ? x.k : null} />} save={footballPlanPick(m, x.p)} />; }} />
 
       {!!r.warnings?.length && <div className="flex flex-col gap-1 border-t border-white/10 px-3 py-1.5">{r.warnings.map(w => <div key={w} className="flex items-center gap-2 text-xs text-amber-300"><AlertTriangle size={12} />{w}</div>)}</div>}
       <p className="border-t border-white/10 px-3 py-1.5 text-[11px] text-zinc-400">
@@ -153,7 +156,7 @@ function BoardRow({ d, p: raw, onOpen, onAdd, news }: { d: FootballDayPick; p: F
       context={<><span className="tnum text-zinc-300">{esTime(d.date)}</span><span className="text-zinc-300"> · {d.home.short || d.home.name} - {d.away.short || d.away.name}</span> · {d.leagueName}</>}
       onOpen={() => onOpen(d.id)}
       nums={<PickNums p={p.p} ev={p.ev} good={verdictOf(p.ev, p.rel.score) === 'BET'} />}
-      odds={<><RefreshOdds match={targetOfFootball(d).match} focus={p.id.split('#')[0]} /><PickOdd price={p.price} book={p.book} fair={p.fair} onAdd={() => onAdd(d, raw)} /></>}
+      odds={<><RefreshOdds match={targetOfFootball(d).match} focus={p.id.split('#')[0]} /><PickOdd price={p.price} book={p.book} fair={p.fair} onAdd={() => onAdd(d, raw)} /><SaveStar pick={footballPlanPick(d, p)} /></>}
       note={k && <NewsHint k={k} />} />
   );
 }

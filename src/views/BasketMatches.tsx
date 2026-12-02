@@ -34,6 +34,7 @@ import { useMedia } from '@/lib/use-media';
 import { sized, fallbackTo } from '@/lib/img';
 import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
+import { SavedPicksPanel } from '@/components/SavedPicks';
 import { clearFocus, focusedPlayer } from '@/lib/focus-player';
 import { findPlayer } from '@/lib/bet-track';
 import { cardNote } from '@/lib/odds-window';
@@ -137,6 +138,7 @@ export default function BasketMatches() {
       <MatchesTitle date={date} />
       {modes}
       <MyBetsLive />
+      <SavedPicksPanel />
       <FavoritesStrip />
       <StateFilterBar above={<DayStrip value={date} onChange={setDate} counts={days.data} />} value={filter} onChange={setFilter} counts={counts}>
         <Toggle on={showOdds} onChange={v => { setShowOdds(v); try { localStorage.setItem('basket-odds', v ? '1' : '0'); } catch { /* sin almacenamiento */ } }} label="Cuotas" />

@@ -1,4 +1,5 @@
-// Una opción del plan (combinada o sencilla): sus selecciones con cuándo empieza cada partido, la cuota total, lo que se cobra y la
+// Una opción del plan (combinada o sencilla): sus selecciones con la cara de cada una (el jugador, el luchador o el escudo, como en las
+// recomendaciones), cuándo empieza cada partido y la estrella para guardarla en las favoritas; la cuota total, lo que se cobra y la
 // probabilidad, y un botón para llevarla al cupón. La primera va destacada y con el riesgo (BestCard); las demás, más compactas
 import type { ReactNode } from 'react';
 import { Plus, TrendingDown } from 'lucide-react';
@@ -6,6 +7,8 @@ import { useApp, useCurrency } from '@/lib/app-context';
 import { cn, money, odd, pct } from '@/lib/format';
 import type { Plan, PlanSport, RiskLevel, Ticket } from '@/lib/plan';
 import { Badge, Button, panelCls } from '@/components/ui';
+import { PickAvatar } from '@/components/PickParts';
+import { SaveStar } from '@/components/SavedPicks';
 
 const SPORT: Record<PlanSport, string> = { tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', basket: 'Baloncesto' };
 const TONE: Record<RiskLevel, 'success' | 'info' | 'warning' | 'danger'> = { 'bajo': 'success', 'medio': 'info', 'alto': 'warning', 'muy alto': 'danger' };
@@ -41,8 +44,9 @@ function Legs({ ticket }: { ticket: Ticket }) {
   return (
     <ul className="flex flex-col divide-y divide-zinc-800/70">
       {ticket.legs.map(l => (
-        <li key={l.id} className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-          <div className="min-w-0">
+        <li key={l.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+          <PickAvatar {...l.face} />
+          <div className="min-w-0 flex-1">
             <div className="text-[14px] font-medium text-zinc-50">{l.title}</div>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-zinc-400">
               <Badge>{SPORT[l.sport]}</Badge>
@@ -54,6 +58,7 @@ function Legs({ ticket }: { ticket: Ticket }) {
             <span className="block font-score text-base font-semibold text-zinc-100 tnum">{odd(l.price)}</span>
             <span className="block text-[11px] text-zinc-500 tnum">{pct(l.p)}</span>
           </span>
+          <SaveStar pick={l} className="-mr-2" />
         </li>
       ))}
     </ul>

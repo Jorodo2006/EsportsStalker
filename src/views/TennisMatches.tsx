@@ -24,6 +24,7 @@ import { SheetScroll, DayStrip, MatchesTitle, ModeSwitch, OddsLegend, NoGames, S
 import { Button, Empty, ErrorBox, Loading, td, th } from '@/components/ui';
 import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
+import { SavedPicksPanel } from '@/components/SavedPicks';
 import { TennisMatchStats } from '@/components/TennisMatchStats';
 
 const stateOf = (m: TennisMatch): MatchState => (m.state === 'in' ? 'live' : m.state);
@@ -135,6 +136,7 @@ export default function TennisMatches() {
       <MatchesTitle date={date} />
       {modes}
       <MyBetsLive />
+      <SavedPicksPanel />
       <FavoritesStrip />
       <StateFilterBar above={<DayStrip value={date} onChange={setDate} counts={dayCounts} />} value={filter} onChange={setFilter} counts={counts}>
         <Toggle on={quali} onChange={v => { setQuali(v); savePref('tennis-quali', v); }} label="Previa" />

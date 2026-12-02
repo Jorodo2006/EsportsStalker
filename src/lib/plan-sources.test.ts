@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromBasket, fromFootballLines, fromMmaLines, fromTennisBoard, windowDays } from './plan-sources';
+import { basketPlanPick, fromBasket, fromFootballLines, fromMmaLines, fromTennisBoard, tennisPlanPick, windowDays } from './plan-sources';
 import type { BasketPick } from './basket-picks';
 import type { FootballLineRow, MmaLineRow, TennisBoard } from './types';
 
@@ -54,5 +54,34 @@ describe('adaptadores', () => {
     const game = { id: 'g1', league: 'nba', date: '2026-11-19T01:00:00Z', away: { name: 'A' }, home: { name: 'B' } };
     const player = { id: 'p', kind: 'player', marketKey: 'pts', who: { name: 'Stephen Curry' }, line: 24.5, side: 'over', game, title: '', price: 1.9, p: 0.5, ev: 0, rel: { score: 60 } };
     expect(fromBasket([player] as unknown as BasketPick[])[0].ref).toEqual({ sport: 'basket', match: 'g1', key: 'player|Puntos|stephen curry|24.5', out: 'over', start: '2026-11-19T01:00:00Z' });
+  });
+});
+
+// La cara de cada selección del plan y de las favoritas: la misma que en las recomendaciones de cada deporte (PickAvatar)
+describe('caras', () => {
+  const flagA = 'https://a.espncdn.com/flags/esp.png', flagB = 'https://a.espncdn.com/flags/ita.png';
+  const m = { id: 't1', tournament: 'Torneo', date: '2026-12-02T15:00:00Z', a: { id: '3782', name: 'Carlos Alcaraz', flag: flagA }, b: { id: 'ch-x', name: 'Otro Jugador', flag: flagB } };
+  it('tenis: la foto de ESPN del jugador de la selección con su bandera; sin id de ESPN, sin foto; del partido, las dos banderas', () => {
+    expect(tennisPlanPick(m as never, { ...pk('x'), side: 'a' } as never).face).toEqual({ photo: 'https://a.espncdn.com/i/headshots/tennis/players/full/3782.png', name: 'Carlos Alcaraz', badge: flagA });
+    expect(tennisPlanPick(m as never, { ...pk('x'), who: 'b', side: null } as never).face).toEqual({ photo: undefined, name: 'Otro Jugador', badge: flagB });
+    expect(tennisPlanPick(m as never, { ...pk('total|0||22.5#over'), side: null } as never).face).toEqual({ pair: [flagA, flagB] });
+  });
+  it('fútbol: el escudo del equipo (a es el local) o los dos; MMA: el luchador', () => {
+    const row = { id: 'f1', leagueName: 'LaLiga', date: '2026-12-02T19:00:00Z', home: { name: 'Real', logo: 'https://e/real.png' }, away: { name: 'Betis', logo: 'https://e/betis.png' } };
+    expect(fromFootballLines([{ ...row, pick: { ...pk('x'), side: 'b' } }] as unknown as FootballLineRow[])[0].face).toEqual({ logo: 'https://e/betis.png' });
+    expect(fromFootballLines([{ ...row, pick: { ...pk('y'), side: null } }] as unknown as FootballLineRow[])[0].face).toEqual({ pair: ['https://e/real.png', 'https://e/betis.png'] });
+    const r = { id: 'm1', orgName: 'UFC', date: '2026-12-03T02:00:00Z', a: { name: 'Uno', photo: 'https://e/uno.png', flag: flagA }, b: { name: 'Dos', photo: '', flag: flagB }, pick: { ...pk('x'), side: 'a' } } as unknown as MmaLineRow;
+    expect(fromMmaLines([r])[0].face).toEqual({ photo: 'https://e/uno.png', name: 'Uno', badge: flagA });
+  });
+  it('baloncesto: el jugador con el escudo de su equipo, el escudo en los puntos de un equipo y los dos en el total; los puntos llevan la clave para seguirlos', () => {
+    const game = { id: 'g1', league: 'nba', date: '2026-12-03T01:00:00Z', away: { id: '15', name: 'Milwaukee Bucks', abbr: 'MIL', logo: 'https://e/mil.png' }, home: { id: '20', name: 'Philadelphia 76ers', abbr: 'PHI', logo: 'https://e/phi.png' } };
+    const base = { game, title: '', book: 'Winamax', price: 2.25, p: 0.48, pModel: 0.5, pMarket: 0.45, ev: 0.08, rel: { score: 80 } };
+    const player = { ...base, id: 'p', kind: 'player', marketKey: 'pts', line: 19.5, side: 'over', who: { id: '1', name: 'Ryan Rollins', headshot: 'https://e/rollins.png', teamId: '15' } };
+    expect(basketPlanPick(player as unknown as BasketPick).face).toEqual({ photo: 'https://e/rollins.png', name: 'Ryan Rollins', badge: 'https://e/mil.png' });
+    const team = { ...base, id: 't', kind: 'team', marketKey: null, who: null, line: 112.5, side: 'under', period: 'game', pointKind: 'home' };
+    const t = basketPlanPick(team as unknown as BasketPick);
+    expect(t.face).toEqual({ logo: 'https://e/phi.png' });
+    expect(t.ref).toMatchObject({ sport: 'basket', match: 'g1', key: 'team_total|0|b|112.5', out: 'under' });
+    expect(basketPlanPick({ ...team, pointKind: 'total' } as unknown as BasketPick).face).toEqual({ pair: ['https://e/mil.png', 'https://e/phi.png'] });
   });
 });
