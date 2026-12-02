@@ -138,7 +138,7 @@ export function AlertsBell({ className }: { className?: string }) {
           <Empty icon={<Bell size={20} />}>
             <p>
               Todavía no hay avisos. Te avisaremos cuando caiga o suba mucho una cuota de tus apuestas pendientes, de tu cupón o de los
-              partidos de tus favoritos, cuando salga una recomendación nueva con valor y cuando haya una surebet entre Winamax y Betway. Elige cuáles en <b>Tu cuenta</b>.
+              partidos de tus favoritos, cuando salga una recomendación nueva con valor y cuando haya una surebet entre Winamax, Betway y Bet365. Elige cuáles en <b>Tu cuenta</b>.
             </p>
           </Empty>
         ) : (

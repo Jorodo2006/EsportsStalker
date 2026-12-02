@@ -49,6 +49,21 @@ export interface Bet {
 
 // Una recomendación del modelo tal y como se registra: su partido y mercado (como el ref de una apuesta), lo que decía
 // (p, la probabilidad que enseña la app; pModel y pMarket, sus dos partes) y la cuota
+// «Jugadores: remates y faltas» de un partido de fútbol (server/services/football/props.js). games: lo suyo partido a partido, el
+// más reciente primero: [fecha, rival, minutos, remates, a puerta, faltas hechas, faltas recibidas, titular (1/0)]. p de cada
+// estadística: lines, la probabilidad del modelo de hacer 1, 2 y 3 o más; q, la de jugar. streak: la línea que cumplió en sus 5
+// últimos. odds: «<estadística>|<N>» → la cuota de Winamax si la tiene leída. lineup: con la alineación confirmada
+export type FootballPropStat = 'shots' | 'sot' | 'fouls' | 'suffered';
+export interface FootballPropPlayer {
+  key: string; id: string; name: string; pos: 'F' | 'M' | 'D' | 'G'; lineup: 'starter' | 'bench' | null; apps: number; min: number;
+  games: [string, string, number, number, number, number, number, number][];
+  p: Partial<Record<FootballPropStat, { mu: number; rate90: number; q: number; lines: number[] }>>;
+  streak: Partial<Record<FootballPropStat, number>>;
+  odds: Record<string, { price: number; book: string }>;
+}
+export interface FootballPropTeam { side: 'home' | 'away'; id: string; name: string; logo: string; n: number; confirmed: boolean; players: FootballPropPlayer[] }
+export interface FootballProps { ready: boolean; reason?: string; teams: FootballPropTeam[] }
+
 export interface PredictionIn {
   sport: Sport; match: string; key: string; out: string; start: string; group: string; title: string; event: string; league: string;
   book?: string; price: number; p: number; pModel?: number | null; pMarket?: number | null; ev: number; rel?: number;
@@ -93,6 +108,11 @@ export interface PredictionRow {
 // Lo que falta por resolver, por lo que le pasa: por jugar, en juego (menos de 2 h), acabadas esperando resultado y sin poder
 // resolver en 4 días (fuera de las cuentas). oldestWaiting: el partido más antiguo de las que esperan resultado
 export interface PredictionQueue { resolved: number; upcoming: number; playing: number; waiting: number; unknown: number; oldestWaiting: string | null }
+// Bet365 por OddsPapi (server/services/odds/oddspapi-sync.js): el cupo de cada clave y las últimas lecturas
+export interface Bet365Key { sports: string[]; limit?: number; used?: number; today?: number; usedToday?: number; error?: string }
+export interface Bet365Read { sport: string; tournaments: number[]; reason: 'morning' | 'prematch' | 'manual'; fixtures: number; matched: number; error: string | null; missed?: string[]; at: string }
+// unknown: mercados de jugador de fútbol de la última semana que no se supo convertir (sus nombres en OddsPapi no se conocían)
+export interface Bet365Status { keys: Bet365Key[]; reads: Bet365Read[]; unknown?: string[] }
 export interface PredictionReport { pending: number; unknown: number; since: string | null; queue: PredictionQueue & { bySport: Partial<Record<Sport, PredictionQueue>> }; rows: PredictionRow[] }
 
 // fromSlip: la combinada viene del boleto (se vacía al guardarla)
@@ -208,7 +228,12 @@ export interface MatchOdds {
 
 export interface TeamRef { name: string; code: string; alt?: string[] } // alt: otros nombres del equipo en las casas
 
-// Surebets entre Winamax y Betway (server/services/odds/surebets.js): cada selección del mercado con la casa que mejor la paga.
+// «Bet365 paga más» (server/services/odds/bet365-edges.js): una selección en la que Bet365 paga claramente más que la mejor de las
+// otras casas. p: la probabilidad sin el margen de las otras; ev: el valor de la cuota de Bet365 con ella; diff: cuánto paga de más
+export interface Bet365Edge { key: string; market: string; out: string; label: string; price: number; other: { book: string; price: number }; diff: number; p: number; ev: number }
+export interface Bet365EdgeMatch { match: { a: TeamRef; b: TeamRef; start: string; sport: Sport; league: string }; read: number | null; edges: Bet365Edge[] }
+export interface Bet365EdgeScan { at: string; matches: number; list: Bet365EdgeMatch[] }
+// Surebets entre Winamax, Betway y Bet365 (server/services/odds/surebets.js): cada selección del mercado con la casa que mejor la paga.
 // edge: lo que se gana sobre lo apostado si se reparte bien; check: 3 % o más, que conviene comprobar antes de apostar
 export interface SurebetLeg { id: string; label: string; book: string; price: number }
 export interface Surebet { key: string; market: string; legs: SurebetLeg[]; sum: number; edge: number; check: boolean }
@@ -622,6 +647,8 @@ export interface Api {
     authEvents(p?: { kind?: string; limit?: number; before?: string }): Promise<AuthEventRow[]>;
     // Acierto del modelo: las recomendaciones resueltas de todos los deportes
     predictions(): Promise<PredictionReport>;
+    // Cupo de cada clave de OddsPapi (por los deportes que la usan, nunca la clave) y últimas lecturas de Bet365
+    bet365(): Promise<Bet365Status>;
   };
   // Anuncios (cuenta de AdSense) y responsable de la web (aviso legal), del .env del servidor
   publicConfig(): Promise<PublicConfig>;
@@ -692,8 +719,9 @@ export interface Api {
     autoStatus(): Promise<AutoStatus>;
     // Histórico de cuotas del partido (odds.price_history): una fila cada vez que cambia una cuota de una casa
     history(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string }): Promise<PriceHistoryRow[]>;
-    // Surebets entre Winamax y Betway con las cuotas ya leídas (pide cuenta)
+    // Surebets entre Winamax, Betway y Bet365 con las cuotas ya leídas (pide cuenta)
     surebets(force?: boolean): Promise<SurebetScan>; // force: sin la caché de 2 min del servidor
+    bet365(force?: boolean): Promise<Bet365EdgeScan>; // «Bet365 paga más» (server/services/odds/bet365-edges.js)
   };
   football: {
     leagues(): Promise<FootballLeague[]>;
@@ -714,8 +742,10 @@ export interface Api {
     standings(league: FootballLeagueId): Promise<FootballGroup[]>;
     seasonStats(league: FootballLeagueId): Promise<FootballSeasonStats>;
     picks(date: string, id: string): Promise<FootballPicks>;
-    picksDay(date: string): Promise<FootballDayPick[]>;
-    picksLines(date: string): Promise<FootballLineRow[]>;
+    // «Jugadores: remates y faltas» del partido (server/services/football/props.js)
+    players(date: string, id: string): Promise<FootballProps>;
+    picksDay(date: string, book?: string): Promise<FootballDayPick[]>;
+    picksLines(date: string, book?: string): Promise<FootballLineRow[]>;
   };
   mma: {
     leagues(): Promise<MmaLeague[]>;
@@ -727,8 +757,8 @@ export interface Api {
     ranking(): Promise<MmaRank[]>;
     profile(id: string): Promise<MmaProfile>;
     picks(date: string, id: string): Promise<MmaPicks>;
-    picksDay(date: string): Promise<MmaDayPick[]>;
-    picksLines(date: string): Promise<MmaLineRow[]>;
+    picksDay(date: string, book?: string): Promise<MmaDayPick[]>;
+    picksLines(date: string, book?: string): Promise<MmaLineRow[]>;
     news(teams: string[]): Promise<NewsItem[]>;
   };
   tennis: {
@@ -750,7 +780,7 @@ export interface Api {
     surface(tour: SheetTour, name: string, city: string): Promise<TennisSurface | null>;
     picks(date: string, id: string): Promise<TennisPicks>;
     picksDay(date: string): Promise<TennisDayPick[]>;
-    picksBoard(date: string): Promise<TennisBoard>;
+    picksBoard(date: string, book?: string): Promise<TennisBoard>;
   };
   // Motor de los Challenger (servicio challenger): las recomendaciones de los Challenger de un día
   challenger: {

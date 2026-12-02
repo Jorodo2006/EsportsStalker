@@ -8,6 +8,8 @@ const odds = require('./odds');
 const scheduler = require('./scheduler');
 const closing = require('./closing');
 const surebets = require('./surebets');
+const edges365 = require('./bet365-edges');
+const bet365 = require('./oddspapi-sync');
 const { AUTO_PAGE } = require('./auto-page');
 
 const matchOf = body => {
@@ -26,11 +28,18 @@ async function receive(payload) {
 const routes = [
   // ---------- Para la app (vía gateway) ----------
   // quiet: sólo leer. Las recomendaciones miran muchos partidos y no deben pasar por "el último abierto" del lector
-  ['POST', '/api/odds/match', async ({ body }) => { const m = matchOf(body); if (!body.quiet) await bridge.noteMatch(m); return odds.getMatchOdds(m); }],
+  // fresh: para las recomendaciones, sin las cuotas de Bet365 de más de 3 h (odds.js, freshImports)
+  ['POST', '/api/odds/match', async ({ body }) => { const m = matchOf(body); if (!body.quiet) await bridge.noteMatch(m); return odds.getMatchOdds(m, { fresh: !!body.fresh, book: odds.bookOf(body.book) }); }],
   ['POST', '/api/odds/board', ({ body }) => odds.getBoardFor(body?.events)],
   // Botón "Actualizar cuotas": trabajo inmediato (la app abre /auto?job=ID en Chrome)
   // focus: la clave del mercado que interesa (lectura ligera: el lector sólo lee sus pestañas de Betway, server/lector/foco.js)
-  ['POST', '/api/odds/jobs', async ({ body }) => { const m = matchOf(body); await bridge.noteMatch(m); return bridge.newJob(m, 'manual', body.focus); }],
+  // Bet365 no lo lee el lector: va por OddsPapi, sólo si su competición no se ha leído hace poco y queda cupo (oddspapi-sync.js)
+  ['POST', '/api/odds/jobs', async ({ body }) => {
+    const m = matchOf(body);
+    await bridge.noteMatch(m);
+    bet365.manual(m).catch(e => console.warn('Bet365 a mano:', e.message));
+    return bridge.newJob(m, 'manual', body.focus);
+  }],
   // Cómo va una lectura: la interfaz lo pregunta por si se pierde el aviso en vivo (odds:auto)
   ['GET', '/api/odds/jobs/:id', async ({ params }) => { const j = await bridge.getJob(params.id); if (!j) throw fail('No existe esa lectura', 404); return j; }],
   // Pegar del marcador: lo que el marcador copió al portapapeles cuando Chrome no le dejó enviarlo
@@ -39,12 +48,16 @@ const routes = [
   ['GET', '/api/odds/auto/status', () => scheduler.status()],
   // Surebets entre Winamax y Betway con las cuotas ya leídas (surebets.js). Pide cuenta (gateway/public.js)
   ['GET', '/api/odds/surebets', ({ query: q }) => surebets.scan(odds.getMatchOdds, bridge.fresh, q.fresh === '1')],
+  // «Bet365 paga más» (bet365-edges.js): donde Bet365 paga claramente más que Winamax y Betway. Pide cuenta (gateway/public.js)
+  ['GET', '/api/odds/bet365', ({ query: q }) => edges365.scan(odds.getMatchOdds, bridge.fresh, q.fresh === '1')],
   // Primer arranque con backend: direcciones aprendidas que había en casas-urls.json
   ['POST', '/api/odds/legacy-urls', ({ body }) => bridge.importUrls(body?.urls)],
 
   // ---------- Entre servicios (el gateway no las reparte) ----------
   // Cuota de cierre de apuestas y recomendaciones, para el CLV (bets/closing.js)
   ['POST', '/internal/odds/closing', ({ body }) => closing.closingFor(body?.items)],
+  // Cupo de OddsPapi y últimas lecturas de Bet365, para Administración (bets lo pide en /api/admin/bet365)
+  ['GET', '/internal/odds/bet365', () => bet365.status()],
 
   // ---------- Para el marcador y la extensión de Chrome ----------
   ['GET', '/ping', () => ({ ok: true })],
@@ -63,6 +76,9 @@ migrate('odds', path.join(__dirname, 'migrations'))
   .then(() => {
     start({ name: 'odds', port: Number(process.env.PORT) || 4002, routes, health: async () => (await query('SELECT 1'), true) });
     scheduler.start();
+    bet365.setUpcoming(scheduler.upcoming);
+    bet365.setAfterImport(odds.afterImport);
+    bet365.start();
     surebets.watch(odds.getMatchOdds, bridge.fresh); // cada 15 min, con aviso de las nuevas
   })
   .catch(e => { console.error(e); process.exit(1); });

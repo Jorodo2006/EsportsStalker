@@ -42,7 +42,7 @@ function playersOfSummary(j) {
       const from = p.starter ? 0 : (inAt ?? 60), to = outAt ?? NINETY;
       const st = Object.fromEntries((p.stats || []).map(x => [x.name, Number(x.value) || 0]));
       const stats = Object.fromEntries(Object.entries(COUNT_STATS).map(([k, espn]) => [k, st[espn] || 0]));
-      return [{ name, key: norm(name), pos: group(p.position?.abbreviation), min: Math.max(1, Math.min(NINETY, to) - from), goals: goals.filter(k => names(k)[0] === name).length, stats }];
+      return [{ id: String(p.athlete?.id || ''), name, key: norm(name), pos: group(p.position?.abbreviation), starter: !!p.starter, min: Math.max(1, Math.min(NINETY, to) - from), goals: goals.filter(k => names(k)[0] === name).length, stats }];
     });
   }
   return out;
@@ -66,8 +66,8 @@ async function teamRecent(teamId, rows, fetchRow = matchPlayers) {
     if (!p) continue;
     n++;
     for (const x of p) {
-      const a = agg.get(x.key) || { name: x.name, key: x.key, pos: x.pos, min: 0, goals: 0, apps: 0, stats: {} };
-      a.min += x.min; a.goals += x.goals; a.apps++; a.pos = x.pos;
+      const a = agg.get(x.key) || { id: x.id, name: x.name, key: x.key, pos: x.pos, min: 0, goals: 0, apps: 0, stats: {} };
+      a.min += x.min; a.goals += x.goals; a.apps++; a.pos = x.pos; a.id = a.id || x.id;
       for (const k of Object.keys(COUNT_STATS)) a.stats[k] = (a.stats[k] || 0) + (x.stats?.[k] || 0);
       agg.set(x.key, a);
     }
@@ -108,7 +108,7 @@ function countModel(recent, stat, prior, { scale = 1, prior90s = PRIOR_90S } = {
     if (!pl.apps) continue;
     const rate = ((pl.stats?.[stat] || 0) + (prior[pl.pos] || 0) * prior90s) / (pl.min / NINETY + prior90s);
     const mu = rate * (pl.min / pl.apps) / NINETY * scale, q = pl.apps / recent.n;
-    out.set(pl.key, { name: pl.name, pos: pl.pos, q, mu, rate90: rate, atLeast: n => q * poissonAtLeast(mu, n), n: recent.n });
+    out.set(pl.key, { id: pl.id, name: pl.name, pos: pl.pos, q, mu, rate90: rate, atLeast: n => q * poissonAtLeast(mu, n), n: recent.n });
   }
   return out;
 }

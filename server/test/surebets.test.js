@@ -36,3 +36,12 @@ test('fútbol 1X2 con las tres', () => {
 test('el método de MMA no se cubre: A y B por KO pierden las dos si va a decisión', () => {
   assert.deepEqual(arbsOf({ markets: [market('method|0|ko|', [['a', { Winamax: 2.6 }], ['b', { Betway: 2.6 }]])] }), []);
 });
+
+test('Bet365 (OddsPapi) sólo cuenta con una lectura de menos de una hora', () => {
+  const NOW = Date.parse('2026-12-01T18:00:00Z');
+  const m = market('total|0||210.5', [['over', { Winamax: 1.85, Bet365: 2.15 }], ['under', { Winamax: 2.05, Betway: 1.9 }]]);
+  const fresh = arbsOf({ markets: [m], sources: { Bet365: { ts: NOW - 20 * 60e3 } } }, NOW);
+  assert.deepEqual(fresh[0].legs.map(l => l.book), ['Bet365', 'Winamax']);
+  assert.deepEqual(arbsOf({ markets: [m], sources: { Bet365: { ts: NOW - 5 * 3600e3 } } }, NOW), []); // la de la mañana: no
+  assert.deepEqual(arbsOf({ markets: [m] }, NOW), []); // sin saber de cuándo es: tampoco
+});

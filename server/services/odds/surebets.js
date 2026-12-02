@@ -1,4 +1,4 @@
-// Surebets: mercados en los que, apostando a cada selección en la casa que mejor la paga (Winamax o Betway), se gana pase lo que
+// Surebets: mercados en los que, apostando a cada selección en la casa que mejor la paga (Winamax, Betway o Bet365), se gana pase lo que
 // pase. Pasa cuando la suma de 1/cuota de las mejores es menor que 1: con 2,10 en una casa y 2,05 en la otra en un mercado de dos
 // salidas, 1/2,10 + 1/2,05 = 0,964 y se gana un 3,7 % de lo apostado. Sólo con las cuotas ya leídas (las mismas del comparador,
 // getMatchOdds): no lee nada nuevo ni añade lecturas. Las casas limitan las cuentas que lo hacen, y una cuota puede haber cambiado
@@ -21,14 +21,20 @@ const HOURS = 48; // lo que se lee (scheduler.js): más allá no hay cuotas
 const CACHE_MS = 2 * 60e3;
 const WATCH_MS = 15 * 60e3;
 
+// Bet365 llega por OddsPapi pocas veces al día (oddspapi-sync.js): una cuota suya de hace horas junto a una de Winamax recién
+// leída daría surebets que ya no existen. Sólo cuenta si se leyó hace menos de una hora (sources de Book.result)
+const API_BOOKS = ['Bet365'];
+const API_MAX_AGE = 60 * 60e3;
+
 // Las surebets de un partido a partir de lo que da el comparador (Book.result: mercados con sus selecciones y la cuota de cada
 // casa). Pura, con pruebas en server/test/surebets.test.js
-function arbsOf(result) {
+function arbsOf(result, now = Date.now()) {
   const out = [];
+  const stale = new Set(API_BOOKS.filter(b => !(now - (result?.sources?.[b]?.ts || 0) < API_MAX_AGE)));
   for (const m of result?.markets || []) {
     if (!COVERABLE.has(String(m.key).split('|')[0])) continue;
     const legs = m.outcomes.map(o => {
-      const best = Object.entries(o.prices || {}).filter(([, p]) => p > 1).sort((a, b) => b[1] - a[1])[0];
+      const best = Object.entries(o.prices || {}).filter(([bk, p]) => p > 1 && !stale.has(bk)).sort((a, b) => b[1] - a[1])[0];
       return best ? { id: o.id, label: o.label, book: best[0], price: best[1] } : null;
     });
     // Todas las selecciones con cuota, y de las dos casas: una sola casa no da surebets (sería un error de lectura)

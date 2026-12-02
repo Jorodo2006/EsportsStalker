@@ -44,12 +44,18 @@ export function isEligible(p: PlanPick, now: number, hours: number = WINDOW_HOUR
 // Competición de una apuesta para el filtro: «basket:NBA», «football:LaLiga»…
 export const leagueKey = (p: Pick<PlanPick, 'sport' | 'league'>) => `${p.sport}:${p.league}`;
 
-// Las competiciones de cada deporte con apuestas en la ventana, de más a menos apuestas, para elegir cuáles entran
-export function leaguesOf(pool: PlanPick[], now: number, hours: number = WINDOW_HOURS): Record<PlanSport, { league: string; picks: number }[]> {
-  const count: Record<PlanSport, Map<string, number>> = { tennis: new Map(), football: new Map(), mma: new Map(), basket: new Map() };
-  for (const p of pool) if (p.league && isEligible(p, now, hours)) count[p.sport].set(p.league, (count[p.sport].get(p.league) ?? 0) + 1);
-  const out = {} as Record<PlanSport, { league: string; picks: number }[]>;
-  for (const s of Object.keys(count) as PlanSport[]) out[s] = [...count[s]].map(([league, picks]) => ({ league, picks })).sort((a, b) => b.picks - a.picks || a.league.localeCompare(b.league));
+// Las competiciones de cada deporte con apuestas en la ventana, de más a menos partidos, para elegir cuáles entran. Se enseñan los
+// partidos: las líneas («NBA 2801») no le dicen nada a nadie
+export function leaguesOf(pool: PlanPick[], now: number, hours: number = WINDOW_HOURS): Record<PlanSport, { league: string; picks: number; matches: number }[]> {
+  const count: Record<PlanSport, Map<string, { picks: number; matches: Set<string> }>> = { tennis: new Map(), football: new Map(), mma: new Map(), basket: new Map() };
+  for (const p of pool) {
+    if (!p.league || !isEligible(p, now, hours)) continue;
+    const c = count[p.sport].get(p.league) ?? { picks: 0, matches: new Set<string>() };
+    c.picks++; c.matches.add(p.match);
+    count[p.sport].set(p.league, c);
+  }
+  const out = {} as Record<PlanSport, { league: string; picks: number; matches: number }[]>;
+  for (const s of Object.keys(count) as PlanSport[]) out[s] = [...count[s]].map(([league, c]) => ({ league, picks: c.picks, matches: c.matches.size })).sort((a, b) => b.matches - a.matches || b.picks - a.picks || a.league.localeCompare(b.league));
   return out;
 }
 
@@ -328,13 +334,26 @@ export const MAX_OPTIONS = 5;
 export const VERY_RELIABLE = 75;
 export const veryReliable = (t: Ticket) => t.legs.every(l => l.rel >= VERY_RELIABLE);
 
+// Una combinada se juega en una sola casa: no se puede poner una pata en Winamax y otra en Betway en el mismo boleto. Cada línea
+// lleva la cuota (y la casa) con la que se calculó, así que la combinada se busca casa por casa y se queda la más probable
+const sameBook = (a: PlanPick[], b: PlanPick[]) => a.length > 0 && a.every(l => l.book === a[0].book) && b.every(l => l.book === a[0].book);
+export function bestComboOneBook(elig: PlanPick[], need: number): PlanPick[] | null {
+  let best: PlanPick[] | null = null, bestP = -1;
+  for (const book of [...new Set(elig.map(p => p.book))].sort()) {
+    const legs = bestCombo(elig.filter(p => p.book === book), need);
+    const pr = legs ? legs.reduce((a, l) => a * l.p, 1) : -1;
+    if (legs && (pr > bestP + 1e-12 || (Math.abs(pr - bestP) <= 1e-12 && best && legs.length < best.length))) { best = legs; bestP = pr; }
+  }
+  return best;
+}
+
 // Las mejores para la cuota, una tras otra, quitando cada vez los partidos ya usados: así son opciones distintas de verdad y,
 // como no comparten partido, se pueden juntar sin que una dependa de otra
 function optionsOf(elig: PlanPick[], need: number, mode: 'combo' | 'single'): PlanPick[][] {
   const out: PlanPick[][] = [];
   let rest = elig;
   while (out.length < MAX_OPTIONS && rest.length) {
-    const legs = mode === 'combo' ? bestCombo(rest, need) : (p => (p ? [p] : null))(bestSingle(rest, need));
+    const legs = mode === 'combo' ? bestComboOneBook(rest, need) : (p => (p ? [p] : null))(bestSingle(rest, need));
     if (!legs) break;
     out.push(legs);
     const used = new Set(legs.map(l => l.match));
@@ -343,12 +362,12 @@ function optionsOf(elig: PlanPick[], need: number, mode: 'combo' | 'single'): Pl
   return out;
 }
 
-// Las muy fiables juntas, en orden, mientras quepan en una combinada
+// Las muy fiables juntas, en orden, mientras quepan en una combinada y sean de la misma casa que la primera
 function joinOf(options: Ticket[], budget: number): Join | null {
   const of: number[] = [];
   let legs: PlanPick[] = [];
   options.forEach((t, i) => {
-    if (veryReliable(t) && legs.length + t.legs.length <= MAX_LEGS) { of.push(i); legs = [...legs, ...t.legs]; }
+    if (veryReliable(t) && legs.length + t.legs.length <= MAX_LEGS && (!legs.length || sameBook(legs, t.legs))) { of.push(i); legs = [...legs, ...t.legs]; }
   });
   return of.length >= 2 ? { of, ticket: ticketOf(legs, budget) } : null;
 }
@@ -381,10 +400,10 @@ export function buildPlan(pool: PlanPick[], budget: number, target: number, now:
   if (mode === 'combo') {
     const list = optionsOf(elig, need, 'combo');
     if (list.length) return optionsPlan(list, budget, target, elig.length);
-    const top = maxCombo(elig);
+    const top = Math.max(0, ...[...new Set(elig.map(p => p.book))].map(b => maxCombo(elig.filter(p => p.book === b))));
     return emptyPlan(budget, target, elig.length, top
-      ? `Con las apuestas que hay ahora ninguna combinada llega a cuota ${oddText(need)}: la más alta posible es ${oddText(top)}. Prueba con una cuota más baja u otro deporte.`
-      : 'Para una combinada hacen falta al menos dos partidos con apuestas; ahora sólo hay uno.');
+      ? `Con las apuestas que hay ahora ninguna combinada llega a cuota ${oddText(need)}: la más alta posible en una misma casa es ${oddText(top)}. Prueba con una cuota más baja u otro deporte.`
+      : 'Para una combinada hacen falta al menos dos partidos con apuestas en la misma casa; ahora no los hay.');
   }
   if (mode === 'single') {
     const list = optionsOf(elig, need, 'single');

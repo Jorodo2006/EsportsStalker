@@ -235,4 +235,5 @@ async function status() {
   };
 }
 
-module.exports = { start, status, tick };
+// Los partidos próximos de cada deporte también los usa Bet365 por OddsPapi (oddspapi-sync.js)
+module.exports = { start, status, tick, upcoming: { basket: upcomingBasket, football: upcomingFootball, tennis: upcomingTennis } };

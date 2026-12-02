@@ -31,7 +31,12 @@ export default function BetsView() {
   const setScope = (v: 'app' | 'all') => { setScopeState(v); try { localStorage.setItem('bets-scope', v); } catch { /* sin localStorage */ } };
   const everything = scope === 'all';
   const bets = useMemo(() => everything ? all : all.filter(b => (b.sport || 'lol') === app || b.sport === 'mix'), [all, app, everything]);
-  const s = useMemo(() => summarize(bets), [bets]);
+  // Las combinadas de varios deportes no son de ninguno: salen en la lista de cada uno (En juego, historial), pero en las cifras y
+  // las gráficas de un deporte no. Antes contaban enteras en los cinco y la evolución del beneficio salía casi igual en todos
+  const counted = useMemo(() => everything ? bets : bets.filter(b => b.sport !== 'mix'), [bets, everything]);
+  const mixed = bets.length - counted.length;
+  const scopeName = everything ? 'todos los deportes' : APP_NAME[app];
+  const s = useMemo(() => summarize(counted), [counted]);
   // La cartera es común a todas las apps; las estadísticas de abajo son sólo de esta
   const w = useWallet();
 
@@ -87,16 +92,22 @@ export default function BetsView() {
         <Stat label="Pendientes" value={s.pendingCount} sub={`${money(s.pendingStake, cur)} en juego · retorno ${money(s.pendingReturn, cur)}`} />
       </div>
 
-      <PerformanceKpis bets={bets} />
+      {mixed > 0 && (
+        <p className="-mt-2 mb-5 text-xs text-zinc-500">
+          Las cifras y gráficas de {scopeName} no cuentan {mixed === 1 ? 'una combinada' : `${mixed} combinadas`} de varios deportes: salen en la lista, y en las cuentas, con «Todo».
+        </p>
+      )}
 
-      <ProfitChart bets={bets} />
+      <PerformanceKpis bets={counted} />
+
+      <ProfitChart bets={counted} label={scopeName} />
 
       <div className="my-5 grid grid-cols-1 gap-5 2xl:grid-cols-2">
-        <MonthlyChart bets={bets} />
+        <MonthlyChart bets={counted} />
         <CombinedChart all={all} app={app} />
       </div>
 
-      <Breakdown bets={bets} bySport={everything} />
+      <Breakdown bets={counted} bySport={everything} />
 
       <History bets={bets} onEdit={b => openBet(b)} onSettle={quickSettle} onShare={setSharing} />
       <ShareDialog bet={sharing} onClose={() => setSharing(null)} />
@@ -137,7 +148,8 @@ function Pending({ bets, onEdit, onSettle, onShare }: {
   );
 }
 
-function ProfitChart({ bets }: { bets: Bet[] }) {
+// label: de qué deporte es (o «todos los deportes»), en el título, para que se vea qué se está mirando
+function ProfitChart({ bets, label }: { bets: Bet[]; label: string }) {
   const cur = useCurrency();
   const profit = useProfit();
   const [range, setRange] = useState<'all' | '30' | '7'>('all');
@@ -153,7 +165,7 @@ function ProfitChart({ bets }: { bets: Bet[] }) {
   const color = last >= 0 ? '#55f28c' : '#ff8a7f';
 
   return (
-    <Card title="Evolución del beneficio" action={<Tabs value={range} onChange={setRange} items={[{ value: 'all', label: 'Todo' }, { value: '30', label: '30 días' }, { value: '7', label: '7 días' }]} />}>
+    <Card title={<>Evolución del beneficio <span className="font-normal text-zinc-500">· {label}</span></>} action={<Tabs value={range} onChange={setRange} items={[{ value: 'all', label: 'Todo' }, { value: '30', label: '30 días' }, { value: '7', label: '7 días' }]} />}>
       {data.length < 3 ? <Empty>Registra y resuelve al menos 2 apuestas para ver la gráfica</Empty> : (
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">

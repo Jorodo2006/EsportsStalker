@@ -58,6 +58,11 @@ async function settle(resultOf, evaluate, dayOf) {
   for (const r of rows) {
     const ref = { sport: r.sport, match: r.match, key: r.key, out: r.out, start: r.start.toISOString(), event: r.event };
     const R = await resultOf({ ...ref, date: dayOf(r.start) });
+    // Las de «Jugadores: remates y faltas» (fprop|…|<equipo>|<jugador>): sus estadísticas se piden aparte, sólo si salió a jugar
+    if (R?.statsFor && r.key.startsWith('fprop|')) {
+      const [, , , team, id] = r.key.split('|');
+      if (R.playedIds?.has(`${team}|${id}`)) ref.stats = await R.statsFor(team, id);
+    }
     const v = R ? evaluate(ref, R) : null;
     if (v) {
       await query(`UPDATE bets.predictions SET status = $2, result = $3, settled_at = now() WHERE id = $1`, [r.id, v.status, v.text]);

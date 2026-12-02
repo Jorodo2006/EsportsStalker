@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyNews, withNews, NEWS_PENALTY } from './news';
+import { backsFromNews, outsFromNews, keyNews, withNews, NEWS_PENALTY } from './news';
 import type { NewsItem } from './types';
 import type { Reliability } from './value';
 
@@ -57,5 +57,34 @@ describe('lo que dice la noticia del jugador (outs)', () => {
   it('si vuelve, no la toca', () => {
     const n = item('Duren returns', ['nba:8'], ['vuelve'], 2, [], [{ name: 'Jalen Duren', team: 'nba:8', status: 'back' }]);
     expect(withNews(rel, keyNews([n], ['nba:8'], 'Jalen Duren', now))).toBe(rel);
+  });
+});
+
+describe('backsFromNews', () => {
+  it('vuelve quien una noticia reciente da por recuperado, sólo de los equipos del partido', () => {
+    const list = [
+      item('Pedri recibe el alta y vuelve a la convocatoria', ['83'], ['vuelve'], 5, [], [{ name: 'Pedri', team: '83', status: 'back' }]),
+      item('Vinícius vuelve a entrenar', ['86'], ['vuelve'], 5, [], [{ name: 'Vinícius Júnior', team: '86', status: 'back' }]),
+      item('Ter Stegen vuelve a entrenar', ['83'], ['vuelve'], 24 * 6, [], [{ name: 'Marc-André ter Stegen', team: '83', status: 'back' }])
+    ];
+    expect(backsFromNews(list, ['83', '90'], now).map(b => b.name)).toEqual(['Pedri']);
+  });
+
+  it('si después otra noticia dice que no juega o que está en duda, no vuelve', () => {
+    const list = [
+      item('Gavi vuelve a la convocatoria', ['83'], ['vuelve'], 30, [], [{ name: 'Gavi', team: '83', status: 'back' }]),
+      item('Gavi, duda para el sábado', ['83'], ['duda'], 3, [], [{ name: 'Gavi', team: '83', status: 'doubt' }])
+    ];
+    expect(backsFromNews(list, ['83'], now)).toEqual([]);
+  });
+
+  it('las bajas de las noticias: no juega o sancionado, con lo último que se dice', () => {
+    const list = [
+      item('Kimmich, tres partidos de sanción', ['132'], ['sancion'], 5, [], [{ name: 'Joshua Kimmich', team: '132', status: 'suspended' }]),
+      item('Musiala se pierde el partido', ['132'], ['baja'], 40, [], [{ name: 'Jamal Musiala', team: '132', status: 'out' }]),
+      item('Musiala vuelve a la convocatoria', ['132'], ['vuelve'], 4, [], [{ name: 'Jamal Musiala', team: '132', status: 'back' }])
+    ];
+    expect(outsFromNews(list, ['132'], now).map(b => [b.name, b.status])).toEqual([['Joshua Kimmich', 'suspended']]);
+    expect(backsFromNews(list, ['132'], now).map(b => b.name)).toEqual(['Jamal Musiala']);
   });
 });

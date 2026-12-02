@@ -1,5 +1,5 @@
-// Cuotas por partido (LoL y baloncesto), comparando casas. Llegan del lector de Docker o del marcador de Chrome
-// (Winamax y Betway): no se usa ninguna API de cuotas.
+// Cuotas por partido, comparando casas. Winamax y Betway llegan del lector de Docker o del marcador de Chrome; Bet365, de
+// OddsPapi (la única API de cuotas, ver la regla 1 de AGENTS.md), ya convertida a las claves de aquí (apiInto).
 // Se normalizan a cuotas decimales y se orientan según los equipos A/B del partido.
 const bridge = require('./bridge');
 const client = require('../../shared/client');
@@ -68,6 +68,10 @@ function marketLabel(type, period, teamName, sport) {
 
 // Mercados de jugador: "Player Kills Map 1" → "Kills · Mapa 1"
 const PLAYER_PERIOD = 98;
+// Un nombre sin tildes, mayúsculas ni signos («Vinícius Júnior» = «vinicius junior»), para juntar al mismo jugador de dos casas
+const plainName = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
+// El id de un jugador de Bet365 en un mercado wmx: corto y de letras (como piden las recomendaciones guardadas)
+const b365Id = name => `b365-${plainName(name).replace(/ /g, '').slice(0, 14)}`;
 const STAT_RE = /(kill|assist|death|asistenc|muerte)/i;
 function propLabel(name) {
   const n = String(name || '');
@@ -86,15 +90,20 @@ class Book {
   // swapped: la casa pone a los jugadores al revés que nosotros. Sólo en los mercados sueltos de Winamax, donde los marcadores
   // ("6-3", "2 - 0") van en su orden y quien los lee tiene que darles la vuelta
   add({ key, group, period, line, main, outcomes, swapped }, bookmaker, prices) {
-    if (!this.markets.has(key)) this.markets.set(key, { key, group, period, line, main: !!main, outcomes: outcomes.map(o => ({ ...o, prices: {} })), ...(swapped ? { swapped: true } : {}) });
+    if (!this.markets.has(key)) this.markets.set(key, { key, group, period, line, main: !!main, outcomes: [], ...(swapped ? { swapped: true } : {}) });
     const m = this.markets.get(key);
     m.main = m.main || !!main;
-    // Otra fuente puede traer selecciones que faltaban (p. ej. sólo "Más de" en una y "Menos de" en otra)
-    for (const o of outcomes) if (!m.outcomes.some(x => x.id === o.id)) m.outcomes.push({ ...o, prices: {} });
+    // En los mercados de jugador de Winamax (wmx|) la misma persona llega de Bet365 con otro id: se junta por el nombre, y se queda
+    // el id de Winamax (el de las recomendaciones y las apuestas ya guardadas), no el de Bet365 (b365-…)
+    const byName = /^wmx\|/.test(key);
     let any = false;
-    for (const o of m.outcomes) {
+    for (const o of outcomes) {
+      let t = m.outcomes.find(x => x.id === o.id) || (byName ? m.outcomes.find(x => plainName(x.label) === plainName(o.label)) : null);
+      // Otra fuente puede traer selecciones que faltaban (p. ej. sólo "Más de" en una y "Menos de" en otra)
+      if (!t) { t = { ...o, prices: {} }; m.outcomes.push(t); }
+      else if (byName && t.id !== o.id && /^b365-/.test(t.id) && !/^b365-/.test(o.id)) { t.id = o.id; t.label = o.label; }
       const p = prices[o.id];
-      if (p && p > 1) { o.prices[bookmaker] = round2(p); any = true; }
+      if (p && p > 1) { t.prices[bookmaker] = round2(p); any = true; }
     }
     if (any) this.books.add(bookmaker);
   }
@@ -705,8 +714,23 @@ function marketsInto(book, imp, match) {
   return n;
 }
 
+// Bet365 por OddsPapi: ya viene con las claves de la app y orientada al partido (oddspapi-map.js, oddspapi-sync.js). Los de jugador
+// de fútbol (wmx) van con los títulos de Winamax, y cada jugador con un id propio (b365-…) que Book.add junta por el nombre
+function apiInto(book, imp) {
+  const BK = BOOK_LABEL[imp.book] || 'Bet365';
+  for (const s of imp.std || []) book.addStd(s.type, s.period, s.line, BK, s.prices, s.main, s.side || undefined);
+  for (const p of imp.props || []) addPlayerLine(book, BK, p.stat, p.who, p.line, p.over, p.under);
+  for (const w of imp.wmx || []) {
+    const outs = w.players.map(x => ({ id: b365Id(x.name), label: x.name }));
+    book.add({ key: `wmx|${w.title}|${w.suffix ?? ''}`, group: w.title, period: PLAYER_PERIOD, line: null, main: true, outcomes: outs },
+      BK, Object.fromEntries(w.players.map(x => [b365Id(x.name), x.price])));
+  }
+  return (imp.std || []).length + (imp.props || []).length + (imp.wmx || []).length;
+}
+
 // Mete una importación (una casa, una página) en el acumulador; devuelve cuántos mercados ha leído
 function intoBook(book, match, imp) {
+  if (imp.source === 'oddspapi') return apiInto(book, imp);
   const football = book.sport === 'football', mma = book.sport === 'mma';
   if (imp.book === 'winamax') {
     const found = orient(match.a, match.b, imp.home, imp.away);
@@ -748,9 +772,23 @@ function looksLike(imp, o) {
 const isPeriodCopy = (imp, all) => imp.book === 'betway' && PERIOD_TAB.test(imp.page || '') && !!imp.markets?.length
   && all.some(o => o !== imp && o.id !== imp.id && o.book === 'betway' && !PERIOD_TAB.test(o.page || '') && looksLike(imp, o));
 
-// match = { a: {name, code}, b: {name, code}, start }
-async function getMatchOdds(match) {
-  const all = await bridge.forMatch(match);
+// Una lectura de Bet365 por OddsPapi (pocas al día) de hace más de 3 h ya no vale para recomendar: la cuota puede haber cambiado
+// y saldría como la mejor sin estar. Las recomendaciones piden las cuotas con fresh (football, tennis y mma picks.js); el
+// comparador las ve todas, con su antigüedad. Pura (server/test/oddspapi.test.js)
+const API_FRESH_MS = 3 * 3600e3;
+const freshImports = (list, now = Date.now()) => list.filter(imp => imp.source !== 'oddspapi' || now - (imp.ts || 0) <= API_FRESH_MS);
+
+// El filtro «Casa» de las recomendaciones: sólo las lecturas de esa casa, para que la probabilidad de la casa y la cuota sean de la
+// misma web (AGENTS.md). Un nombre que no es de ninguna casa no filtra nada
+const BOOKS = ['Winamax', 'Betway', 'Bet365'];
+const bookOf = v => (BOOKS.includes(v) ? v : '');
+const onlyBookImports = (list, book) => (bookOf(book) ? list.filter(imp => BOOK_LABEL[imp.book] === book) : list);
+
+// match = { a: {name, code}, b: {name, code}, start }. fresh: sin las lecturas de Bet365 de más de 3 h (para recomendar).
+// book: sólo las cuotas de esa casa (Winamax, Betway o Bet365)
+async function getMatchOdds(match, { fresh = false, book: only = '' } = {}) {
+  const raw = onlyBookImports(await bridge.forMatch(match), only);
+  const all = fresh ? freshImports(raw) : raw;
   const imports = all.filter(imp => !isPeriodCopy(imp, all));
   const book = new Book(match.a, match.b, match.sport || imports.find(i => i.sport)?.sport);
   const sources = {}, counts = {};
@@ -824,4 +862,4 @@ async function getBoardFor(events) {
   return out;
 }
 
-module.exports = { getMatchOdds, getBoardFor, afterImport, orient, winamaxInto, Book, intoBook, isPeriodCopy, dropImpossiblePeriods };
+module.exports = { getMatchOdds, getBoardFor, afterImport, orient, winamaxInto, Book, intoBook, isPeriodCopy, dropImpossiblePeriods, freshImports, API_FRESH_MS, onlyBookImports, bookOf };

@@ -51,7 +51,10 @@ export function noFreshUnder(v: Verdict, mates: string[]): Verdict {
   return { ...v, code: 'PASS', title: 'No apostar', text: `Falta${mates.length > 1 ? 'n' : ''} desde hace poco ${mates.join(', ')}: le pueden llegar más minutos y balones, y el modelo no lo cuenta. Con bajas así no se recomienda el «menos».` };
 }
 
-export interface BasketCtx extends GameCtx { currentSeason: number; home: boolean | null; opp: string | null; injury: string | null; matesOut?: string[]; cup?: 'group' | 'ko' }
+// mateShift: compañeros importantes de baja hoy y por cuánto cambia su proyección sin ellos (basket-mate-shift.ts)
+export interface BasketCtx extends GameCtx { currentSeason: number; home: boolean | null; opp: string | null; injury: string | null; matesOut?: string[]; cup?: 'group' | 'ko'; mateShift?: { f: number; names: string[] } | null }
+// Los mercados en los que se aplica mateShift: los medidos (puntos, rebotes, asistencias, triples, PRA) y sus sumas
+export const MATE_SHIFT_MARKETS: ReadonlySet<BasketMarket> = new Set<BasketMarket>(['pts', 'reb', 'ast', 'fg3m', 'pra', 'pr', 'pa', 'ra']);
 
 // Lo que el partido le añade al contexto del modelo: NBA Cup y pista neutral (sin ventaja de campo). Igual en el analizador, el
 // escáner y las recomendaciones
@@ -146,6 +149,12 @@ export function project(games: G[], market: BasketMarket, ctx: BasketCtx) {
     factors.push({ label: `Contra ${ctx.opp}`, ...h2h });
   }
   for (const c of ctxFactors(market, ctx)) { mu *= c.f; factors.push(c); }
+  // Compañeros importantes de baja: lo que cambian sus minutos sin ellos (medido en scripts/backtest-sinx.ts)
+  if (ctx.mateShift && ctx.mateShift.f !== 1 && MATE_SHIFT_MARKETS.has(market)) {
+    mu *= ctx.mateShift.f;
+    projMin *= ctx.mateShift.f;
+    factors.push({ label: `Sin ${ctx.mateShift.names.join(', ')}`, f: ctx.mateShift.f, n: 0 });
+  }
   const W = sum(weights), neff = (W * W) / sum(weights.map(w => w * w));
   let variance = Math.max(wvar(xs, weights), mu * 0.9);
   variance *= (1 + 2 / Math.max(neff, 1)) * PROJ.varMult; // más incertidumbre con muestras cortas

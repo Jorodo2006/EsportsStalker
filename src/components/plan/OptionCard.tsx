@@ -50,7 +50,10 @@ function Legs({ ticket }: { ticket: Ticket }) {
             </div>
             <div className="mt-0.5 text-[11px] text-zinc-500">{whenOf(l.start)}{l.league ? ` · ${l.league}` : ''}{l.book ? ` · ${l.book}` : ''}</div>
           </div>
-          <span className="shrink-0 font-score text-base font-semibold text-zinc-100 tnum">{odd(l.price)}</span>
+          <span className="shrink-0 text-right" title="Cuota y probabilidad de esta selección según el modelo">
+            <span className="block font-score text-base font-semibold text-zinc-100 tnum">{odd(l.price)}</span>
+            <span className="block text-[11px] text-zinc-500 tnum">{pct(l.p)}</span>
+          </span>
         </li>
       ))}
     </ul>
@@ -88,7 +91,7 @@ export function BestCard({ plan, ticket, tag }: { plan: Plan; ticket: Ticket; ta
     <section className={cn(panelCls, 'flex flex-col gap-4 p-4 sm:p-5')} aria-label="La mejor opción">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[15px] font-semibold text-zinc-50">La más probable · {combo ? `combinada de ${ticket.legs.length}` : 'sencilla'}</h2>
+          <h2 className="text-[15px] font-semibold text-zinc-50">La más probable · {combo ? `combinada de ${ticket.legs.length}` : 'sencilla'}{ticket.legs[0]?.book ? ` en ${ticket.legs[0].book}` : ''}</h2>
           {tag && <Badge tone="success">{tag}</Badge>}
         </div>
         <Badge tone={TONE[risk.level]}>Riesgo {risk.level}</Badge>
@@ -123,7 +126,7 @@ export function OptionCard({ ticket, index, tag }: { ticket: Ticket; index: numb
   return (
     <article className={cn(panelCls, 'flex flex-col gap-3 p-4')}>
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-zinc-100">Opción {index + 1} <span className="font-normal text-zinc-500">· {combo ? `combinada de ${ticket.legs.length}` : 'sencilla'}</span>{tag && <Badge tone="success">{tag}</Badge>}</h3>
+        <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-zinc-100">Opción {index + 1} <span className="font-normal text-zinc-500">· {combo ? `combinada de ${ticket.legs.length}` : 'sencilla'}{ticket.legs[0]?.book ? ` en ${ticket.legs[0].book}` : ''}</span>{tag && <Badge tone="success">{tag}</Badge>}</h3>
         <Button size="sm" variant="secondary" onClick={() => toCoupon(ticket)}><Plus size={14} />Al cupón</Button>
       </header>
       <Figures ticket={ticket} />

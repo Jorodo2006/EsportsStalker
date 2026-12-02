@@ -15,13 +15,13 @@ import { BASKET_MARKETS, type BasketMarket } from '@/lib/basket-model';
 import { basketPlayerLine, useAlertFocus } from '@/lib/alert-focus';
 import type { BasketSide } from '@/lib/types';
 import { SheetScroll, CompetitionBlock, DayStrip, LiveSection, MatchCard, MatchesTitle, ModeSwitch, OddsLegend, NoGames, Scoreboard, SheetTabs, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
-import { MatchNews, NewsDay } from '@/components/MatchNews';
+import { MatchNews, NewsDay, type NewsDayGame } from '@/components/MatchNews';
 import { BasketOdds, matchOfGame, targetOfGame, useBasketOdds } from '@/components/BasketOdds';
 import { BasketLineScanner } from '@/components/BasketLineScanner';
 import { BasketPlayerGameDialog } from '@/components/BasketPlayerGame';
 import { BasketFlow } from '@/components/BasketFlow';
 import { TrendsTable, basketMarkets, basketTrendData } from '@/components/Trends';
-import { BasketDayPicks, BasketPicksBoard } from '@/components/BasketPicks';
+import { BasketDayPicks, BasketPicksBoard, useBasketPicks } from '@/components/BasketPicks';
 import { GamePoints } from '@/components/BasketPoints';
 import { RangeFilters, useUpcomingGames } from '@/components/BasketRange';
 import { restText, useRest } from '@/components/BasketContext';
@@ -113,11 +113,7 @@ export default function BasketMatches() {
     return (
       <div className="flex min-w-0 flex-col gap-5">{modes}
         <DayStrip value={date} onChange={setDate} />
-        <NewsDay sport="basket" games={all.map(g => ({
-          id: g.id, title: `${g.away.name} @ ${g.home.name}`, when: new Date(g.date).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
-          teams: [g.away, g.home].map(t => ({ key: `${g.league}:${t.id}`, name: t.name, logo: t.logo })),
-          outs: g.league === 'nba' ? [...outsOf(g.away.id), ...outsOf(g.home.id)] : []
-        }))} />
+        <BasketNewsDay games={all} injuries={injuries.data ?? []} outsOf={outsOf} />
       </div>
     );
   }
@@ -536,5 +532,27 @@ function Series({ series }: { series: { date: string; status: string; score: { a
         })}
       </div>
     </div>
+  );
+}
+
+// Noticias y bajas del día con quién vuelve según sus partidos: el mismo cálculo que las recomendaciones (useBasketPicks, gameCtx),
+// con todas las líneas que tienen las casas y no sólo las de valor. Que las casas le pongan líneas dice que se le espera
+function BasketNewsDay({ games, injuries, outsOf }: { games: BasketGame[]; injuries: BasketInjury[]; outsOf: (teamId: string) => NonNullable<NewsDayGame['outs']> }) {
+  const pre = useMemo(() => games.filter(g => g.state === 'pre'), [games]);
+  const q = useBasketPicks(pre, injuries);
+  const backsOf = (g: BasketGame) => {
+    const seen = new Set<string>();
+    return q.lines.filter(p => p.game.id === g.id && p.back?.k === 1 && p.who && !seen.has(p.who.id) && seen.add(p.who.id)).map(p => ({
+      name: p.who!.name, team: p.who!.teamId === g.away.id ? g.away.name : g.home.name, photo: p.who!.headshot ?? null,
+      why: `vuelve tras ${p.back!.missed} partidos${p.back!.debut ? ', su primero esta temporada' : ''}`
+    }));
+  };
+  return (
+    <NewsDay sport="basket" backsLoading={!!pre.length && (q.oddsLoading || q.loaded < q.total)} games={games.map(g => ({
+      id: g.id, title: `${g.away.name} @ ${g.home.name}`, when: new Date(g.date).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+      teams: [g.away, g.home].map(t => ({ key: `${g.league}:${t.id}`, name: t.name, logo: t.logo })),
+      outs: g.league === 'nba' ? [...outsOf(g.away.id), ...outsOf(g.home.id)] : [],
+      backs: backsOf(g)
+    }))} />
   );
 }

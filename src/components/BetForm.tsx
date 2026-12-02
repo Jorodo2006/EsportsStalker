@@ -30,17 +30,17 @@ const BASKET_MARKETS: Option[] = [
   ...['Puntos', 'Rebotes', 'Asistencias', 'Triples anotados', 'Pts + Reb + Ast', 'Pts + Reb', 'Pts + Ast', 'Reb + Ast', 'Robos',
     'Tapones', 'Robos + Tapones', 'Pérdidas', 'Doble-doble'].map(m => ({ value: `Jugador · ${m}`, group: 'Jugadores' }))
 ];
-// Mercados de tenis más habituales en Winamax y Betway
+// Mercados de tenis más habituales en las casas
 const TENNIS_MARKETS: Option[] = ['Ganador', 'Hándicap de juegos', 'Total de juegos', 'Hándicap de sets', 'Resultado exacto', '1.er set · Ganador',
   '1.er set · Total de juegos', 'Gana al menos un set', 'Juegos de un jugador'].map(value => ({ value, group: 'Tenis' }));
-// Mercados de MMA más habituales en Winamax y Betway
+// Mercados de MMA más habituales en las casas
 const MMA_MARKETS: Option[] = ['Ganador', 'Método de victoria', 'Gana por KO/TKO', 'Gana por sumisión', 'Gana por decisión', 'El combate llega a decisión', 'Total de asaltos']
   .map(value => ({ value, group: 'MMA' }));
-// Mercados de fútbol más habituales en Winamax y Betway
+// Mercados de fútbol más habituales en las casas
 const FOOTBALL_MARKETS: Option[] = ['1X2', 'Doble oportunidad', 'Empate no válido', 'Total de goles', 'Ambos marcan', 'Hándicap asiático',
   'Hándicap europeo', 'Resultado exacto', 'Descanso / Final', '1.ª parte · 1X2', '1.ª parte · Total de goles', 'Goles de un equipo',
   'Goleador', 'Total de córners', 'Total de tarjetas'].map(value => ({ value, group: 'Fútbol' }));
-const BOOKS = ['Winamax', 'Betway'];
+const BOOKS = ['Winamax', 'Betway', 'Bet365'];
 
 const today = () => new Date().toISOString().slice(0, 10);
 // Qué se escribe en la selección: el equipo o jugador del mercado
@@ -169,7 +169,7 @@ export function BetFormDialog() {
     <div className={cn('grid grid-cols-1 gap-3', legs ? 'sm:grid-cols-2' : 'sm:grid-cols-3')}>
       <Field label="Fecha"><Input type="date" required value={f.date || ''} onChange={set('date')} /></Field>
       {!legs && <Field label="Liga"><Input list="dl-leagues" placeholder={nba ? 'NBA, Euroliga…' : foot ? 'LaLiga, Champions…' : 'LEC, LCK, Worlds…'} value={f.league || ''} onChange={set('league')} /></Field>}
-      <Field label="Casa de apuestas"><Input list="dl-books" placeholder="Winamax, Betway…" value={f.bookmaker || ''} onChange={set('bookmaker')} /></Field>
+      <Field label="Casa de apuestas"><Input list="dl-books" placeholder="Winamax, Betway, Bet365…" value={f.bookmaker || ''} onChange={set('bookmaker')} /></Field>
     </div>
   );
 

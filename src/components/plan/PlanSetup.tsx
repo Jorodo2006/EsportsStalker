@@ -5,8 +5,10 @@ import { useCurrency } from '@/lib/app-context';
 import { cn, money, odd } from '@/lib/format';
 import { leagueKey, WINDOWS, type PlanMode, type PlanSport } from '@/lib/plan';
 import { chip, Input, panelCls, seg, segWrap } from '@/components/ui';
+import { PICK_BOOKS, type PickBook } from '@/lib/basket-picks';
 
-export interface PlanInputs { budget: string; odds: string; mode: PlanMode; sports: PlanSport[]; hours: number; skipLeagues: string[] }
+// book: la casa en la que se va a apostar ('all': cualquiera; cada combinada sale entera de una sola)
+export interface PlanInputs { budget: string; odds: string; mode: PlanMode; sports: PlanSport[]; hours: number; skipLeagues: string[]; book: PickBook }
 
 export const PLAN_SPORTS: { id: PlanSport; label: string }[] = [
   { id: 'basket', label: 'Baloncesto' }, { id: 'tennis', label: 'Tenis' }, { id: 'football', label: 'Fútbol' }, { id: 'mma', label: 'MMA' }
@@ -40,7 +42,7 @@ export function PlanSetup({ inp, set, custom, setCustom, balance, target, toRetu
   target: number | null; toReturn: number | null;
   // Cuántos partidos hay de cada deporte elegido en la ventana, y sus competiciones
   counts: Record<PlanSport, { matches: number; picks: number }>;
-  leagues: Record<PlanSport, { league: string; picks: number }[]>;
+  leagues: Record<PlanSport, { league: string; picks: number; matches: number }[]>;
   loading: Record<PlanSport, boolean>;
   className?: string;
 }) {
@@ -132,7 +134,7 @@ export function PlanSetup({ inp, set, custom, setCustom, balance, target, toRetu
                 const on = !!offOf(s.id).length && !inp.skipLeagues.includes(leagueKey({ sport: s.id, league: l.league }));
                 return (
                   <button key={l.league} type="button" className={cn(chip(on), 'h-8 sm:h-7')} aria-pressed={on} onClick={() => toggleLeague(s.id, l.league)}>
-                    {l.league}<span className="text-zinc-500 tnum">{l.picks}</span>
+                    {l.league}<span className="text-zinc-500 tnum" title={`${l.matches} ${l.matches === 1 ? 'partido' : 'partidos'} con ${l.picks} líneas`}>{l.matches}</span>
                   </button>
                 );
               })}
@@ -147,6 +149,15 @@ export function PlanSetup({ inp, set, custom, setCustom, balance, target, toRetu
           {MODES.map(m => <button key={m.value} type="button" aria-pressed={inp.mode === m.value} className={cn(seg(inp.mode === m.value), 'flex-1')} onClick={() => set({ mode: m.value })}>{m.label}</button>)}
         </div>
         <p className="text-xs text-zinc-500">{MODES.find(m => m.value === inp.mode)!.hint}</p>
+      </Step>
+
+      <Step n={6} title="Dónde apuestas">
+        <div className={cn(segWrap, 'w-full')}>
+          {PICK_BOOKS.map(b => <button key={b.value} type="button" aria-pressed={inp.book === b.value} className={cn(seg(inp.book === b.value), 'flex-1 px-1')} onClick={() => set({ book: b.value })}>{b.label}</button>)}
+        </div>
+        <p className="text-xs text-zinc-500">{inp.book === 'all'
+          ? 'Con la mejor cuota de cada casa. Una combinada sale entera de una sola casa: no se pueden mezclar casas en el mismo boleto.'
+          : `Sólo con las cuotas de ${inp.book}, calculado con ellas: la probabilidad y el valor se pueden comprobar en su web.`}</p>
       </Step>
     </div>
   );

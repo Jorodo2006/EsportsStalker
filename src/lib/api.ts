@@ -134,7 +134,8 @@ export const api: Api = {
     deleteUser: (id, confirm) => call('DELETE', `/api/admin/users/${part(id)}`, { confirm }),
     log: p => get('/api/admin/log', p),
     authEvents: p => get('/api/admin/auth-events', p),
-    predictions: () => get('/api/admin/predictions')
+    predictions: () => get('/api/admin/predictions'),
+    bet365: () => get('/api/admin/bet365')
   },
   publicConfig: () => get('/api/public/config'),
   friends: {
@@ -207,7 +208,8 @@ export const api: Api = {
     auto: (m, focus) => call('POST', '/api/odds/jobs', { match: matchOf(m), ...(focus ? { focus } : {}) }),
     job: id => get(`/api/odds/jobs/${part(id)}`),
     autoStatus: () => get('/api/odds/auto/status'),
-    surebets: force => get(`/api/odds/surebets${force ? '?fresh=1' : ''}`)
+    surebets: force => get(`/api/odds/surebets${force ? '?fresh=1' : ''}`),
+    bet365: force => get(`/api/odds/bet365${force ? '?fresh=1' : ''}`)
   },
   football: {
     leagues: () => get('/api/football/leagues'),
@@ -223,10 +225,12 @@ export const api: Api = {
     standings: league => get(`/api/football/standings/${part(league)}`),
     seasonStats: league => get(`/api/football/season-stats/${part(league)}`),
     picks: (date, id) => get('/api/football/picks', { date, id, all: '1' }), // all: todas las líneas, para registrarlas
-    // Las del día se registran para medir si el modelo acierta (las ve la lista de fútbol y la portada Hoy)
-    picksLines: date => get('/api/football/picks/lines', { date }),
-    picksDay: date => get('/api/football/picks/day', { date }).then((list: FootballDayPick[]) => {
-      logPredictions(list.flatMap(d => footballPredictions(d, [d.top, d.hard])));
+    players: (date, id) => get('/api/football/picks/players', { date, id }),
+    // Las del día se registran para medir si el modelo acierta (las ve la lista de fútbol). book: sólo con las cuotas de esa casa
+    // (filtro «Casa»); ésas no se registran, que el registro es con la mejor cuota de todas
+    picksLines: (date, book) => get('/api/football/picks/lines', { date, book }),
+    picksDay: (date, book) => get('/api/football/picks/day', { date, book }).then((list: FootballDayPick[]) => {
+      if (!book) logPredictions(list.flatMap(d => footballPredictions(d, [d.top, d.hard])));
       return list;
     })
   },
@@ -241,10 +245,11 @@ export const api: Api = {
     profile: id => get('/api/mma/profile', { id }),
     picks: (date, id) => get('/api/mma/picks', { date, id, all: '1' }),
     // Las del día se registran para medir si el modelo acierta (las ven la lista de MMA y la portada Hoy)
-    picksLines: date => get('/api/mma/picks/lines', { date }),
+    // book: sólo con las cuotas de esa casa (filtro «Casa»); ésas no se registran
+    picksLines: (date, book) => get('/api/mma/picks/lines', { date, book }),
     news: teams => get('/api/mma/news', { teams: teams.join(',') }),
-    picksDay: date => get('/api/mma/picks/day', { date }).then((list: MmaDayPick[]) => {
-      logPredictions(list.flatMap(d => mmaPredictions(d, [d.top, d.hard])));
+    picksDay: (date, book) => get('/api/mma/picks/day', { date, book }).then((list: MmaDayPick[]) => {
+      if (!book) logPredictions(list.flatMap(d => mmaPredictions(d, [d.top, d.hard])));
       return list;
     })
   },
@@ -268,7 +273,7 @@ export const api: Api = {
       logPredictions(list.flatMap(d => tennisPredictions(d, [d.top, d.hard])));
       return list;
     }),
-    picksBoard: date => get('/api/tennis/picks/board', { date })
+    picksBoard: (date, book) => get('/api/tennis/picks/board', { date, book }) // book: sólo con las cuotas de esa casa (filtro «Casa»)
   },
   challenger: {
     picks: date => get('/api/challenger/recomendaciones', { fecha: date })

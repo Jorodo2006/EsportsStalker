@@ -87,8 +87,12 @@ async function footballResult(ref) {
     }
     return cache.get(n);
   };
+  // Lo mismo por el id de ESPN del jugador (las líneas de «Jugadores: remates y faltas», clave fprop): quién salió y sus estadísticas
+  const lineupTeams = new Set((d.lineups || []).map(r => String(r.team)));
+  const playedIds = new Set((d.lineups || []).flatMap(r => r.players.filter(p => p.starter || p.subIn).map(p => `${r.team}|${p.id}`)));
+  const statsFor = (team, id) => client.call('football', 'GET', `/api/football/player-stats?match=${encodeURIComponent(ref.match)}&team=${team}&player=${id}`).catch(() => null);
   return {
-    sport: 'football', label: `${m.home.name} ${fa}-${fb} ${m.away.name}`, score, unit: 'goles', played, scored, carded, statsOf,
+    sport: 'football', label: `${m.home.name} ${fa}-${fb} ${m.away.name}`, score, unit: 'goles', played, scored, carded, statsOf, playedIds, lineupTeams, statsFor,
     corners: corners.every(v => v != null) ? corners : null, cards: Object.keys(st(m.home.id)).length ? cards : null
   };
 }
@@ -188,6 +192,16 @@ const FOOTBALL_COUNT = [
 ];
 const footballCountOf = title => { for (const [re, key, label] of FOOTBALL_COUNT) { const m = re.exec(String(title).trim()); if (m) return { n: Number(m[1]), key, label }; } return null; };
 
+// «Jugadores: remates y faltas» (server/services/football/props.js): fprop|<estadística>|<N>|<equipo>|<jugador>, «hace N o más».
+// La probabilidad del modelo cuenta la de no jugar, así que si la alineación está y no salió, es perdida (no nula, como en las casas)
+const FPROP = { shots: ['totalShots', 'remates'], sot: ['shotsOnTarget', 'remates a puerta'], fouls: ['foulsCommitted', 'faltas hechas'], suffered: ['foulsSuffered', 'faltas recibidas'] };
+function evaluateFootballProp(parts, R, stats) {
+  const [, stat, nn, team, id] = parts, n = Number(nn), f = FPROP[stat];
+  if (R.sport !== 'football' || !f || !(n >= 1) || !R.playedIds || !R.lineupTeams?.has(String(team))) return null;
+  if (!R.playedIds.has(`${team}|${id}`)) return { status: 'lost', text: 'No jugó' };
+  return stats && typeof stats[f[0]] === 'number' ? { status: stats[f[0]] >= n ? 'won' : 'lost', text: `${stats[f[0]]} ${f[1]}` } : null;
+}
+
 function evaluateFootballPlayer(title, who, R, stats) {
   if (R.sport !== 'football' || !R.played) return null;
   const n = norm(who);
@@ -248,6 +262,7 @@ function evaluate(ref, R) {
   const parts = ref.key.split('|');
   const type = parts[0], out = ref.out;
   // Los mercados propios de Winamax de un dobles, a mano: comparan nombres de un jugador ("A. Nagel y D. Lajovic") y cuentan sets a cero
+  if (type === 'fprop') return evaluateFootballProp(parts, R, ref.stats);
   if (type === 'wmx') return R.sport === 'tennis' ? (R.doubles ? null : evaluateTennis(parts[1], ref.selection, R)) : evaluateFootballPlayer(parts[1], ref.selection, R, ref.stats);
   if (type === 'player') {
     if (R.sport !== 'basket') return null;

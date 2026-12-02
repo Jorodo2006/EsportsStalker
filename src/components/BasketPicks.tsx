@@ -29,13 +29,14 @@ import { BasketWithout, absencesOf } from './BasketWithout';
 import { BasketCupRotation } from './BasketCupRotation';
 import { useBasketWeights } from '@/lib/basket-weights';
 import { keyNews, withNews, type KeyNews } from '@/lib/news';
+import { withoutStale } from '@/lib/book-age';
 
 // La noticia que puede cambiar una recomendación (la del jugador, si la nombra; lib/news.ts). La del equipo sale sólo bajo la
 // mejor opción; en las filas, sólo las que nombran a su jugador (si no, la misma se repetía en todas las de ese partido)
 type NewsOf = (p: BasketPick) => KeyNews | null;
 const newsKeys = (g: BasketGame) => [`${g.league}:${g.away.id}`, `${g.league}:${g.home.id}`];
 import { memberOnly } from './MemberOnly';
-import { PickNums, PickOdd, PickOddText, PicksTitle, p0, signed } from './PickParts';
+import { PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, signed, type TierDef } from './PickParts';
 
 const PREFS = 'basket-picks';
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS) || '{}') || {}; } catch { return {}; } };
@@ -79,11 +80,13 @@ export function useBasketPicks(games: BasketGame[], injuries: BasketInjury[], bo
   const logsKey = logs.map(q => idOf(q.data)).join(), pointsKey = points.map(q => idOf(q.data)).join();
   // Las cuotas de la casa elegida, una vez por lectura: si se rehicieran en cada vuelta, se recalcularía todo cada vez
   const views = useRef(new WeakMap<object, Map<PickBook, MatchOdds>>());
+  // Con «Todas», sin las cuotas de Bet365 leídas hace más de 3 h (lib/book-age.ts): saldrían como la mejor sin estar ya. Si se
+  // elige Bet365 a propósito, se quedan (con su antigüedad a la vista)
   const view = (o?: MatchOdds) => {
-    if (!o || book === 'all') return o;
+    if (!o) return o;
     let m = views.current.get(o.markets);
     if (!m) views.current.set(o.markets, (m = new Map()));
-    if (!m.has(book)) m.set(book, onlyBook(o, book));
+    if (!m.has(book)) m.set(book, book === 'all' ? withoutStale(o) : onlyBook(o, book));
     return m.get(book);
   };
 
@@ -226,29 +229,13 @@ function PickRow({ pick, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; o
 
 // Las tres listas por perfil de riesgo, en pestañas: una columna ancha se lee mejor que tres estrechas. La elegida se recuerda
 type Tier = 'easy' | 'mid' | 'hard';
-const TIERS: { value: Tier; label: string; short: string; hint: string }[] = [
+const TIERS: TierDef<Tier>[] = [
   { value: 'easy', label: 'Más fáciles', short: 'Fáciles', hint: `Probabilidad de 58 % o más, de más a menos valor: ${EASY_HINT}` },
   { value: 'mid', label: 'Equilibradas', short: 'Equilibradas', hint: 'Probabilidad de 42 a 58 %, de más a menos valor' },
   { value: 'hard', label: 'Más complicadas', short: 'Complicadas', hint: 'Probabilidad de menos de 42 %, cuota alta' }
 ];
-const TIER_KEY = 'basket-picks-tier';
-const loadTier = (): Tier => { try { const v = localStorage.getItem(TIER_KEY); return v === 'mid' || v === 'hard' ? v : 'easy'; } catch { return 'easy'; } };
 function PickTabs({ lists, ...props }: { lists: Record<Tier, BasketPick[]>; oneGame: boolean; onOpen: (p: BasketPick) => void; onAdd: (p: BasketPick) => void; newsOf?: NewsOf }) {
-  const [tier, setTier] = useState<Tier>(loadTier);
-  const [all, setAll] = useState(false);
-  const pick = (t: Tier) => { setTier(t); setAll(false); try { localStorage.setItem(TIER_KEY, t); } catch { /* sin almacenamiento */ } };
-  const list = lists[tier];
-  return (
-    <div className="border-t border-white/10">
-      <div className="flex flex-col gap-1.5 px-3 pb-2 pt-3">
-        <TvTabs tabs value={tier} onChange={pick} items={TIERS.map(t => ({ value: t.value, label: <><span className="sm:hidden">{t.short}</span><span className="hidden sm:inline">{t.label}</span> <span className="tnum text-zinc-500">{lists[t.value].length}</span></> }))} />
-        <p className="text-[11px] text-zinc-500">{TIERS.find(t => t.value === tier)!.hint}</p>
-      </div>
-      {!list.length ? <p className="border-t border-white/10 px-3 py-3 text-[13px] text-zinc-400">Ninguna con estos filtros.</p>
-        : <div className="border-t border-white/10">{(all ? list : list.slice(0, PAGE)).map(p => <PickRow key={p.id} pick={p} {...props} />)}</div>}
-      {list.length > PAGE && <button onClick={() => setAll(!all)} className="w-full cursor-pointer border-t border-white/10 py-2 text-xs text-zinc-400 hover:text-zinc-100">{all ? `Ver sólo las ${PAGE} primeras` : `Ver las ${list.length}`}</button>}
-    </div>
-  );
+  return <TierTabs tiers={TIERS} lists={lists} remember="basket-picks-tier" page={PAGE} keyOf={p => p.id} row={p => <PickRow pick={p} {...props} />} />;
 }
 
 function TopPick({ pick, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; oneGame: boolean; onOpen: (p: BasketPick) => void; onAdd: (p: BasketPick) => void; newsOf?: NewsOf }) {
@@ -423,7 +410,7 @@ function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: Bas
           </div>
         )}
         <p className="border-t border-white/10 px-3 py-1.5 text-[11px] text-zinc-400">
-          Las cuotas se leen solas de las webs de las casas y alguna lectura puede equivocarse: compruébala en {book === 'all' ? 'la casa que sale en cada una' : book} antes de apostar.{book === 'all' ? ' Con «Las dos», cada recomendación lleva la casa con la mejor cuota; elige una casa para ver sólo las suyas.' : ''} Es una estimación, no una garantía: el valor mezcla el modelo con la casa sin margen, y la casa pesa más. Sin cuotas históricas no se ha podido comprobar si a la larga da dinero. Las bajas de los compañeros no cambian la proyección: si son nuevas, bajan la fiabilidad de los «menos». En robos y tapones se desvía más. Ganador y hándicap no salen porque el modelo no los calcula.
+          Las cuotas de Winamax y Betway se leen solas de sus webs y las de Bet365 llegan de OddsPapi unas pocas veces al día (mira de cuándo son en las cuotas del partido); alguna lectura puede equivocarse: compruébala en {book === 'all' ? 'la casa que sale en cada una' : book} antes de apostar.{book === 'all' ? ' Con «Todas», cada recomendación lleva la casa con la mejor cuota; elige una casa para ver sólo las suyas.' : ''} Es una estimación, no una garantía: el valor mezcla el modelo con la casa sin margen, y la casa pesa más. Sin cuotas históricas no se ha podido comprobar si a la larga da dinero. Las bajas de los compañeros no cambian la proyección: si son nuevas, bajan la fiabilidad de los «menos». En robos y tapones se desvía más. Ganador y hándicap no salen porque el modelo no los calcula.
         </p>
       </TvFrame>
     </div>

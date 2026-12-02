@@ -258,7 +258,7 @@ describe('cuota objetivo, deporte y tipo de apuesta', () => {
   it('combinada que no llega: no se arma y dice la cuota más alta', () => {
     const plan = buildPlan(pool, 100, targetOf(100, 40), NOW, { mode: 'combo', sports: ['tennis', 'football'], odds: 40 });
     expect(plan.tickets).toHaveLength(0);
-    expect(plan.warnings[0]).toMatch(/ninguna combinada llega a cuota 40,00: la más alta posible es 6,89/);
+    expect(plan.warnings[0]).toMatch(/ninguna combinada llega a cuota 40,00: la más alta posible en una misma casa es 6,89/);
   });
 
   it('la combinada es la mejor posible (frente a probarlas todas)', () => {
@@ -356,9 +356,38 @@ describe('ventana de horas y competiciones', () => {
     expect(plan.options.map(t => t.legs[0].id)).toEqual(['nba']);
   });
 
-  it('leaguesOf lista las competiciones de cada deporte, de más a menos apuestas', () => {
+  it('leaguesOf lista las competiciones de cada deporte, de más a menos partidos (y cuántas líneas)', () => {
     const pool = [at(3, { sport: 'basket', league: 'Euroliga' }), at(3, { sport: 'basket', league: 'NBA' }), at(4, { sport: 'basket', league: 'NBA' }), at(30, { sport: 'basket', league: 'NBL' })];
-    expect(leaguesOf(pool, NOW, 10).basket).toEqual([{ league: 'NBA', picks: 2 }, { league: 'Euroliga', picks: 1 }]);
+    expect(leaguesOf(pool, NOW, 10).basket).toEqual([{ league: 'NBA', picks: 2, matches: 2 }, { league: 'Euroliga', picks: 1, matches: 1 }]);
     expect(leaguesOf(pool, NOW).basket.map(l => l.league)).toEqual(['NBA', 'Euroliga', 'NBL']);
+  });
+});
+
+describe('combinada en una sola casa', () => {
+  it('nunca junta patas de casas distintas: no se pueden jugar en el mismo boleto', () => {
+    // Las dos más probables son de casas distintas; la combinada de verdad tiene que salir de una sola
+    const pool = [
+      pick({ id: 'w1', match: 'a', book: 'Winamax', price: 1.45, p: 0.68 }),
+      pick({ id: 'b1', match: 'b', book: 'Betway', price: 1.45, p: 0.68 }),
+      pick({ id: 'w2', match: 'c', book: 'Winamax', price: 1.42, p: 0.66 }),
+      pick({ id: 'b2', match: 'd', book: 'Betway', price: 1.4, p: 0.64 })
+    ];
+    const plan = buildPlan(pool, 10, 10, NOW, { mode: 'combo', odds: 2 });
+    expect(plan.options.length).toBeGreaterThan(0);
+    for (const t of plan.options) expect(new Set(t.legs.map(l => l.book)).size).toBe(1);
+    expect(plan.options[0].legs.map(l => l.id).sort()).toEqual(['w1', 'w2']);
+    expect(plan.options[1].legs.map(l => l.id).sort()).toEqual(['b1', 'b2']);
+  });
+
+  it('las muy fiables sólo se juntan si son de la misma casa', () => {
+    const pool = [
+      pick({ id: 'w1', match: 'a', book: 'Winamax', price: 1.45, p: 0.68, rel: 80 }),
+      pick({ id: 'w2', match: 'c', book: 'Winamax', price: 1.42, p: 0.66, rel: 80 }),
+      pick({ id: 'b1', match: 'b', book: 'Betway', price: 1.45, p: 0.67, rel: 80 }),
+      pick({ id: 'b2', match: 'd', book: 'Betway', price: 1.4, p: 0.64, rel: 80 })
+    ];
+    const plan = buildPlan(pool, 10, 10, NOW, { mode: 'combo', odds: 2 });
+    expect(plan.options.length).toBe(2);
+    expect(plan.join).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 // «Sin X»: cuando un habitual no juega (parte de ESPN o una noticia), qué han hecho sus compañeros esta temporada sin él, al lado
-// de la línea de las casas y de lo que dice Sharpex de esa línea (src/lib/basket-without.ts). Es un dato para leer: la probabilidad
-// sigue siendo la del modelo, que no sube por esto (no se ha medido que las bajas de compañeros mejoren la proyección)
+// de la línea de las casas y de lo que dice Sharpex de esa línea (src/lib/basket-without.ts). Desde el 28-11-2026 la proyección de
+// Sharpex ya lo cuenta, con los minutos que gana cada uno sin él (src/lib/basket-mate-shift.ts, medido con partidos pasados)
 import { useState } from 'react';
 import { ChevronDown, Newspaper, Plus } from 'lucide-react';
 import { cn, odd } from '@/lib/format';
@@ -117,8 +117,9 @@ export function BasketWithout({ absents, picks, lines, oddsOf, onAdd, onOpen, on
                   <div key={`${r.playerId}|${r.market}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-t border-zinc-800/60 py-2.5 first:border-0 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1.1fr)_minmax(0,1.5fr)_auto]">
                     {pick ? <button type="button" onClick={() => onOpen(pick)} title="Ver su análisis" className="group flex min-w-0 cursor-pointer items-center gap-2.5 text-left">{face}{who}</button>
                       : <div className="flex min-w-0 items-center gap-2.5">{face}{who}</div>}
-                    <div className="col-span-2 pl-[50px] text-[13px] tabular-nums text-zinc-400 sm:col-span-1 sm:pl-0" title={`Minutos: ${dec1(r.minWith)} con él, ${dec1(r.minWithout)} sin él (${r.nWith} y ${r.nWithout} partidos)`}>
-                      {dec1(r.withAvg)} con él → <span className={cn('text-[15px] font-bold', up ? 'text-emerald-400' : 'text-rose-300')}>{dec1(r.withoutAvg)}</span> sin él
+                    <div className="col-span-2 pl-[50px] text-[13px] tabular-nums text-zinc-400 sm:col-span-1 sm:pl-0" title={`${r.nWith} partidos con él y ${r.nWithout} sin él`}>
+                      <span className="block">{dec1(r.withAvg)} con él → <span className={cn('text-[15px] font-bold', up ? 'text-emerald-400' : 'text-rose-300')}>{dec1(r.withoutAvg)}</span> sin él</span>
+                      <span className="block text-[11px] text-zinc-500">minutos {dec1(r.minWith)} → <span className={cn('font-semibold', r.minWithout - r.minWith >= 1 ? 'text-emerald-400' : r.minWithout - r.minWith <= -1 ? 'text-rose-300' : 'text-zinc-300')}>{dec1(r.minWithout)}</span></span>
                     </div>
                     <div className="col-span-2 min-w-0 pl-[50px] text-xs text-zinc-400 sm:col-span-1 sm:pl-0">
                       {pick ? <>
@@ -143,8 +144,9 @@ export function BasketWithout({ absents, picks, lines, oddsOf, onAdd, onOpen, on
         );
       })}
       <p className="px-3 pb-2.5 text-[11px] text-zinc-500">
-        Medias de esta temporada en los partidos que jugó sin él. Con pocos partidos sin él, el cambio puede ser en parte suerte: la probabilidad de
-        Sharpex sigue siendo la del modelo con la casa, que no sube por esto.
+        Medias de esta temporada en los partidos que jugó sin él. Sharpex ya lo tiene en cuenta: corrige su proyección con una parte de los
+        minutos que gana (o pierde) cada uno sin él, más cuantos más partidos sin él haya, porque con partidos pasados eso acertaba más.
+        La media de la estadística, con pocos partidos, puede ser en parte suerte: por eso no se usa tal cual.
       </p>
       </>}
     </div>

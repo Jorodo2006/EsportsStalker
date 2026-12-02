@@ -2,7 +2,7 @@
 // ficha) y, cuando acaba, vuelve a pedir las cuotas y las recomendaciones, que se recalculan con lo nuevo. Uno a uno a propósito:
 // leer todos los partidos del día de golpe serían decenas de lecturas seguidas, y las casas pueden bloquear.
 // Un partido puede tener muchas recomendaciones, cada una con su botón: todos los del mismo partido comparten la lectura en curso
-// (giran a la vez y no se lanza otra). Tarda alrededor de un minuto: espera a que el lector acabe la que está haciendo y lee las dos casas.
+// (giran a la vez y no se lanza otra). Tarda alrededor de un minuto: espera a que el lector acabe la que está haciendo y lee Winamax y Betway (Bet365, por OddsPapi, sólo si su competición no se ha leído hace poco).
 import { useSyncExternalStore } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
@@ -40,7 +40,7 @@ export function RefreshOdds({ match, focus, className }: { match: Match; focus?:
     if (!member) { askLogin({ why: 'Leer las cuotas al momento lo hace el lector de Sharpex, y es para usuarios registrados. Sin cuenta ves las de la última lectura automática.' }); return; }
     if (busy) return;
     running.set(k, null); changed();
-    toast(focus ? 'Leyendo esta cuota en Winamax y Betway: unos segundos, o algo más si el lector está ocupado' : 'Leyendo este partido en Winamax y Betway: tarda alrededor de un minuto');
+    toast(focus ? 'Leyendo esta cuota en Winamax y Betway (y Bet365 si toca): unos segundos, o algo más si el lector está ocupado' : 'Leyendo este partido en Winamax y Betway (y Bet365 si toca): tarda alrededor de un minuto');
     try {
       const first = await window.api.odds.auto(match, focus);
       running.set(k, first); changed();

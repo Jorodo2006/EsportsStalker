@@ -1,7 +1,7 @@
 // Fútbol · Partidos: igual que en baloncesto y tenis. Tira de días (hora de España), filtro por estado, los partidos en juego
 // arriba y el resto por competición, con la cuota 1X2 en cada tarjeta, y en pantallas anchas las recomendaciones del día al
 // lado. El selector de arriba cambia a la pantalla Recomendaciones. Al pulsar un partido, su ficha: marcador grande con los
-// goleadores, resumen (goles, tarjetas y cambios), cuotas de Winamax y Betway, estadísticas, alineaciones, forma, cara a cara
+// goleadores, resumen (goles, tarjetas y cambios), cuotas de Winamax, Betway y Bet365, estadísticas, alineaciones, forma, cara a cara
 // y clasificación.
 import { useCardOdd } from '@/lib/card-odds';
 import { useMemo, useState } from 'react';
@@ -13,6 +13,7 @@ import type { FootballLeagueId, FootballMatch } from '@/lib/types';
 import { SportOdds } from '@/components/BasketOdds';
 import { targetOfFootball } from '@/lib/odds-targets';
 import { FootballDayPicks, FootballPicksPage, FootballPicksPanel, footballDayQuery } from '@/components/FootballPicks';
+import { FootballProps } from '@/components/FootballProps';
 import { useMember } from '@/components/AuthGate';
 import { AdSlot } from '@/components/AdSlot';
 import { useMedia } from '@/lib/use-media';
@@ -177,7 +178,7 @@ export default function FootballMatches() {
 }
 
 // ---------- ficha del partido ----------
-type Tab = 'summary' | 'picks' | 'odds' | 'news' | 'stats' | 'lineups' | 'form' | 'h2h' | 'table';
+type Tab = 'summary' | 'picks' | 'players' | 'odds' | 'news' | 'stats' | 'lineups' | 'form' | 'h2h' | 'table';
 
 // initialTab: la pestaña con la que se abre (desde Recomendaciones, la suya)
 function MatchDetail({ id, preview, initialTab, onClose }: { id: string; preview: FootballMatch | null; initialTab?: Tab; onClose: () => void }) {
@@ -204,7 +205,7 @@ function MatchDetail({ id, preview, initialTab, onClose }: { id: string; preview
       {back}
       <MatchHeader m={m} events={d?.timeline ?? m.incidents} attendance={d?.attendance ?? null}>
         <SheetTabs value={current} onChange={setTab} items={[
-          ['summary', 'Resumen'], ...(st === 'pre' && !m.off ? [['picks', 'Recomendaciones']] as [Tab, string][] : []),
+          ['summary', 'Resumen'], ...(st === 'pre' && !m.off ? [['picks', 'Recomendaciones'], ['players', 'Remates y faltas']] as [Tab, string][] : []),
           ...(st === 'post' || m.off ? [] : [['odds', 'Cuotas']] as [Tab, string][]),
           ['news', 'Noticias'],
           ['stats', 'Estadísticas'], ['lineups', 'Alineaciones'], ['form', 'Forma'], ['h2h', 'H2H'],
@@ -213,6 +214,7 @@ function MatchDetail({ id, preview, initialTab, onClose }: { id: string; preview
       </MatchHeader>
       {current === 'odds' ? <SportOdds target={targetOfFootball(m)} />
         : current === 'picks' ? <FootballPicksPanel m={m} onOdds={() => setTab('odds')} />
+        : current === 'players' ? <FootballProps m={m} />
         : current === 'news' ? <MatchNews sport="football" teams={[m.home, m.away].map(t => ({ key: String(t.id), name: t.name, logo: t.logo }))} />
         : !d ? (q.error ? <ErrorBox error={q.error} /> : <Loading label="Cargando la ficha…" />)
         : current === 'summary' ? <Timeline d={d} />

@@ -15,6 +15,7 @@ const admin = require('./admin');
 const push = require('./push');
 const scan = require('./scan');
 const internal = require('../../shared/internal');
+const client = require('../../shared/client');
 const ticket = require('./ticket');
 
 // Una apuesta apuntada a mano se enlaza a su partido en la pasada del resolvedor: tras guardar se lanza una enseguida (una para
@@ -80,6 +81,8 @@ const routes = [
   ['GET', '/api/admin/auth-events', ({ req, query: q }) => { adminOf(req); return authEvents.list(q); }],
   // Acierto del modelo: sólo administradores (antes estaba en Mis apuestas, para todos)
   ['GET', '/api/admin/predictions', ({ req }) => { adminOf(req); return predictions.report(); }],
+  // Cupo de OddsPapi y últimas lecturas de Bet365 (los tiene el servicio odds; sin las claves)
+  ['GET', '/api/admin/bet365', ({ req }) => { adminOf(req); return client.call('odds', 'GET', '/internal/odds/bet365'); }],
 
   ['GET', '/api/settings', async ({ req }) => { const u = who(req); return forUi(await store.getSettings(u.id), u.isAdmin); }],
   ['PUT', '/api/settings', async ({ req, body }) => {

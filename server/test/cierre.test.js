@@ -31,6 +31,10 @@ test('cuenta la de la misma casa; si no, la mejor', () => {
   assert.deepStrictEqual(chooseClose(books, 'bet365'), { book: 'betway', price: 2.05, at: START });
   assert.strictEqual(chooseClose({}, 'Winamax'), null);
   assert.strictEqual(bookOf('BETWAY'), 'betway');
+  // Bet365 llega al histórico por OddsPapi: con su cierre, la apuesta hecha en Bet365 se mide con él
+  assert.strictEqual(bookOf('Bet365'), 'bet365');
+  assert.strictEqual(bookOf('bet 365'), 'bet365');
+  assert.deepStrictEqual(chooseClose({ ...books, bet365: { price: 1.85, at: START } }, 'Bet365'), { book: 'bet365', price: 1.85, at: START });
 });
 
 test('qué selecciones necesitan la cuota de cierre', () => {

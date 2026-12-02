@@ -87,7 +87,7 @@ function errorFromUrl() {
 
 const FEATURES: { icon: typeof CalendarDays; title: string; text: string }[] = [
   { icon: CalendarDays, title: 'Cinco deportes, en directo', text: 'LoL, NBA, Euroliga, ATP, WTA, LaLiga, Champions, UFC y más, con marcadores y estadísticas.' },
-  { icon: Scale, title: 'Cuotas comparadas', text: 'Winamax y Betway, leídas solas cada pocos minutos, con la mejor de cada línea a la vista.' },
+  { icon: Scale, title: 'Cuotas comparadas', text: 'Winamax y Betway, leídas solas cada pocos minutos, y Bet365 varias veces al día, con la mejor de cada línea a la vista.' },
   { icon: Target, title: 'Recomendaciones con su valor', text: 'La probabilidad del modelo frente a la de la casa, y cuánto fiarse de cada una.' },
   { icon: Wallet, title: 'Tu cartera y tus apuestas', text: 'Beneficio, ROI y gráficas. Las apuestas de cada usuario sólo las ve él.' }
 ];

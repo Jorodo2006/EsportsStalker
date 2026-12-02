@@ -5,13 +5,15 @@ import { buildPlan, leagueKey, leaguesOf, parseEuros, parseOdds, poolStats, targ
 import { money, odd, pct } from '@/lib/format';
 import { Empty, Loading, PageHeader, panelCls, PlayNotice, Tabs } from '@/components/ui';
 import { Surebets } from '@/components/plan/Surebets';
+import { Bet365Edges } from '@/components/plan/Bet365Edges';
 import { usePlanPool } from '@/components/plan/usePlanPool';
 import { PlanSetup, PLAN_SPORTS, QUICK_ODDS, type PlanInputs } from '@/components/plan/PlanSetup';
 import { BestCard, OptionCard } from '@/components/plan/OptionCard';
+import { PICK_BOOKS } from '@/lib/basket-picks';
 
 const KEY = 'plan-inputs';
 const MODES: PlanMode[] = ['combo', 'single'];
-const DEFAULTS: PlanInputs = { budget: '', odds: '2', mode: 'combo', sports: PLAN_SPORTS.map(s => s.id), hours: 48, skipLeagues: [] };
+const DEFAULTS: PlanInputs = { budget: '', odds: '2', mode: 'combo', sports: PLAN_SPORTS.map(s => s.id), hours: 48, skipLeagues: [], book: 'all' };
 
 // Las muy fiables juntas: cuánto sube la cuota y cuánto baja la probabilidad, para que el usuario lo vea antes de probarlo
 function JoinCard({ join }: { join: Join }) {
@@ -41,7 +43,8 @@ function saved(): PlanInputs {
       mode: MODES.includes(o.mode) ? o.mode : DEFAULTS.mode,
       sports: sports.length ? sports : DEFAULTS.sports,
       hours: (WINDOWS as readonly number[]).includes(o.hours) ? o.hours : DEFAULTS.hours,
-      skipLeagues: Array.isArray(o.skipLeagues) ? o.skipLeagues.filter((x: unknown) => typeof x === 'string').slice(0, 60) : []
+      skipLeagues: Array.isArray(o.skipLeagues) ? o.skipLeagues.filter((x: unknown) => typeof x === 'string').slice(0, 60) : [],
+      book: PICK_BOOKS.some(b => b.value === o.book) ? o.book : 'all'
     };
   } catch { return DEFAULTS; }
 }
@@ -53,12 +56,20 @@ export default function PlanView() {
   // Plan o Surebets (components/plan/Surebets.tsx): las dos son pantallas de cálculo. Surebets tiene su dirección (/surebets, la
   // de sus avisos), así que la pestaña sale de la ruta
   const { viewParam, go } = useApp();
-  const tab: 'plan' | 'sure' = viewParam === 'surebets' ? 'sure' : 'plan';
-  const setTab = (v: 'plan' | 'sure') => go('plan', v === 'sure' ? 'surebets' : undefined);
-  const tabs = <Tabs value={tab} onChange={setTab} items={[{ value: 'plan', label: 'Plan' }, { value: 'sure', label: 'Surebets' }]} />;
+  // «Bet365 paga más» (components/plan/Bet365Edges.tsx) va junto a las surebets: también compara casas con las cuotas ya leídas
+  const tab: 'plan' | 'sure' | 'b365' = viewParam === 'surebets' ? 'sure' : viewParam === 'bet365' ? 'b365' : 'plan';
+  const setTab = (v: 'plan' | 'sure' | 'b365') => go('plan', v === 'sure' ? 'surebets' : v === 'b365' ? 'bet365' : undefined);
+  const tabs = <Tabs value={tab} onChange={setTab} items={[{ value: 'plan', label: 'Plan' }, { value: 'sure', label: 'Surebets' }, { value: 'b365', label: 'Bet365 paga más' }]} />;
+  if (tab === 'b365') return (
+    <div className="flex flex-col gap-5">
+      <PageHeader title="Bet365 paga más" subtitle="Donde Bet365 va tarde y paga claramente más que Winamax y Betway." />
+      <div className="-mt-3">{tabs}</div>
+      <Bet365Edges />
+    </div>
+  );
   if (tab === 'sure') return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="Surebets" subtitle="Winamax y Betway no están de acuerdo: apostando a todo, se gana salga lo que salga." />
+      <PageHeader title="Surebets" subtitle="Las casas no están de acuerdo: apostando a todo, se gana salga lo que salga." />
       <div className="-mt-3">{tabs}</div>
       <Surebets />
     </div>
@@ -71,7 +82,7 @@ function PlanScreen({ tabs }: { tabs: ReactNode }) {
   const cur = useCurrency();
   const [inp, setInp] = useState(saved);
   const [custom, setCustom] = useState(() => !QUICK_ODDS.some(o => String(o) === inp.odds));
-  const { pool, sports, updatedAt } = usePlanPool(inp.sports);
+  const { pool, sports, updatedAt } = usePlanPool(inp.sports, inp.book);
   const [now] = useState(() => Date.now());
 
   const set = (patch: Partial<PlanInputs>) => setInp(prev => {
@@ -118,7 +129,7 @@ function PlanScreen({ tabs }: { tabs: ReactNode }) {
   ) : (
     <Empty>
       <span>{plan.warnings[0] ?? 'No hay apuestas para armar un plan ahora mismo.'}</span>
-      <span className="mt-1 block text-xs text-zinc-500">Entran partidos con cuotas leídas, fiabilidad suficiente y cuota entre 1,10 y 15. Prueba con más horas, otra cuota u otro deporte.</span>
+      <span className="mt-1 block text-xs text-zinc-500">Entran partidos con cuotas leídas, fiabilidad suficiente y cuota entre 1,10 y 15. Prueba con más horas, otra cuota u otro deporte{inp.book !== 'all' ? `, o elige «Todas» en Dónde apuestas: ahora sólo cuentan las cuotas de ${inp.book}` : ''}.</span>
     </Empty>
   );
 
@@ -143,7 +154,7 @@ function PlanScreen({ tabs }: { tabs: ReactNode }) {
           <PlanSetup inp={inp} set={set} custom={custom} setCustom={setCustom} balance={wallet.balance}
             target={target} toReturn={budget && target !== null ? budget + target : null} counts={counts} leagues={leagues} loading={loading} />
           <p className="px-1 text-[11px] text-zinc-500">
-            Con las cuotas ya leídas{mins !== null ? `, de hace ${mins} min` : ''}. LoL no entra: no tiene recomendaciones.{errors.length ? ` No se pudo cargar: ${errors.join(', ')}.` : ''}
+            Con las cuotas ya leídas{inp.book !== 'all' ? ` de ${inp.book}` : ''}{mins !== null ? `, de hace ${mins} min` : ''}. LoL no entra: no tiene recomendaciones.{errors.length ? ` No se pudo cargar: ${errors.join(', ')}.` : ''}
           </p>
         </div>
         <div id="plan-resultado" className="flex min-w-0 scroll-mt-24 flex-col gap-4">

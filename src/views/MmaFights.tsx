@@ -1,6 +1,6 @@
 // MMA · Combates: como las demás apps. Tira de días (hora de España), filtro por estado y organización (UFC, PFL, WOW), combates
 // agrupados por evento con el principal arriba y, al pulsar uno, su ficha: comparativa de los luchadores con lo que dice el
-// modelo, recomendaciones, cuotas de Winamax y Betway y noticias. Como fútbol y baloncesto, con Partidos / Recomendaciones / Noticias.
+// modelo, recomendaciones, cuotas de Winamax, Betway y Bet365 y noticias. Como fútbol y baloncesto, con Partidos / Recomendaciones / Noticias.
 import { useCardOdd } from '@/lib/card-odds';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';

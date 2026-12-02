@@ -371,3 +371,14 @@ Detectados al preparar este documento; las tareas relacionadas están en `tareas
   permiso de la base de datos.
 - **Sin tablas todavía para**: movimientos de dinero por casa (depósitos y retiradas), historial de ediciones, registro
   de accesos y recuperación de contraseña. Ver `tareas.md`.
+
+
+### Bet365 por OddsPapi (migración `odds/003_oddspapi.sql`)
+
+| Tabla | Para qué |
+|---|---|
+| `odds.api_cache` (`key`, `value` jsonb, `updated_at`) | Lo que cuesta una petición y casi no cambia: el diccionario de mercados (`markets`), los torneos de tenis del día y con cuánto empezó el día cada clave (`day:<huella>:<día>`, nunca la clave). |
+| `odds.api_reads` (`sport`, `tournaments` int[], `reason`, `fixtures`, `matched`, `error`, `at`) | Cada lectura de OddsPapi: para no repetirla tras un reinicio y para *Administración → Bet365*. |
+
+Las lecturas de Bet365 se guardan en `odds.imports` como las de las otras casas (`book = 'bet365'`, `page = 'oddspapi'`), con la
+`payload` ya convertida a las claves de la app, y duran 20 h en vez de 6/16 (`TTL_API_SQL` de `bridge.js`).
