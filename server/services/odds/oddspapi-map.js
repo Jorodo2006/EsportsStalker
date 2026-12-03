@@ -9,6 +9,8 @@
 // fila del comparador, en «Remates y faltas» (football/props.js) y en la resolución. Sus nombres en OddsPapi no se han visto con
 // una lectura de verdad: se reconocen por patrones y los que no, se devuelven en unknown para verlos en Administración.
 
+const { basketStat } = require('./basket-stat');
+
 // La casa que se pide: la web española de Bet365
 const BOOKMAKER = 'bet365.es';
 
@@ -25,11 +27,6 @@ const PERIOD = {
   basket: { result: 0, 'p1+p2': 1 },
   tennis: { result: 0, fulltime: 0 }
 };
-
-// Estadísticas de jugador de baloncesto, con los nombres de BASKET_MARKETS (los que usa el modelo y la resolución)
-const BASKET_STATS = [
-  [/3 point/i, 'Triples anotados'], [/rebounds/i, 'Rebotes'], [/assists/i, 'Asistencias'], [/steals/i, 'Robos'], [/points/i, 'Puntos']
-];
 
 // Mercados de jugador de fútbol → el título de Winamax de «N o más» (el mismo que lee football/props.js y resuelve settle.js). El
 // orden importa: «shots on target» antes que «shots» y «fouls won» antes que «fouls»
@@ -106,7 +103,7 @@ function convert(markets, dict, sport, swapped = false) {
       if (sport !== 'basket' || info.period !== 'result') continue;
       const name = String(info.marketName || '');
       if (/double|triple|first/i.test(name)) continue;
-      const stat = (BASKET_STATS.find(([re]) => re.test(name)) || [])[1];
+      const stat = basketStat(name);
       if (!stat) continue;
       const ou = /^over under/i.test(name);
       for (const [oid, o] of Object.entries(mk.outcomes || {})) {

@@ -241,6 +241,10 @@ Más detalle en [`docs/specs/01-arquitectura.md`](docs/specs/01-arquitectura.md)
   sustituye a la suya: exigir la misma lectura dejó pasar "1.er cuarto: menos de 188,5" en noviembre de 2026). Por si se cuela,
   `dropImpossiblePeriods` quita los totales de mitad o cuarto que se acercan al del partido (en `Book.result` y en `afterImport`);
   pruebas en `server/test/periodos.test.js`.
+- **Estadística de una línea de jugador** (`server/services/odds/basket-stat.js`, la usan las tres casas): por las estadísticas que
+  aparecen en el título, en español o inglés y en cualquier orden. No vuelvas a frases con un orden fijo: «Points + Assists +
+  Rebounds» de Betway pasaba por Pts + Reb y la línea de los tres (30,5) salía como la de los dos (20,5). Pruebas en
+  `server/test/basket-stat.test.js`; un título nuevo, ahí.
 - **Fútbol en las casas** (`winamaxFootballInto` y `betwayFootballInto` en `odds.js`): el periodo sale sólo del título,
   nunca de la pestaña (la "1er Tiempo" de Betway repite los mercados del partido). El 1X2 lleva empate (`x`). Los nombres
   del partido (`targetOfFootball` y `upcomingFootball`) tienen que coincidir, porque son la clave en `odds`

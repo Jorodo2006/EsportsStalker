@@ -9,6 +9,7 @@ const round2 = x => Math.round(x * 100) / 100;
 
 const { norm, teamScore, orient, isPairName } = require('./equipos');
 const { mentions } = require('../../shared/fighters');
+const { basketStat } = require('./basket-stat');
 
 // ---------- Nombres de mercado ----------
 // Baloncesto: periodo 0 = partido, 1-2 = mitades, 11-14 = cuartos. Tenis: 21-25 = sets
@@ -251,15 +252,6 @@ function winamaxInto(book, match, st, found) {
 // Ganador, hándicap y totales (del partido, de cada mitad y de cada cuarto) van a filas comunes con Betway;
 // las líneas de jugador van con la misma clave que usa el analizador (player|estadística|jugador|línea)
 // Betway mezcla títulos en español y en inglés ("Player To Get 5+ Rebounds Plus Assists"): se miran los dos
-const BASKET_STAT = [
-  [/puntos.*(rebotes.*asistencias|asistencias.*rebotes)|pts.*reb.*ast|points.*rebounds.*assists/i, 'Pts + Reb + Ast'],
-  [/puntos.*rebotes|points.*rebounds/i, 'Pts + Reb'], [/puntos.*asistencias|points.*assists/i, 'Pts + Ast'],
-  [/rebotes.*asistencias|asistencias.*rebotes|rebounds.*assists/i, 'Reb + Ast'],
-  [/triples|3 puntos|tres puntos|three/i, 'Triples anotados'], [/rebotes|rebounds/i, 'Rebotes'],
-  [/asistencias|assists/i, 'Asistencias'], [/robos.*tapones|tapones.*robos|steals.*blocks/i, 'Robos + Tapones'], [/robos|steals/i, 'Robos'],
-  [/tapones|blocks/i, 'Tapones'], [/p[eé]rdidas|turnovers/i, 'Pérdidas'], [/puntos|points/i, 'Puntos']
-];
-const basketStat = t => (BASKET_STAT.find(([re]) => re.test(t)) || [null, null])[1];
 // Clave del jugador en las líneas: sin mayúsculas, espacios de más ni "Jr." (Betway pone "Darius Acuff Jr.", Winamax no)
 const playerKey = name => String(name || '').toLowerCase().trim().replace(/\s+(jr|sr|ii|iii|iv)\.?$/, '').trim();
 // Una línea de jugador (la clave la comparte con el analizador y el escáner). Las escaleras ("N o más") sólo traen el Más
