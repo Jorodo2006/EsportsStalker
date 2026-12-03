@@ -140,7 +140,8 @@ const routes = [
   // Un jugador no juega, duda, está lesionado, sancionado o vuelve según una noticia nueva (football y basket, shared/news.js)
   ['POST', '/internal/alerts/news', ({ body }) => alerts.fromNews(body)],
   // Surebets nuevas: las manda odds (surebets.js) tras cada lectura y cada 15 minutos
-  ['POST', '/internal/alerts/surebets', ({ body }) => alerts.fromSurebets(body)]
+  ['POST', '/internal/alerts/surebets', ({ body }) => alerts.fromSurebets(body)],
+  ['POST', '/internal/alerts/lines', ({ body }) => alerts.fromLines(body)]
 ];
 
 migrate('bets', path.join(__dirname, 'migrations'))

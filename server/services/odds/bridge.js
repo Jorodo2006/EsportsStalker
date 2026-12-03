@@ -190,7 +190,8 @@ function toJob(r) {
 
 const getJob = async id => toJob((await query('SELECT * FROM odds.jobs WHERE id = $1', [String(id || '')])).rows[0]);
 
-async function newJob(match, source = 'manual', focus) {
+// urgent: la pide el vigía (vigia.js) porque acaban de salir líneas, y va antes que las demás automáticas
+async function newJob(match, source = 'manual', focus, urgent = false) {
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const steps = Object.fromEntries(BOOKS.map(b => [b, { estado: 'esperando', msg: '' }]));
   const team = t => ({ name: t.name, code: t.code || '', ...(Array.isArray(t.alt) && t.alt.length ? { alt: t.alt.map(String).slice(0, 4) } : {}) });
@@ -200,8 +201,8 @@ async function newJob(match, source = 'manual', focus) {
   if (typeof focus === 'string' && focus.trim()) m.focus = focus.trim().slice(0, 160);
   // Dobles de tenis: el lector busca entonces en los torneos de dobles de las casas (winamaxfind.js, rankTennisGroups en runner.js)
   if (match.sport === 'tennis' && match.doubles === true) m.doubles = true;
-  const { rows } = await query(`INSERT INTO odds.jobs (id, match_key, match, source, books, steps, start) VALUES ($1, $2, $3::jsonb, $4, $5, $6::jsonb, $7) RETURNING *`,
-    [id, keyOf(m), JSON.stringify(m), source, BOOKS, JSON.stringify(steps), match.start || null]);
+  const { rows } = await query(`INSERT INTO odds.jobs (id, match_key, match, source, books, steps, start, urgent) VALUES ($1, $2, $3::jsonb, $4, $5, $6::jsonb, $7, $8) RETURNING *`,
+    [id, keyOf(m), JSON.stringify(m), source, BOOKS, JSON.stringify(steps), match.start || null, !!urgent]);
   const job = toJob(rows[0]);
   // Si la extensión no lo recoge, lo damos por perdido
   if (source === 'manual') setTimeout(() => finish(id, 'ningún lector lo ha cogido (¿está en marcha el contenedor lector?)', true).catch(() => {}), MANUAL_WAIT);
@@ -248,7 +249,7 @@ async function nextJob() {
   lastPoll = Date.now();
   const { rows } = await query(`UPDATE odds.jobs SET picked_at = now() WHERE id = (
       SELECT id FROM odds.jobs WHERE done_at IS NULL AND picked_at IS NULL
-      ORDER BY (source = 'manual') DESC, created, start NULLS LAST LIMIT 1 FOR UPDATE SKIP LOCKED
+      ORDER BY (source = 'manual') DESC, urgent DESC, created, start NULLS LAST LIMIT 1 FOR UPDATE SKIP LOCKED
     ) RETURNING *`);
   if (!rows[0]) return null;
   const job = toJob(rows[0]);
@@ -260,6 +261,7 @@ async function nextJob() {
 async function cleanup() {
   await query(`DELETE FROM odds.imports WHERE ts < now() - CASE WHEN book = 'bet365' THEN ${TTL_API_SQL} ELSE ${TTL_FAR_SQL} END`);
   await query(`DELETE FROM odds.price_history WHERE ts < now() - interval '${HISTORY_DAYS} days'`);
+  await query(`DELETE FROM odds.line_watch WHERE seen_at < now() - interval '10 days'`);
   await query(`DELETE FROM odds.jobs WHERE created < now() - interval '2 days'`);
   const { rows } = await query(`UPDATE odds.jobs SET done_at = now(), error = 'ningún lector lo ha cogido'
     WHERE done_at IS NULL AND picked_at IS NULL AND source = 'auto' AND created < now() - interval '${AUTO_WAIT_MIN} minutes' RETURNING *`);

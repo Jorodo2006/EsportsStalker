@@ -61,7 +61,7 @@ test('el texto dice cuánto ha cambiado y por qué te avisa', () => {
 test('cupón, preferencias y valor', () => {
   const w = cleanWatch([{ sport: 'basket', a: 'Utah Jazz', b: 'LA Clippers', key: 'moneyline|0||', out: 'a', id: 'g1', date: '2026-11-18T03:30:00Z' }, { sport: 'golf', a: 'x', b: 'y', key: 'k', out: 'a' }, { a: '', b: 'y' }]);
   assert.strictEqual(w.length, 1);
-  assert.deepStrictEqual(cleanPrefs({ drop: false }), { drop: false, rise: true, value: true, news: true, sure: true, chat: true });
+  assert.deepStrictEqual(cleanPrefs({ drop: false }), { drop: false, rise: true, value: true, news: true, sure: true, lines: true, chat: true });
   assert.ok(isValue({ ev: 0.05, rel: { score: 60 }, price: 2 }, 'tennis'));
   assert.ok(!isValue({ ev: 0.05, rel: 60, price: 2 }, 'basket')); // en baloncesto, sólo las fuertes
   assert.ok(isValue({ ev: 0.09, rel: 70, price: 2 }, 'basket'));
@@ -123,4 +123,14 @@ test('surebets: un aviso por mercado, de más a menos beneficio, con coma y la p
   assert.strictEqual(list[0].dedupe, 'sure|football|real madrid|fc barcelona|total|0||2.5');
   assert.strictEqual(list[1].sport, 'tennis');
   assert.strictEqual(urlOf(5, list[0].open), '/surebets?aviso=5');
+});
+
+test('han salido líneas: un aviso por tanda y deporte, con el partido si es uno', () => {
+  const { linesItems } = require('../services/bets/alerts');
+  const g = (a, b, id) => ({ id, sport: 'basket', start: '2026-12-04T01:00:00Z', a, b });
+  const [two] = linesItems({ book: 'Betway', list: [g('Cleveland Cavaliers', 'Chicago Bulls', 'nba:1'), g('Utah Jazz', 'Portland Trail Blazers', 'nba:2')] });
+  assert.strictEqual(two.title, 'Betway ha sacado líneas: Cleveland Cavaliers - Chicago Bulls y 1 más');
+  assert.strictEqual(two.open.id, undefined);
+  assert.strictEqual(linesItems({ book: 'Winamax', list: [g('Utah Jazz', 'Portland Trail Blazers', 'nba:2')] })[0].open.id, 'nba:2');
+  assert.deepStrictEqual(linesItems({}), []);
 });

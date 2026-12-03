@@ -214,7 +214,7 @@ salga lo que salga: la suma de 1/cuota de las mejores es menor que 1.
   beneficio (si no, a 0,50, 0,10 o céntimos). Enseña lo peor y lo mejor que se cobra tras redondear, y cuánto hace que se leyó la casa
   más antigua (más de 30 min: «puede haber cambiado»).
 - **Vigilancia y avisos:** `watch` repasa todos los partidos cada 15 minutos y `check` mira el partido recién leído tras cada
-  lectura de una casa (`afterImport`; espera 20 s a que llegue el resto de páginas de esa lectura). Las que encuentra van a
+  lectura de una casa (`afterImport`; espera 8 s a que llegue el resto de páginas de esa lectura). Las que encuentra van a
   `bets` (`/internal/alerts/surebets`, `fromSurebets` y `sureItems` de `alerts.js`), que avisa a todos los que tienen activado
   *Surebets* en *Tu cuenta* (tipo `sure`, migración 023 de `bets`): campana, aviso en vivo y notificación con la app cerrada, que
   abre `/surebets`. El mismo mercado del mismo partido no se repite en 6 h y como mucho van 5 por tanda. Tampoco lee nada: usa
@@ -242,6 +242,26 @@ cuotas gracias al paso `capturas` de `docker-compose.yml`, que abre la carpeta a
 - El lector de mercados generales de bet365 se ha escrito sin captura delante: si algún mercado no sale o sale mal,
   ajustarlo con `capturas/captura-bet365-pestana-1.json`.
 
+
+## Vigía: enterarse de que han salido líneas (`server/services/odds/vigia.js`, `server/lector/vigia.js`)
+
+Las casas se equivocan más justo al publicar. El vigía mira las listas, no los partidos uno a uno, y pide leer sólo los que cambian.
+
+- **Winamax**: la página de cada deporte (`/sports/2` baloncesto, `5` tenis, `1` fútbol) trae todos los partidos con su número de
+  mercados (`moreBets`). Con las líneas de jugador, uno de la NBA pasa de ~135 a ~1000. Salto = 40 mercados y un 30 % más (`jumped`).
+- **Betway**: las pestañas de jugador de la ficha del partido. Sólo NBA, WNBA y Euroliga (en la NBL y la EuroCup no las saca), las
+  próximas 24 h, los que aún no las tienen y ya tienen dirección en `odds.book_urls`; 8 por ronda, primero los que llevan más sin mirarse.
+- **Frecuencia** (`every`): baloncesto cada 5 min de 5 a 14 h y 10 el resto; tenis, 10; fútbol, 20; Betway, 15 min de 4:30 a 10 h y 60
+  el resto. No la subas: las casas pueden bloquear. Con `oddsAutoEnabled` apagado no mira nada.
+- El lector pregunta cada minuto (`GET /auto/vigia`) y manda lo visto (`POST /auto/vigia`), en paralelo a las lecturas y con su ventana.
+- **Al detectarlas**: una lectura urgente (`odds.jobs.urgent`, detrás de las pedidas a mano; 15 por hora como mucho) y un aviso
+  `lines` (`fromLines` de `bets/alerts.js`, migración 025), de momento sólo a administradores. Un partido nuevo en la lista (`new`)
+  se lee, pero no avisa.
+- **Horas de publicación**: cada detección queda en `odds.line_events`. Medido con el historial de OddsPapi (14 partidos de la NBA y 10 de
+  fútbol): en la NBA el ganador sale antes en Winamax (1-7 h), Betway ~2 h después y Bet365 ~3,5 h; las de jugador, antes en Betway
+  (11 de 14, casi siempre de 5 a 8:30), Bet365 ~2 h después y Winamax ~5 h. En fútbol, el ganador sale antes en Winamax (~11 días) y los
+  jugadores en Bet365 (7 de 10, ~5 días). El tenis no está medido: lo dirá `line_events`.
+- **Bet365** no se vigila (gastaría cupo): sus lecturas de baloncesto van a las 10:15 y a las 16 (`DAY_SLOTS` de `oddspapi-sync.js`).
 
 ## Bet365 por OddsPapi (diciembre de 2026)
 

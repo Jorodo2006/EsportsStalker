@@ -1,6 +1,6 @@
 // Lecturas de Bet365 por OddsPapi: cuándo se pide qué, con qué partido de la app va cada uno y dónde se guarda. El cupo es
 // pequeño (250 peticiones al mes por clave, oddspapi.js) y cada petición trae hasta 5 competiciones enteras, así que se lee:
-//  - por la mañana (desde las 9 de España), las competiciones con partidos en las próximas 24 h, como mucho con la mitad
+//  - a sus horas (DAY_SLOTS: fútbol, desde las 9 de España; baloncesto, a las 10:15 y a las 16), las competiciones con partidos en las próximas 24 h, como mucho con la mitad
 //    del cupo del día;
 //  - antes de los partidos: la competición con un partido que empieza en 45-120 min y que no se ha leído en 3 h (las cuotas
 //    de cerca son las que valen para apostar, para las surebets y para medir el modelo);
@@ -15,7 +15,14 @@ const { orient } = require('./equipos');
 
 const SPORTS = ['basket', 'football', 'tennis'];
 const SPORT_ID = { football: 10, basket: 11, tennis: 12 };
-const MORNING_HOUR = 9;
+// Horas de lectura de fútbol y baloncesto [minuto del día en España, motivo]. Las de baloncesto salen del historial de Bet365 de 14
+// partidos de la NBA: a las 9 tenía líneas de jugador en 6, a las 10:15 en 11 y a las 16 en todos (docs/specs/03-cuotas.md)
+const DAY_SLOTS = { football: [[9 * 60, 'morning']], basket: [[10 * 60 + 15, 'morning'], [16 * 60, 'afternoon']] };
+// La franja en la que se está, si no se ha leído ya. Si una se pasa (servicio parado), no se recupera. done: motivos ya leídos hoy
+function slotDue(sport, hour, minute, done) {
+  const slot = (DAY_SLOTS[sport] || []).filter(([m]) => hour * 60 + minute >= m).pop()?.[1];
+  return slot && !done.has(slot) ? slot : null;
+}
 const PRE_MIN = [45, 120];
 const REREAD_HOURS = 3;
 const MANUAL_HOURS = 2;
@@ -35,9 +42,9 @@ const tennisSlot = hour => TENNIS_SLOTS.filter(([h]) => hour >= h).pop()?.[1] ??
 const enabled = () => !/^(off|0|no|false)$/i.test(String(process.env.ODDSPAPI_SYNC || '').trim());
 
 const madrid = t => {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     .formatToParts(new Date(t)).map(x => [x.type, x.value]));
-  return { day: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) };
+  return { day: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), minute: Number(p.minute) };
 };
 const chunks = (list, n = MAX_PER_CALL) => { const out = []; for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; };
 
@@ -214,8 +221,8 @@ async function tick(now = Date.now()) {
   if (running || !enabled()) return;
   running = true;
   try {
-    const { day, hour } = madrid(now);
-    const morningDone = await readsToday('morning');
+    const { day, hour, minute } = madrid(now);
+    const slotsDone = { morning: await readsToday('morning'), afternoon: await readsToday('afternoon') };
     for (const sport of SPORTS) {
       if (!api.keyFor(sport)) continue;
       const b = await api.budget(sport).catch(() => null);
@@ -234,11 +241,12 @@ async function tick(now = Date.now()) {
         if (!groups.length) await query('INSERT INTO odds.api_reads (sport, tournaments, reason) VALUES ($1, $2, $3)', [sport, [], slot]);
         continue;
       }
-      // Por la mañana: lo de hoy, con la mitad del cupo del día como mucho
-      if (hour >= MORNING_HOUR && !morningDone.get(sport) && upcoming.length) {
+      // A sus horas: lo de hoy, con la mitad del cupo del día como mucho
+      const slot = slotDue(sport, hour, minute, new Set(Object.keys(slotsDone).filter(k => slotsDone[k].get(sport))));
+      if (slot && upcoming.length) {
         const groups = chunks(todays(upcoming, now)).slice(0, Math.max(1, Math.ceil(b.today / 2)));
-        for (const g of groups) await read(sport, g, 'morning');
-        if (!groups.length) await query('INSERT INTO odds.api_reads (sport, tournaments, reason) VALUES ($1, $2, $3)', [sport, [], 'morning']);
+        for (const g of groups) await read(sport, g, slot);
+        if (!groups.length) await query('INSERT INTO odds.api_reads (sport, tournaments, reason) VALUES ($1, $2, $3)', [sport, [], slot]);
         continue;
       }
       // Antes de los partidos
@@ -283,4 +291,4 @@ async function status() {
   return { keys, reads: rows, unknown: unk.rows.map(r => r.name) };
 }
 
-module.exports = { start, tick, manual, status, read, setUpcoming, setAfterImport, matchFor, preMatchDue, todays, tournamentOf, tennisSlot, tennisGroups };
+module.exports = { slotDue, start, tick, manual, status, read, setUpcoming, setAfterImport, matchFor, preMatchDue, todays, tournamentOf, tennisSlot, tennisGroups };

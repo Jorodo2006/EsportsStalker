@@ -11,8 +11,8 @@ const client = require('../../shared/client');
 const push = require('./push');
 const { norm, mentionsTeam } = require('../../shared/mentions');
 
-const PREF_KEYS = ['drop', 'rise', 'value', 'news', 'sure', 'chat'];
-const DEFAULT_PREFS = { drop: true, rise: true, value: true, news: true, sure: true, chat: true };
+const PREF_KEYS = ['drop', 'rise', 'value', 'news', 'sure', 'lines', 'chat'];
+const DEFAULT_PREFS = { drop: true, rise: true, value: true, news: true, sure: true, lines: true, chat: true };
 const REPEAT_MS = 3 * 3600e3; // lo mismo (partido, mercado, selección, sentido) no se repite antes de 3 h
 const KEEP_DAYS = 14;
 const PUSH_PER_DAY = 20; // notificaciones con la app cerrada por usuario y día; el resto queda en la campana
@@ -398,4 +398,29 @@ async function fromFriendRequest(toId, fromId) {
   return push.send(toId, { title: `${u?.username || 'Alguien'} quiere ser tu amigo`, body: 'Entra en Amigos para aceptar la solicitud.', tag: `friend|${fromId}`, url: '/amigos' });
 }
 
-module.exports = { fromFriendRequest, photoOf, iconOf, fromChat, fromSurebets, sureItems, fromNews, newsTargets, newsText, fromOdds, scanValue, list, markRead, getPrefs, setPrefs, setWatch, startAlerts, targetsOf, moveText, mentionsTeam, urlOf, cleanWatch, cleanPrefs, isValue };
+// ---------- Han salido líneas (las manda el vigía, odds/vigia.js) ----------
+// Un aviso por tanda y deporte. Pura (pruebas en server/test/avisos.test.js)
+function linesItems(body) {
+  const by = new Map();
+  for (const x of Array.isArray(body?.list) ? body.list.slice(0, 300) : []) if (x?.a && x.b && SPORT_NAME[x.sport]) by.set(x.sport, [...(by.get(x.sport) || []), x]);
+  const book = body?.book === 'Betway' ? 'Betway' : 'Winamax';
+  return [...by].map(([sport, l]) => ({
+    sport, title: `${book} ha sacado líneas: ${l[0].a} - ${l[0].b}${l.length > 1 ? ` y ${l.length - 1} más` : ''}`,
+    body: `${SPORT_NAME[sport]} · ${l.slice(0, 6).map(x => `${x.a} - ${x.b}`).join(', ')}. Acaban de salir: se están leyendo. Compruébalas en la casa antes de apostar.`,
+    dedupe: `lines|${book}|${sport}|${l.map(x => `${norm(x.a)}-${norm(x.b)}-${String(x.start || '').slice(0, 10)}`).sort().join('|')}`.slice(0, 300),
+    open: { sport, date: l[0].start, ...(l.length === 1 && l[0].id ? { id: l[0].id } : {}) }
+  }));
+}
+// De momento sólo a los administradores
+async function fromLines(body) {
+  const items = linesItems(body);
+  if (!items.length) return { sent: 0 };
+  const { rows } = await query('SELECT id FROM bets.users WHERE is_admin AND suspended_at IS NULL');
+  let sent = 0;
+  for (const [userId, p] of await prefsOf(rows.map(r => String(r.id)))) {
+    if (p.lines) for (const it of items) if (await deliver(userId, { kind: 'lines', ...it })) sent++;
+  }
+  return { sent };
+}
+
+module.exports = { linesItems, fromLines, fromFriendRequest, photoOf, iconOf, fromChat, fromSurebets, sureItems, fromNews, newsTargets, newsText, fromOdds, scanValue, list, markRead, getPrefs, setPrefs, setWatch, startAlerts, targetsOf, moveText, mentionsTeam, urlOf, cleanWatch, cleanPrefs, isValue };

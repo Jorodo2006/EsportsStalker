@@ -11,6 +11,7 @@ const { focusGroups } = require('./foco');
 const { blocked } = require('./red');
 const { pageFind } = require('./pagefind'); // se ejecuta dentro de la página: ver pagefind.js
 const { winamaxFind } = require('./winamaxfind'); // ídem
+const { vigia } = require('./vigia');
 const LECTOR = process.env.LECTOR_FILE || '/lector-src/marcador.js';
 const POLL = 5e3; // en local no cuesta nada, y así un "Actualizar cuotas" empieza enseguida
 const JOB_MAX = 4 * 60e3; // una lectura normal tarda de 10 a 40 s
@@ -366,3 +367,5 @@ async function loop() {
 
 console.log('lector de cuotas en marcha (Winamax y Betway con Chromium)');
 loop();
+// Aparte de las lecturas: mira las listas de las casas para saber cuándo publican líneas (vigia.js)
+vigia({ getBrowser, post, get: p => fetch(APP + p, { headers: AUTH, signal: AbortSignal.timeout(15000) }).then(r => (r.status === 200 ? r.json() : null)).catch(() => null) });

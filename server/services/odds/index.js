@@ -10,6 +10,7 @@ const closing = require('./closing');
 const surebets = require('./surebets');
 const edges365 = require('./bet365-edges');
 const bet365 = require('./oddspapi-sync');
+const vigia = require('./vigia');
 const { AUTO_PAGE } = require('./auto-page');
 
 const matchOf = body => {
@@ -66,6 +67,9 @@ const routes = [
   ['GET', '/auto/job', async ({ query: q, res }) => { const job = await bridge.pickJob(q.id); return job || send(res, 404, { ok: false }); }],
   // La extensión pregunta cada poco (chrome.alarms); 204 si no hay nada que hacer
   ['GET', '/jobs/next', async ({ res }) => { const job = await bridge.nextJob(); if (job) return job; res.writeHead(204); res.end(); }],
+  // Vigía de publicación de líneas: qué listas toca mirar y lo que ha visto el lector (vigia.js)
+  ['GET', '/auto/vigia', () => vigia.plan()],
+  ['POST', '/auto/vigia', ({ body }) => vigia.receive(body)],
   ['POST', '/odds', ({ body }) => receive(body)],
   ['POST', '/bet365', ({ body }) => receive(body)],
   ['POST', '/snapshot', ({ body }) => (bridge.saveSnapshot(body), { ok: true })],
@@ -76,6 +80,7 @@ migrate('odds', path.join(__dirname, 'migrations'))
   .then(() => {
     start({ name: 'odds', port: Number(process.env.PORT) || 4002, routes, health: async () => (await query('SELECT 1'), true) });
     scheduler.start();
+    vigia.setUpcoming(scheduler.upcoming);
     bet365.setUpcoming(scheduler.upcoming);
     bet365.setAfterImport(odds.afterImport);
     bet365.start();

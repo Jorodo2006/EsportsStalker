@@ -86,7 +86,7 @@ async function scan(getMatchOdds, fresh, force = false) {
 }
 
 // Un partido recién leído: si tiene surebets, aviso ya, sin esperar a la pasada de los 15 minutos. Una lectura llega en varias
-// páginas (una por pestaña de Betway, otra de Winamax): se espera a que paren 20 s y se mira una vez
+// páginas (una por pestaña de Betway, otra de Winamax): se espera a que paren 8 s (entre una pestaña y otra pasan unos 4) y se mira una vez
 const pending = new Map();
 function check(getMatchOdds, match) {
   const start = +new Date(match?.start);
@@ -101,7 +101,7 @@ function check(getMatchOdds, match) {
       cache = null; // la pantalla la enseña ya
       await tell([forAlert({ a: match.a, b: match.b, start: new Date(match.start).toISOString(), sport: match.sport || 'lol', league: match.league || '' }, arbs)]);
     } catch (e) { console.warn('Surebets tras leer', id, e.message); }
-  }, 20e3));
+  }, 8e3));
 }
 
 // Cada 15 minutos, todos los partidos (las que haya, a bets: allí se quitan las ya avisadas)
