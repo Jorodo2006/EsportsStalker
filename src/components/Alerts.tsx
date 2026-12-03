@@ -73,7 +73,7 @@ export function AlertsBell({ className }: { className?: string }) {
       if (to && to.pathname !== '/') {
         const r = parseRoute(to.pathname, to.search, 'football');
         // Surebet: a su pantalla (/surebets)
-        if (r.view === 'plan' && r.param === 'surebets') { go('plan', 'surebets'); markRead(id); return; }
+        if (r.view === 'surebets') { go('surebets', r.param); markRead(id); return; }
         if (r.view === 'matches') {
           if (r.match) {
             const key = to.searchParams.get('linea');
@@ -117,7 +117,7 @@ export function AlertsBell({ className }: { className?: string }) {
   function openMatch(a: OddsAlert) {
     setOpen(false);
     if (!a.open) return;
-    if (a.open.surebets) { go('plan', 'surebets'); return; }
+    if (a.open.surebets) { go('surebets'); return; }
     // El partido se abre en su dirección (src/lib/route.ts), con el día de su lista; los de LoL necesitan el partido entero, así
     // que se va a su lista
     const sport = a.open.sport as Sport, day = a.open.date ? madridDay(a.open.date) : undefined;

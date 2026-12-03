@@ -199,7 +199,7 @@ programadas, de LoL, baloncesto y tenis). Todo lo leído se guarda en PostgreSQL
 
 ## Surebets (`server/services/odds/surebets.js`, `src/components/plan/Surebets.tsx`)
 
-En *Plan → Surebets* (dirección `/surebets`). Mercados en los que, apostando a cada selección en la casa que mejor la paga, se cobra más de lo apostado
+En *Surebets* (menú; `src/views/SurebetsView.tsx`, dirección `/surebets`). Mercados en los que, apostando a cada selección en la casa que mejor la paga, se cobra más de lo apostado
 salga lo que salga: la suma de 1/cuota de las mejores es menor que 1.
 
 - `GET /api/odds/surebets` (pide cuenta, `gateway/public.js`): los partidos de las próximas 48 h con cuotas vigentes de las dos
@@ -293,7 +293,7 @@ API de cuotas del proyecto, por decisión del equipo.
   (`Book.add` junta por el nombre y se queda el id de Winamax; los de sólo Bet365 llevan `b365-…`), salen en «Remates y faltas» con su
   cuota y se resuelven como los de Winamax. **Los nombres de estos mercados en OddsPapi no se han visto con una lectura real**: se
   reconocen por patrones (`FOOTBALL_COUNT`), y los que no, salen en Administración para añadirlos.
-- **Bet365 paga más** (`bet365-edges.js`, `GET /api/odds/bet365`, pide cuenta; *Plan → Bet365 paga más*, dirección `/bet365-paga-mas`):
+- **Bet365 paga más** (`bet365-edges.js`, `GET /api/odds/bet365`, pide cuenta; *Surebets → Bet365 paga más*, dirección `/bet365-paga-mas`):
   selecciones en las que Bet365 (leída hace menos de 3 h) paga un 8 % o más que la mejor de Winamax y Betway, hasta un 50 % (más
   suele ser una línea mal emparejada). El valor se mide con la probabilidad sin margen de las otras casas en ese mercado, no con el
   modelo. Sólo mercados completos (los de `surebets.js`). No lee nada ni gasta cupo.

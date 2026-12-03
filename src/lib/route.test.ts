@@ -53,10 +53,13 @@ describe('parseRoute y hrefOf', () => {
     expect(hrefOf({ app: 'tennis', view: 'account' })).toBe('/cuenta');
   });
 
-  it('surebets tiene su dirección dentro del plan (la de sus avisos)', () => {
+  it('surebets y «Bet365 paga más» son su propia pantalla, con las direcciones de siempre (las de sus avisos)', () => {
     roundTrip('/surebets');
-    expect(parse('/surebets', 'tennis')).toEqual({ app: 'tennis', view: 'plan', param: 'surebets' });
-    expect(titleOf({ app: 'lol', view: 'plan', param: 'surebets' })).toBe('Surebets · Sharpex');
+    expect(parse('/surebets', 'tennis')).toEqual({ app: 'tennis', view: 'surebets' });
+    expect(titleOf({ app: 'lol', view: 'surebets' })).toBe('Surebets · Sharpex');
+    roundTrip('/bet365-paga-mas');
+    expect(parse('/bet365-paga-mas', 'tennis')).toEqual({ app: 'tennis', view: 'surebets', param: 'bet365' });
+    expect(titleOf({ app: 'lol', view: 'surebets', param: 'bet365' })).toBe('Bet365 paga más · Sharpex');
     // Otro param no cambia la dirección del plan
     expect(hrefOf({ app: 'lol', view: 'plan', param: 'x' })).toBe('/plan');
   });

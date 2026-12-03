@@ -1,11 +1,9 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { useApp, useCurrency, useWallet } from '@/lib/app-context';
+import { useCurrency, useWallet } from '@/lib/app-context';
 import { buildPlan, leagueKey, leaguesOf, parseEuros, parseOdds, poolStats, targetOf, veryReliable, VERY_RELIABLE, WINDOWS, type Join, type PlanMode, type PlanSport } from '@/lib/plan';
 import { money, odd, pct } from '@/lib/format';
-import { Empty, Loading, PageHeader, panelCls, PlayNotice, Tabs } from '@/components/ui';
-import { Surebets } from '@/components/plan/Surebets';
-import { Bet365Edges } from '@/components/plan/Bet365Edges';
+import { Empty, Loading, PageHeader, panelCls, PlayNotice } from '@/components/ui';
 import { usePlanPool } from '@/components/plan/usePlanPool';
 import { PlanSetup, PLAN_SPORTS, QUICK_ODDS, type PlanInputs } from '@/components/plan/PlanSetup';
 import { BestCard, OptionCard } from '@/components/plan/OptionCard';
@@ -53,31 +51,6 @@ function saved(): PlanInputs {
 // la apuesta más probable para llegar, otras opciones y su riesgo. Es una pantalla de cálculo: no apunta apuestas ni lee cuotas
 // (se pueden llevar al cupón, y allí se apuntan)
 export default function PlanView() {
-  // Plan o Surebets (components/plan/Surebets.tsx): las dos son pantallas de cálculo. Surebets tiene su dirección (/surebets, la
-  // de sus avisos), así que la pestaña sale de la ruta
-  const { viewParam, go } = useApp();
-  // «Bet365 paga más» (components/plan/Bet365Edges.tsx) va junto a las surebets: también compara casas con las cuotas ya leídas
-  const tab: 'plan' | 'sure' | 'b365' = viewParam === 'surebets' ? 'sure' : viewParam === 'bet365' ? 'b365' : 'plan';
-  const setTab = (v: 'plan' | 'sure' | 'b365') => go('plan', v === 'sure' ? 'surebets' : v === 'b365' ? 'bet365' : undefined);
-  const tabs = <Tabs value={tab} onChange={setTab} items={[{ value: 'plan', label: 'Plan' }, { value: 'sure', label: 'Surebets' }, { value: 'b365', label: 'Bet365 paga más' }]} />;
-  if (tab === 'b365') return (
-    <div className="flex flex-col gap-5">
-      <PageHeader title="Bet365 paga más" subtitle="Donde Bet365 va tarde y paga claramente más que Winamax y Betway." />
-      <div className="-mt-3">{tabs}</div>
-      <Bet365Edges />
-    </div>
-  );
-  if (tab === 'sure') return (
-    <div className="flex flex-col gap-5">
-      <PageHeader title="Surebets" subtitle="Las casas no están de acuerdo: apostando a todo, se gana salga lo que salga." />
-      <div className="-mt-3">{tabs}</div>
-      <Surebets />
-    </div>
-  );
-  return <PlanScreen tabs={tabs} />;
-}
-
-function PlanScreen({ tabs }: { tabs: ReactNode }) {
   const wallet = useWallet();
   const cur = useCurrency();
   const [inp, setInp] = useState(saved);
@@ -136,7 +109,6 @@ function PlanScreen({ tabs }: { tabs: ReactNode }) {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader title="Plan" subtitle="Elige cuánto, a qué cuota y cuándo: te damos la apuesta más probable para llegar." />
-      <div className="-mt-3">{tabs}</div>
       {best && (
         <button type="button" onClick={() => document.getElementById('plan-resultado')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
           className={`${panelCls} -mt-2 flex cursor-pointer items-center gap-3 px-4 py-3 text-left transition hover:bg-zinc-900 xl:hidden`}>

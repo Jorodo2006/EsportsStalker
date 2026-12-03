@@ -12,7 +12,7 @@ import { filterSurebets, SUREBET_SPORTS, type SurebetSport } from '@/lib/surebet
 // Surebets entre Winamax, Betway y Bet365 (server/services/odds/surebets.js): apostar a cada selección en la casa que mejor la paga y
 // ganar salga lo que salga. Con las cuotas ya leídas: no lanza lecturas solas (las casas pueden bloquear), sólo la del partido que
 // se pida con «Volver a leer». El servidor las busca solo tras cada lectura y cada 15 minutos y avisa de las nuevas (campana y
-// notificación); la pantalla se recarga con ese aviso. Va en Plan porque, como el plan, es una pantalla de cálculo.
+// notificación); la pantalla se recarga con ese aviso. Va en su pantalla (views/SurebetsView.tsx).
 
 const SPORT: Record<string, string> = { lol: 'LoL', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
 const KEY = 'surebets-total';
@@ -69,7 +69,7 @@ export function Surebets() {
           <Button variant="secondary" disabled={isFetching} onClick={() => refetch()}>
             <RefreshCw size={15} className={cn(isFetching && 'animate-spin')} />Buscar otra vez
           </Button>
-          {data && <span className="pb-2 text-xs text-zinc-500">Revisados {data.matches} partidos con cuotas de al menos dos casas · {fmtTime(data.at)}</span>}
+          {data && <span className="pb-2 text-xs text-zinc-500">Revisados {data.matches}{data.total != null ? ` de ${data.total}` : ''} partidos: los que tienen cuotas de al menos dos casas{data.total != null ? ` (${data.one ?? 0} tienen de una sola y ${Math.max(0, data.total - data.matches - (data.one ?? 0))} de ninguna todavía)` : ''} · {fmtTime(data.at)}</span>}
         </div>
         <ul className="list-disc space-y-0.5 pl-4 text-xs text-zinc-500">
           <li>Antes de apostar, comprueba las cuotas en cada casa: pueden haber cambiado desde la lectura. Si una ya no está, no apuestes las otras. Las de Bet365 sólo cuentan si se leyeron hace menos de una hora.</li>

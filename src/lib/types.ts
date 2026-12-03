@@ -252,7 +252,8 @@ export interface SurebetMatch {
   read: Record<string, number>; // cuándo se leyó cada casa (ms)
   arbs: Surebet[];
 }
-export interface SurebetScan { at: string; matches: number; list: SurebetMatch[] }
+// matches: con cuotas de dos casas o más (los que se pueden comparar); total: los de las próximas 48 h; one: con cuotas de una sola casa
+export interface SurebetScan { at: string; matches: number; total?: number; one?: number; list: SurebetMatch[] }
 
 // Trabajo del botón "Actualizar cuotas" (lo hace la extensión de Chrome)
 export interface AutoJob {

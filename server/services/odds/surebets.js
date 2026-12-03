@@ -76,7 +76,11 @@ async function scan(getMatchOdds, fresh, force = false) {
       list.push({ match: { ...match, start: new Date(r.start).toISOString() }, read, arbs });
     } catch (e) { console.warn('Surebets', r.key, e.message); }
   }
-  const data = { at: new Date().toISOString(), matches: rows.length, list };
+  // Cuántos hay y cuántos se quedan fuera por tener cuotas vigentes de una sola casa o de ninguna: la pantalla lo dice
+  const { rows: [c] } = await query(`SELECT count(*)::int AS total, count(*) FILTER (WHERE n = 1)::int AS one FROM (
+    SELECT (SELECT count(DISTINCT i.book) FROM odds.imports i WHERE i.match_key = m.key AND ${fresh}) AS n FROM odds.matches m
+    WHERE m.start > now() AND m.start < now() + interval '${HOURS} hours') x`);
+  const data = { at: new Date().toISOString(), matches: rows.length, total: c.total, one: c.one, list };
   cache = { at: Date.now(), data };
   return data;
 }

@@ -5,9 +5,10 @@
 import type { Sport } from './types';
 
 // settings: los ajustes de la app, sólo del administrador; admin: la administración de cuentas, también sólo suya; account: la
-// cuenta de cada uno (contraseña, cartera, avisos); plan: el plan de apuestas, común a los deportes; legal: aviso legal,
+// cuenta de cada uno (contraseña, cartera, avisos); plan: el plan de apuestas, común a los deportes; surebets: surebets y «Bet365
+// paga más» (param 'bet365'), también comunes; legal: aviso legal,
 // privacidad y cookies (con su dirección propia, LEGAL_PATHS)
-export type View = 'matches' | 'players' | 'bets' | 'plan' | 'friends' | 'settings' | 'admin' | 'account' | 'legal';
+export type View = 'matches' | 'players' | 'bets' | 'plan' | 'surebets' | 'friends' | 'settings' | 'admin' | 'account' | 'legal';
 export type LegalPage = 'aviso-legal' | 'privacidad' | 'cookies';
 export const LEGAL_PATHS: LegalPage[] = ['aviso-legal', 'privacidad', 'cookies'];
 
@@ -21,7 +22,7 @@ const SPORT_SLUG: Record<Sport, string> = { lol: 'lol', basket: 'baloncesto', te
 const SPORT_OF = Object.fromEntries(Object.entries(SPORT_SLUG).map(([k, v]) => [v, k])) as Record<string, Sport>;
 // La segunda sección se llama distinto según el deporte, y la dirección dice lo mismo que el menú
 const SECOND: Record<Sport, string> = { lol: 'jugadores', basket: 'jugadores', tennis: 'jugadores', football: 'clasificacion', mma: 'luchadores' };
-const GLOBAL: Partial<Record<View, string>> = { plan: 'plan', friends: 'amigos', account: 'cuenta', settings: 'ajustes', admin: 'admin' };
+const GLOBAL: Partial<Record<View, string>> = { plan: 'plan', surebets: 'surebets', friends: 'amigos', account: 'cuenta', settings: 'ajustes', admin: 'admin' };
 const VIEW_OF = Object.fromEntries(Object.entries(GLOBAL).map(([k, v]) => [v, k])) as Record<string, View>;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -46,9 +47,7 @@ export function parseRoute(pathname: string, search: string, fallback: Sport): R
   const dia = q.get('dia');
   const day = dia && DAY.test(dia) ? dia : undefined;
   if (seg.length === 1 && (LEGAL_PATHS as string[]).includes(seg[0])) return { app: fallback, view: 'legal', param: seg[0] };
-  // Surebets va dentro del plan, con su propia dirección (la de los avisos de surebets)
-  if (seg.length === 1 && seg[0] === 'surebets') return { app: fallback, view: 'plan', param: 'surebets' };
-  if (seg.length === 1 && seg[0] === 'bet365-paga-mas') return { app: fallback, view: 'plan', param: 'bet365' };
+  if (seg.length === 1 && seg[0] === 'bet365-paga-mas') return { app: fallback, view: 'surebets', param: 'bet365' };
   if (seg.length === 1 && VIEW_OF[seg[0]]) return { app: fallback, view: VIEW_OF[seg[0]] };
   const app = SPORT_OF[seg[0]];
   if (!app) return { app: fallback, view: 'matches' };
@@ -66,8 +65,7 @@ export function parseRoute(pathname: string, search: string, fallback: Sport): R
 // De la pantalla a la dirección (camino y ?búsqueda)
 export function hrefOf(r: Route): string {
   if (r.view === 'legal') return `/${r.param && (LEGAL_PATHS as string[]).includes(r.param) ? r.param : 'aviso-legal'}`;
-  if (r.view === 'plan' && r.param === 'surebets') return '/surebets';
-  if (r.view === 'plan' && r.param === 'bet365') return '/bet365-paga-mas';
+  if (r.view === 'surebets' && r.param === 'bet365') return '/bet365-paga-mas';
   const global = GLOBAL[r.view];
   if (global) return `/${global}`;
   const base = `/${SPORT_SLUG[r.app]}`;
@@ -85,7 +83,7 @@ const LEGAL_NAME: Record<LegalPage, string> = { 'aviso-legal': 'Aviso legal', pr
 export function titleOf(r: Route): string {
   const page = r.view === 'legal' ? LEGAL_NAME[(r.param as LegalPage)] ?? LEGAL_NAME['aviso-legal']
     : r.view === 'friends' ? 'Amigos' : r.view === 'account' ? 'Tu cuenta' : r.view === 'settings' ? 'Ajustes'
-      : r.view === 'plan' ? (r.param === 'surebets' ? 'Surebets' : r.param === 'bet365' ? 'Bet365 paga más' : 'Plan de apuestas') : r.view === 'admin' ? 'Administración'
+      : r.view === 'plan' ? 'Plan de apuestas' : r.view === 'surebets' ? (r.param === 'bet365' ? 'Bet365 paga más' : 'Surebets') : r.view === 'admin' ? 'Administración'
       : `${SPORT_NAME[r.app]} · ${r.view === 'players' ? SECOND_NAME[r.app] : r.view === 'bets' ? 'Mis apuestas' : r.match ? (r.app === 'mma' ? 'Combate' : 'Partido') : r.app === 'mma' ? 'Combates' : 'Partidos'}`;
   return `${page} · Sharpex`;
 }
