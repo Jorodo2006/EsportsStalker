@@ -132,11 +132,31 @@ export interface TicketScan {
   legs: { linked: boolean; text: string; game: string | null; why: string | null }[];
 }
 
+// Ranking de apostadores (server/services/bets/ranking.js): sólo perfiles públicos y apuestas comprobadas. Cada apuesta cuenta
+// 1 unidad apostada (stake plano): units, lo ganado así; yield, units entre n; hit, las que ganan algo. Nunca hay dinero
+export type RankingPeriod = '30' | '90' | 'all';
+export type RankingSort = 'units' | 'yield';
+export interface RankingStats { n: number; units: number; yield: number; hit: number; odds: number }
+export interface RankingRow extends RankingStats { pos: number; username: string; me: boolean }
+export interface RankingList {
+  period: RankingPeriod; sort: RankingSort; min: number; rows: RankingRow[];
+  me: (RankingStats & { public: boolean; pos: number | null }) | null; // quien mira, si ha entrado
+}
+export interface PublicBet {
+  at: string; sport: string; league: string; event: string; market: string; selection: string; bookmaker: string; odds: number;
+  status: BetStatus; units: number; legs: { event: string; market: string; selection: string; odds: number; status: LegStatus; sport: string }[];
+}
+export interface PublicProfile {
+  username: string; since: string; public: boolean; own: boolean; min: number;
+  all: RankingStats; last30: RankingStats; sports: (RankingStats & { sport: string })[]; bets: PublicBet[];
+}
+
 export interface Settings {
   currency: string;
   initialBankroll: number;
   unitSize?: number; // lo que vale una unidad (Mis apuestas); 0 = el 1 % de la banca inicial (useUnit)
   welcomed?: boolean; // la cuenta ya vio la bienvenida (Welcome.tsx)
+  publicProfile?: boolean; // perfil público: sale en el ranking de apostadores (RankingView), sin su dinero
   featuredBooks: string;
   leaguepediaUser: string;
   leaguepediaPassword: string;
@@ -678,6 +698,11 @@ export interface Api {
     modelWeights(): Promise<ModelWeights>;
     // ¿Entiende la app el mercado escrito? (fútbol, tenis y MMA; null si aún no hay partido o mercado). market: cómo lo entiende
     understand(q: { sport: Sport; event: string; market: string; selection: string }): Promise<{ known: boolean; market: string | null } | null>;
+  };
+  // El ranking de apostadores y los perfiles públicos: se ven sin cuenta
+  ranking: {
+    list(period: RankingPeriod, sort: RankingSort): Promise<RankingList>;
+    profile(username: string): Promise<PublicProfile>;
   };
   friends: {
     list(): Promise<FriendsList>;

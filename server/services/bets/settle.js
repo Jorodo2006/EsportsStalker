@@ -50,7 +50,7 @@ async function basketResult(ref) {
     return null;
   };
   const players = [...away.players, ...home.players];
-  return { sport: 'basket', label: `${g.away.abbr} ${fa}-${fb} ${g.home.abbr}`, score, players, unit: 'puntos' };
+  return { sport: 'basket', label: `${g.away.abbr} ${fa}-${fb} ${g.home.abbr}`, score, players, unit: 'puntos', start: g.date };
 }
 
 async function footballResult(ref) {
@@ -92,7 +92,7 @@ async function footballResult(ref) {
   const playedIds = new Set((d.lineups || []).flatMap(r => r.players.filter(p => p.starter || p.subIn).map(p => `${r.team}|${p.id}`)));
   const statsFor = (team, id) => client.call('football', 'GET', `/api/football/player-stats?match=${encodeURIComponent(ref.match)}&team=${team}&player=${id}`).catch(() => null);
   return {
-    sport: 'football', label: `${m.home.name} ${fa}-${fb} ${m.away.name}`, score, unit: 'goles', played, scored, carded, statsOf, playedIds, lineupTeams, statsFor,
+    sport: 'football', label: `${m.home.name} ${fa}-${fb} ${m.away.name}`, score, unit: 'goles', played, scored, carded, statsOf, playedIds, lineupTeams, statsFor, start: m.date,
     corners: corners.every(v => v != null) ? corners : null, cards: Object.keys(st(m.home.id)).length ? cards : null
   };
 }
@@ -115,7 +115,7 @@ async function tennisResult(ref) {
     winner: m.a.winner ? 'a' : m.b.winner ? 'b' : null,
     names: [m.a.name, m.b.name], sets: [sa, sb],
     // mtb: el tercer set fue un super tie-break (llega como un set 1-0, ver evaluate)
-    doubles, mtb: !!m.mtb
+    doubles, mtb: !!m.mtb, start: m.date
   };
 }
 
@@ -126,7 +126,7 @@ async function lolResult(ref) {
   const [a, b] = ev?.teams || [];
   const need = Math.floor(Number(ev?.bestOf) / 2) + 1;
   if (!a || !b || !(need >= 1) || Math.max(a.wins, b.wins) < need || a.wins === b.wins) return null;
-  return { sport: 'lol', label: `${a.name} ${a.wins}-${b.wins} ${b.name}`, score: p => (p === 0 ? [a.wins, b.wins] : null), unit: 'mapas' };
+  return { sport: 'lol', label: `${a.name} ${a.wins}-${b.wins} ${b.name}`, score: p => (p === 0 ? [a.wins, b.wins] : null), unit: 'mapas', start: ev.startTime };
 }
 
 // MMA: el combate tiene que estar terminado y no anulado. Un empate o un "sin resultado" no se resuelven solos: cada casa los paga a
@@ -135,7 +135,7 @@ async function mmaResult(ref) {
   const day = ref.start ? madridDay(ref.start) : ref.date;
   const f = (await client.call('mma', 'GET', `/api/mma/match?id=${encodeURIComponent(ref.match)}${day ? `&date=${day}` : ''}`)).fight;
   if (!f || f.state !== 'post' || f.cancelled || !f.result) return null;
-  return { sport: 'mma', label: `${f.a.name} vs ${f.b.name}`, score: () => null, mma: f.result, fight: { a: { name: f.a.name }, b: { name: f.b.name } } };
+  return { sport: 'mma', label: `${f.a.name} vs ${f.b.name}`, score: () => null, mma: f.result, fight: { a: { name: f.a.name }, b: { name: f.b.name } }, start: f.date };
 }
 
 // ¿La apuesta es de este combate? Se compara el cartel de la apuesta ("A vs B") con los dos luchadores del resultado: si un id
@@ -412,7 +412,7 @@ async function run() {
       const bet = await store.getBet(r.id);
       if (!bet || bet.status !== 'pending') continue;
       const items = bet.legs?.length ? bet.legs : [bet];
-      let touched = false;
+      let touched = false, kickoff = null;
       for (const it of items) {
         if (it.status && it.status !== 'pending' && it !== bet) continue;
         const sport = it.sport || bet.sport;
@@ -436,9 +436,12 @@ async function run() {
         it.status = v.status;
         it.ref = { ...it.ref, settled: { at: new Date().toISOString(), text: v.text } };
         touched = true;
+        // La hora real del partido (la primera, en una combinada): con ella se sabe si la apuesta se apuntó antes (ranking.js)
+        const t = Date.parse(R.start);
+        if (Number.isFinite(t) && (kickoff == null || t < kickoff)) kickoff = t;
       }
       if (!touched) continue;
-      await store.saveBet(r.user_id, bet);
+      await store.saveBet(r.user_id, bet, { system: true, kickoff: kickoff == null ? null : new Date(kickoff).toISOString() });
       if (bet.status !== 'pending' || items.some(i => i.ref?.settled)) changed++;
     }
   } catch (e) {

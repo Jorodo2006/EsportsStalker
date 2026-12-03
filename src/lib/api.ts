@@ -138,6 +138,10 @@ export const api: Api = {
     bet365: () => get('/api/admin/bet365')
   },
   publicConfig: () => get('/api/public/config'),
+  ranking: {
+    list: (period, sort) => get('/api/ranking', { period, sort }),
+    profile: username => get(`/api/ranking/u/${part(username)}`)
+  },
   friends: {
     list: () => get('/api/friends'),
     request: username => call('POST', '/api/friends', { username }),

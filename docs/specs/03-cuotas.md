@@ -222,6 +222,11 @@ salga lo que salga: la suma de 1/cuota de las mejores es menor que 1.
   con cada aviso, y filtra por deporte (`filterSurebets`).
 - Avisos en la pantalla: comprobar las cuotas antes de apostar, que las casas limitan estas cuentas y que las reglas de anulación
   (partido suspendido, tenista retirado) no son iguales en las dos.
+- **Caras** (`useMatchFaces` y `MatchDuo` de `src/components/MatchFaces.tsx`, también en *Bet365 paga más*): los partidos de `odds.matches`
+  no llevan el id de la app, así que se buscan por los nombres (los del programador: baloncesto a = visitante, fútbol a = local) en la
+  lista de su día de cada deporte. Cabecera con las dos caras (escudos, o tenistas y luchadores con su bandera; sin escudo, iniciales);
+  en una línea de jugador de baloncesto, su foto de la plantilla (`basket.roster`); en un ganador, hándicap o puntos de un equipo, la
+  cara de ese lado. Si el nombre no coincide, sale sin caras.
 
 ## Betway en tenis
 

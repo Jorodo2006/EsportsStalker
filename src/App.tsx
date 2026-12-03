@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { CalendarDays, CircleUser, Dribbble, Scale, Target, Search, ServerCrash, Settings as Cog, Shield, Swords, UserPlus, Users, Wallet } from 'lucide-react';
+import { CalendarDays, CircleUser, Dribbble, Scale, Target, Search, ServerCrash, Settings as Cog, Shield, Swords, Trophy, UserPlus, Users, Wallet } from 'lucide-react';
 import { useApp, useCurrency, useWallet, type AppId, type View } from '@/lib/app-context';
 import { madridDay } from '@/lib/route';
 import { useLive } from '@/lib/live';
@@ -34,6 +34,7 @@ import SettingsView from '@/views/SettingsView';
 import AdminView from '@/views/AdminView';
 import PlanView from '@/views/PlanView';
 import SurebetsView from '@/views/SurebetsView';
+import RankingView from '@/views/RankingView';
 import AccountView from '@/views/AccountView';
 import LegalView from '@/views/LegalView';
 import { askLogin, useMember, useUser } from '@/components/AuthGate';
@@ -57,11 +58,12 @@ const NAV: { view: View; label: string; icon: typeof Users }[] = [
   { view: 'bets', label: 'Apuestas', icon: Wallet },
   { view: 'plan', label: 'Plan', icon: Target },
   { view: 'surebets', label: 'Surebets', icon: Scale },
+  { view: 'ranking', label: 'Ranking', icon: Trophy },
   { view: 'friends', label: 'Amigos', icon: UserPlus }
 ];
 // En fútbol la segunda sección son las clasificaciones de las ligas; en MMA, los luchadores, y sus partidos son combates
 const navLabel = (app: AppId, v: View, label: string) => (v === 'players' && app === 'football' ? 'Clasificación' : v === 'players' && app === 'mma' ? 'Luchadores' : v === 'matches' && app === 'mma' ? 'Combates' : label);
-// En la barra del móvil hay seis entradas y «Clasificación» no cabe en 375 px
+// En la barra del móvil hay siete entradas y «Clasificación» no cabe en 375 px
 const shortNav = (l: string) => (l === 'Clasificación' ? 'Tabla' : l);
 
 // Pelota de tenis (lucide no tiene): círculo con las dos curvas de la costura
@@ -86,7 +88,7 @@ const APPS: { id: AppId; label: string; long: string; color: string; icon: (p: {
 interface LiveItem { id: string; a: string; b: string; sa: ReactNode; sb: ReactNode; info: string; open: () => void }
 
 export default function App() {
-  const { app, switchApp, view, go, toastMsg, setOpenMatch, openGame, slip, starting } = useApp();
+  const { app, switchApp, view, viewParam, go, toastMsg, setOpenMatch, openGame, slip, starting } = useApp();
   const member = useMember();
   // Ajustes y administración sólo se pintan a un administrador: con las direcciones, cualquiera puede escribir /admin, y la pantalla
   // pedía la lista de cuentas (el servidor responde 403) antes de que app-context le devolviera a los partidos
@@ -205,6 +207,7 @@ export default function App() {
               {view === 'bets' && (member ? <BetsView key={app} /> : <GuestScreen title="Mis apuestas" what="tu registro de apuestas y tu cartera" />)}
               {view === 'plan' && (member ? <PlanView /> : <GuestScreen title="Plan" what="el plan de apuestas" />)}
               {view === 'surebets' && (member ? <SurebetsView /> : <GuestScreen title="Surebets" what="las surebets" />)}
+              {view === 'ranking' && <RankingView key={viewParam ?? ''} />}
               {view === 'friends' && (member ? <FriendsView /> : <GuestScreen title="Amigos" what="tus amigos y vuestro chat" />)}
               {view === 'settings' && isAdmin && <SettingsView />}
               {view === 'admin' && isAdmin && <AdminView />}
@@ -225,7 +228,7 @@ export default function App() {
           <FooterJuego className={cn('mt-6', !wide && slip.length > 0 && 'pb-16')} inner="max-w-[1680px] px-3 lg:px-5" />
         </main>
 
-        <nav className="grid shrink-0 grid-cols-6 border-t border-zinc-800 bg-zinc-950 pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <nav className="grid shrink-0 grid-cols-7 border-t border-zinc-800 bg-zinc-950 pb-[env(safe-area-inset-bottom)] lg:hidden">
           {NAV.map(({ view: v, label, icon: Icon }) => (
             <button key={v} onClick={() => go(v)} aria-current={view === v}
               className={cn('flex min-w-0 cursor-pointer flex-col items-center gap-1 py-2 text-[10px] font-medium min-[400px]:text-[11px]', view === v ? 'text-zinc-50' : 'text-zinc-500')}>

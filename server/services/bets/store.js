@@ -18,6 +18,7 @@ const DEFAULT_SETTINGS = {
   marketAliases: {}, // mercados enseñados por cada usuario (cleanAliases)
   welcomed: false, // ya vio la bienvenida de la cuenta nueva (banca inicial y deporte): no se le vuelve a enseñar
   unitSize: 0, // lo que vale una unidad en Mis apuestas (beneficio en unidades); 0 = el 1 % de la banca inicial
+  publicProfile: false, // perfil público: sale en el ranking de apostadores con sus unidades y su yield, nunca su dinero (ranking.js)
   // Lecturas de cuotas programadas (las hace el lector de Docker)
   oddsAutoEnabled: true,
   oddsRefreshMinutes: 5,
@@ -29,8 +30,9 @@ const DEFAULT_SETTINGS = {
 
 // Los ajustes son de la app entera: sólo los cambia el administrador y valen para todos (migración 010). De cada usuario
 // quedan su banca inicial (cada uno tiene su cartera), lo que vale su unidad, el filtro de ligas de la lista de LoL, sus
-// favoritos, si ya vio la bienvenida de la cuenta nueva y los mercados que ha enseñado (marketAliases), que no son ajustes de la app
-const USER_KEYS = ['initialBankroll', 'unitSize', 'favoriteLeagues', 'favorites', 'savedPicks', 'welcomed', 'marketAliases'];
+// favoritos, si ya vio la bienvenida de la cuenta nueva, los mercados que ha enseñado (marketAliases) y si su perfil es público
+// (publicProfile), que no son ajustes de la app
+const USER_KEYS = ['initialBankroll', 'unitSize', 'favoriteLeagues', 'favorites', 'savedPicks', 'welcomed', 'marketAliases', 'publicProfile'];
 
 // Una cantidad de dinero que manda el navegador: un número de 0 en adelante con dos decimales (lo que no lo es, 0)
 const cleanAmount = v => Math.round(Math.min(1e9, Math.max(0, Number(v) || 0)) * 100) / 100;
@@ -131,7 +133,7 @@ async function getSettings(userId) {
 // común recibe un 403: la interfaz no se lo enseña, así que sería una petición a mano
 async function setSettings(userId, isAdmin, patch) {
   const entries = Object.entries(patch || {}).filter(([k, v]) => k in DEFAULT_SETTINGS && v !== undefined)
-    .map(([k, v]) => [k, k === 'favorites' ? cleanFavorites(v) : k === 'savedPicks' ? cleanSavedPicks(v) : k === 'marketAliases' ? cleanAliases(v) : k === 'welcomed' ? v === true : k === 'unitSize' ? cleanAmount(v) : v]);
+    .map(([k, v]) => [k, k === 'favorites' ? cleanFavorites(v) : k === 'savedPicks' ? cleanSavedPicks(v) : k === 'marketAliases' ? cleanAliases(v) : k === 'welcomed' || k === 'publicProfile' ? v === true : k === 'unitSize' ? cleanAmount(v) : v]);
   if (!isAdmin && entries.some(([k]) => !USER_KEYS.includes(k))) throw fail('Sólo el administrador puede cambiar los ajustes', 403);
   await tx(async c => {
     for (const [k, v] of entries) {
@@ -197,21 +199,55 @@ async function listBets(userId) {
   return rows.map(fromRow);
 }
 
+// ---------- Apuestas comprobadas (ranking.js) ----------
+// Lo que decide una apuesta: si el usuario lo cambia, la apuesta vuelve a empezar (edited_at) y deja de estar comprobada. Las
+// notas, la casa y la fecha no cuentan; de su partido, sólo cuál es (no si ya está resuelta)
+const items = b => (b.legs?.length ? b.legs : [b]);
+const refId = r => (r ? [r.sport, r.match, r.key, r.out] : null);
+function decisive(b) {
+  return JSON.stringify([b.sport, b.odds, b.stake, b.status, b.cashout, ...items(b).map(i => [i.event, i.market, i.selection, i.odds, i.status, refId(i.ref)])]);
+}
+// «Resuelta por la app» (ref.settled) sólo la pone el resolvedor: lo que mande el navegador se cambia por lo guardado, si sigue
+// siendo el mismo partido y mercado. Si no, se quita (al volver a estar pendiente, la resolverá él)
+function keepSettled(b, before) {
+  const was = before ? items(before) : [];
+  const fix = (it, i) => {
+    if (!it.ref) return it;
+    const old = was[i]?.ref;
+    const { settled: _, ...ref } = it.ref;
+    return { ...it, ref: old?.settled && JSON.stringify(refId(old)) === JSON.stringify(refId(it.ref)) ? { ...ref, settled: old.settled } : ref };
+  };
+  return b.legs?.length ? { ...b, legs: b.legs.map(fix) } : fix(b, 0);
+}
+// ¿Queda comprobable? Resuelta y con todas sus selecciones resueltas por el resolvedor
+const settledByApp = b => b.status !== 'pending' && b.status !== 'void' && items(b).every(i => i.ref?.settled);
+
 // Guarda la apuesta (ya normalizada) con sus selecciones. onlyNew: no pisa una existente (importar).
-// El id lo manda el cliente y es único entre todos: nunca se puede pisar la apuesta de otro usuario
-async function writeBet(c, userId, b, onlyNew) {
+// El id lo manda el cliente y es único entre todos: nunca se puede pisar la apuesta de otro usuario.
+// Devuelve la apuesta tal y como queda guardada (o false si onlyNew y ya existía).
+// opts.system: la guarda el resolvedor (settle.js), con la hora real del partido (opts.kickoff): no cuenta como un cambio del
+// usuario y, si la deja resuelta, decide si queda comprobada (apuntada y cambiada por última vez antes de esa hora)
+async function writeBet(c, userId, b, onlyNew, opts = {}) {
   if (onlyNew) {
     const { rows } = await c.query('SELECT user_id FROM bets.bets WHERE id = $1', [b.id]);
     if (rows[0] && String(rows[0].user_id) === String(userId)) return false;
     if (rows[0]) b = { ...b, id: crypto.randomUUID() }; // el CSV de otro usuario: para éste es una apuesta nueva
   }
+  let changed = false;
+  if (!opts.system) {
+    const { rows } = await c.query(`SELECT b.*, ${LEGS_SQL} FROM bets.bets b WHERE b.id = $1 AND b.user_id = $2`, [b.id, userId]);
+    const before = rows[0] ? fromRow(rows[0]) : null;
+    b = keepSettled(b, before);
+    changed = !before || decisive(before) !== decisive(b);
+  }
   const vals = [b.id, b.date, b.league, b.event, b.market, b.selection, b.bookmaker, b.odds, b.stake, b.status, b.cashout, b.notes, b.sport, userId,
-    b.ref ? JSON.stringify(b.ref) : null];
+    b.ref ? JSON.stringify(b.ref) : null, changed];
   const r = await c.query(`INSERT INTO bets.bets (id, date, league, event, market, selection, bookmaker, odds, stake, status, cashout, notes, sport, user_id, ref)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb)
     ON CONFLICT (id) DO UPDATE SET date = EXCLUDED.date, sport = EXCLUDED.sport, league = EXCLUDED.league, event = EXCLUDED.event,
       market = EXCLUDED.market, selection = EXCLUDED.selection, bookmaker = EXCLUDED.bookmaker, odds = EXCLUDED.odds,
-      stake = EXCLUDED.stake, status = EXCLUDED.status, cashout = EXCLUDED.cashout, notes = EXCLUDED.notes, ref = EXCLUDED.ref, updated_at = now()
+      stake = EXCLUDED.stake, status = EXCLUDED.status, cashout = EXCLUDED.cashout, notes = EXCLUDED.notes, ref = EXCLUDED.ref, updated_at = now(),
+      edited_at = CASE WHEN $16 THEN now() ELSE bets.bets.edited_at END, checked = CASE WHEN $16 THEN false ELSE bets.bets.checked END
     WHERE bets.bets.user_id = EXCLUDED.user_id`, vals);
   if (!r.rowCount) throw fail('Esa apuesta no existe', 404);
   await c.query('DELETE FROM bets.bet_legs WHERE bet_id = $1', [b.id]);
@@ -219,13 +255,17 @@ async function writeBet(c, userId, b, onlyNew) {
     await c.query(`INSERT INTO bets.bet_legs (bet_id, pos, event, league, market, selection, odds, status, sport, ref)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb)`, [b.id, i, l.event, l.league, l.market, l.selection, l.odds, l.status, l.sport, l.ref ? JSON.stringify(l.ref) : null]);
   }
-  return true;
+  if (opts.system) {
+    await c.query(`UPDATE bets.bets SET kickoff = LEAST(kickoff, $2::timestamptz),
+      checked = COALESCE($3 AND edited_at < LEAST(kickoff, $2::timestamptz), false) WHERE id = $1`, [b.id, opts.kickoff || null, settledByApp(b)]);
+  }
+  return b;
 }
 
-async function saveBet(userId, bet) {
+// Devuelve lo que queda guardado (sin el «resuelta por la app» que no valga: keepSettled)
+async function saveBet(userId, bet, opts = {}) {
   const clean = normalizeBet(bet);
-  await tx(c => writeBet(c, userId, clean, false));
-  return clean;
+  return tx(c => writeBet(c, userId, clean, false, opts));
 }
 
 async function deleteBet(userId, id) {
@@ -363,4 +403,4 @@ function normalizeCombo(b, legs, money, text, oddsOf) {
   };
 }
 
-module.exports = { USER_KEYS, cleanAmount, cleanFavorites, cleanSavedPicks,getOwnBet, getSettings, setSettings, claimExisting, getBet, listBets, saveBet, deleteBet, importBets, normalizeBet, DEFAULT_SETTINGS, OBSOLETE, SECRET_KEYS };
+module.exports = { USER_KEYS, cleanAmount, cleanFavorites, cleanSavedPicks,getOwnBet, getSettings, setSettings, claimExisting, getBet, listBets, saveBet, deleteBet, importBets, normalizeBet, DEFAULT_SETTINGS, OBSOLETE, SECRET_KEYS, decisive, keepSettled, settledByApp };

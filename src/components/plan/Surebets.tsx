@@ -8,6 +8,8 @@ import { cn, decEs, fmtTime, money, odd, pct } from '@/lib/format';
 import { Badge, Button, chip, Empty, ErrorBox, Field, Input, Loading, panelCls, PlayNotice } from '@/components/ui';
 import type { SurebetMatch, Surebet } from '@/lib/types';
 import { filterSurebets, SUREBET_SPORTS, type SurebetSport } from '@/lib/surebets';
+import { MatchDuo, useMatchFaces } from '@/components/MatchFaces';
+import { PickAvatar } from '@/components/PickParts';
 
 // Surebets entre Winamax, Betway y Bet365 (server/services/odds/surebets.js): apostar a cada selección en la casa que mejor la paga y
 // ganar salga lo que salga. Con las cuotas ya leídas: no lanza lecturas solas (las casas pueden bloquear), sólo la del partido que
@@ -42,6 +44,7 @@ export function Surebets() {
   useEffect(() => window.api.onAlert(() => qc.invalidateQueries({ queryKey: ['surebets'] })), [qc]);
   // Las del deporte elegido, de más a menos beneficio, y cuántas hay de cada uno para los filtros
   const { items, counts } = filterSurebets(data?.list ?? [], sport);
+  const faces = useMatchFaces(items.map(({ m, a }) => ({ match: m.match, keys: [a.key] })));
 
   return (
     <div className="flex flex-col gap-4">
@@ -85,17 +88,21 @@ export function Surebets() {
             <span>Ahora mismo no hay surebets{sport === 'all' ? '' : ` de ${SPORT[sport].toLowerCase()}`} entre Winamax, Betway y Bet365.</span>
             <span className="mt-1 block text-xs text-zinc-500">Se buscan en los partidos de las próximas 48 h con cuotas de al menos dos casas. Te avisamos en cuanto salga una.</span>
           </Empty>
-        ) : items.map(({ m, a }) => <SurebetCard key={`${m.match.a.name}|${m.match.b.name}|${a.key}`} m={m} a={a} amount={amount} cur={cur} />)}
+        ) : items.map(({ m, a }) => <SurebetCard key={`${m.match.a.name}|${m.match.b.name}|${a.key}`} m={m} a={a} amount={amount} cur={cur} faces={faces} />)}
       <PlayNotice />
     </div>
   );
 }
 
-function SurebetCard({ m, a, amount, cur }: { m: SurebetMatch; a: Surebet; amount: number; cur: string }) {
+function SurebetCard({ m, a, amount, cur, faces }: { m: SurebetMatch; a: Surebet; amount: number; cur: string; faces: ReturnType<typeof useMatchFaces> }) {
   const { openBet, toast } = useApp();
   const qc = useQueryClient();
   const [reading, setReading] = useState<string | null>(null);
   const r = bestStakes(a.legs, amount);
+  // La línea de un jugador lleva su foto en el mercado; un ganador o un hándicap, la cara de cada lado en su selección
+  const player = a.key.startsWith('player|') ? faces.faceOf(m.match, a.key) : null;
+  const legFace = (id: string) => (player ? null : faces.faceOf(m.match, a.key, id));
+  const withFaces = a.legs.some(l => legFace(l.id));
   const age = ageMinutes(m.read, [...new Set(a.legs.map(l => l.book))]);
   const event = `${m.match.a.name} - ${m.match.b.name}`;
   const note = (l: { label: string; price: number; book: string; stake: number }) => openBet({
@@ -115,22 +122,35 @@ function SurebetCard({ m, a, amount, cur }: { m: SurebetMatch; a: Surebet; amoun
   return (
     <section className={cn(panelCls, 'overflow-hidden')}>
       <div className="flex items-start justify-between gap-3 border-b border-zinc-800/70 px-4 py-3">
-        <div className="min-w-0">
-          <div className="text-xs text-zinc-500">{[SPORT[m.match.sport] ?? m.match.sport, LEAGUE[m.match.league] ?? m.match.league, dayTime(m.match.start)].filter(Boolean).join(' · ')}</div>
-          <div className="line-clamp-2 text-sm font-semibold text-zinc-100" title={event}>{event}</div>
-          <div className="text-xs text-zinc-400">{decEs(a.market)}</div>
+        <div className="flex min-w-0 items-center gap-3">
+          <MatchDuo sides={faces.sides(m.match)} />
+          <div className="min-w-0">
+            <div className="text-xs text-zinc-500">{[SPORT[m.match.sport] ?? m.match.sport, LEAGUE[m.match.league] ?? m.match.league, dayTime(m.match.start)].filter(Boolean).join(' · ')}</div>
+            <div className="line-clamp-2 text-sm font-semibold text-zinc-100" title={event}>{event}</div>
+            <div className="text-xs text-zinc-400">{decEs(a.market)}</div>
+            {a.check && <Badge className="mt-1 sm:hidden">Comprueba las cuotas</Badge>}
+          </div>
         </div>
         <div className="shrink-0 text-right">
           <div className="text-lg font-semibold text-emerald-400 tnum">+{pct(a.edge)}</div>
-          {a.check && <Badge>Comprueba las cuotas</Badge>}
+          {a.check && <Badge className="hidden sm:inline-flex">Comprueba las cuotas</Badge>}
         </div>
       </div>
+      {player && (
+        <div className="flex items-center gap-3 border-b border-zinc-800/70 px-4 py-2.5">
+          <PickAvatar {...player} />
+          <span className="min-w-0 truncate text-[13px] font-semibold text-zinc-100">{player.name}</span>
+        </div>
+      )}
       <ul className="divide-y divide-zinc-800/60">
         {(r?.stakes ?? a.legs.map(l => ({ ...l, stake: 0, returns: 0 }))).map(l => (
           <li key={l.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_90px_120px_auto]">
-            <div className="min-w-0">
-              <div className="truncate text-[13px] font-medium text-zinc-100">{decEs(l.label)}</div>
-              <div className="text-xs text-zinc-500">en {l.book}</div>
+            <div className="flex min-w-0 items-center gap-3">
+              {withFaces && (legFace(l.id) ? <PickAvatar {...legFace(l.id)!} /> : <span className="w-10 shrink-0" />)}
+              <div className="min-w-0">
+                <div className="truncate text-[13px] font-medium text-zinc-100">{decEs(l.label)}</div>
+                <div className="text-xs text-zinc-500">en {l.book}</div>
+              </div>
             </div>
             <div className="text-right text-[13px] font-semibold tnum">{odd(l.price)}</div>
             <div className="col-span-2 flex items-center justify-between gap-3 sm:col-span-1 sm:block sm:text-right">

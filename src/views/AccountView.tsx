@@ -1,5 +1,5 @@
-// Tu cuenta: lo de cada usuario, a lo que entra cualquiera. Contraseña y salir, su banca inicial (cada uno tiene su cartera) y
-// los avisos de este navegador. Los ajustes de la app (moneda, casas, cuotas automáticas…) son del administrador y valen para
+// Tu cuenta: lo de cada usuario, a lo que entra cualquiera. Contraseña y salir, su banca inicial (cada uno tiene su cartera), si su
+// perfil es público (sale en el ranking, PublicProfile.tsx) y los avisos de este navegador. Los ajustes de la app (moneda, casas, cuotas automáticas…) son del administrador y valen para
 // todos: están en SettingsView
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -10,21 +10,24 @@ import { GoogleMark, useUser } from '@/components/AuthGate';
 import { Button, Card, Field, Input, PageHeader, TeamLogo } from '@/components/ui';
 import { Toggle } from '@/components/sport';
 import { useFavorites } from '@/components/Favorites';
+import { PublicProfileCard } from '@/components/PublicProfile';
 import { alertPrefs, askPermission, notifyPermission, setAlertPrefs, type AlertKind } from '@/lib/notify';
 import { disablePush, enablePush, isIosBrowser, pushState, testPush, type PushState } from '@/lib/push';
 import { useAlerts } from '@/components/Alerts';
 import type { OddsAlertKind, OddsAlertPrefs } from '@/lib/types';
 
 export default function AccountView() {
-  const isAdmin = !!useUser().data?.isAdmin;
+  const user = useUser().data;
+  const isAdmin = !!user?.isAdmin;
   const { go } = useApp();
   return (
     <>
-      <PageHeader title="Tu cuenta" subtitle="Tu contraseña, tu cartera, tus avisos y tus favoritos" />
+      <PageHeader title="Tu cuenta" subtitle="Tu contraseña, tu cartera, tu perfil público, tus avisos y tus favoritos" />
       <div className="grid grid-cols-1 gap-5 2xl:grid-cols-2">
         <Notice />
         <AccountCard isAdmin={isAdmin} />
         <WalletCard />
+        <PublicProfileCard username={user?.username} />
         <OddsAlertsCard />
         <AlertsCard />
         <FavoritesCard />
