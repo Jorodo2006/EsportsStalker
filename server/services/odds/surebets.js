@@ -8,6 +8,7 @@
 // (scheduler.js), que no hay que hacer más seguidas para esto (las casas pueden bloquear).
 const { query } = require('../../shared/db');
 const client = require('../../shared/client');
+const oddLines = require('./odd-lines');
 
 // Mercados que se pueden cubrir: todas sus selecciones juntas son todo lo que puede pasar y sólo una gana. La doble oportunidad
 // no (1X y X2 ganan las dos con empate), ni el método de MMA (A por KO y B por KO pierden las dos si va a decisión), ni los
@@ -96,7 +97,9 @@ function check(getMatchOdds, match) {
   pending.set(id, setTimeout(async () => {
     pending.delete(id);
     try {
-      const arbs = arbsOf(await getMatchOdds(match));
+      const res = await getMatchOdds(match);
+      oddLines.tell(match, res).catch(e => console.warn('avisos de líneas raras:', e.message));
+      const arbs = arbsOf(res);
       if (!arbs.length) return;
       cache = null; // la pantalla la enseña ya
       await tell([forAlert({ a: match.a, b: match.b, start: new Date(match.start).toISOString(), sport: match.sport || 'lol', league: match.league || '' }, arbs)]);

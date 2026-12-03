@@ -7,6 +7,7 @@ import { jobFailed, jobStage, waitJob } from '@/lib/odds-read';
 import { cn, decEs, fmtTime, money, odd, pct } from '@/lib/format';
 import { Badge, Button, chip, Empty, ErrorBox, Field, Input, Loading, panelCls, PlayNotice } from '@/components/ui';
 import type { SurebetMatch, Surebet } from '@/lib/types';
+import { CheckButtons } from '@/components/plan/CheckButtons';
 import { filterSurebets, SUREBET_SPORTS, type SurebetSport } from '@/lib/surebets';
 
 // Surebets entre Winamax, Betway y Bet365 (server/services/odds/surebets.js): apostar a cada selección en la casa que mejor la paga y
@@ -157,6 +158,7 @@ function SurebetCard({ m, a, amount, cur }: { m: SurebetMatch; a: Surebet; amoun
           </Button>
         </span>
       </div>
+      <CheckButtons c={{ kind: 'sure', match: m.match, key: a.key, books: a.legs.map(l => l.book), edge: a.edge, age }} />
     </section>
   );
 }

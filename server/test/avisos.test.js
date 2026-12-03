@@ -134,3 +134,12 @@ test('han salido líneas: un aviso por tanda y deporte, con el partido si es uno
   assert.strictEqual(linesItems({ book: 'Winamax', list: [g('Utah Jazz', 'Portland Trail Blazers', 'nba:2')] })[0].open.id, 'nba:2');
   assert.deepStrictEqual(linesItems({}), []);
 });
+
+test('línea rara: dice lo que tiene cada casa y lleva a su pantalla', () => {
+  const { oddLineItems, urlOf } = require('../services/bets/alerts');
+  const match = { a: { name: 'Cleveland Cavaliers' }, b: { name: 'Chicago Bulls' }, sport: 'basket', start: '2026-12-04T01:00:00Z' };
+  const [x] = oddLineItems({ match, lines: [{ kind: 'line', id: 'player|Pts + Reb|josh giddey', market: 'Josh Giddey · Pts + Reb', gap: 10, lines: [{ book: 'Winamax', line: 20.5 }, { book: 'Betway', line: 30.5 }] }] });
+  assert.match(x.body, /Winamax 20,5, Betway 30,5/);
+  assert.strictEqual(urlOf(7, x.open), '/lineas-raras?aviso=7');
+  assert.deepStrictEqual(oddLineItems({ match, lines: [{}] }), []);
+});

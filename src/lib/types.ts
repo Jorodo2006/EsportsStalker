@@ -91,7 +91,7 @@ export interface FriendRow extends Friend { unread: number; last: string | null;
 // Avisos de cuotas (server/services/bets/alerts.js): caída o subida fuerte en lo tuyo, o recomendación nueva con valor.
 // open: el partido que abre el aviso (sin id, sólo el deporte y el día)
 export type OddsAlertKind = 'drop' | 'rise' | 'value' | 'news' | 'sure' | 'lines' | 'chat';
-export interface OddsAlert { id: string; kind: OddsAlertKind; sport: Sport | ''; title: string; body: string; open: { sport: Sport; id?: string; date?: string; surebets?: boolean; pick?: { key: string; out: string } } | null; created: string; read: boolean }
+export interface OddsAlert { id: string; kind: OddsAlertKind; sport: Sport | ''; title: string; body: string; open: { sport: Sport; id?: string; date?: string; surebets?: boolean; tab?: 'lineas'; pick?: { key: string; out: string } } | null; created: string; read: boolean }
 export interface AlertsList { list: OddsAlert[]; unread: number; push: { key: string | null; devices: number } }
 // status y reason: lo que respondió el servicio de push (Apple, Google…) si no lo aceptó; gone: dio el dispositivo por caducado
 export interface PushTestResult { ok: boolean; missing?: boolean; gone?: boolean; status?: number; reason?: string }
@@ -243,6 +243,18 @@ export interface TeamRef { name: string; code: string; alt?: string[] } // alt: 
 export interface Bet365Edge { key: string; market: string; out: string; label: string; price: number; other: { book: string; price: number }; diff: number; p: number; ev: number }
 export interface Bet365EdgeMatch { match: { a: TeamRef; b: TeamRef; start: string; sport: Sport; league: string }; read: number | null; edges: Bet365Edge[] }
 export interface Bet365EdgeScan { at: string; matches: number; list: Bet365EdgeMatch[] }
+// Líneas raras (server/services/odds/odd-lines.js). line: las casas tienen otra línea principal en lo mismo; price: la misma línea con
+// probabilidades muy distintas. odd: la casa que se sale, si se sabe. gap: diferencia de línea o de probabilidad
+export interface OddLine {
+  kind: 'line' | 'price'; id: string; key: string; type: string; market: string; label?: string; odd: string | null; gap: number;
+  lines?: { book: string; line: number; over: number; under: number }[]; prices?: { book: string; price: number }[];
+}
+export interface OddLineMatch { match: { a: TeamRef; b: TeamRef; start: string; sport: Sport; league: string }; read: Record<string, number>; lines: OddLine[] }
+export interface OddLineScan { at: string; matches: number; list: OddLineMatch[] }
+// Lo que un administrador ha visto al comprobar una surebet o una línea rara en la casa (server/services/odds/checks.js)
+export interface OddsCheck { kind: 'sure' | 'odd'; match: { a: TeamRef; b: TeamRef; start: string; sport: Sport }; key: string; books: string[]; edge: number; age: number | null; ok: boolean }
+export interface CheckGroup { name: string; n: number; ok: number }
+export interface CheckSummary { n: number; ok: number; books: CheckGroup[]; markets: CheckGroup[]; ages: CheckGroup[] }
 // Surebets entre Winamax, Betway y Bet365 (server/services/odds/surebets.js): cada selección del mercado con la casa que mejor la paga.
 // edge: lo que se gana sobre lo apostado si se reparte bien; check: 3 % o más, que conviene comprobar antes de apostar
 export interface SurebetLeg { id: string; label: string; book: string; price: number }
@@ -660,6 +672,7 @@ export interface Api {
     predictions(): Promise<PredictionReport>;
     // Cupo de cada clave de OddsPapi (por los deportes que la usan, nunca la clave) y últimas lecturas de Bet365
     bet365(): Promise<Bet365Status>;
+    checks(): Promise<{ sure: CheckSummary; odd: CheckSummary }>;
   };
   // Anuncios (cuenta de AdSense) y responsable de la web (aviso legal), del .env del servidor
   publicConfig(): Promise<PublicConfig>;
@@ -732,6 +745,8 @@ export interface Api {
     history(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string }): Promise<PriceHistoryRow[]>;
     // Surebets entre Winamax, Betway y Bet365 con las cuotas ya leídas (pide cuenta)
     surebets(force?: boolean): Promise<SurebetScan>; // force: sin la caché de 2 min del servidor
+    oddLines(): Promise<OddLineScan>;
+    check(c: OddsCheck): Promise<{ ok: boolean }>; // sólo administradores
     bet365(force?: boolean): Promise<Bet365EdgeScan>; // «Bet365 paga más» (server/services/odds/bet365-edges.js)
   };
   football: {

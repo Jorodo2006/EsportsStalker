@@ -117,7 +117,7 @@ export function AlertsBell({ className }: { className?: string }) {
   function openMatch(a: OddsAlert) {
     setOpen(false);
     if (!a.open) return;
-    if (a.open.surebets) { go('surebets'); return; }
+    if (a.open.surebets) { go('surebets', a.open.tab); return; }
     // El partido se abre en su dirección (src/lib/route.ts), con el día de su lista; los de LoL necesitan el partido entero, así
     // que se va a su lista
     const sport = a.open.sport as Sport, day = a.open.date ? madridDay(a.open.date) : undefined;

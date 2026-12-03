@@ -135,7 +135,8 @@ export const api: Api = {
     log: p => get('/api/admin/log', p),
     authEvents: p => get('/api/admin/auth-events', p),
     predictions: () => get('/api/admin/predictions'),
-    bet365: () => get('/api/admin/bet365')
+    bet365: () => get('/api/admin/bet365'),
+    checks: () => get('/api/admin/checks')
   },
   publicConfig: () => get('/api/public/config'),
   friends: {
@@ -209,6 +210,8 @@ export const api: Api = {
     job: id => get(`/api/odds/jobs/${part(id)}`),
     autoStatus: () => get('/api/odds/auto/status'),
     surebets: force => get(`/api/odds/surebets${force ? '?fresh=1' : ''}`),
+    oddLines: () => get('/api/odds/odd-lines'),
+    check: c => call('POST', '/api/odds/checks', c),
     bet365: force => get(`/api/odds/bet365${force ? '?fresh=1' : ''}`)
   },
   football: {

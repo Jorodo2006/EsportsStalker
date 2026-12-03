@@ -243,6 +243,20 @@ cuotas gracias al paso `capturas` de `docker-compose.yml`, que abre la carpeta a
   ajustarlo con `capturas/captura-bet365-pestana-1.json`.
 
 
+## Líneas raras y comprobaciones (`server/services/odds/odd-lines.js`, `checks.js`)
+
+- **Líneas raras** (`GET /api/odds/odd-lines`, pide cuenta; *Surebets → Líneas raras*, dirección `/lineas-raras`, `OddLines.tsx`): con las
+  cuotas ya leídas, donde una casa se separa mucho de las otras en baloncesto, fútbol y tenis. `line`: otra línea principal (la de «más» y
+  «menos» más parejos; 2 y un 15 % en jugadores, `MIN_GAP` en el resto). `price`: la misma línea con 15 puntos o más de diferencia de
+  probabilidad. Sólo lecturas de menos de 3 h y a menos de 90 min entre ellas. Una escalera con sólo el «más» no cuenta como línea
+  principal: la de Bet365 salta de 5 en 5 y daba falsos en casi todos los jugadores. Pueden ser fallos nuestros de lectura: nunca se
+  enseñan como recomendación. Con `odd` se dice cuál se sale, sólo si hay tres casas.
+- **Aviso**: tras cada lectura (`check` de `surebets.js` → `tell`), las de otra línea o 25 puntos, a los administradores (tipo `lines`,
+  `fromOddLines`), sin repetir en 6 h.
+- **Comprobaciones**: «Estaba» / «Ya no estaba» en las tarjetas de surebets y líneas raras (`CheckButtons`, sólo administradores,
+  `POST /api/odds/checks`), guardado sin el usuario en `odds.checks`. Resumen por casas, mercado y antigüedad de la lectura en
+  *Administración → Comprobaciones* (`GET /api/admin/checks`).
+
 ## Vigía: enterarse de que han salido líneas (`server/services/odds/vigia.js`, `server/lector/vigia.js`)
 
 Las casas se equivocan más justo al publicar. El vigía mira las listas, no los partidos uno a uno, y pide leer sólo los que cambian.

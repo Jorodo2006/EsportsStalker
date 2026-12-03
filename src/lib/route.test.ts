@@ -57,6 +57,8 @@ describe('parseRoute y hrefOf', () => {
     roundTrip('/surebets');
     expect(parse('/surebets', 'tennis')).toEqual({ app: 'tennis', view: 'surebets' });
     expect(titleOf({ app: 'lol', view: 'surebets' })).toBe('Surebets · Sharpex');
+    roundTrip('/lineas-raras');
+    expect(parse('/lineas-raras', 'tennis')).toEqual({ app: 'tennis', view: 'surebets', param: 'lineas' });
     roundTrip('/bet365-paga-mas');
     expect(parse('/bet365-paga-mas', 'tennis')).toEqual({ app: 'tennis', view: 'surebets', param: 'bet365' });
     expect(titleOf({ app: 'lol', view: 'surebets', param: 'bet365' })).toBe('Bet365 paga más · Sharpex');

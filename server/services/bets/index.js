@@ -82,6 +82,8 @@ const routes = [
   // Acierto del modelo: sólo administradores (antes estaba en Mis apuestas, para todos)
   ['GET', '/api/admin/predictions', ({ req }) => { adminOf(req); return predictions.report(); }],
   // Cupo de OddsPapi y últimas lecturas de Bet365 (los tiene el servicio odds; sin las claves)
+  // Cuántas surebets y líneas raras seguían en la casa al comprobarlas (odds/checks.js)
+  ['GET', '/api/admin/checks', ({ req }) => { adminOf(req); return client.call('odds', 'GET', '/internal/odds/checks'); }],
   ['GET', '/api/admin/bet365', ({ req }) => { adminOf(req); return client.call('odds', 'GET', '/internal/odds/bet365'); }],
 
   ['GET', '/api/settings', async ({ req }) => { const u = who(req); return forUi(await store.getSettings(u.id), u.isAdmin); }],
@@ -141,7 +143,8 @@ const routes = [
   ['POST', '/internal/alerts/news', ({ body }) => alerts.fromNews(body)],
   // Surebets nuevas: las manda odds (surebets.js) tras cada lectura y cada 15 minutos
   ['POST', '/internal/alerts/surebets', ({ body }) => alerts.fromSurebets(body)],
-  ['POST', '/internal/alerts/lines', ({ body }) => alerts.fromLines(body)]
+  ['POST', '/internal/alerts/lines', ({ body }) => alerts.fromLines(body)],
+  ['POST', '/internal/alerts/odd-lines', ({ body }) => alerts.fromOddLines(body)]
 ];
 
 migrate('bets', path.join(__dirname, 'migrations'))
