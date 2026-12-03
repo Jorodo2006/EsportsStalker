@@ -247,7 +247,7 @@ Más detalle en [`docs/specs/01-arquitectura.md`](docs/specs/01-arquitectura.md)
   (`docs/specs/11-futbol.md`). Las selecciones (`national: true` en `LEAGUES`) se piden a ESPN en español y llevan en `NATIONAL` los nombres que ESPN deja en inglés y los de las casas ("República Checa", "Holanda").
 - **Bet365 por OddsPapi** (`server/services/odds/oddspapi.js`, `oddspapi-map.js`, `oddspapi-sync.js`; `docs/specs/03-cuotas.md`): el cupo es
   de 250 peticiones al mes por clave y se reparte solo; no añadas lecturas que se salten `api.call` (que mira el cupo) ni subas su
-  frecuencia. Pide `odds-by-tournaments` con `verbosity=3` (sin él no vienen las cuotas). Si cambias una clave de mercado en `odds.js`,
+  frecuencia sin que lo pida el equipo. El tenis se lee cuatro veces al día (`TENNIS_SLOTS`): ATP y Challenger en todas, WTA sólo en la primera, con lo que queda del cupo de hoy repartido entre las franjas (`tennisGroups`). Pide `odds-by-tournaments` con `verbosity=3` (sin él no vienen las cuotas). Si cambias una clave de mercado en `odds.js`,
   cámbiala también en `convert` y sus pruebas. La imagen del servidor la construye el servicio `gateway`: para probar un cambio de
   `server/`, `docker compose up -d --build gateway odds` (sólo con `odds` el contenedor sigue con el código viejo).
   Una lectura de Bet365 de más de 3 h no cuenta para recomendar (`getMatchOdds(m, { fresh: true })`, que piden las recomendaciones

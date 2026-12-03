@@ -83,14 +83,31 @@ async function upcomingBasket(hours) {
     .map(g => ({ id: g.id, league: g.league, start: g.date, sport: 'basket', a: team(g.away), b: team(g.home) }));
 }
 
+// Partidos de tenis sin empezar con los dos jugadores conocidos que empiezan antes de `hours` horas o empezaban hace menos de
+// `lateHours` (las horas de los Challenger, de LiveScore, son aproximadas)
+async function tennisGames(hours, lateHours = 0) {
+  const now = Date.now(), until = now + hours * 3600e3, from = now - lateHours * 3600e3;
+  const days = [...new Set([...daysUntil(until), day(from)])];
+  const games = (await Promise.all(days.map(d => client.call('tennis', 'GET', `/api/tennis/games?date=${d}`).catch(() => [])))).flat();
+  const seen = new Set();
+  return games.filter(g => {
+    const t = new Date(g.date).getTime();
+    if (g.state !== 'pre' || !(t >= from && t <= until) || !g.a?.name || !g.b?.name || TBD.test(g.a.name) || TBD.test(g.b.name) || seen.has(g.id)) return false;
+    seen.add(g.id);
+    return true;
+  });
+}
+const tennisMatch = g => { const p = x => ({ name: x.name, code: '', alt: x.alt || [] }); return { id: g.id, league: g.tournament, start: g.date, sport: 'tennis', a: p(g.a), b: p(g.b) }; };
+
 // Tenis: sólo los del cuadro final (no la previa) y sin los Challenger: son decenas al día, y leer de más puede hacer que las casas bloqueen
 async function upcomingTennis(hours) {
-  const until = Date.now() + hours * 3600e3;
-  const days = daysUntil(until);
-  const games = (await Promise.all(days.map(d => client.call('tennis', 'GET', `/api/tennis/games?date=${d}`).catch(() => [])))).flat();
-  const p = x => ({ name: x.name, code: '', alt: x.alt || [] });
-  return games.filter(g => { const t = new Date(g.date).getTime(); return g.state === 'pre' && t >= Date.now() && t <= until && !/^previa/i.test(g.round) && g.level !== 'challenger' && g.a?.name && g.b?.name && !TBD.test(g.a.name) && !TBD.test(g.b.name); })
-    .map(g => ({ id: g.id, league: g.tournament, start: g.date, sport: 'tennis', a: p(g.a), b: p(g.b) }));
+  return (await tennisGames(hours)).filter(g => !/^previa/i.test(g.round) && g.level !== 'challenger').map(tennisMatch);
+}
+
+// Bet365 por OddsPapi (oddspapi-sync.js): todo el tenis individual (cuadro final, previa y Challenger), para emparejar todo lo que
+// traen los torneos que lee. No cuesta lecturas del lector: es sólo con qué partido de la app va cada uno
+async function upcomingTennisAll(hours) {
+  return (await tennisGames(hours, CH_LATE_HOURS)).map(tennisMatch);
 }
 
 // Challenger: decenas al día, así que no se leen como el resto del tenis (cada pocos minutos), sino dos veces: una hasta
@@ -238,4 +255,4 @@ async function status() {
 }
 
 // Los partidos próximos de cada deporte también los usa Bet365 por OddsPapi (oddspapi-sync.js)
-module.exports = { start, status, tick, upcoming: { basket: upcomingBasket, football: upcomingFootball, tennis: upcomingTennis } };
+module.exports = { start, status, tick, upcoming: { basket: upcomingBasket, football: upcomingFootball, tennis: upcomingTennisAll } };

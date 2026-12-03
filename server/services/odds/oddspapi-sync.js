@@ -5,7 +5,8 @@
 //  - antes de los partidos: la competición con un partido que empieza en 45-120 min y que no se ha leído en 3 h (las cuotas
 //    de cerca son las que valen para apostar, para las surebets y para medir el modelo);
 //  - a mano («Actualizar cuotas» de un partido), si no se ha leído en 2 h y queda cupo de hoy.
-// El tenis sólo por la mañana (sus partidos se reparten por todo el día) y con su propia clave (ODDSPAPI_KEY_TENNIS).
+// El tenis, con su propia clave (ODDSPAPI_KEY_TENNIS), cuatro veces al día (TENNIS_SLOTS: ATP y Challenger en todas, WTA en la
+// primera) y sin lecturas antes de los partidos.
 const { query } = require('../../shared/db');
 const bridge = require('./bridge');
 const api = require('./oddspapi');
@@ -21,6 +22,14 @@ const MANUAL_HOURS = 2;
 const SAME_START_MS = 12 * 3600e3;
 const MAX_PER_CALL = 5;
 const DICT_DAYS = 30;
+// El tenis, a las 9, 13, 17 y 21 de España: sus partidos se reparten por todo el día y por todo el mundo (Europa de día, América por
+// la tarde y la noche, Asia de madrugada), y con una sola lectura por la mañana los de la tarde salían con la cuota de horas antes.
+// En cada franja, el ATP y todos los Challenger (con su previa); el WTA, sólo en la primera del día (tennisTournaments). La lista de
+// torneos cuesta 1 petición al día y cada lectura 1 por cada 5 torneos; una semana normal (2-3 ATP y 5-8 Challenger) pide más de lo
+// que da el cupo, así que cada franja gasta como mucho lo que queda de hoy repartido entre las que faltan (tennisGroups) y, si no
+// llega, coge primero los torneos que llevan más sin leerse. Si una franja se pasa (servicio parado), no se recupera
+const TENNIS_SLOTS = [[9, 'morning'], [13, 'midday'], [17, 'afternoon'], [21, 'night']];
+const tennisSlot = hour => TENNIS_SLOTS.filter(([h]) => hour >= h).pop()?.[1] ?? null;
 // El cupo es de la clave, no del servidor: si el backend de un ordenador y el de producción usan las mismas claves, gastan el doble.
 // ODDSPAPI_SYNC=off en el .env de los ordenadores: no lee Bet365 por su cuenta (ni a mano)
 const enabled = () => !/^(off|0|no|false)$/i.test(String(process.env.ODDSPAPI_SYNC || '').trim());
@@ -171,7 +180,7 @@ async function read(sport, tournaments, reason) {
   return { fixtures: fixtures.length, matched, error };
 }
 
-// Tenis: los torneos ATP y WTA del día (1 petición con la clave de tenis, guardada hasta el día siguiente)
+// Tenis: la lista de torneos del día (1 petición con la clave de tenis, guardada hasta el día siguiente)
 async function tennisToday(day) {
   const key = `tennis-tournaments:${day}`;
   let list = await cached(key, 26 * 3600e3);
@@ -179,7 +188,20 @@ async function tennisToday(day) {
     list = await api.call('tennis', 'tournaments', { sportId: SPORT_ID.tennis });
     await store(key, list);
   }
-  return tennisTournaments(list).map(t => t.tournamentId);
+  return list;
+}
+
+// Las franjas de tenis que ya se han hecho hoy (con lectura o, si no había torneos, apuntadas sin ella)
+async function tennisSlotsDone() {
+  const { rows } = await query(`SELECT DISTINCT reason FROM odds.api_reads WHERE sport = 'tennis'
+    AND at > date_trunc('day', now() AT TIME ZONE 'Europe/Madrid') AT TIME ZONE 'Europe/Madrid'`);
+  return new Set(rows.map(r => r.reason));
+}
+
+// Las lecturas de tenis de una franja: lo que queda del cupo de hoy repartido entre las franjas que faltan (ésta incluida)
+function tennisGroups(tids, slot, leftToday) {
+  const slotsLeft = TENNIS_SLOTS.length - TENNIS_SLOTS.findIndex(([, r]) => r === slot);
+  return chunks(tids).slice(0, Math.ceil(Math.max(0, leftToday) / slotsLeft));
 }
 
 async function readsToday(reason) {
@@ -199,15 +221,26 @@ async function tick(now = Date.now()) {
       const b = await api.budget(sport).catch(() => null);
       if (!b || b.leftToday <= 0) continue;
       const upcoming = await upcomingOf(sport);
+      // Tenis: en cada franja, el ATP y los Challenger del día; el WTA, sólo en la primera del día. Si no hay ninguno, se apunta la
+      // franja igual para no volver a mirar
+      if (sport === 'tennis') {
+        const slot = tennisSlot(hour), done = await tennisSlotsDone();
+        if (!slot || !upcoming.length || done.has(slot)) continue;
+        const list = await tennisToday(day).catch(() => []);
+        const tids = tennisTournaments(list, { wta: !TENNIS_SLOTS.some(([, r]) => done.has(r)), lastRead: await lastReads(sport) }).map(t => t.tournamentId);
+        const left = (await api.budget(sport).catch(() => null))?.leftToday ?? 0;
+        const groups = tennisGroups(tids, slot, left);
+        for (const g of groups) await read(sport, g, slot);
+        if (!groups.length) await query('INSERT INTO odds.api_reads (sport, tournaments, reason) VALUES ($1, $2, $3)', [sport, [], slot]);
+        continue;
+      }
       // Por la mañana: lo de hoy, con la mitad del cupo del día como mucho
       if (hour >= MORNING_HOUR && !morningDone.get(sport) && upcoming.length) {
-        const tids = sport === 'tennis' ? await tennisToday(day).catch(() => []) : todays(upcoming, now);
-        const groups = chunks(tids).slice(0, Math.max(1, Math.ceil(b.today / 2)));
+        const groups = chunks(todays(upcoming, now)).slice(0, Math.max(1, Math.ceil(b.today / 2)));
         for (const g of groups) await read(sport, g, 'morning');
         if (!groups.length) await query('INSERT INTO odds.api_reads (sport, tournaments, reason) VALUES ($1, $2, $3)', [sport, [], 'morning']);
         continue;
       }
-      if (sport === 'tennis') continue;
       // Antes de los partidos
       const due = preMatchDue(upcoming, await lastReads(sport), now);
       for (const g of chunks(due)) {
@@ -250,4 +283,4 @@ async function status() {
   return { keys, reads: rows, unknown: unk.rows.map(r => r.name) };
 }
 
-module.exports = { start, tick, manual, status, read, setUpcoming, setAfterImport, matchFor, preMatchDue, todays, tournamentOf };
+module.exports = { start, tick, manual, status, read, setUpcoming, setAfterImport, matchFor, preMatchDue, todays, tournamentOf, tennisSlot, tennisGroups };

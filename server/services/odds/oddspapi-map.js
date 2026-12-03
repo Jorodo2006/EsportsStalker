@@ -167,12 +167,27 @@ function convert(markets, dict, sport, swapped = false) {
   return { std, props: [...props.values()], wmx: [...wmx].map(([id, m]) => { const [title, suffix] = id.split('|'); return { title, suffix, players: [...m].map(([name, price]) => ({ name, price })) }; }), unknown: [...unknown] };
 }
 
-// Torneos de tenis del día con partidos próximos, del circuito principal (ATP y WTA): ni ITF, ni Challenger, ni dobles
-function tennisTournaments(list, max = 5) {
-  return (list || [])
-    .filter(t => (t.upcomingFixtures || t.futureFixtures) && /^(atp|wta)$/i.test(String(t.categoryName || '').trim()) && !/doubles|qualif|challenger|itf/i.test(t.tournamentName || ''))
-    .sort((x, y) => (y.upcomingFixtures || 0) - (x.upcomingFixtures || 0))
-    .slice(0, max);
+// El circuito de un torneo de tenis de OddsPapi con partidos próximos: 'atp', 'wta', 'challenger' o null (dobles, ITF, sin partidos).
+// De los Challenger, también la previa (la app la tiene, ProTennisLive); del ATP y el WTA, sólo el cuadro final, como el lector
+function tennisCircuit(t) {
+  const cat = String(t?.categoryName || '').trim(), name = String(t?.tournamentName || '');
+  if (!(t?.upcomingFixtures || t?.futureFixtures) || /doubles|mixed/i.test(name)) return null;
+  if (/challenger/i.test(cat) || /challenger/i.test(name)) return 'challenger';
+  if (/itf|utr/i.test(cat) || /qualif/i.test(name)) return null;
+  if (/^atp\b/i.test(cat)) return 'atp';
+  if (/^wta\b/i.test(cat)) return 'wta';
+  return null;
 }
 
-module.exports = { BOOKMAKER, LEAGUES, PERIOD, convert, playerName, tennisTournaments };
+// Los torneos de tenis que leer, en orden: el ATP, el WTA (sólo con wta: la primera lectura del día) y los Challenger. En cada circuito,
+// primero los que llevan más tiempo sin leerse (lastRead: tournamentId → ms; así, si el cupo no llega para todos, cada lectura coge
+// otros) y luego los de más partidos
+const CIRCUIT_ORDER = { atp: 0, wta: 1, challenger: 2 };
+function tennisTournaments(list, { wta = true, lastRead = new Map() } = {}) {
+  return (list || []).map(t => ({ ...t, circuit: tennisCircuit(t) }))
+    .filter(t => t.circuit && (wta || t.circuit !== 'wta'))
+    .sort((x, y) => CIRCUIT_ORDER[x.circuit] - CIRCUIT_ORDER[y.circuit] || (lastRead.get(x.tournamentId) || 0) - (lastRead.get(y.tournamentId) || 0)
+      || (y.upcomingFixtures || 0) - (x.upcomingFixtures || 0));
+}
+
+module.exports = { BOOKMAKER, LEAGUES, PERIOD, convert, playerName, tennisCircuit, tennisTournaments };

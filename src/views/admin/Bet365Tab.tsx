@@ -9,7 +9,7 @@ import { cn } from '@/lib/format';
 import { fmtWhen } from '@/views/admin/shared';
 
 const SPORT: Record<string, string> = { basket: 'Baloncesto', football: 'Fútbol', tennis: 'Tenis', mma: 'MMA' };
-const REASON: Record<string, string> = { morning: 'Mañana', prematch: 'Antes del partido', manual: 'A mano' };
+const REASON: Record<string, string> = { morning: 'Mañana', midday: 'Mediodía', afternoon: 'Tarde', night: 'Noche', prematch: 'Antes del partido', manual: 'A mano' };
 
 function KeyCard({ k }: { k: Bet365Key }) {
   const name = k.sports.map(s => SPORT[s] ?? s).join(', ');
@@ -52,7 +52,8 @@ export default function Bet365Tab() {
       <p className="text-[13px] leading-5 text-zinc-400">
         Las cuotas de bet365.es llegan de OddsPapi, porque Bet365 bloquea al lector. Se leen por la mañana (lo que se juega hoy), antes
         de los partidos (45-120 min antes, si su competición no se ha leído en 3 h) y con «Actualizar cuotas» (si no se ha leído en 2 h).
-        Cada petición trae hasta 5 competiciones enteras.
+        El tenis, a las 9, 13, 17 y 21: el ATP y los Challenger en todas y el WTA sólo en la primera, con lo que queda del cupo de hoy
+        repartido entre las que faltan. Cada petición trae hasta 5 competiciones enteras.
       </p>
       {!keys.length ? <Empty>No hay ninguna clave de OddsPapi en el .env del servidor (ODDSPAPI_KEY).</Empty> : (
         <div className="grid gap-3 sm:grid-cols-2">{keys.map(k => <KeyCard key={k.sports.join()} k={k} />)}</div>

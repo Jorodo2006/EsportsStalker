@@ -119,7 +119,7 @@ export interface PredictionRow {
 export interface PredictionQueue { resolved: number; upcoming: number; playing: number; waiting: number; unknown: number; oldestWaiting: string | null }
 // Bet365 por OddsPapi (server/services/odds/oddspapi-sync.js): el cupo de cada clave y las últimas lecturas
 export interface Bet365Key { sports: string[]; limit?: number; used?: number; today?: number; usedToday?: number; error?: string }
-export interface Bet365Read { sport: string; tournaments: number[]; reason: 'morning' | 'prematch' | 'manual'; fixtures: number; matched: number; error: string | null; missed?: string[]; at: string }
+export interface Bet365Read { sport: string; tournaments: number[]; reason: 'morning' | 'midday' | 'afternoon' | 'night' | 'prematch' | 'manual'; fixtures: number; matched: number; error: string | null; missed?: string[]; at: string }
 // unknown: mercados de jugador de fútbol de la última semana que no se supo convertir (sus nombres en OddsPapi no se conocían)
 export interface Bet365Status { keys: Bet365Key[]; reads: Bet365Read[]; unknown?: string[] }
 export interface PredictionReport { pending: number; unknown: number; since: string | null; queue: PredictionQueue & { bySport: Partial<Record<Sport, PredictionQueue>> }; rows: PredictionRow[] }

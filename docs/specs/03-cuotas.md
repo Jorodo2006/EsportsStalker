@@ -258,7 +258,16 @@ API de cuotas del proyecto, por decisión del equipo.
   enteras de una casa, con todos sus mercados y las líneas de jugador (con `verbosity=3`: sin él no vienen las cuotas).
 - **Cuándo se lee** (`oddspapi-sync.js`): por la mañana, desde las 9 de España, las competiciones con partidos en 24 h (como mucho
   con la mitad del cupo del día); antes de los partidos, la competición con uno en 45-120 min sin leer en 3 h; y con «Actualizar
-  cuotas», si no se ha leído en 2 h. El tenis sólo por la mañana, con su clave: los torneos ATP y WTA del día (`tennisTournaments`).
+  cuotas», si no se ha leído en 2 h. El tenis, con su clave, cuatro veces al día (`TENNIS_SLOTS`: 9, 13, 17 y 21 de España, motivos
+  `morning`, `midday`, `afternoon` y `night` en `odds.api_reads`) y sin lecturas antes de los partidos:
+  - en cada franja, el ATP (cuadro final) y todos los Challenger, con su previa; el WTA, sólo en la primera franja del día
+    (`tennisTournaments` y `tennisCircuit` de `oddspapi-map.js`: ni dobles, ni ITF, ni la previa del ATP y el WTA);
+  - la lista de torneos, 1 petición al día; cada lectura, 1 por cada 5 torneos. Una semana normal (2-3 ATP y 5-8 Challenger) pide más
+    de lo que da el cupo, así que cada franja gasta como mucho lo que queda de hoy repartido entre las franjas que faltan
+    (`tennisGroups`) y, si no llega para todos, coge primero los que llevan más sin leerse: el ATP siempre va delante;
+  - para emparejar, el tenis de la app entero (`upcomingTennisAll` del programador: cuadro final, previa y Challenger), aunque el
+    lector siga sin leer solo la previa del ATP y el WTA;
+  - una franja que se pasa con el servicio parado no se recupera.
   Competiciones: `LEAGUES` de `oddspapi-map.js`. `ODDSPAPI_SYNC=off` en el `.env` de los ordenadores, para no gastar el cupo dos veces.
 - **Conversión** (`oddspapi-map.js`, pruebas en `server/test/oddspapi-map.test.js`): a las claves de siempre (`tipo|periodo|lado|línea`
   y `player|estadística|jugador|línea`), con el diccionario de `/v4/markets` (se guarda un mes). Fútbol: 1X2, doble oportunidad,

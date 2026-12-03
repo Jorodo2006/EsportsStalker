@@ -94,14 +94,31 @@ test('una selección cerrada o sin cuota no entra', () => {
   assert.equal(convert({ 101: { marketActive: false, outcomes: { 101: one(2) } } }, dict, 'football').std.length, 0);
 });
 
-test('torneos de tenis: sólo ATP y WTA del cuadro principal, con partidos', () => {
+test('torneos de tenis: ATP, WTA y Challenger (con su previa), en ese orden; ni dobles, ni ITF, ni previa del ATP, ni sin partidos', () => {
   const list = [
     { tournamentId: 1, tournamentName: 'Brisbane', categoryName: 'ATP', upcomingFixtures: 8 },
     { tournamentId: 2, tournamentName: 'Brisbane, Doubles', categoryName: 'ATP', upcomingFixtures: 4 },
     { tournamentId: 3, tournamentName: 'Auckland', categoryName: 'WTA', upcomingFixtures: 6 },
     { tournamentId: 4, tournamentName: 'M25 Antalya', categoryName: 'ITF Men', upcomingFixtures: 20 },
     { tournamentId: 5, tournamentName: 'Noumea', categoryName: 'Challenger', upcomingFixtures: 9 },
-    { tournamentId: 6, tournamentName: 'Hong Kong', categoryName: 'ATP', upcomingFixtures: 0, futureFixtures: 0 }
+    { tournamentId: 6, tournamentName: 'Hong Kong', categoryName: 'ATP', upcomingFixtures: 0, futureFixtures: 0 },
+    { tournamentId: 7, tournamentName: 'Brisbane, Qualification', categoryName: 'ATP', upcomingFixtures: 12 },
+    { tournamentId: 8, tournamentName: 'Noumea, Qualification', categoryName: 'Challenger', upcomingFixtures: 10 },
+    { tournamentId: 9, tournamentName: 'Challenger Canberra', categoryName: 'ATP', upcomingFixtures: 3 }
   ];
-  assert.deepEqual(tennisTournaments(list).map(t => t.tournamentId), [1, 3]);
+  assert.deepEqual(tennisTournaments(list).map(t => t.tournamentId), [1, 3, 8, 5, 9]);
+  assert.deepEqual(tennisTournaments(list).map(t => t.circuit), ['atp', 'wta', 'challenger', 'challenger', 'challenger']);
+});
+
+test('torneos de tenis: sin el WTA fuera de la primera lectura del día, y primero los que llevan más sin leerse', () => {
+  const list = [
+    { tournamentId: 1, tournamentName: 'Brisbane', categoryName: 'ATP', upcomingFixtures: 8 },
+    { tournamentId: 3, tournamentName: 'Auckland', categoryName: 'WTA', upcomingFixtures: 6 },
+    { tournamentId: 5, tournamentName: 'Noumea', categoryName: 'Challenger', upcomingFixtures: 9 },
+    { tournamentId: 10, tournamentName: 'Maia', categoryName: 'Challenger', upcomingFixtures: 4 }
+  ];
+  assert.deepEqual(tennisTournaments(list, { wta: false }).map(t => t.tournamentId), [1, 5, 10]);
+  // Noumea leído hace 2 h y Maia nunca: Maia va antes aunque tenga menos partidos. El ATP siempre delante
+  const lastRead = new Map([[5, Date.now() - 2 * 3600e3], [1, Date.now() - 1 * 3600e3]]);
+  assert.deepEqual(tennisTournaments(list, { wta: false, lastRead }).map(t => t.tournamentId), [1, 10, 5]);
 });
