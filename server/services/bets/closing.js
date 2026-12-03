@@ -12,7 +12,7 @@ const BATCH = 300;
 
 // La casa de una apuesta o recomendación ("Winamax", "betway", "bet365"…) con el nombre del histórico; '' si es otra o no se sabe.
 // Bet365 está en el histórico desde que llega por OddsPapi (diciembre de 2026): su cierre es la lectura de antes del partido
-// (45-120 min antes, oddspapi-sync.js), y una apuesta hecha en Bet365 se mide con él, no con la mejor de las otras
+// (20-60 min antes, oddspapi-sync.js), y una apuesta hecha en Bet365 se mide con él, no con la mejor de las otras
 const bookOf = s => (/winamax/i.test(s || '') ? 'winamax' : /betway/i.test(s || '') ? 'betway' : /bet\s*365/i.test(s || '') ? 'bet365' : '');
 
 // La cuota de cierre que cuenta: la de la misma casa si la hay; si no (otra casa, o la suya no se leyó), la mejor de las que hay,

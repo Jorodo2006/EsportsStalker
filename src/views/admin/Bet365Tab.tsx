@@ -50,8 +50,9 @@ export default function Bet365Tab() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-[13px] leading-5 text-zinc-400">
-        Las cuotas de bet365.es llegan de OddsPapi, porque Bet365 bloquea al lector. Se lee lo que se juega hoy (el fútbol desde las 9 y el baloncesto a las 10:15 y a las 16), antes
-        de los partidos (45-120 min antes, si su competición no se ha leído en 3 h) y con «Actualizar cuotas» (si no se ha leído en 2 h).
+        Las cuotas de bet365.es llegan de OddsPapi, porque Bet365 bloquea al lector. El baloncesto y el fútbol se leen a las 10:15 y a
+        las 16:00 (lo que se juega en 24 h, la NBA primero), 20-60 min antes de los partidos y con «Actualizar cuotas» (si no se ha leído
+        en 2 h). Van juntos en la misma petición, que sale en dos filas, y se guarda cupo para la NBA de la noche.
         El tenis, a las 9, 13, 17 y 21: el ATP y los Challenger en todas y el WTA sólo en la primera, con lo que queda del cupo de hoy
         repartido entre las que faltan. Cada petición trae hasta 5 competiciones enteras.
       </p>

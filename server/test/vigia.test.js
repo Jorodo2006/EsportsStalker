@@ -3,7 +3,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://nadie@localhost/nada';
 const { every, jumped, matchOf, eventOf, pickPeeks } = require('../services/odds/vigia');
-const { slotDue } = require('../services/odds/oddspapi-sync');
 
 test('un salto de mercados son líneas nuevas; una más de siempre, no', () => {
   assert.equal(jumped(135, 1020), true);
@@ -35,17 +34,6 @@ test('se mira más cuando suelen publicar', () => {
   assert.equal(every('basket', 20 * 60), 10);
   assert.equal(every('betway', 7 * 60), 15);
   assert.equal(every('betway', 18 * 60), 60);
-});
-
-test('Bet365 de baloncesto: a las 10:15 y a las 16:00, una vez cada una; si se pasa una franja, no se recupera', () => {
-  const none = new Set();
-  assert.equal(slotDue('basket', 10, 10, none), null);
-  assert.equal(slotDue('basket', 10, 15, none), 'morning');
-  assert.equal(slotDue('basket', 12, 0, new Set(['morning'])), null);
-  assert.equal(slotDue('basket', 16, 0, new Set(['morning'])), 'afternoon');
-  assert.equal(slotDue('basket', 17, 0, none), 'afternoon');
-  assert.equal(slotDue('basket', 23, 0, new Set(['morning', 'afternoon'])), null);
-  assert.equal(slotDue('football', 9, 0, none), 'morning');
 });
 
 test('los de Betway rotan: los que llevan más sin mirarse, primero, y sin dirección no se abren', () => {

@@ -261,7 +261,7 @@ Las casas se equivocan más justo al publicar. El vigía mira las listas, no los
   fútbol): en la NBA el ganador sale antes en Winamax (1-7 h), Betway ~2 h después y Bet365 ~3,5 h; las de jugador, antes en Betway
   (11 de 14, casi siempre de 5 a 8:30), Bet365 ~2 h después y Winamax ~5 h. En fútbol, el ganador sale antes en Winamax (~11 días) y los
   jugadores en Bet365 (7 de 10, ~5 días). El tenis no está medido: lo dirá `line_events`.
-- **Bet365** no se vigila (gastaría cupo): sus lecturas de baloncesto van a las 10:15 y a las 16 (`DAY_SLOTS` de `oddspapi-sync.js`).
+- **Bet365** no se vigila (gastaría cupo): se lee a sus horas y antes de los partidos (`planReads` de `oddspapi-sync.js`).
 
 ## Bet365 por OddsPapi (diciembre de 2026)
 
@@ -276,9 +276,21 @@ API de cuotas del proyecto, por decisión del equipo.
   queda ÷ los días del mes que faltan, con 20 de reserva (`allowance`); con cuánto empezó el día se guarda en `odds.api_cache`
   para que un reinicio no dé otra vez el cupo entero. Una petición de `/v4/odds-by-tournaments` trae hasta 5 competiciones
   enteras de una casa, con todos sus mercados y las líneas de jugador (con `verbosity=3`: sin él no vienen las cuotas).
-- **Cuándo se lee** (`oddspapi-sync.js`): por la mañana, desde las 9 de España, las competiciones con partidos en 24 h (como mucho
-  con la mitad del cupo del día); antes de los partidos, la competición con uno en 45-120 min sin leer en 3 h; y con «Actualizar
-  cuotas», si no se ha leído en 2 h. El tenis, con su clave, cuatro veces al día (`TENNIS_SLOTS`: 9, 13, 17 y 21 de España, motivos
+- **Cuándo se lee** (`planReads` de `oddspapi-sync.js`). Baloncesto y fútbol van juntos si comparten clave: una petición admite 5
+  competiciones aunque sean de deportes distintos (comprobado el 3-12-2026) y deja una fila por deporte en `odds.api_reads`.
+  - A las 10:15 y a las 16:00 (`DAY_SLOTS`), lo que se juega en 24 h, la NBA primero; una petición (dos por la mañana si sobra cupo).
+  - 20-60 min antes de cada tanda (`PRE_MIN`), si su competición no se leyó en los 90 min (NBA) o 3 h (resto) anteriores al inicio
+    (`PRE_FRESH`). Los huecos se llenan con lo que antes juega y no se ha leído en 1 h (`fill`).
+  - Con «Actualizar cuotas», si no se ha leído en 2 h.
+  - El cupo del día acaba a medianoche UTC (la 1 o las 2 en España): `reserved` guarda lo de las franjas que faltan y lo de la NBA de esa noche,
+    y ni el fútbol ni «Actualizar cuotas» lo tocan. Una lectura fallida no se repite hasta media hora después.
+  - Medido: en 14 partidos de la NBA, las surebets con Bet365 vivas eran 11 a 120 min del inicio y 28-38 a 30-60 min (en sólo 4
+    partidos). Simulado con el calendario del 4 al 15 de diciembre frente al reparto anterior: 74 peticiones en vez de 82, 4,4
+    competiciones por petición en vez de 1,7, NBA leída en la hora anterior al inicio en el 80 % de los partidos (antes 24 %) y fútbol
+    leído en las 3 h anteriores en el 74 % (antes 24 %). No afines las horas fijas con esos 14 partidos: las mejores horas buscadas
+    con unos días no acertaban en los otros.
+
+  El tenis, con su clave, cuatro veces al día (`TENNIS_SLOTS`: 9, 13, 17 y 21 de España, motivos
   `morning`, `midday`, `afternoon` y `night` en `odds.api_reads`) y sin lecturas antes de los partidos:
   - en cada franja, el ATP (cuadro final) y todos los Challenger, con su previa; el WTA, sólo en la primera franja del día
     (`tennisTournaments` y `tennisCircuit` de `oddspapi-map.js`: ni dobles, ni ITF, ni la previa del ATP y el WTA);
@@ -317,6 +329,6 @@ API de cuotas del proyecto, por decisión del equipo.
   selecciones en las que Bet365 (leída hace menos de 3 h) paga un 8 % o más que la mejor de Winamax y Betway, hasta un 50 % (más
   suele ser una línea mal emparejada). El valor se mide con la probabilidad sin margen de las otras casas en ese mercado, no con el
   modelo. Sólo mercados completos (los de `surebets.js`). No lee nada ni gasta cupo.
-- **Cuota de cierre**: la lectura de antes del partido (45-120 min) queda en el histórico como cualquier otra, y `bets/closing.js`
+- **Cuota de cierre**: la lectura de antes del partido (20-60 min) queda en el histórico como cualquier otra, y `bets/closing.js`
   (`bookOf`) mide con ella el CLV de las apuestas hechas en Bet365, en vez de con la mejor de las otras casas.
 - **Avisos de caídas y subidas**: van solos, porque cada lectura pasa por `afterImport` (`movesOf` compara con la anterior de Bet365).
