@@ -12,6 +12,11 @@ test('se abren las lecturas de los deportes y de las cuotas', () => {
   assert.equal(isPublic('POST', '/api/auth/login'), true);
 });
 
+test('el ranking de apostadores y los perfiles públicos se ven sin cuenta, pero sólo para leer', () => {
+  for (const p of ['/api/ranking', '/api/ranking/u/hugo']) assert.equal(isPublic('GET', p), true, p);
+  for (const [m, p] of [['POST', '/api/ranking'], ['PUT', '/api/ranking/u/hugo'], ['GET', '/api/rankingx']]) assert.equal(isPublic(m, p), false, `${m} ${p}`);
+});
+
 test('lo de cada usuario, las recomendaciones y leer cuotas a mano piden cuenta', () => {
   const closed = [
     ['GET', '/api/bets'], ['POST', '/api/bets'], ['GET', '/api/settings'], ['PUT', '/api/settings'], ['GET', '/api/friends'],

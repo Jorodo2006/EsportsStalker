@@ -8,6 +8,7 @@ const auth = require('./auth');
 const settle = require('./settle');
 const predictions = require('./predictions');
 const friends = require('./friends');
+const ranking = require('./ranking');
 const alerts = require('./alerts');
 const tuning = require('./tuning');
 const authEvents = require('./auth-events');
@@ -48,6 +49,11 @@ function who(req) {
   const admin = req.headers['x-user-admin'] === '1' ? '1' : '0';
   if (!id || !internal.verify(id, admin, req.headers['x-user-sig'])) throw fail('Inicia sesión', 401);
   return { id, isAdmin: admin === '1' };
+}
+
+// Quién mira una ruta abierta sin cuenta (el ranking): su id si ha entrado, o null
+function viewerOf(req) {
+  try { return who(req).id; } catch (_) { return null; }
 }
 
 // Las rutas /api/admin: el gateway ya exige administrador; aquí se vuelve a comprobar (la firma de las cabeceras lo hace fiable)
@@ -116,6 +122,10 @@ const routes = [
   ['POST', '/api/bets/predictions', ({ req, body }) => { who(req); return predictions.record(body?.list); }],
 
   // ---------- Amigos y apuestas compartidas (friends.js): siempre del usuario de la sesión ----------
+  // ---------- Ranking de apostadores y perfiles públicos (ranking.js): abiertas sin cuenta en el gateway; con sesión, se marca quién mira
+  ['GET', '/api/ranking', ({ req, query: q }) => ranking.list({ period: q.period, sort: q.sort, viewer: viewerOf(req) })],
+  ['GET', '/api/ranking/u/:name', ({ req, params }) => ranking.profile(params.name, viewerOf(req))],
+
   ['GET', '/api/friends', ({ req }) => friends.list(who(req).id)],
   ['POST', '/api/friends', ({ req, body }) => friends.request(who(req).id, body?.username)],
   ['POST', '/api/friends/:id/accept', ({ req, params }) => friends.accept(who(req).id, params.id)],

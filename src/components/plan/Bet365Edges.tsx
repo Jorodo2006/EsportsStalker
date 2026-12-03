@@ -9,6 +9,8 @@ import { cn, decEs, fmtTime, odd, pct } from '@/lib/format';
 import type { Bet365EdgeMatch } from '@/lib/types';
 import { Button, chip, Empty, ErrorBox, Loading, panelCls, PlayNotice } from '@/components/ui';
 import { BookIcon } from '@/components/BookIcon';
+import { MatchDuo, useMatchFaces } from '@/components/MatchFaces';
+import { PickAvatar } from '@/components/PickParts';
 
 const SPORT: Record<string, string> = { basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', lol: 'LoL' };
 const SPORTS = ['all', 'football', 'basket', 'tennis'] as const;
@@ -25,6 +27,7 @@ export function Bet365Edges() {
   const all = data?.list ?? [];
   const list = sport === 'all' ? all : all.filter(m => m.match.sport === sport);
   const count = (s: SportF) => (s === 'all' ? all.length : all.filter(m => m.match.sport === s).length);
+  const faces = useMatchFaces(list.map(m => ({ match: m.match, keys: m.edges.map(e => e.key) })));
   return (
     <div className="flex flex-col gap-4">
       <section className={cn(panelCls, 'flex flex-col gap-3 p-4')}>
@@ -46,7 +49,7 @@ export function Bet365Edges() {
           Ahora mismo Bet365 no paga claramente más que las otras en nada{sport !== 'all' ? ` de ${SPORT[sport].toLowerCase()}` : ''}.
           Sólo cuentan sus cuotas de menos de 3 h: se leen por la mañana y antes de cada partido.
         </Empty>
-      ) : list.map(m => <MatchEdges key={`${m.match.a.name}|${m.match.b.name}|${m.match.start}`} m={m} />)}
+      ) : list.map(m => <MatchEdges key={`${m.match.a.name}|${m.match.b.name}|${m.match.start}`} m={m} faces={faces} />)}
       <p className="text-xs leading-5 text-zinc-500">
         Comprueba la cuota en Bet365 antes de apostar: puede haber cambiado desde la lectura. Una diferencia muy grande suele ser una línea mal
         emparejada, por eso no salen las de más de un 50 %. <PlayNotice />
@@ -55,24 +58,37 @@ export function Bet365Edges() {
   );
 }
 
-function MatchEdges({ m }: { m: Bet365EdgeMatch }) {
+// Cada selección con su cara (el jugador de una línea de jugador; el equipo o jugador de un ganador, hándicap o puntos de un equipo);
+// las del partido entero (totales) dejan el hueco, para que las filas sigan alineadas
+function MatchEdges({ m, faces }: { m: Bet365EdgeMatch; faces: ReturnType<typeof useMatchFaces> }) {
   const { openBet } = useApp();
   const event = `${m.match.a.name} - ${m.match.b.name}`;
+  const faceOf = (e: Bet365EdgeMatch['edges'][number]) => faces.faceOf(m.match, e.key, e.out);
+  const withFaces = m.edges.some(e => faceOf(e));
   return (
     <section className={cn(panelCls, 'overflow-hidden')}>
       <div className="flex items-start justify-between gap-3 border-b border-zinc-800/70 px-4 py-3">
-        <div className="min-w-0">
-          <div className="text-xs text-zinc-500">{[SPORT[m.match.sport] ?? m.match.sport, m.match.league, dayTime(m.match.start)].filter(Boolean).join(' · ')}</div>
-          <div className="line-clamp-2 text-sm font-semibold text-zinc-100" title={event}>{event}</div>
+        <div className="flex min-w-0 items-center gap-3">
+          <MatchDuo sides={faces.sides(m.match)} />
+          <div className="min-w-0">
+            <div className="text-xs text-zinc-500">
+              {[SPORT[m.match.sport] ?? m.match.sport, m.match.league, dayTime(m.match.start)].filter(Boolean).join(' · ')}
+              {m.read && <span className="sm:hidden"> · Bet365 {ageText(Date.now() - m.read)}</span>}
+            </div>
+            <div className="line-clamp-2 text-sm font-semibold text-zinc-100" title={event}>{event}</div>
+          </div>
         </div>
-        {m.read && <span className="shrink-0 text-xs text-zinc-500">Bet365 {ageText(Date.now() - m.read)}</span>}
+        {m.read && <span className="hidden shrink-0 text-xs text-zinc-500 sm:block">Bet365 {ageText(Date.now() - m.read)}</span>}
       </div>
       <ul className="divide-y divide-zinc-800/60">
         {m.edges.map(e => (
           <li key={`${e.key}|${e.out}`} className="flex flex-col gap-2 px-4 py-2.5 sm:grid sm:grid-cols-[minmax(0,1fr)_150px_110px_auto] sm:items-center sm:gap-3">
-            <div className="min-w-0">
-              <div className="truncate text-[13px] font-medium text-zinc-100" title={decEs(e.label)}>{decEs(e.label)}</div>
-              <div className="truncate text-xs text-zinc-500">{decEs(e.market)}</div>
+            <div className="flex min-w-0 items-center gap-3">
+              {withFaces && (faceOf(e) ? <PickAvatar {...faceOf(e)!} /> : <span className="w-10 shrink-0" />)}
+              <div className="min-w-0">
+                <div className="truncate text-[13px] font-medium text-zinc-100" title={decEs(e.label)}>{decEs(e.label)}</div>
+                <div className="truncate text-xs text-zinc-500">{decEs(e.market)}</div>
+              </div>
             </div>
             <div className="flex items-center gap-2 text-[13px] tnum sm:justify-end">
               <BookIcon name="Bet365" size={16} /><span className="font-semibold text-zinc-50">{odd(e.price)}</span>

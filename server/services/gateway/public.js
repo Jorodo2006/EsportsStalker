@@ -7,6 +7,8 @@
 const SPORT_READ = /^\/api\/(esports|stats|basket|tennis|football|mma)\/(?!picks(\/|$))/;
 // Cuotas: se piden con POST porque llevan el partido en el cuerpo, pero sólo leen. Leer cuotas a mano (/api/odds/jobs) pide cuenta
 const ODDS_READ = /^\/api\/odds\/(match|board|history)$/;
+// El ranking de apostadores y los perfiles públicos (bets/ranking.js): sólo de quien lo ha hecho público, y sin dinero
+const RANKING = /^\/api\/ranking(\/|$)/;
 // Entrar, registrarse y salir: abiertas como siempre
 const AUTH = /^\/api\/auth\/(config|me|register|login|logout|google|google\/callback)$/;
 
@@ -15,7 +17,7 @@ const isAdminPath = pathname => pathname === '/api/admin' || pathname.startsWith
 
 function isPublic(method, pathname) {
   if (AUTH.test(pathname)) return true;
-  if (method === 'GET') return SPORT_READ.test(pathname) || pathname === '/api/search' || pathname === '/api/settings/public' || pathname.startsWith('/api/public/');
+  if (method === 'GET') return SPORT_READ.test(pathname) || pathname === '/api/search' || pathname === '/api/settings/public' || pathname.startsWith('/api/public/') || RANKING.test(pathname);
   if (method === 'POST') return ODDS_READ.test(pathname) || pathname === '/api/football/photos';
   return false;
 }

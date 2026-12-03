@@ -139,6 +139,10 @@ export const api: Api = {
     checks: () => get('/api/admin/checks')
   },
   publicConfig: () => get('/api/public/config'),
+  ranking: {
+    list: (period, sort) => get('/api/ranking', { period, sort }),
+    profile: username => get(`/api/ranking/u/${part(username)}`)
+  },
   friends: {
     list: () => get('/api/friends'),
     request: username => call('POST', '/api/friends', { username }),

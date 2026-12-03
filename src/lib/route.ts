@@ -6,9 +6,9 @@ import type { Sport } from './types';
 
 // settings: los ajustes de la app, sólo del administrador; admin: la administración de cuentas, también sólo suya; account: la
 // cuenta de cada uno (contraseña, cartera, avisos); plan: el plan de apuestas, común a los deportes; surebets: surebets y «Bet365
-// paga más» (param 'bet365') y las líneas raras (param 'lineas'), también comunes; legal: aviso legal,
-// privacidad y cookies (con su dirección propia, LEGAL_PATHS)
-export type View = 'matches' | 'players' | 'bets' | 'plan' | 'surebets' | 'friends' | 'settings' | 'admin' | 'account' | 'legal';
+// paga más» (param 'bet365') y las líneas raras (param 'lineas'), también comunes; ranking: el ranking de apostadores y, con param, el
+// perfil público de uno (/ranking/<usuario>); legal: aviso legal, privacidad y cookies (con su dirección propia, LEGAL_PATHS)
+export type View = 'matches' | 'players' | 'bets' | 'plan' | 'surebets' | 'ranking' | 'friends' | 'settings' | 'admin' | 'account' | 'legal';
 export type LegalPage = 'aviso-legal' | 'privacidad' | 'cookies';
 export const LEGAL_PATHS: LegalPage[] = ['aviso-legal', 'privacidad', 'cookies'];
 
@@ -22,7 +22,7 @@ const SPORT_SLUG: Record<Sport, string> = { lol: 'lol', basket: 'baloncesto', te
 const SPORT_OF = Object.fromEntries(Object.entries(SPORT_SLUG).map(([k, v]) => [v, k])) as Record<string, Sport>;
 // La segunda sección se llama distinto según el deporte, y la dirección dice lo mismo que el menú
 const SECOND: Record<Sport, string> = { lol: 'jugadores', basket: 'jugadores', tennis: 'jugadores', football: 'clasificacion', mma: 'luchadores' };
-const GLOBAL: Partial<Record<View, string>> = { plan: 'plan', surebets: 'surebets', friends: 'amigos', account: 'cuenta', settings: 'ajustes', admin: 'admin' };
+const GLOBAL: Partial<Record<View, string>> = { plan: 'plan', surebets: 'surebets', ranking: 'ranking', friends: 'amigos', account: 'cuenta', settings: 'ajustes', admin: 'admin' };
 const VIEW_OF = Object.fromEntries(Object.entries(GLOBAL).map(([k, v]) => [v, k])) as Record<string, View>;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -50,6 +50,7 @@ export function parseRoute(pathname: string, search: string, fallback: Sport): R
   if (seg.length === 1 && seg[0] === 'bet365-paga-mas') return { app: fallback, view: 'surebets', param: 'bet365' };
   if (seg.length === 1 && seg[0] === 'lineas-raras') return { app: fallback, view: 'surebets', param: 'lineas' };
   if (seg.length === 1 && VIEW_OF[seg[0]]) return { app: fallback, view: VIEW_OF[seg[0]] };
+  if (seg.length === 2 && seg[0] === 'ranking' && seg[1]) return { app: fallback, view: 'ranking', param: seg[1] };
   const app = SPORT_OF[seg[0]];
   if (!app) return { app: fallback, view: 'matches' };
   const [, what, id] = seg;
@@ -68,6 +69,7 @@ export function hrefOf(r: Route): string {
   if (r.view === 'legal') return `/${r.param && (LEGAL_PATHS as string[]).includes(r.param) ? r.param : 'aviso-legal'}`;
   if (r.view === 'surebets' && r.param === 'bet365') return '/bet365-paga-mas';
   if (r.view === 'surebets' && r.param === 'lineas') return '/lineas-raras';
+  if (r.view === 'ranking' && r.param) return `/ranking/${enc(r.param)}`;
   const global = GLOBAL[r.view];
   if (global) return `/${global}`;
   const base = `/${SPORT_SLUG[r.app]}`;
@@ -86,6 +88,7 @@ export function titleOf(r: Route): string {
   const page = r.view === 'legal' ? LEGAL_NAME[(r.param as LegalPage)] ?? LEGAL_NAME['aviso-legal']
     : r.view === 'friends' ? 'Amigos' : r.view === 'account' ? 'Tu cuenta' : r.view === 'settings' ? 'Ajustes'
       : r.view === 'plan' ? 'Plan de apuestas' : r.view === 'surebets' ? (r.param === 'bet365' ? 'Bet365 paga más' : r.param === 'lineas' ? 'Líneas raras' : 'Surebets') : r.view === 'admin' ? 'Administración'
+      : r.view === 'ranking' ? (r.param ? `${r.param} · Ranking` : 'Ranking de apostadores')
       : `${SPORT_NAME[r.app]} · ${r.view === 'players' ? SECOND_NAME[r.app] : r.view === 'bets' ? 'Mis apuestas' : r.match ? (r.app === 'mma' ? 'Combate' : 'Partido') : r.app === 'mma' ? 'Combates' : 'Partidos'}`;
   return `${page} · Sharpex`;
 }

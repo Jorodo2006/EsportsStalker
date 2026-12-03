@@ -27,7 +27,7 @@ export type Snap = { live: LiveGame; label: string; status: string };
 const inWindow = (ref: BetRef, now: number) => !!ref.start && +new Date(ref.start) > now - AFTER && +new Date(ref.start) < now + BEFORE;
 
 // Las listas del día de cada deporte, con las mismas claves que sus pantallas: si ya están cargadas no se vuelven a pedir
-function listQuery(sport: Sport, day: string, doubles: boolean) {
+export function listQuery(sport: Sport, day: string, doubles: boolean) {
   if (sport === 'basket') return { queryKey: ['basket', 'games', day], queryFn: () => window.api.basket.games(day) };
   if (sport === 'football') return { queryKey: ['football', 'games', day], queryFn: () => window.api.football.games(day) };
   if (sport === 'tennis') return doubles

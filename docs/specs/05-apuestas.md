@@ -286,6 +286,31 @@ desglose por mercado, por EV y por casa.
 No son de ningún usuario (la recomendación es la misma para todos), pero las manda el navegador de cualquiera con sesión:
 el servidor valida cada campo (`clean`, `server/test/predicciones.test.js`).
 
+## Ranking de apostadores y perfil público (`src/views/RankingView.tsx`, `server/services/bets/ranking.js`)
+
+- **Perfil público**: el ajuste de usuario `publicProfile` (`USER_KEYS`; sólo `true` lo hace público), que se cambia en *Tu cuenta*
+  (`PublicProfileCard` de `src/components/PublicProfile.tsx`) y desde el propio ranking. Por defecto, privado.
+- **Ranking** (vista `ranking`, dirección `/ranking`; en el menú y en la barra del móvil): `GET /api/ranking?period=30|90|all&sort=units|yield`.
+  Abierto sin cuenta en el gateway (`RANKING` de `gateway/public.js`); con sesión, `me` dice cómo va quien mira aunque sea privado o
+  no llegue al mínimo. Salen los perfiles públicos (y no suspendidos) con 10 o más apuestas comprobadas en el periodo (`MIN_BETS`),
+  por unidades o por yield; a igualdad, más apuestas primero.
+- **Perfil** (`/ranking/<usuario>`, `GET /api/ranking/u/:name`): unidades, yield, acierto y cuota media (siempre y 30 días), por deporte
+  y las 20 últimas apuestas comprobadas con su resultado en unidades. Uno privado sólo lo ve su dueño (`own`), para ver cómo quedaría.
+- **Sin dinero**: cada apuesta cuenta como 1 unidad apostada (stake plano, `unitsOf`): las unidades son lo que se habría ganado
+  apostando 1 u a cada una y el yield, unidades ÷ apuestas. No se usa la unidad de cada uno (`unitSize` la pone el usuario: con una
+  unidad diminuta subiría al primer puesto) ni sale el importe, el cobro, la banca o las notas.
+- **Apuestas comprobadas** (columnas `edited_at`, `kickoff` y `checked` de `bets.bets`, migración `026_ranking.sql`): sólo cuentan las
+  apuntadas antes de la hora del partido, resueltas solas por el resolvedor y sin cambios después de empezar.
+  - `writeBet` (`store.js`): un cambio del usuario en lo que decide la apuesta (`decisive`: cuota, importe, resultado, selección, partido;
+    no las notas, la casa ni la fecha) pone `edited_at = now()` y quita `checked`.
+  - `ref.settled` («resuelta por la app») sólo lo pone el resolvedor: lo que mande el navegador se cambia por lo guardado si es la misma
+    selección y, si no, se quita (`keepSettled`). `saveBet` devuelve lo que queda guardado.
+  - El resolvedor (`settle.js`) guarda con `{ system: true, kickoff }`: la hora real del partido sale del resultado de su deporte (`R.start`)
+    y, si la apuesta queda resuelta con todo resuelto por él (`settledByApp`), `checked = edited_at < kickoff`.
+  - Las de antes del ranking: comprobadas si las resolvió el resolvedor y se apuntaron antes de la hora del cupón (`ref.start`).
+  - En los Challenger, LiveScore da horas aproximadas (a veces la de la primera pista): una apuesta a un partido tardío apuntada
+    después de esa hora no cuenta. Pruebas en `server/test/ranking.test.js` y `comprobadas.test.js`.
+
 ## Amigos (`src/views/FriendsView.tsx`, `server/services/bets/friends.js`)
 
 En **Amigos** (menú lateral y barra de abajo del móvil, con un número si hay solicitudes, mensajes o apuestas sin ver) se añade a alguien

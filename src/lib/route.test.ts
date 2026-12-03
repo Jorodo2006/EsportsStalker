@@ -66,6 +66,16 @@ describe('parseRoute y hrefOf', () => {
     expect(hrefOf({ app: 'lol', view: 'plan', param: 'x' })).toBe('/plan');
   });
 
+  it('el ranking y el perfil público de cada uno, con su nombre de usuario', () => {
+    roundTrip('/ranking');
+    roundTrip('/ranking/hugo');
+    expect(parse('/ranking', 'football')).toEqual({ app: 'football', view: 'ranking' });
+    expect(parse('/ranking/Ana%20B')).toEqual({ app: 'lol', view: 'ranking', param: 'Ana B' });
+    expect(parse(hrefOf({ app: 'lol', view: 'ranking', param: 'Ana B' }))).toEqual({ app: 'lol', view: 'ranking', param: 'Ana B' });
+    expect(titleOf({ app: 'lol', view: 'ranking' })).toBe('Ranking de apostadores · Sharpex');
+    expect(titleOf({ app: 'lol', view: 'ranking', param: 'hugo' })).toBe('hugo · Ranking · Sharpex');
+  });
+
   it('las páginas legales siguen en su dirección de siempre', () => {
     for (const s of ['/aviso-legal', '/privacidad', '/cookies']) roundTrip(s);
     expect(parse('/privacidad', 'basket')).toEqual({ app: 'basket', view: 'legal', param: 'privacidad' });

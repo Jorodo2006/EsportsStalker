@@ -162,7 +162,7 @@ Usuarios, sesiones, apuestas y ajustes. Migraciones `001` a `006`.
 | Columna | Tipo | Notas |
 |---|---|---|
 | `user_id` | bigint FK → `users` | `ON DELETE CASCADE` |
-| `key` | text | `initialBankroll`, `favoriteLeagues` (moneda, casas y refresco pasaron a `bets.settings` en la migración 010) |
+| `key` | text | Las de `USER_KEYS` (`store.js`): `initialBankroll`, `unitSize`, `favoriteLeagues`, `favorites`, `savedPicks`, `welcomed`, `marketAliases` y `publicProfile` (perfil público: sale en el ranking). Moneda, casas y refresco pasaron a `bets.settings` en la migración 010 |
 
 `bets.users` tiene además `google_sub` (único si no es nulo) y `google_email` para entrar con Google, y `password_hash` puede
 ser nulo en las cuentas creadas con Google (migración `011_google.sql`).
@@ -188,6 +188,9 @@ Ajustes comunes a todos (sólo los cambia el administrador). Clave/valor:
 | `odds`, `stake`, `cashout` | double precision | `NOT NULL DEFAULT 0`. Ver "Puntos a vigilar" |
 | `status` | text | `CHECK` en `pending`, `won`, `lost`, `void`, `cashout`, `halfwon`, `halflost` |
 | `created_at`, `updated_at` | timestamptz | |
+| `edited_at` | timestamptz | Última vez que el usuario cambió algo que decide la apuesta (cuota, importe, resultado, selección, partido); no las notas, la casa ni la fecha. Lo pone `writeBet`, nunca el resolvedor (migración `026_ranking.sql`) |
+| `kickoff` | timestamptz | Hora real del partido (el primero de una combinada), del servicio de su deporte al resolverla (`settle.js`) |
+| `checked` | boolean | Comprobada: resuelta sola por el resolvedor y con `edited_at < kickoff`. Cualquier cambio del usuario la quita. Sólo estas cuentan en el ranking (`ranking.js`). Índice `bets_checked_idx (user_id, kickoff) WHERE checked` |
 
 Una combinada es una fila con `market = 'Combinada'` y sus selecciones en `bet_legs`; su cuota y su estado se
 recalculan en `normalizeCombo` (`server/services/bets/store.js`).
