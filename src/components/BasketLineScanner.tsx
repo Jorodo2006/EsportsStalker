@@ -1,7 +1,7 @@
 // Escáner de líneas: se elige un mercado y una línea (por ejemplo Más de 2,5 asistencias) y salen los jugadores de los partidos
 // elegidos, primero los más rentables, con su cuota si las casas tienen esa línea. Lo que paga menos de la cuota mínima no sale.
 // Usa el mismo cálculo que el analizador.
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { useApp } from '@/lib/app-context';
 import { cn, odd, pct } from '@/lib/format';
@@ -17,13 +17,14 @@ import { targetOfGame } from './BasketOdds';
 import { BookIcon } from './BookIcon';
 import { restart } from './BasketPoints';
 import { Toggle } from './sport';
-import { Badge, Empty, Input, Select, th } from './ui';
+import { Badge, Empty, Input, Select, chip, th } from './ui';
 import { ReliabilityMeter } from './ValuePanel';
 import { Panel, TvTabs, panel, tdc } from './viz';
 import { gameMinutes } from '@/lib/basket-leagues';
 import { ODDS_FALLBACK, oddsMeta } from '@/lib/odds-live';
 import { sized } from '@/lib/img';
 import { useBasketWeights } from '@/lib/basket-weights';
+import { lineForMarket, linesOfMarket } from '@/lib/basket-line-range';
 
 const PREFS = 'basket-scan';
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS) || '{}') || {}; } catch { return {}; } };
@@ -121,6 +122,20 @@ export function BasketLineScanner({ games, injuries, onPick }: { games: BasketGa
   }, [logsKey, linesOf, market, L, side, minMin, minOdds, sort, onlyOdds, hideOut, injuries, teams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const M = BASKET_MARKETS[market];
+  // Las líneas de esta estadística que tienen las casas, con cuántos jugadores: en la tira se marcan, para ir a las que tienen cuota
+  const bookLines = useMemo(() => {
+    const n = new Map<number, number>();
+    for (const lines of linesOf.values()) for (const b of lines[M.label] ?? []) n.set(b.line, (n.get(b.line) ?? 0) + 1);
+    return n;
+  }, [linesOf, M.label]);
+  const options = useMemo(() => linesOfMarket(market), [market]);
+  const strip = useRef<HTMLDivElement>(null);
+  // La elegida, a la vista en la tira (de lado, sin mover la página)
+  useEffect(() => {
+    const el = strip.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (el && strip.current) strip.current.scrollTo({ left: el.offsetLeft - strip.current.clientWidth / 2 + el.clientWidth / 2, behavior: 'smooth' });
+  }, [L, market]);
+  const pickMarket = (m: BasketMarket) => { setMarket(m); setLine(fmtLine(lineForMarket(m))); };
   const loaded = logs.filter(q => q.data).length, failed = logs.find(q => q.error);
   const list = all ? rows : rows.slice(0, PAGE);
   const oneGame = games.length === 1;
@@ -134,7 +149,22 @@ export function BasketLineScanner({ games, injuries, onPick }: { games: BasketGa
           <Input aria-label="Línea" autoFocus inputMode="decimal" className="h-7 w-20 text-center font-semibold lg:h-7" placeholder="2,5" value={line} onChange={e => onLine(e.target.value)} />
           <span className="text-[14px] font-semibold text-zinc-100">{M.label}</span>
         </div>
-        <TvTabs value={market} onChange={setMarket} items={(Object.keys(BASKET_MARKETS) as BasketMarket[]).map(k => ({ value: k, label: BASKET_MARKETS[k].short, title: BASKET_MARKETS[k].label }))} />
+        <TvTabs value={market} onChange={pickMarket} items={(Object.keys(BASKET_MARKETS) as BasketMarket[]).map(k => ({ value: k, label: BASKET_MARKETS[k].short, title: BASKET_MARKETS[k].label }))} />
+        <div className="flex flex-col gap-1">
+          <div ref={strip} role="group" aria-label={`Línea de ${M.label.toLowerCase()}`} className="fade-x -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+            {options.map(l => {
+              const on = L === l, n = bookLines.get(l) ?? 0;
+              return (
+                <button key={l} type="button" aria-pressed={on} onClick={() => setLine(fmtLine(l))}
+                  title={n ? `Las casas tienen ${side === 'under' ? 'menos' : 'más'} de ${fmtLine(l)} de ${n} ${n === 1 ? 'jugador' : 'jugadores'}` : `Sin cuota de las casas en ${fmtLine(l)}: sale la cuota justa`}
+                  className={cn(chip(on), 'h-8 min-w-12 justify-center px-2 font-score tnum sm:h-7', !on && n > 0 && 'border-zinc-600 text-zinc-100')}>
+                  {side === 'under' ? '−' : '+'}{fmtLine(l)}{n > 0 && <span className={cn('text-[10px]', on ? 'text-amber-200/80' : 'text-zinc-500')}>{n}</span>}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-zinc-500">De {fmtLine(options[0])} a {fmtLine(options.at(-1)!)} en {M.label.toLowerCase()}. Con número, las que tienen las casas y de cuántos jugadores; en las demás sale la cuota justa.</p>
+        </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-zinc-400">
           <label className="flex items-center gap-2">Ordenar por<Select className="h-7 w-44 text-xs lg:h-7 lg:text-xs" value={sort} onChange={e => setSort(e.target.value as SortKey)}>{SORTS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}</Select></label>
           <label className="flex items-center gap-2" title="Fuera lo que paga menos. Si la casa no tiene esa línea, se mira la cuota justa">Cuota mínima<Select className="h-7 w-28 text-xs lg:h-7 lg:text-xs" value={minOdds} onChange={e => setMinOdds(Number(e.target.value))}>{MIN_ODDS.map(m => <option key={m} value={m}>{m === 1 ? 'Sin mínimo' : odd(m).replace('.', ',')}</option>)}</Select></label>
