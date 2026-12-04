@@ -15,7 +15,7 @@ import { PickRow, ValueChip } from './TennisPicks';
 import { ReliabilityMeter } from './ValuePanel';
 import { Empty, ErrorBox, Loading, Select, chip } from './ui';
 import { SaveStar } from './SavedPicks';
-import { mmaPlanPick } from '@/lib/plan-sources';
+import { mmaPlanPick, modeloOf } from '@/lib/plan-sources';
 import { TvBand, TvFrame, TvHeader, TvStat } from './viz';
 import { PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
@@ -38,7 +38,7 @@ export function useMmaAdd() {
     const match = mmaMatchOf(m);
     addToSlip({
       sport: 'mma', league: m.orgName, event: `${m.a.name} vs ${m.b.name}`, market: p.market, selection: p.selection, bookmaker: p.book, odds: p.price, status: 'pending',
-      ref: { sport: 'mma', match: m.id, key, out, start: m.date }, live: { match, key, out }
+      ref: { sport: 'mma', match: m.id, key, out, start: m.date, modelo: modeloOf(p, `${m.a.name} vs ${m.b.name}`) }, live: { match, key, out }
     });
   };
 }

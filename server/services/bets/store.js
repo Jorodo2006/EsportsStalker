@@ -312,6 +312,26 @@ function cleanRef(r, sport) {
   if (r.start && !Number.isNaN(Date.parse(r.start))) out.start = new Date(r.start).toISOString();
   if (r.guessed === true) out.guessed = true;
   if (r.settled && typeof r.settled === 'object') out.settled = { at: s(r.settled.at).slice(0, 40), text: s(r.settled.text).slice(0, 200) };
+  const modelo = cleanModelo(r.modelo);
+  if (modelo) out.modelo = modelo;
+  return out;
+}
+// Lo que decía la recomendación de la que salió la apuesta (la app lo pone al mandarla al cupón): el canal de Telegram lo usa
+// para el sello «Modelo Sharpex», la probabilidad y la tarjeta. No cuenta en decisive: no cambia cómo se resuelve
+function cleanModelo(m) {
+  if (!m || typeof m !== 'object') return undefined;
+  const p = num(m.p, 0, 1);
+  if (p == null) return undefined;
+  const out = { p: Math.round(p * 1000) / 1000 };
+  const fiab = num(m.fiab, 0, 100);
+  if (fiab != null) out.fiab = Math.round(fiab);
+  const ev = num(m.ev, -1, 10);
+  if (ev != null) out.ev = Math.round(ev * 1000) / 1000;
+  if (txt(m.titulo, 160)) out.titulo = txt(m.titulo, 160);
+  if (txt(m.partido, 160)) out.partido = txt(m.partido, 160);
+  if (txt(m.porque, 300)) out.porque = txt(m.porque, 300);
+  const cara = cleanFace(m.cara);
+  if (cara) out.cara = cara;
   return out;
 }
 

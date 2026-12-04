@@ -135,7 +135,18 @@ export const api: Api = {
     log: p => get('/api/admin/log', p),
     authEvents: p => get('/api/admin/auth-events', p),
     predictions: () => get('/api/admin/predictions'),
-    bet365: () => get('/api/admin/bet365')
+    bet365: () => get('/api/admin/bet365'),
+    canal: {
+      panel: vista => get('/api/admin/canal', { vista }),
+      tarjeta: id => get(`/api/admin/canal/posts/${part(id)}/tarjeta`),
+      editar: (id, patch) => call('PATCH', `/api/admin/canal/posts/${part(id)}`, patch),
+      publicar: id => call('POST', `/api/admin/canal/posts/${part(id)}/publicar`, {}),
+      descartar: id => call('POST', `/api/admin/canal/posts/${part(id)}/descartar`, {}),
+      retirar: id => call('POST', `/api/admin/canal/posts/${part(id)}/retirar`, {}),
+      manual: p => call('POST', '/api/admin/canal/manual', p),
+      ajustes: p => call('PUT', '/api/admin/canal/ajustes', p),
+      probar: () => call('POST', '/api/admin/canal/probar', {})
+    }
   },
   publicConfig: () => get('/api/public/config'),
   ranking: {

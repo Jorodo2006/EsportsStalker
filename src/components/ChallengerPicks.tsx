@@ -80,7 +80,7 @@ const usePickAdd = () => {
   const { addToSlip } = useApp();
   return (m: ChallengerMatchPicks, p: ChallengerPick) => addToSlip({
     sport: 'tennis', status: 'pending', league: m.torneo, event: `${m.a} vs ${m.b}`, market: 'Ganador', selection: p.jugador, bookmaker: p.casa, odds: p.cuota,
-    ref: { sport: 'tennis', match: m.id, start: m.fecha, key: ML, out: p.lado },
+    ref: { sport: 'tennis', match: m.id, start: m.fecha, key: ML, out: p.lado, modelo: { p: p.p, fiab: p.fiabilidad, ev: p.valor, titulo: `Gana ${p.jugador}`, partido: `${m.a} vs ${m.b}` } },
     live: { match: { a: { name: m.a, code: '' }, b: { name: m.b, code: '' }, start: m.fecha, sport: 'tennis', league: m.torneo }, key: ML, out: p.lado }
   });
 };

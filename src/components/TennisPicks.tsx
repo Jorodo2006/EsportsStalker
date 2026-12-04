@@ -21,7 +21,7 @@ import { ReliabilityMeter } from './ValuePanel';
 import { Toggle, addDays, dayName, isoDay, today } from './sport';
 import { Empty, ErrorBox, FoldOnPhone, Loading, Select } from './ui';
 import { SaveStar } from './SavedPicks';
-import { tennisHeadshot, tennisPlanPick } from '@/lib/plan-sources';
+import { modeloOf, tennisFace, tennisHeadshot, tennisPlanPick } from '@/lib/plan-sources';
 import type { PlanPick } from '@/lib/plan';
 import { TvBand, TvFrame, TvHeader, TvStat, TvTabs, panel, surname } from './viz';
 import { EASY_HINT, PickWhy } from './PickWhy';
@@ -63,7 +63,7 @@ const usePickAdd = () => {
     addToSlip({
       sport: 'tennis', status: 'pending', league: m.tournament, event: `${m.a.name} vs ${m.b.name}`, market: p.market, selection: p.selection, bookmaker: p.book, odds: p.price,
       // Con su ref sale en «Tus apuestas» y el servidor la resuelve sola
-      ...(key && out ? { ref: { sport: 'tennis' as const, match: m.id, key, out, start: m.date }, live: { match: targetOfMatch(m).match, key, out } } : {})
+      ...(key && out ? { ref: { sport: 'tennis' as const, match: m.id, key, out, start: m.date, modelo: modeloOf(p, `${m.a.name} vs ${m.b.name}`, tennisFace(m, p)) }, live: { match: targetOfMatch(m).match, key, out } } : {})
     });
   };
 };

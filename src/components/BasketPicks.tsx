@@ -30,6 +30,7 @@ import { BasketCupRotation } from './BasketCupRotation';
 import { useBasketWeights } from '@/lib/basket-weights';
 import { keyNews, withNews, type KeyNews } from '@/lib/news';
 import { withoutStale } from '@/lib/book-age';
+import { basketFace } from '@/lib/plan-sources';
 
 // La noticia que puede cambiar una recomendación (la del jugador, si la nombra; lib/news.ts). La del equipo sale sólo bajo la
 // mejor opción; en las filas, sólo las que nombran a su jugador (si no, la misma se repetía en todas las de ese partido)
@@ -160,7 +161,9 @@ export const usePickAdd = () => {
     sport: 'basket', status: 'pending', league: LEAGUE_NAME[p.game.league], event: eventOf(p.game), market: p.market, selection: p.selection, odds: p.price, bookmaker: p.book,
     ...(() => {
       const key = playerKeyOf(p);
-      return key ? { ref: { sport: 'basket' as const, match: p.game.id, start: p.game.date, key, out: p.side }, live: { match: matchOfGame(p.game), key, out: p.side } } : {};
+      // modelo: lo que decía la recomendación, para el sello «Modelo Sharpex» si la apunta la cuenta oficial del canal de Telegram
+      const modelo = { p: p.p, fiab: p.rel.score, ev: p.ev, titulo: p.title, partido: eventOf(p.game), cara: basketFace(p) };
+      return key ? { ref: { sport: 'basket' as const, match: p.game.id, start: p.game.date, key, out: p.side, modelo }, live: { match: matchOfGame(p.game), key, out: p.side } } : {};
     })()
   });
 };

@@ -11,6 +11,7 @@ const { mentions } = require('../../shared/fighters');
 const predictions = require('./predictions');
 const closing = require('./closing');
 const ticket = require('./ticket');
+const canal = require('./canal/canal');
 
 const TICK = 5 * 60e3;
 const madridDay = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
@@ -441,7 +442,9 @@ async function run() {
         if (Number.isFinite(t) && (kickoff == null || t < kickoff)) kickoff = t;
       }
       if (!touched) continue;
-      await store.saveBet(r.user_id, bet, { system: true, kickoff: kickoff == null ? null : new Date(kickoff).toISOString() });
+      const saved = await store.saveBet(r.user_id, bet, { system: true, kickoff: kickoff == null ? null : new Date(kickoff).toISOString() });
+      // Si es de la cuenta oficial del canal de Telegram y ha quedado resuelta, sale su acertada, fallada o nula (canal/canal.js)
+      await canal.alGuardar(r.user_id, saved).catch(e => console.error('canal:', e.message));
       if (bet.status !== 'pending' || items.some(i => i.ref?.settled)) changed++;
     }
   } catch (e) {

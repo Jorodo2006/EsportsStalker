@@ -14,7 +14,7 @@ import { PickRow, ValueChip } from './TennisPicks';
 import { ReliabilityMeter } from './ValuePanel';
 import { Empty, ErrorBox, Loading, Select, chip, seg, segWrap } from './ui';
 import { SaveStar } from './SavedPicks';
-import { footballPlanPick } from '@/lib/plan-sources';
+import { footballFace, footballPlanPick, modeloOf } from '@/lib/plan-sources';
 import { TvBand, TvFrame, TvHeader, TvStat } from './viz';
 import { PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
@@ -51,7 +51,7 @@ export function useFootballAdd() {
     const [key, out] = p.id.split('#');
     addToSlip({
       sport: 'football', league: m.leagueName, event: `${m.home.name} - ${m.away.name}`, market: p.market, selection: p.selection, bookmaker: p.book, odds: p.price, status: 'pending',
-      ...(key && out ? { ref: { sport: 'football' as const, match: m.id, key, out, start: m.date }, live: { match: targetOfFootball(m).match, key, out } } : {})
+      ...(key && out ? { ref: { sport: 'football' as const, match: m.id, key, out, start: m.date, modelo: modeloOf(p, `${m.home.name} - ${m.away.name}`, footballFace(m, p)) }, live: { match: targetOfFootball(m).match, key, out } } : {})
     });
   };
 }

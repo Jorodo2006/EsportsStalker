@@ -1,0 +1,116 @@
+// Canal de Telegram (server/services/bets/canal): los textos, las cuentas en unidades y el paso de una apuesta de la cuenta oficial
+// a lo que se publica. Reglas que no se pueden romper: unidades y nunca euros, «stake» con número sólo en los pronósticos y el pie
+// (la app, +18 con juegoseguro.es y la ayuda) en todo. Sin base de datos ni Telegram: npm test
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://nadie@localhost/nada'; // el pool no conecta hasta usarse
+const textos = require('../services/bets/canal/textos');
+const est = require('../services/bets/canal/estadisticas');
+const { pronosticoDe, resultadoDe } = require('../services/bets/canal/canal');
+
+const modelo = {
+  id: 'b1', sport: 'basket', date: '2026-12-03', league: 'NBA', event: 'Lakers @ Magic', market: 'Pts + Reb · Anthony Black', selection: 'Más de 19.5',
+  bookmaker: 'Winamax', odds: 2.7, stake: 10, status: 'pending', notes: '',
+  ref: {
+    sport: 'basket', match: 'nba:1', key: 'player|Pts + Reb|anthony black|19.5', out: 'over', start: '2026-12-04T00:30:00.000Z',
+    modelo: { p: 0.46, fiab: 72, ev: 0.24, titulo: 'Black: más de 19,5 pts + reb', partido: 'Lakers @ Magic', cara: { photo: 'https://a.espncdn.com/x.png', name: 'Anthony Black' } }
+  }
+};
+const equipo = { ...modelo, id: 'b2', notes: 'Viene de 24 de media en los últimos 5 y el rival concede mucho rebote.', ref: { ...modelo.ref, modelo: undefined } };
+
+test('pronóstico: formato único, sin sello, casa, probabilidad ni argumento; con stake y el pie', () => {
+  const p = pronosticoDe(modelo, 10);
+  assert.match(p.texto, /^🆓 Pronóstico gratuito · #NBA\n🏀 Lakers @ Magic · 01:30\n/);
+  assert.match(p.texto, /Black: más de 19,5 pts \+ reb @2,70\nSTAKE 1\n/);
+  assert.ok(!/MODELO|EQUIPO|Probabilidad del modelo|Winamax|ARGUMENTO|FEJAR/.test(p.texto));
+  assert.ok(p.texto.endsWith(textos.PIE));
+  assert.match(p.texto, /https:\/\/sharpex\.codeviaesp\.com/);
+  assert.match(p.texto, /https:\/\/www\.juegoseguro\.es/);
+  assert.ok(!/€|euro/i.test(p.texto));
+  assert.ok(textos.llevaStake(p.texto));
+  assert.equal(p.flyer, 'pronostico-baloncesto');
+  assert.equal(p.tarjeta.datos.foto, 'https://a.espncdn.com/x.png'); // sin cara del partido, la de la recomendación
+  assert.equal(p.tarjeta.datos.origen, undefined);
+});
+
+test('pronóstico apuntado a mano: sin sus notas, con coma decimal y la cara de su partido', () => {
+  const a = { ...equipo, market: 'Pts + Reb + Ast · Josh Giddey', selection: 'Menos de 29.5' };
+  const cara = { foto: 'https://a.espncdn.com/giddey.png', jugador: 'Josh Giddey', escudos: ['https://a.espncdn.com/cle.png', 'https://a.espncdn.com/chi.png'] };
+  const p = pronosticoDe(a, 10, cara);
+  assert.match(p.texto, /Pts \+ Reb \+ Ast · Josh Giddey: Menos de 29,5 @2,70/);
+  assert.ok(!p.texto.includes('Viene de 24 de media'));
+  assert.equal(p.tarjeta.datos.porque, undefined);
+  assert.equal(p.tarjeta.datos.jugador, 'Josh Giddey');
+  assert.deepEqual(p.tarjeta.datos.escudos, cara.escudos);
+});
+
+test('etiquetas de la liga y pie de los textos a mano', () => {
+  assert.equal(textos.hashtags('NBA'), '#NBA');
+  assert.equal(textos.hashtags('Liga F / Euroliga'), '#LigaF #Euroliga');
+  assert.ok(textos.conPie('Hoy hay directo').endsWith(textos.PIE));
+  const ya = textos.conPie('x');
+  assert.equal(textos.conPie(ya), ya); // no lo repite
+});
+
+test('resultado: sin «stake» con número, con las unidades y el mes', () => {
+  const won = { ...modelo, status: 'won' };
+  const r = resultadoDe(won, 10, { picks: 3, u: 2.4, yield: 18.5 }, 'diciembre');
+  assert.match(r.texto, /^✅ ACERTADA/);
+  assert.match(r.texto, /\+1,70 u/);
+  assert.match(r.texto, /Diciembre: \+2,40 u · yield \+18,5 %/);
+  assert.ok(!textos.llevaStake(r.texto));
+  assert.equal(r.flyer, 'acertada');
+  const lost = resultadoDe({ ...modelo, status: 'lost' }, 10, null, 'diciembre');
+  assert.match(lost.texto, /^❌ FALLADA/);
+  assert.match(lost.texto, /−1,00 u/);
+  assert.match(lost.texto, /el stake no se sube para recuperar/);
+  assert.ok(!textos.llevaStake(lost.texto));
+  assert.equal(resultadoDe({ ...modelo, status: 'void' }, 10, null, 'diciembre').flyer, 'nula');
+});
+
+test('cuentas: beneficio, yield y acierto en unidades, separados por sello', () => {
+  const bets = [
+    { ...modelo, status: 'won' }, // +17 → +1,7 u
+    { ...equipo, status: 'lost' }, // −10 → −1 u
+    { ...modelo, id: 'b3', status: 'void' },
+    { ...modelo, id: 'b4', status: 'pending' },
+    { ...modelo, id: 'b5', date: '2026-11-30', status: 'won' } // fuera del periodo
+  ];
+  const r = est.resumen(bets, '2026-12-01', '2026-12-07', 10);
+  assert.equal(r.picks, 3);
+  assert.equal(r.ganadas, 1);
+  assert.equal(r.perdidas, 1);
+  assert.equal(r.nulas, 1);
+  assert.equal(r.u, 0.7);
+  assert.equal(r.apostado, 2); // la nula no cuenta como apostado
+  assert.equal(r.yield, 35);
+  assert.equal(r.acierto, 50);
+  assert.equal(r.modelo.u, 1.7);
+  assert.equal(r.equipo.u, -1);
+  assert.deepEqual(r.curva, [0, 1.7, 0.7, 0.7]);
+});
+
+test('combinada: es del modelo sólo si lo son todas sus selecciones', () => {
+  const leg = (m) => ({ event: 'x', league: 'NBA', market: 'm', selection: 's', odds: 1.8, status: 'pending', ref: m ? { modelo: { p: 0.6 } } : {} });
+  assert.equal(est.origenDe({ legs: [leg(true), leg(true)] }), 'modelo');
+  assert.equal(est.origenDe({ legs: [leg(true), leg(false)] }), 'equipo');
+});
+
+test('fechas: semana anterior de lunes a domingo y mes anterior', () => {
+  assert.deepEqual(est.semanaAnterior('2026-12-07'), ['2026-11-30', '2026-12-06']);
+  assert.deepEqual(est.mesAnterior('2026-01-01'), ['2025-12-01', '2025-12-31', '2025-12']);
+  assert.equal(textos.tituloSemana('2026-11-30', '2026-12-06'), '30 de noviembre - 6 de diciembre');
+  assert.equal(textos.tituloMes('2026-12'), 'Diciembre de 2026');
+});
+
+test('resúmenes y buenos días: +18 y sin stake con número', () => {
+  const r = est.resumen([{ ...modelo, status: 'won' }], '2026-12-03', '2026-12-03', 10);
+  const dia = textos.resumenDia(r, r, '2026-12-03');
+  assert.match(dia, /RESUMEN DEL DÍA · jueves 3/);
+  assert.ok(dia.endsWith(textos.PIE));
+  assert.ok(textos.resultado({ status: 'won', seleccion: 'x', cuota: 2, stake: 1, u: 1 }).endsWith(textos.PIE));
+  assert.ok(textos.buenosDias({ n: 0 }).endsWith(textos.PIE));
+  assert.ok(!textos.llevaStake(dia));
+  assert.match(textos.buenosDias({ n: 2, deportes: ['basket', 'tennis'], primera: '18:00' }), /Hoy hay 2 pronósticos gratuitos: baloncesto y tenis\./);
+});

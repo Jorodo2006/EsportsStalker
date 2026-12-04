@@ -14,8 +14,10 @@
     "odds": "node services/odds/index.js"
   },
   "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@tesseract.js-data/spa": "1.0.0",
     "pg": "^8.16.0",
+    "satori": "^0.18.3",
     "tesseract.js": "7.0.0",
     "web-push": "^3.6.7"
   }

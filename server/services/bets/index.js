@@ -18,6 +18,7 @@ const scan = require('./scan');
 const internal = require('../../shared/internal');
 const client = require('../../shared/client');
 const ticket = require('./ticket');
+const canal = require('./canal/canal');
 
 // Una apuesta apuntada a mano se enlaza a su partido en la pasada del resolvedor: tras guardar se lanza una enseguida (una para
 // varias seguidas) para que salga ya en «Tus apuestas», sin esperar a la de cada 5 min
@@ -89,6 +90,20 @@ const routes = [
   ['GET', '/api/admin/predictions', ({ req }) => { adminOf(req); return predictions.report(); }],
   // Cupo de OddsPapi y últimas lecturas de Bet365 (los tiene el servicio odds; sin las claves)
   ['GET', '/api/admin/bet365', ({ req }) => { adminOf(req); return client.call('odds', 'GET', '/internal/odds/bet365'); }],
+  // Canal de Telegram (canal/canal.js): bandeja de pronósticos de la cuenta oficial, registro de lo publicado y ajustes.
+  // vista: bandeja | registro | ajustes
+  ['GET', '/api/admin/canal', ({ req, query: q }) => { adminOf(req); return canal.resumenPanel(q.vista); }],
+  ['GET', '/api/admin/canal/posts/:id/tarjeta', async ({ req, params }) => {
+    adminOf(req);
+    return { png: `data:image/png;base64,${(await canal.tarjetaPng(params.id)).toString('base64')}` };
+  }],
+  ['PATCH', '/api/admin/canal/posts/:id', ({ req, params, body }) => canal.editar(params.id, adminOf(req).id, body || {})],
+  ['POST', '/api/admin/canal/posts/:id/publicar', ({ req, params }) => canal.publicar(params.id, adminOf(req).id)],
+  ['POST', '/api/admin/canal/posts/:id/descartar', ({ req, params }) => canal.descartar(params.id, adminOf(req).id)],
+  ['POST', '/api/admin/canal/posts/:id/retirar', ({ req, params }) => canal.retirar(params.id, adminOf(req).id)],
+  ['POST', '/api/admin/canal/manual', ({ req, body }) => canal.manual(adminOf(req).id, body || {})],
+  ['PUT', '/api/admin/canal/ajustes', ({ req, body }) => canal.guardarAjustes(adminOf(req).id, body || {})],
+  ['POST', '/api/admin/canal/probar', ({ req }) => { adminOf(req); return canal.probar(); }],
 
   ['GET', '/api/settings', async ({ req }) => { const u = who(req); return forUi(await store.getSettings(u.id), u.isAdmin); }],
   ['PUT', '/api/settings', async ({ req, body }) => {
@@ -102,8 +117,20 @@ const routes = [
   ['GET', '/internal/settings', async () => ({ ...(await store.getSettings(null)), ...env.settings() })],
 
   ['GET', '/api/bets', ({ req }) => store.listBets(who(req).id)],
-  ['POST', '/api/bets', async ({ req, body }) => { const bet = await store.saveBet(who(req).id, body || {}); soonSettle(); return bet; }],
-  ['DELETE', '/api/bets/:id', ({ req, params }) => store.deleteBet(who(req).id, params.id)],
+  ['POST', '/api/bets', async ({ req, body }) => {
+    const id = who(req).id;
+    const bet = await store.saveBet(id, body || {});
+    soonSettle();
+    // Si es de la cuenta oficial del canal, su borrador (o su resultado); sin esperar, que no frene el guardado
+    canal.alGuardar(id, bet).catch(e => console.error('canal:', e.message));
+    return bet;
+  }],
+  ['DELETE', '/api/bets/:id', async ({ req, params }) => {
+    const id = who(req).id;
+    const out = await store.deleteBet(id, params.id);
+    canal.alBorrar(id, params.id).catch(e => console.error('canal:', e.message));
+    return out;
+  }],
   ['POST', '/api/bets/import', ({ req, body }) => store.importBets(who(req).id, body?.list)],
   // Leer la captura de un ticket de la casa y devolverla como borrador enlazado a su partido (scan.js); no guarda nada
   // ¿Entiende la app el mercado escrito en el formulario? (para pedir que se lo enseñen si no). No guarda nada
@@ -161,4 +188,5 @@ migrate('bets', path.join(__dirname, 'migrations'))
   .then(() => alerts.startAlerts())
   .then(() => tuning.startTuning())
   .then(() => authEvents.startPurge())
+  .then(() => canal.startCanal())
   .catch(e => { console.error(e); process.exit(1); });

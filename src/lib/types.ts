@@ -12,7 +12,11 @@ export type Sport = 'lol' | 'basket' | 'tennis' | 'football' | 'mma';
 export interface BetRef {
   sport: Sport; match: string; key: string; out: string; start?: string;
   guessed?: boolean; settled?: { at: string; text: string };
+  // Si salió de una recomendación: lo que decía el modelo (sello «Modelo Sharpex» del canal de Telegram, server/services/bets/canal)
+  modelo?: BetModelo;
 }
+// p: probabilidad del modelo (0-1); fiab: fiabilidad (0-100); titulo: la línea como se lee («Black: más de 19,5 pts + reb»)
+export interface BetModelo { p: number; fiab?: number; ev?: number; titulo?: string; partido?: string; porque?: string; cara?: { photo?: string; badge?: string; logo?: string; name?: string; pair?: string[] } }
 // Cuota de cierre (la última de la casa antes de empezar), la pone sólo el servidor (bets/closing.js) para el CLV. price null: se
 // buscó y no la hay (el partido no se leyó cerca del inicio)
 export interface BetClose { price: number | null; book: string }
@@ -653,6 +657,15 @@ export interface AdminLogRow { id: string; at: string; adminId: string | null; a
 export type AuthEventKind = 'login_ok' | 'login_fail' | 'register' | 'register_blocked';
 export interface AuthEventRow { id: string; at: string; kind: AuthEventKind; userId: string | null; username: string | null; ip: string | null }
 
+// Canal de Telegram (server/services/bets/canal): bandeja de pronósticos de la cuenta oficial y registro de lo publicado
+export type CanalKind = 'buenos_dias' | 'pronostico' | 'resultado' | 'resumen_dia' | 'resumen_semana' | 'resumen_mes' | 'manual';
+export type CanalState = 'borrador' | 'publicado' | 'error' | 'descartado' | 'retirado';
+export interface CanalPost { id: string; kind: CanalKind; betId: string | null; state: CanalState; clave: string | null; texto: string; flyer: string | null; tarjeta: boolean; messageIds: string[]; pruebas: boolean; error: string | null; por: string | null; createdAt: string; publishedAt: string | null }
+export interface CanalHorarios { buenosDias: string; resumenDia: string; resumenSemana: string; resumenMes: string }
+// telegram: si están el token y el canal en el .env (nunca llegan aquí)
+export interface CanalAjustes { usuario: string | null; activo: boolean; pruebas: boolean; horarios: CanalHorarios; telegram: boolean }
+export interface CanalPanel { ajustes: CanalAjustes; flyers: string[]; posts?: CanalPost[] }
+
 export interface AuthUser { id: string; username: string; isAdmin: boolean; google?: boolean; googleEmail?: string | null; hasPassword?: boolean }
 
 export interface Api {
@@ -680,6 +693,17 @@ export interface Api {
     predictions(): Promise<PredictionReport>;
     // Cupo de cada clave de OddsPapi (por los deportes que la usan, nunca la clave) y últimas lecturas de Bet365
     bet365(): Promise<Bet365Status>;
+    canal: {
+      panel(vista: 'bandeja' | 'registro' | 'ajustes'): Promise<CanalPanel>;
+      tarjeta(id: string): Promise<{ png: string }>;
+      editar(id: string, patch: { texto?: string }): Promise<CanalPost>;
+      publicar(id: string): Promise<CanalPost>;
+      descartar(id: string): Promise<CanalPost>;
+      retirar(id: string): Promise<CanalPost>;
+      manual(p: { texto: string; flyer?: string | null }): Promise<CanalPost>;
+      ajustes(p: Partial<Omit<CanalAjustes, 'telegram'>>): Promise<CanalAjustes>;
+      probar(): Promise<{ bot: string; chat: string; pruebas: boolean }>;
+    };
   };
   // Anuncios (cuenta de AdSense) y responsable de la web (aviso legal), del .env del servidor
   publicConfig(): Promise<PublicConfig>;

@@ -1,4 +1,4 @@
-import type { BasketLeagueId, BetRef, FootballLineRow, FootballTeam, MmaFighter, MmaLineRow, PickFaceData, TennisBoard, TennisMatch, TennisPick } from '@/lib/types';
+import type { BasketLeagueId, BetModelo, BetRef, FootballLineRow, FootballTeam, MmaFighter, MmaLineRow, PickFaceData, TennisBoard, TennisMatch, TennisPick } from '@/lib/types';
 import { farAbove, playerKeyOf, type BasketPick } from '@/lib/basket-picks';
 import { basketPrediction } from '@/lib/predictions';
 import type { PlanPick, PlanSport } from '@/lib/plan';
@@ -46,6 +46,11 @@ export const basketFace = (pk: BasketPick): PickFaceData => {
 };
 
 // Una línea de tenis, fútbol o MMA en la forma del plan. El id de la línea es «clave#selección» (como en las recomendaciones)
+// Lo que decía una recomendación, para la apuesta que sale de ella (ref.modelo): el canal de Telegram lo usa para el sello «Modelo
+// Sharpex», la probabilidad, el porqué y la tarjeta (server/services/bets/canal)
+export const modeloOf = (pk: TennisPick, partido: string, cara?: PickFaceData): BetModelo =>
+  ({ p: pk.p, fiab: pk.rel.score, ev: pk.ev, titulo: pk.title, partido, ...(pk.why ? { porque: pk.why } : {}), ...(cara ? { cara } : {}) });
+
 function one(sport: Exclude<PlanSport, 'basket'>, matchId: string, start: string, event: string, league: string, pk: TennisPick, face: PickFaceData): PlanPick {
   return {
     id: `${sport}:${matchId}:${pk.id}`, sport, match: `${sport}:${matchId}`, event, league, title: pk.title, start, book: pk.book,
