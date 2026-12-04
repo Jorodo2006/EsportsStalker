@@ -105,16 +105,17 @@ function convert(markets, dict, sport, swapped = false) {
       if (/double|triple|first/i.test(name)) continue;
       const stat = basketStat(name);
       if (!stat) continue;
-      const ou = /^over under/i.test(name);
+      // Los «Over Under» de jugador no se pueden apostar en bet365.es (no tiene «menos» de jugador: sólo la escalera «15+», «20+»…).
+      // OddsPapi los manda igual, con una línea y 1,89 / 1,89 que en la web no existen (salía un 16,5 de Castle): fuera
+      if (/^over under/i.test(name)) continue;
       for (const [oid, o] of Object.entries(mk.outcomes || {})) {
         const label = names[oid] || '';
         for (const [pk, p] of Object.entries(o.players || {})) {
           if (pk === '0' || p.active === false || !(Number(p.price) > 1) || !p.playerName) continue;
           // Escalera «20+» = más de 19,5, sólo con el Más (como las escaleras de Winamax)
-          const ladder = !ou && /^(\d+)\+$/.exec(label);
-          const L = ou ? line : ladder ? Number(ladder[1]) - 0.5 : null;
-          const side = ou ? (/^over$/i.test(label) ? 'over' : /^under$/i.test(label) ? 'under' : null) : ladder ? 'over' : null;
-          if (L == null || !side) continue;
+          const ladder = /^(\d+)\+$/.exec(label);
+          if (!ladder) continue;
+          const L = Number(ladder[1]) - 0.5, side = 'over';
           const who = playerName(p.playerName);
           const k = `${stat}|${who.toLowerCase()}|${L}`;
           const cur = props.get(k) || { stat, who, line: L };

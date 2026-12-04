@@ -324,7 +324,8 @@ API de cuotas del proyecto, por decisión del equipo.
   y `player|estadística|jugador|línea`), con el diccionario de `/v4/markets` (se guarda un mes). Fútbol: 1X2, doble oportunidad,
   empate no válido, ambos marcan, total, goles de equipo y córners, del partido y de cada mitad. Baloncesto: ganador, hándicap,
   total y puntos de equipo, del partido y de la 1.ª mitad, y líneas de jugador (puntos, rebotes, asistencias, triples, robos).
-  Bet365 sólo ofrece el «más» en las de jugador; sus escaleras («20+») son «más de 19,5». No se convierten las de jugador de un
+  Bet365 sólo ofrece el «más» en las de jugador; sus escaleras («20+») son «más de 19,5». Los «Over Under» de jugador que manda
+  OddsPapi no se usan: en bet365.es no se pueden apostar (salía un 16,5 a 1,89 / 1,89 que no existía). No se convierten las de jugador de un
   cuarto (la clave de jugador no lleva periodo) ni las de jugador de fútbol (sólo se resuelven solas las de Winamax).
 - **Emparejar** (`matchFor`): misma competición, hora a menos de 12 h y los equipos con `orient`; en OddsPapi el primero es el
   local. Se guarda como una importación de la casa `bet365` (`bridge.addApi`, página `oddspapi`) que dura 20 h, y pasa por

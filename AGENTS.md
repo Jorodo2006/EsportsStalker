@@ -256,7 +256,7 @@ Más detalle en [`docs/specs/01-arquitectura.md`](docs/specs/01-arquitectura.md)
   cámbiala también en `convert` y sus pruebas. La imagen del servidor la construye el servicio `gateway`: para probar un cambio de
   `server/`, `docker compose up -d --build gateway odds` (sólo con `odds` el contenedor sigue con el código viejo).
   Una lectura de Bet365 de más de 3 h no cuenta para recomendar (`getMatchOdds(m, { fresh: true })`, que piden las recomendaciones
-  de fútbol, tenis y MMA; en baloncesto, `withoutStale` de `src/lib/book-age.ts`) y en el comparador sale apagada, con su antigüedad.
+  de fútbol, tenis y MMA; en baloncesto, `withoutStale` de `src/lib/book-age.ts`; *Valor de jugador* sí las enseña, diciendo de cuándo es la lectura, porque las props de jugador de Bet365 se leen pocas veces al día) y en el comparador sale apagada, con su antigüedad. Tampoco se guarda la de un partido que OddsPapi no puede refrescar o tiene suspendido (`usable` de `oddspapi-sync.js`). De las de jugador de baloncesto sólo se usa la escalera («20+»): los «Over Under» que manda OddsPapi no se pueden apostar en bet365.es.
   Los de jugador de fútbol van con las claves de Winamax, sufijo incluido (`wmx|Realiza 2 o más remates|count=2`): así caen en la misma
   fila, en «Remates y faltas» y en la resolución; `Book.add` junta al jugador por el nombre y se queda el id de Winamax. Los nombres
   de esos mercados en OddsPapi se suponen: los que no se reconocen salen en *Administración → Bet365* (`unknown`, migración 004),

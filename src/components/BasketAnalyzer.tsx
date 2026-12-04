@@ -20,6 +20,7 @@ import { Badge, Card, Empty, ErrorBox, Input, Loading, Select, Tabs, oddBtn, td,
 import { espnLeague, gameMinutes } from '@/lib/basket-leagues';
 import { sized } from '@/lib/img';
 import { useBasketWeights } from '@/lib/basket-weights';
+import { ageOf, ageText } from '@/lib/book-age';
 
 const BOOKS = ['Winamax', 'Betway', 'Bet365'];
 export const LEAGUE_NAME: Record<BasketLeagueId, string> = { nba: 'NBA', wnba: 'WNBA', euroleague: 'Euroliga', eurocup: 'EuroCup', nbl: 'NBL' };
@@ -92,6 +93,8 @@ export function BasketAnalyzer({ player, games = [], injuries = [], odds }: { pl
 
   // Líneas de este jugador y mercado que ya han leído las casas (si el partido tiene cuotas)
   const casa = useMemo(() => playerLines(odds, player.name)[BASKET_MARKETS[market].label] ?? [], [odds, player.name, market]);
+  // Bet365 se lee unas pocas veces al día (OddsPapi): se dice de cuándo es, para mirar si la cuota sigue igual antes de apostar
+  const bookNote = casa.some(c => c.books.Bet365) && ageOf(odds, 'Bet365') != null ? `Bet365, leída ${ageText(ageOf(odds, 'Bet365')!)}` : null;
   const useLine = (c: (typeof casa)[number]) => {
     setLine(String(c.line).replace('.', ','));
     setOver(c.over ? String(c.over).replace('.', ',') : ''); setUnder(c.under ? String(c.under).replace('.', ',') : '');
@@ -173,7 +176,7 @@ export function BasketAnalyzer({ player, games = [], injuries = [], odds }: { pl
         <Lbl label="Juega"><Select value={venue} onChange={e => setVenue(e.target.value as typeof venue)}><option value="">Sin indicar</option><option value="home">En casa</option><option value="away">Fuera</option></Select></Lbl>
         <Lbl label="Rival"><Select value={opp} onChange={e => setOpp(e.target.value)}><option value="">Sin indicar</option>{(opp && !opps.includes(opp) ? [opp, ...opps] : opps).map(o => <option key={o}>{o}</option>)}</Select></Lbl>
       </div>
-      {!!casa.length && <CasaTable casa={casa} line={L} onPick={useLine} />}
+      {!!casa.length && <CasaTable casa={casa} line={L} onPick={useLine} note={bookNote} />}
       <BasketContext games={all} missed={absences.data} season={cs} game={game} teamId={teamId} playerId={player.id} injuries={injuries} market={market} line={L} mates={mates} mateLogs={mateLogs.data} />
 
       {!R ? <Empty>Escribe una línea válida (por ejemplo 24,5)</Empty> : <>
@@ -253,7 +256,7 @@ export function BasketAnalyzer({ player, games = [], injuries = [], odds }: { pl
 // Las líneas de este mercado en cada casa, con su cuota de Más y de Menos: se ve de dónde es cada una y cuál paga más
 // (resaltada cuando las dos casas la tienen). Pulsar una cuota usa esa línea con las dos cuotas de esa casa; pulsar la
 // línea, las mejores de cada lado
-function CasaTable({ casa, line, onPick }: { casa: CasaLine[]; line: number | null; onPick: (c: CasaLine) => void }) {
+function CasaTable({ casa, line, onPick, note }: { casa: CasaLine[]; line: number | null; onPick: (c: CasaLine) => void; note?: string | null }) {
   const books = [...new Set(casa.flatMap(c => Object.keys(c.books)))].sort((a, b) => BOOKS.indexOf(a) - BOOKS.indexOf(b));
   const rows = casa.slice().sort((x, y) => x.line - y.line);
   const only = (c: CasaLine, b: string): CasaLine => ({ line: c.line, ...c.books[b], overBook: b, underBook: b, books: { [b]: c.books[b] } });
@@ -263,6 +266,7 @@ function CasaTable({ casa, line, onPick }: { casa: CasaLine[]; line: number | nu
         <span className="text-sm font-semibold">En las casas</span>
         <span className="text-[11px] text-zinc-500">{books.length > 1 ? 'Resaltada, la que paga más' : `Sólo la tiene ${books[0]}`}</span>
       </div>
+      {note && <p className="border-b border-zinc-800/60 px-4 py-1.5 text-[11px] text-zinc-500">{note}</p>}
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead className="bg-zinc-900/60">

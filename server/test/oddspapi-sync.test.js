@@ -90,3 +90,12 @@ test('tenis: cada franja, de 5 en 5 torneos y como mucho lo que queda de hoy ent
   assert.deepEqual(tennisGroups(tids, 'midday', 0), []);
   assert.deepEqual(tennisGroups([], 'morning', 7), []);
 });
+
+test('no se usan las cuotas de Bet365 que OddsPapi no puede refrescar ni las suspendidas', () => {
+  const { usable } = require('../services/odds/oddspapi-sync');
+  assert.equal(usable({ bookmakerIsActive: true, suspended: false, markets: {} }), true);
+  assert.equal(usable({ markets: {} }), true);
+  assert.equal(usable({ bookmakerIsActive: false, markets: {} }), false);
+  assert.equal(usable({ bookmakerIsActive: true, suspended: true, markets: {} }), false);
+  assert.equal(usable(undefined), false);
+});
