@@ -24,6 +24,7 @@ import { BookSelect, FromAlert, PickLine, PickNums, PickOdd, PickOddText, PicksT
 import { bookQuery, usePickBook } from '@/lib/pick-book';
 import { useAlertFocus } from '@/lib/alert-focus';
 import { NewsHint, useTeamNews } from './MatchNews';
+import { FootballPlayerCombos } from './FootballPlayerCombos';
 import { keyNews, withNews, type KeyNews } from '@/lib/news';
 import type { NewsItem } from '@/lib/types';
 
@@ -218,7 +219,7 @@ const DAY_TIERS: TierDef<'top' | 'hard'>[] = [
 
 function FootballPicksPageInner({ days, onOpen }: { days: { value: string; label: string }[]; onOpen: (id: string) => void }) {
   const [date, setDate] = useState(days[0].value);
-  const [view, setView] = useState<'best' | 'lines'>('best');
+  const [view, setView] = useState<'best' | 'combos' | 'lines'>('best');
   const [book, setBook] = usePickBook('football');
   const addPick = useFootballAdd();
   // Con «Todas», la misma consulta que la columna de la lista de partidos (footballDayQuery)
@@ -241,11 +242,12 @@ function FootballPicksPageInner({ days, onOpen }: { days: { value: string; label
         <BookSelect value={book} onChange={setBook} />
         <span className={segWrap}>
           <button onClick={() => setView('best')} aria-pressed={view === 'best'} className={seg(view === 'best')}>Mejores</button>
+          <button onClick={() => setView('combos')} aria-pressed={view === 'combos'} aria-label="Combinadas de jugadores" className={seg(view === 'combos')}><span className="sm:hidden">Combinadas</span><span className="hidden sm:inline">Combinadas de jugadores</span></button>
           <button onClick={() => setView('lines')} aria-pressed={view === 'lines'} className={seg(view === 'lines')}>Todas las líneas</button>
         </span>
         </span>
       </div>
-      {view === 'lines' ? <LineScanner date={date} onOpen={onOpen} book={book} /> : q.isLoading ? <Loading label="Calculando las recomendaciones…" /> : q.error ? <ErrorBox error={q.error} /> : !data.length
+      {view === 'lines' ? <LineScanner date={date} onOpen={onOpen} book={book} /> : view === 'combos' ? <FootballPlayerCombos date={date} book={book} /> : q.isLoading ? <Loading label="Calculando las recomendaciones…" /> : q.error ? <ErrorBox error={q.error} /> : !data.length
         ? <Empty>{book === 'all' ? 'Ese día no hay partidos con cuotas leídas todavía, y sin ellas no se puede recomendar nada. El lector las trae unas horas antes de cada partido.' : `Ese día no hay partidos con cuotas de ${book} todavía. Elige «Todas» en Casa para ver las de las demás casas.`}</Empty>
         : (
           <TvFrame>

@@ -315,3 +315,18 @@ En los parones salen la **Nations League** (`uefa.nations`) y los **amistosos in
   320 mercados en Winamax y todas las pestañas en Betway.
 - **Lecturas programadas**: los amistosos sólo si juega una selección grande (`BIG_NATIONS` en `scheduler.js`): en un
   parón hay decenas y la mayoría no los tienen las casas. Los demás, a mano desde su pestaña de cuotas.
+
+## Combinadas de jugadores
+
+En *Recomendaciones*, el botón *Combinadas de jugadores* (`src/components/FootballPlayerCombos.tsx`, `src/lib/player-combos.ts`) junta
+las líneas de jugador del día (remates, remates a puerta, faltas hechas y recibidas; las mismas de `picks.js`, con la cuota de
+Winamax o Bet365) en las combinadas más probables que llegan a la cuota elegida (2, 3, 5 o 10):
+
+- **Entre partidos:** un jugador de cada partido y todo en la misma casa (`bestComboOneBook` del plan). Se juega como una combinada
+  normal y la cuota es exacta.
+- **De un solo partido:** varios jugadores del mismo partido (uno por jugador, como mucho 4), para el «Crear apuesta» de la casa. La
+  casa calcula su propia cuota, normalmente más baja que el producto: la pantalla lo avisa.
+
+Cada selección cumple las reglas del plan (fiabilidad 45 o más, valor esperado de −10 % o más, cuota de 1,10 a 15) y una
+probabilidad de al menos el 33 %. La de la combinada es el producto, como si fueran independientes: es una estimación. Las entradas
+no están: ESPN no da las de cada jugador y no hay otra fuente gratuita.
