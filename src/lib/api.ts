@@ -236,6 +236,7 @@ export const api: Api = {
     // Las del día se registran para medir si el modelo acierta (las ve la lista de fútbol). book: sólo con las cuotas de esa casa
     // (filtro «Casa»); ésas no se registran, que el registro es con la mejor cuota de todas
     picksLines: (date, book) => get('/api/football/picks/lines', { date, book }),
+    picksCombos: (date, book) => get('/api/football/picks/combos', { date, book }),
     picksDay: (date, book) => get('/api/football/picks/day', { date, book }).then((list: FootballDayPick[]) => {
       if (!book) logPredictions(list.flatMap(d => footballPredictions(d, [d.top, d.hard])));
       return list;

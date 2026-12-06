@@ -319,14 +319,21 @@ En los parones salen la **Nations League** (`uefa.nations`) y los **amistosos in
 ## Combinadas de jugadores
 
 En *Recomendaciones*, el botón *Combinadas de jugadores* (`src/components/FootballPlayerCombos.tsx`, `src/lib/player-combos.ts`) junta
-las líneas de jugador del día (remates, remates a puerta, faltas hechas y recibidas; las mismas de `picks.js`, con la cuota de
-Winamax o Bet365) en las combinadas más probables que llegan a la cuota elegida (2, 3, 5 o 10):
+las líneas de jugador de todos los partidos del día por jugar (`GET /api/football/picks/combos?date=&book=`, pide cuenta; `comboLegs`
+de `props.js` sobre `propsFor`, el mismo modelo de *Remates y faltas*) en las combinadas más probables que llegan a la cuota elegida
+(2, 3, 5 o 10):
 
 - **Entre partidos:** un jugador de cada partido y todo en la misma casa (`bestComboOneBook` del plan). Se juega como una combinada
   normal y la cuota es exacta.
 - **De un solo partido:** varios jugadores del mismo partido (uno por jugador, como mucho 4), para el «Crear apuesta» de la casa. La
   casa calcula su propia cuota, normalmente más baja que el producto: la pantalla lo avisa.
 
-Cada selección cumple las reglas del plan (fiabilidad 45 o más, valor esperado de −10 % o más, cuota de 1,10 a 15) y una
-probabilidad de al menos el 33 %. La de la combinada es el producto, como si fueran independientes: es una estimación. Las entradas
-no están: ESPN no da las de cada jugador y no hay otra fuente gratuita.
+Entra cada línea de un jugador con 5 partidos o más, que no sea suplente con la alineación confirmada y con una probabilidad de 33 a
+91 %. Con cuota de la casa, la probabilidad se mezcla con la de la casa (el modelo pesa 0,3, como en `picks.js`; la casa, su cuota con
+un 7 % de margen supuesto). No se reparte con el total de la lista como en `picks.js`: en las de «1 o más» la lista lleva a todos los
+convocados y la probabilidad de la casa se hundía (un jugador con 8 de 10 salía al 52 %). Es una decisión, no una medida.
+Con *Cuota justa* se usa la del modelo y la selección va al cupón sin cuota (el cupón pide la total). Cada selección cumple primero
+la regla del plan (valor esperado de −10 % o más, cuota de 1,10 a 15); si así no sale ninguna combinada, salen sin ese filtro y con
+lo que devuelven de media según el modelo. La probabilidad de la combinada es el producto, como si fueran independientes: es una
+estimación. La primera vez del día tarda en torno a un minuto (las fichas de ESPN de cada jugador); luego hay 5 min de caché. Las
+entradas no están: ESPN no da las de cada jugador y no hay otra fuente gratuita.

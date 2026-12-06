@@ -103,4 +103,45 @@ async function propsFor(match, espn, { lineups, odds, countMarkets }) {
   return { ready: teams.some(t => t.players.length), teams };
 }
 
-module.exports = { propsFor, streakOf, lineupOf, winamaxLines, STATS, LINES, STREAK };
+// Las líneas de un partido para las combinadas de jugadores (Recomendaciones → «Combinadas de jugadores»): de lo que da propsFor, las de
+// cada jugador con 5 partidos o más y una probabilidad del modelo de al menos el 33 % (menos hunde la combinada) y como mucho el 91 %
+// (más paga menos de 1,10). Con la cuota de la casa si la tiene (book: sólo esa casa). Pura (pruebas en server/test/props.test.js)
+// Con cuota, la probabilidad se mezcla con la de la casa como en las recomendaciones (picks.js, el modelo pesa 0,3): con la del modelo a
+// secas, las combinadas más probables eran las de las líneas en las que el modelo más se aleja de la casa (sus propios errores), con
+// un 47 % en una de cuota 3. La de la casa es su cuota con un margen supuesto del 7 %. No se reparte con el total de la lista como en
+// picks.js: en las de «1 o más» la lista lleva a todos los convocados y el reparto la hundía (8 de 10 partidos y salía un 52 %)
+const COMBO = { minP: 0.33, maxP: 0.91, minGames: 5, wModel: 0.3, margin: 0.07 };
+const logit = p => Math.log(p / (1 - p)), sigmoid = x => 1 / (1 + Math.exp(-x));
+const clampP = p => Math.min(0.998, Math.max(0.002, p));
+const blendP = (model, market) => sigmoid(COMBO.wModel * logit(clampP(model)) + (1 - COMBO.wModel) * logit(clampP(market)));
+function comboLegs(match, data, book = null) {
+  const marketP = o => Math.min(0.9, 1 / o.price / (1 + COMBO.margin));
+  const out = [];
+  for (const t of data?.teams || []) {
+    for (const pl of t.players) {
+      if (pl.games.length < COMBO.minGames || pl.lineup === 'bench') continue;
+      for (const s of STATS) {
+        const m = pl.p[s];
+        if (!m) continue;
+        LINES.forEach((n, i) => {
+          const pModel = m.lines[i];
+          const o = pl.odds[`${s}|${n}`];
+          const odds = o && (!book || o.book === book) ? o : null;
+          const p = odds ? blendP(Math.min(0.9, pModel), marketP(odds)) : pModel;
+          if (!(p >= COMBO.minP && p <= COMBO.maxP)) return;
+          // Las veces que lo hizo en sus últimos 10 (games: [fecha, rival, minutos, remates, a puerta, faltas, recibidas, titular])
+          const last = pl.games.slice(0, 10), at = 3 + STATS.indexOf(s);
+          out.push({
+            match: match.id, date: match.date, league: match.league, leagueName: match.leagueName,
+            home: { id: match.home.id, name: match.home.name, logo: match.home.logo }, away: { id: match.away.id, name: match.away.name, logo: match.away.logo },
+            team: t.name, teamLogo: t.logo, player: pl.name, playerId: pl.id, starter: pl.lineup === 'starter', stat: s, n, p, pModel,
+            hits: last.filter(g => g[at] >= n).length, played: last.length, odds
+          });
+        });
+      }
+    }
+  }
+  return out;
+}
+
+module.exports = { propsFor, comboLegs, streakOf, lineupOf, winamaxLines, STATS, LINES, STREAK, COMBO };

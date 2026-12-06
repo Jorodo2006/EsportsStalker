@@ -63,6 +63,15 @@ export interface FootballPropPlayer {
 }
 export interface FootballPropTeam { side: 'home' | 'away'; id: string; name: string; logo: string; n: number; confirmed: boolean; players: FootballPropPlayer[] }
 export interface FootballProps { ready: boolean; reason?: string; teams: FootballPropTeam[] }
+// Una línea de jugador para las combinadas de jugadores (comboLegs de server/services/football/props.js): la probabilidad del modelo de
+// hacer n o más de stat, las veces que lo hizo en sus últimos partidos y la cuota de la casa si la tiene
+export interface FootballComboLeg {
+  match: string; date: string; league: FootballLeagueId; leagueName: string;
+  home: { id: string; name: string; logo: string }; away: { id: string; name: string; logo: string };
+  team: string; teamLogo: string; player: string; playerId: string; starter: boolean;
+  // p: con cuota, mezclada con la casa (el modelo pesa 0,3, como en las recomendaciones); pModel: la del modelo sólo
+  stat: FootballPropStat; n: number; p: number; pModel: number; hits: number; played: number; odds: { price: number; book: string } | null;
+}
 
 export interface PredictionIn {
   sport: Sport; match: string; key: string; out: string; start: string; group: string; title: string; event: string; league: string;
@@ -797,6 +806,7 @@ export interface Api {
     players(date: string, id: string): Promise<FootballProps>;
     picksDay(date: string, book?: string): Promise<FootballDayPick[]>;
     picksLines(date: string, book?: string): Promise<FootballLineRow[]>;
+    picksCombos(date: string, book?: string): Promise<FootballComboLeg[]>; // las líneas de jugador del día, para las combinadas (pide cuenta)
   };
   mma: {
     leagues(): Promise<MmaLeague[]>;
