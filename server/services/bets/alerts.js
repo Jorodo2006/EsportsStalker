@@ -35,7 +35,7 @@ const SPORT_NAME = { lol: 'LoL', basket: 'Baloncesto', tennis: 'Tenis', football
 // tardaban, se quedaba en la portada
 const SPORT_SLUG = { lol: 'lol', basket: 'baloncesto', tennis: 'tenis', football: 'futbol', mma: 'mma' };
 function urlOf(id, open) {
-  if (open?.surebets) return `/surebets?${new URLSearchParams({ aviso: String(id) })}`;
+  if (open?.surebets) return `/${open.tab === 'lineas' ? 'lineas-raras' : 'surebets'}?${new URLSearchParams({ aviso: String(id) })}`;
   const slug = SPORT_SLUG[open?.sport];
   if (!slug) return `/?aviso=${id}`;
   const day = open.date && !isNaN(Date.parse(open.date)) ? madridDay(new Date(open.date)) : null;
@@ -411,16 +411,30 @@ function linesItems(body) {
     open: { sport, date: l[0].start, ...(l.length === 1 && l[0].id ? { id: l[0].id } : {}) }
   }));
 }
-// De momento sólo a los administradores
-async function fromLines(body) {
-  const items = linesItems(body);
+// Líneas raras (odds/odd-lines.js): una casa muy distinta de las otras. Las 3 más claras de cada partido. Pura (pruebas en avisos.test.js)
+function oddLineItems(body) {
+  const m = body?.match;
+  if (!m?.a?.name || !m?.b?.name || !SPORT_NAME[m.sport]) return [];
+  const rank = x => (x.kind === 'line' ? 1 : 0);
+  return (Array.isArray(body.lines) ? body.lines : []).filter(x => x?.id && x.market && (Array.isArray(x.lines) || Array.isArray(x.prices)))
+    .sort((x, y) => rank(y) - rank(x) || y.gap - x.gap).slice(0, 3).map(x => ({
+      sport: m.sport, dedupe: `odd|${m.sport}|${norm(m.a.name)}|${norm(m.b.name)}|${String(m.start || '').slice(0, 10)}|${x.id}`.slice(0, 300),
+      title: `Línea rara: ${decEs(x.market)}`,
+      body: `${m.a.name} - ${m.b.name} · ${x.kind === 'line' ? x.lines.map(l => `${l.book} ${decEs(l.line)}`).join(', ') : `${decEs(x.label)}: ${x.prices.map(p => `${p.book} ${odd(p.price)}`).join(', ')}`}. Puede ser un error de la casa, una noticia o una lectura mal hecha: compruébala.`,
+      open: { sport: m.sport, surebets: true, tab: 'lineas', date: m.start }
+    }));
+}
+const fromLines = body => toAdmins(linesItems(body));
+const fromOddLines = body => toAdmins(oddLineItems(body), { repeatMs: SURE_REPEAT_MS });
+// De momento los dos, sólo a los administradores (preferencia «Líneas»)
+async function toAdmins(items, opts) {
   if (!items.length) return { sent: 0 };
   const { rows } = await query('SELECT id FROM bets.users WHERE is_admin AND suspended_at IS NULL');
   let sent = 0;
   for (const [userId, p] of await prefsOf(rows.map(r => String(r.id)))) {
-    if (p.lines) for (const it of items) if (await deliver(userId, { kind: 'lines', ...it })) sent++;
+    if (p.lines) for (const it of items) if (await deliver(userId, { kind: 'lines', ...it }, opts)) sent++;
   }
   return { sent };
 }
 
-module.exports = { linesItems, fromLines, fromFriendRequest, photoOf, iconOf, fromChat, fromSurebets, sureItems, fromNews, newsTargets, newsText, fromOdds, scanValue, list, markRead, getPrefs, setPrefs, setWatch, startAlerts, targetsOf, moveText, mentionsTeam, urlOf, cleanWatch, cleanPrefs, isValue };
+module.exports = { oddLineItems, fromOddLines, linesItems, fromLines, fromFriendRequest, photoOf, iconOf, fromChat, fromSurebets, sureItems, fromNews, newsTargets, newsText, fromOdds, scanValue, list, markRead, getPrefs, setPrefs, setWatch, startAlerts, targetsOf, moveText, mentionsTeam, urlOf, cleanWatch, cleanPrefs, isValue };

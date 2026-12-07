@@ -182,6 +182,8 @@ async function lastReads(sport) {
 }
 
 // Una lectura: hasta 5 competiciones de un deporte. Cada partido emparejado se guarda como una importación de Bet365 y pasa
+// Si se pueden usar las cuotas de la casa de un partido (bookmakerOdds[BOOKMAKER]): ni sin refrescar ni suspendida
+const usable = bk => !!bk && bk.bookmakerIsActive !== false && bk.suspended !== true;
 // por afterImport (histórico, avisos de caídas y surebets), como las de Winamax y Betway
 let afterImport = null;
 const setAfterImport = fn => { afterImport = fn; };
@@ -200,7 +202,11 @@ async function read(sports, tournaments, reason) {
       if (!sport) continue;
       const r = by.get(sport);
       r.fixtures++;
-      const markets = f.bookmakerOdds?.[BOOKMAKER]?.markets;
+      const bk = f.bookmakerOdds?.[BOOKMAKER];
+      // Según OddsPapi, con bookmakerIsActive a false no pueden refrescar la casa y devuelven las últimas cuotas que tenían,
+      // viejas; y suspended, que ahora no se puede apostar. En los dos casos no se guarda nada (se queda la lectura anterior, con su hora)
+      if (!usable(bk)) continue;
+      const markets = bk?.markets;
       if (!markets || !Object.keys(markets).length) continue;
       r.withOdds++;
       const hit = matchFor(f, games.get(sport));
@@ -340,4 +346,4 @@ async function status() {
   return { keys, reads: rows, unknown: unk.rows.map(r => r.name) };
 }
 
-module.exports = { slotDue, reserved, fill, planReads, start, tick, manual, status, read, setUpcoming, setAfterImport, matchFor, preMatchDue, todays, tournamentOf, tennisSlot, tennisGroups };
+module.exports = { slotDue, reserved, fill, planReads, start, tick, manual, status, read, setUpcoming, setAfterImport, matchFor, preMatchDue, todays, tournamentOf, tennisSlot, tennisGroups, usable };

@@ -70,7 +70,7 @@ test('con los equipos al revés que en la app se cambian lados, doble oportunida
   assert.deepEqual(sp.prices, { a: 1.9, b: 1.86 });
 });
 
-test('baloncesto: periodos y líneas de jugador (más/menos y escalera); sin cuartos ni dobles-dobles', () => {
+test('baloncesto: periodos y líneas de jugador sólo de la escalera (bet365.es no tiene más/menos de jugador); sin cuartos ni dobles-dobles', () => {
   const markets = {
     2020: { outcomes: { 2020: one(1.87), 2021: one(1.87) } },
     3000: { outcomes: { 3000: byPlayer([['Mitchell, Donovan', 1.83]]), 3001: byPlayer([['Mitchell, Donovan', 1.95]]) } },
@@ -82,10 +82,10 @@ test('baloncesto: periodos y líneas de jugador (más/menos y escalera); sin cua
   const { std, props } = convert(markets, dict, 'basket');
   assert.deepEqual(std.map(s => [s.type, s.period, s.line]), [['total', 1, 115.5]]);
   const find = (stat, who, line) => props.find(p => p.stat === stat && p.who === who && p.line === line);
-  assert.deepEqual(find('Puntos', 'Donovan Mitchell', 24.5), { stat: 'Puntos', who: 'Donovan Mitchell', line: 24.5, over: 1.83, under: 1.95 });
   assert.deepEqual(find('Puntos', 'Tyrese Haliburton', 19.5), { stat: 'Puntos', who: 'Tyrese Haliburton', line: 19.5, over: 4.75 });
-  assert.equal(find('Triples anotados', 'Donovan Mitchell', 2.5).under, 1.7);
-  assert.equal(props.length, 3); // ni el 1.er cuarto ni el doble-doble
+  assert.equal(find('Puntos', 'Donovan Mitchell', 24.5), undefined); // el «Over Under» no se puede apostar en bet365.es
+  assert.equal(find('Triples anotados', 'Donovan Mitchell', 2.5), undefined);
+  assert.equal(props.length, 1); // ni más/menos, ni el 1.er cuarto, ni el doble-doble
 });
 
 test('una selección cerrada o sin cuota no entra', () => {

@@ -428,6 +428,25 @@ const routes = [
     const [d, odds] = await Promise.all([detail(m.id).catch(() => null), oddsOfMatch(m).catch(() => null)]);
     return Props.propsFor(m, BY_ID[m.league].espn, { lineups: d?.lineups, odds, countMarkets: COUNT_MARKETS });
   }],
+  // Las líneas de jugador de todos los partidos del día para las combinadas de jugadores (props.js: propsFor y comboLegs), con o sin
+  // cuota de las casas. Bajo /picks: pide cuenta. Cada partido mira hasta 20 partidos de cada equipo (ya en la caché): 5 min de caché
+  ['GET', '/api/football/picks/combos', async ({ query: q }) => {
+    const date = valid(q.date), book = bookParam(q.book), ck = `${date}|${book}`;
+    const hit = dayCombos.get(ck);
+    if (hit && Date.now() - hit.t < 5 * 60e3) return hit.v;
+    const list = (await between(date, date)).filter(m => m.state === 'pre' && !m.off);
+    const out = [];
+    for (const m of list) {
+      try {
+        const [d, odds] = await Promise.all([detail(m.id).catch(() => null), oddsOfMatch(m).catch(() => null)]);
+        const r = await Props.propsFor(m, BY_ID[m.league].espn, { lineups: d?.lineups, odds, countMarkets: COUNT_MARKETS });
+        if (r.ready) out.push(...Props.comboLegs(m, r, book || null));
+      } catch (e) { console.error('[football] combinadas:', m.id, e.message); }
+    }
+    if (dayCombos.size > 30) dayCombos.clear();
+    dayCombos.set(ck, { t: Date.now(), v: out });
+    return out;
+  }],
   // book: sólo con las cuotas de esa casa (filtro «Casa»); la caché va por día y casa
   ['GET', '/api/football/picks/day', async ({ query: q }) => {
     const date = valid(q.date), book = bookParam(q.book), ck = `${date}|${book}`;
@@ -461,7 +480,7 @@ const routes = [
     return out;
   }]
 ];
-const dayPicks = new Map(), dayLines = new Map();
+const dayPicks = new Map(), dayLines = new Map(), dayCombos = new Map();
 // Cómo están los jugadores de los dos equipos según las noticias de las últimas 48 h (news.js): las recomendaciones se basan en ellas
 const newsOf = m => news.statusOfPlayers([String(m.home.id), String(m.away.id)], 48).catch(() => []);
 

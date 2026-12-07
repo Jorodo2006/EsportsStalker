@@ -32,8 +32,9 @@ function useToCoupon() {
     for (const l of t.legs) {
       const market = l.market || l.title, selection = l.selection || l.title;
       if (has(l.event, market, selection)) continue;
-      // Con su ref (partido y mercado), la apuesta sale en «Tus apuestas» y se resuelve sola
-      addToSlip({ sport: l.sport, league: l.league, event: l.event, market, selection, odds: l.price, bookmaker: l.book, status: 'pending', ...(l.ref ? { ref: l.ref } : {}) });
+      // Con su ref (partido y mercado), la apuesta sale en «Tus apuestas» y se resuelve sola. Sin casa (cuota justa del modelo, en las
+      // combinadas de jugadores) va sin cuota: no es lo que paga ninguna casa, y el cupón pide la cuota total
+      addToSlip({ sport: l.sport, league: l.league, event: l.event, market, selection, odds: l.book ? l.price : 0, bookmaker: l.book, status: 'pending', ...(l.ref ? { ref: l.ref } : {}) });
       n++;
     }
     toast(!n ? 'Ya estaban en el cupón' : t.legs.length > 1 ? `En el cupón: elige «Combinada» y pon el importe` : 'En el cupón: pon el importe');
@@ -52,7 +53,8 @@ function Legs({ ticket }: { ticket: Ticket }) {
               <Badge>{SPORT[l.sport]}</Badge>
               <span className="truncate text-zinc-300">{l.event}</span>
             </div>
-            <div className="mt-0.5 text-[11px] text-zinc-500">{whenOf(l.start)}{l.league ? ` · ${l.league}` : ''}{l.book ? ` · ${l.book}` : ''}</div>
+            {l.note && <div className="mt-0.5 text-[11px] text-zinc-400">{l.note}</div>}
+            <div className="mt-0.5 text-[11px] text-zinc-500">{whenOf(l.start)}{l.league ? ` · ${l.league}` : ''}{l.book ? ` · ${l.book}` : ' · cuota justa'}</div>
           </div>
           <span className="shrink-0 text-right" title="Cuota y probabilidad de esta selección según el modelo">
             <span className="block font-score text-base font-semibold text-zinc-100 tnum">{odd(l.price)}</span>

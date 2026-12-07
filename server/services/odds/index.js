@@ -11,6 +11,9 @@ const surebets = require('./surebets');
 const edges365 = require('./bet365-edges');
 const bet365 = require('./oddspapi-sync');
 const vigia = require('./vigia');
+const oddLines = require('./odd-lines');
+const checks = require('./checks');
+const internal = require('../../shared/internal');
 const { AUTO_PAGE } = require('./auto-page');
 
 const matchOf = body => {
@@ -51,6 +54,14 @@ const routes = [
   ['GET', '/api/odds/surebets', ({ query: q }) => surebets.scan(odds.getMatchOdds, bridge.fresh, q.fresh === '1')],
   // «Bet365 paga más» (bet365-edges.js): donde Bet365 paga claramente más que Winamax y Betway. Pide cuenta (gateway/public.js)
   ['GET', '/api/odds/bet365', ({ query: q }) => edges365.scan(odds.getMatchOdds, bridge.fresh, q.fresh === '1')],
+  // Líneas raras: una casa con una línea o una cuota muy distinta de las otras (odd-lines.js). Pide cuenta (gateway/public.js)
+  ['GET', '/api/odds/odd-lines', ({ query: q }) => oddLines.scan(odds.getMatchOdds, bridge.fresh, q.fresh === '1')],
+  // «Estaba» / «Ya no estaba»: lo que un administrador ha visto en la casa (checks.js)
+  ['POST', '/api/odds/checks', ({ req, body }) => {
+    const id = req.headers['x-user-id'], admin = req.headers['x-user-admin'];
+    if (!id || admin !== '1' || !internal.verify(id, admin, req.headers['x-user-sig'])) throw fail('Sólo para administradores', 403);
+    return checks.save(body);
+  }],
   // Primer arranque con backend: direcciones aprendidas que había en casas-urls.json
   ['POST', '/api/odds/legacy-urls', ({ body }) => bridge.importUrls(body?.urls)],
 
@@ -59,6 +70,8 @@ const routes = [
   ['POST', '/internal/odds/closing', ({ body }) => closing.closingFor(body?.items)],
   // Cupo de OddsPapi y últimas lecturas de Bet365, para Administración (bets lo pide en /api/admin/bet365)
   ['GET', '/internal/odds/bet365', () => bet365.status()],
+  // Resumen de las comprobaciones, para Administración (bets lo pide en /api/admin/checks)
+  ['GET', '/internal/odds/checks', () => checks.report()],
 
   // ---------- Para el marcador y la extensión de Chrome ----------
   ['GET', '/ping', () => ({ ok: true })],

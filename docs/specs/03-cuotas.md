@@ -248,6 +248,20 @@ cuotas gracias al paso `capturas` de `docker-compose.yml`, que abre la carpeta a
   ajustarlo con `capturas/captura-bet365-pestana-1.json`.
 
 
+## Líneas raras y comprobaciones (`server/services/odds/odd-lines.js`, `checks.js`)
+
+- **Líneas raras** (`GET /api/odds/odd-lines`, pide cuenta; *Surebets → Líneas raras*, dirección `/lineas-raras`, `OddLines.tsx`): con las
+  cuotas ya leídas, donde una casa se separa mucho de las otras en baloncesto, fútbol y tenis. `line`: otra línea principal (la de «más» y
+  «menos» más parejos; 2 y un 15 % en jugadores, `MIN_GAP` en el resto). `price`: la misma línea con 15 puntos o más de diferencia de
+  probabilidad. Sólo lecturas de menos de 3 h y a menos de 90 min entre ellas. Una escalera con sólo el «más» no cuenta como línea
+  principal: la de Bet365 salta de 5 en 5 y daba falsos en casi todos los jugadores. Pueden ser fallos nuestros de lectura: nunca se
+  enseñan como recomendación. Con `odd` se dice cuál se sale, sólo si hay tres casas.
+- **Aviso**: tras cada lectura (`check` de `surebets.js` → `tell`), las de otra línea o 25 puntos, a los administradores (tipo `lines`,
+  `fromOddLines`), sin repetir en 6 h.
+- **Comprobaciones**: «Estaba» / «Ya no estaba» en las tarjetas de surebets y líneas raras (`CheckButtons`, sólo administradores,
+  `POST /api/odds/checks`), guardado sin el usuario en `odds.checks`. Resumen por casas, mercado y antigüedad de la lectura en
+  *Administración → Comprobaciones* (`GET /api/admin/checks`).
+
 ## Vigía: enterarse de que han salido líneas (`server/services/odds/vigia.js`, `server/lector/vigia.js`)
 
 Las casas se equivocan más justo al publicar. El vigía mira las listas, no los partidos uno a uno, y pide leer sólo los que cambian.
@@ -310,7 +324,8 @@ API de cuotas del proyecto, por decisión del equipo.
   y `player|estadística|jugador|línea`), con el diccionario de `/v4/markets` (se guarda un mes). Fútbol: 1X2, doble oportunidad,
   empate no válido, ambos marcan, total, goles de equipo y córners, del partido y de cada mitad. Baloncesto: ganador, hándicap,
   total y puntos de equipo, del partido y de la 1.ª mitad, y líneas de jugador (puntos, rebotes, asistencias, triples, robos).
-  Bet365 sólo ofrece el «más» en las de jugador; sus escaleras («20+») son «más de 19,5». No se convierten las de jugador de un
+  Bet365 sólo ofrece el «más» en las de jugador; sus escaleras («20+») son «más de 19,5». Los «Over Under» de jugador que manda
+  OddsPapi no se usan: en bet365.es no se pueden apostar (salía un 16,5 a 1,89 / 1,89 que no existía). No se convierten las de jugador de un
   cuarto (la clave de jugador no lleva periodo) ni las de jugador de fútbol (sólo se resuelven solas las de Winamax).
 - **Emparejar** (`matchFor`): misma competición, hora a menos de 12 h y los equipos con `orient`; en OddsPapi el primero es el
   local. Se guarda como una importación de la casa `bet365` (`bridge.addApi`, página `oddspapi`) que dura 20 h, y pasa por

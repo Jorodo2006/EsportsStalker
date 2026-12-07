@@ -16,6 +16,8 @@ export interface PlanPick {
   ref?: BetRef;
   // La cara (PickAvatar): el jugador, el luchador o el escudo de la apuesta
   face?: PickFaceData;
+  // Una línea de explicación debajo (las combinadas de jugadores: su equipo y las veces que lo hizo)
+  note?: string;
 }
 
 // Una apuesta sencilla (1 pata) o una combinada: cuota y probabilidad son el producto de las patas

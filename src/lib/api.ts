@@ -146,7 +146,8 @@ export const api: Api = {
       manual: p => call('POST', '/api/admin/canal/manual', p),
       ajustes: p => call('PUT', '/api/admin/canal/ajustes', p),
       probar: () => call('POST', '/api/admin/canal/probar', {})
-    }
+    },
+    checks: () => get('/api/admin/checks')
   },
   publicConfig: () => get('/api/public/config'),
   ranking: {
@@ -224,6 +225,8 @@ export const api: Api = {
     job: id => get(`/api/odds/jobs/${part(id)}`),
     autoStatus: () => get('/api/odds/auto/status'),
     surebets: force => get(`/api/odds/surebets${force ? '?fresh=1' : ''}`),
+    oddLines: () => get('/api/odds/odd-lines'),
+    check: c => call('POST', '/api/odds/checks', c),
     bet365: force => get(`/api/odds/bet365${force ? '?fresh=1' : ''}`)
   },
   football: {
@@ -244,6 +247,7 @@ export const api: Api = {
     // Las del día se registran para medir si el modelo acierta (las ve la lista de fútbol). book: sólo con las cuotas de esa casa
     // (filtro «Casa»); ésas no se registran, que el registro es con la mejor cuota de todas
     picksLines: (date, book) => get('/api/football/picks/lines', { date, book }),
+    picksCombos: (date, book) => get('/api/football/picks/combos', { date, book }),
     picksDay: (date, book) => get('/api/football/picks/day', { date, book }).then((list: FootballDayPick[]) => {
       if (!book) logPredictions(list.flatMap(d => footballPredictions(d, [d.top, d.hard])));
       return list;

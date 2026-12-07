@@ -37,7 +37,8 @@ test('Betway: los tres de Giddey en inglés no son Pts + Reb', () => {
 });
 
 test('Bet365: las sumas no pasan por Rebotes', () => {
-  const dict = { 1: { marketType: 'x', marketName: 'Over Under Player Points + Assists + Rebounds (incl. overtime)', period: 'result', handicap: 30.5, playerProp: true, outcomes: [{ outcomeId: 1, outcomeName: 'Over' }] } };
+  // La escalera («31+» = más de 30,5): los «Over Under» de jugador no se usan, bet365.es no los tiene
+  const dict = { 1: { marketType: 'x', marketName: 'Player Points + Assists + Rebounds (incl. overtime)', period: 'result', handicap: 0, playerProp: true, outcomes: [{ outcomeId: 1, outcomeName: '31+' }] } };
   const { props } = convert({ 1: { outcomes: { 1: { players: { 9: { active: true, price: 1.9, playerName: 'Giddey, Josh' } } } } } }, dict, 'basket');
   assert.deepEqual(props, [{ stat: 'Pts + Reb + Ast', who: 'Josh Giddey', line: 30.5, over: 1.9 }]);
 });

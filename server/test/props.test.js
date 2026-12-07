@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://nadie@localhost/nada';
-const { streakOf, lineupOf, winamaxLines } = require('../services/football/props');
+const { streakOf, lineupOf, winamaxLines, comboLegs } = require('../services/football/props');
 const { COUNT_MARKETS } = require('../services/football/picks');
 const { evaluate } = require('../services/bets/settle');
 
@@ -59,4 +59,25 @@ test('resolución fprop: por el id del jugador, «N o más»; si no salió con l
   assert.equal(evaluate(ref('fprop|shots|2|86|7', null), R), null);
   assert.equal(evaluate(ref('fprop|shots|2|99|7', { totalShots: 3 }), R), null);
   assert.equal(evaluate(ref('fprop|otra|2|86|7', { totalShots: 3 }), R), null);
+});
+
+test('combinadas de jugadores: las líneas de 33 % a 91 %, con 5 partidos o más, sin suplentes y con la cuota de la casa elegida', () => {
+  const g = (shots, fouls) => ['2026-11-01', 'X', 90, shots, 1, fouls, 1, 1];
+  const games = [g(3, 1), g(2, 0), g(4, 2), g(1, 1), g(2, 1), g(3, 0)];
+  const pl = (name, extra = {}) => ({ key: name.toLowerCase(), id: '1', name, pos: 'F', lineup: null, apps: 10, min: 80, games, streak: {},
+    p: { shots: { mu: 2.2, rate90: 2.4, q: 0.9, lines: [0.95, 0.6, 0.3] } }, odds: { 'shots|2': { price: 1.7, book: 'Winamax' } }, ...extra });
+  const data = { ready: true, teams: [{ side: 'home', id: '83', name: 'Barcelona', logo: '', n: 10, confirmed: false, players: [
+    pl('Lamine Yamal'), pl('Suplente', { lineup: 'bench' }), pl('Nuevo', { games: games.slice(0, 3) })
+  ] }] };
+  const m = { id: 'esp.1:1', date: '2026-12-06T20:00:00Z', league: 'esp.1', leagueName: 'LaLiga', home: { id: '83', name: 'Barcelona', logo: '' }, away: { id: '86', name: 'Real Madrid', logo: '' } };
+  const legs = comboLegs(m, data);
+  // 1 o más (95 %) paga menos de 1,10 y 3 o más (30 %) acierta poco: sólo «2 o más»
+  assert.deepEqual(legs.map(l => [l.player, l.stat, l.n]), [['Lamine Yamal', 'shots', 2]]);
+  assert.deepEqual(legs[0].odds, { price: 1.7, book: 'Winamax' });
+  assert.equal(legs[0].hits, 5); // 2 o más remates en 5 de sus 6 partidos
+  assert.equal(comboLegs(m, data, 'Bet365')[0].odds, null); // la de Winamax no vale con «Casa: Bet365»
+  // Con cuota se mezcla con la casa (1,7 con un 7 % de margen: 55 %) y el modelo pesa 0,3: entre los dos, más cerca de la casa
+  assert.equal(legs[0].pModel, 0.6);
+  assert.ok(legs[0].p > 0.55 && legs[0].p < 0.57, String(legs[0].p));
+  assert.equal(comboLegs(m, data, 'Bet365')[0].p, 0.6); // sin cuota, la del modelo
 });

@@ -210,7 +210,7 @@ function OddsAlertsCard() {
     ['rise', 'Subidas de cuota', 'Lo mismo cuando sube: si tienes apostado, el mercado se va en contra.'],
     ['value', 'Nuevas con valor', 'Cuando sale una recomendación con valor en tenis, fútbol o MMA, y las más fuertes de baloncesto. Como mucho cinco de golpe.'],
     ['sure', 'Surebets', 'Al momento, cuando Winamax, Betway y Bet365 juntas pagan más de lo apostado salga lo que salga (baloncesto, tenis, fútbol y el resto). Se buscan tras cada lectura de cuotas y cada 15 minutos; el mismo mercado no se repite en 6 h.'],
-    ...(isAdmin ? [['lines', 'Líneas recién salidas', 'En cuanto Winamax o Betway publican las líneas de un partido (baloncesto, tenis y fútbol). Es cuando más se equivocan. Sólo para administradores.'] as [OddsAlertKind, string, string]] : []),
+    ...(isAdmin ? [['lines', 'Líneas recién salidas', 'En cuanto Winamax o Betway publican las líneas de un partido (baloncesto, tenis y fútbol). También cuando una casa tiene una línea muy distinta de las otras. Sólo para administradores.'] as [OddsAlertKind, string, string]] : []),
     ['news', 'Noticias de bajas', 'En cuanto sale una noticia de que un jugador de tus apuestas pendientes o de tus favoritos no juega, está en duda, lesionado, sancionado o vuelve (fútbol, baloncesto y MMA). También si tu equipo favorito pierde a alguien.'],
     ['chat', 'Amigos', 'Cuando un amigo te escribe por el chat o te pasa una apuesta (quién es y el principio del mensaje; al pulsarla se abre su chat) y cuando alguien te manda una solicitud de amistad.']
   ];
