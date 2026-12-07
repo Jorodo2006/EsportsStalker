@@ -100,6 +100,11 @@ body { @apply bg-zinc-950 text-zinc-100 antialiased; font-feature-settings: "cv1
 .fade-x { -webkit-mask-image: linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 18px), transparent); }
 .fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
 @media (min-width: 640px) { .fade-x, .fade-r { -webkit-mask-image: none; mask-image: none; } }
+/* Tablas anchas que se desplazan de lado en el móvil (estadísticas de un partido, rendimiento por deporte…): la primera columna (el
+   jugador, el deporte, la semana) se queda quieta, para saber de quién son los números al desplazar */
+@media (max-width: 1023px) {
+  .sticky-first :is(th, td):first-child { position: sticky; left: 0; z-index: 1; background-color: var(--color-surface); box-shadow: 1px 0 0 0 var(--color-zinc-800); }
+}
 /* Aspecto de app en pantallas táctiles: sin barras de scroll de escritorio, sin el resaltado azul del toque, sin zoom por doble toque
    ni al enfocar un campo (iOS amplía los de menos de 16 px) y sin que el arrastre rebote la página entera */
 @media (pointer: coarse) {

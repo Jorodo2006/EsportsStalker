@@ -582,7 +582,7 @@ function WeeklySummary({ rows, sport }: { rows: PredictionRow[]; sport: SportF }
           </div>
         </div>
         {!!prev.length && (
-          <div className="overflow-x-auto">
+          <div className="sticky-first overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-xs">
               <thead className="text-zinc-500">
                 <tr>
@@ -653,7 +653,7 @@ function Tuning() {
           ))}
         </div>
         {!!d.history.length && (
-          <div className="overflow-x-auto">
+          <div className="sticky-first overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="text-zinc-500">
                 <tr><th className="py-1.5 pr-3 font-normal">día</th><th className="pr-3 font-normal">mercado</th><th className="pr-3 font-normal">peso</th><th className="pr-3 font-normal">ajuste</th><th className="pr-3 font-normal">prueba: antes → nuevo · casa sola</th><th className="font-normal">qué pasó</th></tr>

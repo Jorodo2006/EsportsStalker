@@ -422,10 +422,12 @@ const onPick = (el: HTMLButtonElement | null) => el?.scrollIntoView({ inline: 'n
 
 // Pestañas bajo el marcador: subrayadas, y si no caben se parten en dos líneas en vez de esconderse de lado.
 // A la derecha, las acciones
+// Con botones anchos a la derecha (las estadísticas de los dos equipos de LoL), éstos bajan a otra línea en el móvil (flex-wrap y las
+// pestañas con 10rem como poco): antes las pestañas se quedaban en 70 px y la elegida se cortaba
 export function SheetTabs<T extends string>({ value, onChange, items, right }: { value: T; onChange: (v: T) => void; items: [T, string][]; right?: ReactNode }) {
   return (
-    <div className="flex items-center gap-x-2 border-t border-zinc-800 px-3 pt-1 sm:flex-wrap sm:items-end sm:gap-y-2 sm:px-4">
-      <div className="fade-r flex min-w-0 max-w-full flex-1 gap-x-4 sm:flex-none overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-visible" role="tablist">
+    <div className="flex flex-wrap items-center gap-x-2 border-t border-zinc-800 px-3 pt-1 sm:items-end sm:gap-y-2 sm:px-4">
+      <div className="fade-r flex min-w-[10rem] max-w-full flex-1 gap-x-4 sm:flex-none overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-visible" role="tablist">
         {items.map(([v, label]) => (
           <button key={v} type="button" role="tab" onClick={() => onChange(v)} aria-selected={value === v} ref={value === v ? onPick : undefined}
             className={cn('cursor-pointer sm:-mb-px whitespace-nowrap border-b-2 py-2.5 text-[13px] font-medium transition',

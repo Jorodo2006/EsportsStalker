@@ -26,7 +26,8 @@ partido y en su ficha. Los terminados no se tocan.
 | `GET /api/tennis/games?date=` | `tennis:games` | Partidos de ATP y WTA de ese día (`id` = `atp:123`): sets, tie-breaks, cabeza de serie, ranking, pista |
 | `GET /api/tennis/days?from=&n=` | `tennis:days` | Partidos y partidos en juego por día, para la tira de días |
 | `GET /api/tennis/live` | `tennis:live` | Partidos en juego (aviso rojo del selector) |
-| `GET /api/tennis/rankings/:tour` | `tennis:rankings` | Ranking ATP o WTA (puesto, anterior, puntos) |
+| `GET /api/tennis/rankings/:tour` | `tennis:rankings` | Ranking ATP o WTA hasta el 1000 (puesto, anterior, puntos, `approx`, `profile` y la foto: `ranking.js`) |
+| `GET /api/tennis/foto/:clave`, `PUT`/`DELETE /api/tennis/foto` | — | La foto subida de un tenista (tal cual) y subirla o quitarla (sólo administradores: `fotos.js`) |
 | `GET /api/tennis/player/:tour/:id` | `tennis:player` | Partidos del jugador en los torneos de los últimos días |
 | `GET /api/tennis/profile/:tour/:id` | `tennis:profile` | Ficha: datos personales, balance de temporada y carrera, títulos, premios y últimos resultados |
 
@@ -238,9 +239,22 @@ No cuestan ninguna petición nueva.
   (`GET /api/tennis/h2h/:tour?a=&b=`, `headToHead` de `tml.js`, por los nombres), sin repetir el mismo partido (mismo marcador y
   fechas a menos de 16 días: TennisMyLife pone el lunes de la semana del torneo). Antes sólo miraba los últimos torneos de ESPN y
   salía 0-0 entre jugadores que se habían enfrentado muchas veces.
-- *Jugadores*: rankings de la ATP y la WTA con buscador por nombre o país y la subida o bajada de cada jugador. Al pulsar
-  uno se abre su ficha (`src/components/TennisPlayerSheet.tsx`), que también se abre desde *Forma de los jugadores* (el nombre de
-  cualquier jugador de sus filas).
+- *Jugadores*: rankings de la ATP y la WTA hasta el 1000 (`server/services/tennis/ranking.js`), de 100 en 100, con buscador por nombre o
+  país, la subida o bajada de cada jugador y su foto. Al pulsar uno se abre su ficha (`src/components/TennisPlayerSheet.tsx`), que también
+  se abre desde *Forma de los jugadores* (el nombre de cualquier jugador de sus filas).
+  - **ATP**: del 1 al 150, el oficial de ESPN (no da más, y la web de la ATP responde 403). Del 151 al 1000, aproximado: el puesto de
+    cada jugador en su último partido ATP o Challenger del último año (`lastRanks` sobre el dataset `challenger` de TennisMyLife), con
+    `approx` (el día del torneo) y su ficha de TennisMyLife (`profile: 'challenger'`). Faltan los que sólo juegan ITF (en diciembre de
+    2026 salían 882 de 1000) y puede haber dos con el mismo puesto de semanas distintas.
+  - **WTA**: la oficial hasta el 1000 (`api.wtatennis.com`, `movement` = puestos que sube); las del top 150 de ESPN llevan su id para la
+    ficha y el retrato; las demás no tienen ficha.
+  - **Fotos** (`fotos.js`, tabla `tennis.fotos`): por circuito y nombre (`atp|max wiskandt`; los Challenger van con la ATP). Manda la
+    que sube un administrador (la cámara de cada fila: se recorta en cuadrado de 400 px y se guarda en JPEG; JPEG, PNG o WebP de 600 KB
+    como mucho, comprobado por sus primeros bytes). Si no, el retrato de ESPN o la imagen de su artículo de Wikipedia (Wikimedia
+    Commons, licencias libres), que se buscan solas poco a poco: una pregunta a Wikipedia cada 3 s y, si corta (429), 10 min de espera.
+    Las que no aparecen se vuelven a buscar a los 30 días; una quitada por un administrador, nunca. Son también las de las tarjetas
+    del canal de Telegram (`fotoDe`, `GET /api/tennis/foto-de`). De SofaScore o de la web de la ATP no: sus fotos tienen derechos y no
+    dejan entrar a programas.
 
 ## Perfil del tenista: pestaña *Líneas* (`src/components/TennisLines.tsx`, `src/lib/tennis-lines.ts`)
 

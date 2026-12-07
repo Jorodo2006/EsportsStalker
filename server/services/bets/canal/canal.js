@@ -16,11 +16,15 @@ const est = require('./estadisticas');
 const tarjetas = require('./tarjetas');
 const telegram = require('./telegram');
 const caras = require('./caras');
+const client = require('../../../shared/client');
 
 const FLYERS = path.join(__dirname, 'flyers');
 const FLYER_NOMBRES = fs.readdirSync(FLYERS).filter(f => f.endsWith('.mp4')).map(f => f.slice(0, -4));
 // Las fotos y escudos sólo de los servidores de imágenes que ya usa la app (los mismos que predictions.js)
-const IMAGEN = /^https:\/\/(?:a\.espncdn\.com|media-cdn\.incrowdsports\.com|media-cdn\.cortextech\.io)\/[^\s?#]{1,300}$/i;
+const IMAGEN = /^https:\/\/(?:a\.espncdn\.com|media-cdn\.incrowdsports\.com|media-cdn\.cortextech\.io|(?:upload|thumb)\.wikimedia\.org)\/[^\s?#]{1,300}$/i;
+// Las fotos de tenistas subidas por un administrador (tennis/fotos.js), del servicio de tenis por la red de Docker
+const SUBIDA = new RegExp(`^${client.URLS.tennis.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/api/tennis/foto/[^\\s/#?&]{1,120}(\\?v=\\d+)?$`);
+const imagenPermitida = url => IMAGEN.test(url) || SUBIDA.test(url);
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 // Si el servicio estuvo parado, una publicación programada sale como mucho 3 h tarde; más, se salta (unos buenos días a
 // las seis de la tarde quedan peor que no ponerlos)
@@ -142,7 +146,7 @@ function resultadoDe(b, unidad, mes, mesNombre) {
 // ---------- imágenes de las tarjetas ----------
 const cacheImg = new Map();
 async function imagen(url) {
-  if (!url || !IMAGEN.test(url)) return null;
+  if (!url || !imagenPermitida(url)) return null;
   if (cacheImg.has(url)) return cacheImg.get(url);
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(10e3) });
@@ -402,12 +406,20 @@ async function programar(ahora = new Date()) {
     }]);
   }
   for (const [kind, clave, payload] of pend) {
-    // la clave del día hace que, publicada una vez, no se repita aunque el programador vuelva a pasar
+    // La clave del día hace que, publicada una vez, no se repita aunque el programador vuelva a pasar. Si falló (Telegram no
+    // respondía, faltaba algo en el .env), se reintenta cada REINTENTO_MIN mientras siga en su margen, con el texto que tenía (por
+    // si se editó en la bandeja). Lo descartado a mano no vuelve a salir
+    if (Date.now() - (reintentos.get(clave) || 0) < REINTENTO_MIN * 60e3) continue;
     const { rows } = await query(`INSERT INTO bets.canal_posts (kind, clave, payload) VALUES ($1, $2, $3::jsonb)
-      ON CONFLICT (clave) DO NOTHING RETURNING id`, [kind, clave, JSON.stringify(payload)]);
-    if (rows[0]) await publicar(rows[0].id).catch(e => console.error(`canal: ${kind}`, e.message));
+      ON CONFLICT (clave) DO UPDATE SET state = bets.canal_posts.state WHERE bets.canal_posts.state = 'error' RETURNING id`, [kind, clave, JSON.stringify(payload)]);
+    if (!rows[0]) continue;
+    reintentos.set(clave, Date.now());
+    await publicar(rows[0].id).catch(e => console.error(`canal: ${kind}`, e.message));
   }
 }
+// Cuándo se intentó por última vez cada publicación automática (en memoria: tras un reinicio se intenta al momento)
+const REINTENTO_MIN = 5;
+const reintentos = new Map();
 
 function startCanal() {
   const pasar = () => programar().catch(e => console.error('canal: programador', e.message));

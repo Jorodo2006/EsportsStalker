@@ -367,7 +367,7 @@ function Periods({ teams }: { teams: BoxTeam[] }) {
         <tbody className="divide-y divide-zinc-800/60">
           {teams.map(t => (
             <tr key={t.side}>
-              <td className={td}><span className="flex items-center gap-2">{t.logo && <img loading="lazy" decoding="async" src={sized(t.logo, 20)} onError={fallbackTo(t.logo)} alt="" className="h-5 w-5 object-contain" />}{t.name}</span></td>
+              <td className={td}><span className="flex items-center gap-2">{t.logo && <img loading="lazy" decoding="async" src={sized(t.logo, 20)} onError={fallbackTo(t.logo)} alt="" className="h-5 w-5 object-contain" />}<span className="sm:hidden">{t.abbr || t.name}</span><span className="hidden sm:inline">{t.name}</span></span></td>
               {Array.from({ length: n }, (_, i) => {
                 const other = teams.find(x => x !== t)?.periods[i] ?? 0, v = t.periods[i];
                 return <td key={i} className={cn(td, 'text-center font-score text-base tnum', v != null && v > other ? 'text-zinc-50' : 'text-zinc-500')}>{v ?? ''}</td>;
@@ -467,7 +467,7 @@ function BoxTable({ team, game, onPick, focus }: { team: BoxTeam; game: BasketGa
         <span className="font-semibold">{team.name}</span>
         <span className="ml-auto text-xs text-zinc-500">Pulsa un jugador para ver su partido</span>
       </div>
-      <div className="overflow-x-auto">
+      <div className="sticky-first overflow-x-auto">
         <table className="w-full min-w-[720px]">
           <thead className="bg-zinc-900/60"><tr>
             <th className={th}>Jugador</th>

@@ -29,13 +29,13 @@ export function StandingsTable({ groups, mark = [], compact }: { groups: Footbal
       {groups.map(g => (
         <div key={g.name} className={cn(panel, 'overflow-hidden')}>
           {groups.length > 1 && <div className="border-b border-zinc-800 px-4 py-2.5 text-[13px] font-semibold text-zinc-50">{g.name}</div>}
-          <table className="w-full">
+          <table className="w-full table-fixed">
             <thead className="bg-zinc-900/60"><tr>
               <th className={th + ' w-10 text-right'}>#</th><th className={th}>Equipo</th>
-              <th className={th + ' text-right'} title="Partidos jugados">PJ</th>
-              <th className={cn(th, wide, 'text-right')}>G</th><th className={cn(th, wide, 'text-right')}>E</th><th className={cn(th, wide, 'text-right')}>P</th>
-              <th className={cn(th, wide, 'text-right')} title="Goles a favor y en contra">Goles</th>
-              <th className={th + ' text-right'} title="Diferencia de goles">DG</th><th className={th + ' text-right'}>Pts</th>
+              <th className={th + ' w-10 !px-2 text-right sm:w-12 sm:!px-3'} title="Partidos jugados">PJ</th>
+              <th className={cn(th, wide, 'w-11 text-right')}>G</th><th className={cn(th, wide, 'w-11 text-right')}>E</th><th className={cn(th, wide, 'w-11 text-right')}>P</th>
+              <th className={cn(th, wide, 'w-20 text-right')} title="Goles a favor y en contra">Goles</th>
+              <th className={th + ' w-12 !px-2 text-right sm:w-14 sm:!px-3'} title="Diferencia de goles">DG</th><th className={th + ' w-11 !pl-2 text-right sm:w-12 sm:!pl-3'}>Pts</th>
             </tr></thead>
             <tbody className="divide-y divide-zinc-800/60">
               {g.rows.map(r => (
@@ -47,13 +47,13 @@ export function StandingsTable({ groups, mark = [], compact }: { groups: Footbal
                     <span className="flex min-w-0 items-center gap-2"><TeamLogo src={r.team.logo} name={r.team.abbr || r.team.name} size={18} />
                       <span className={cn('truncate', mark.includes(r.team.id) ? 'font-semibold text-zinc-50' : 'text-zinc-200')}>{r.team.name}</span></span>
                   </td>
-                  <td className="px-3 py-2 text-right text-[13px] text-zinc-400 tnum">{r.played}</td>
+                  <td className="px-2 py-2 text-right text-[13px] text-zinc-400 tnum sm:px-3">{r.played}</td>
                   <td className={cn('px-3 py-2 text-right text-[13px] text-zinc-400 tnum', wide)}>{r.won}</td>
                   <td className={cn('px-3 py-2 text-right text-[13px] text-zinc-400 tnum', wide)}>{r.drawn}</td>
                   <td className={cn('px-3 py-2 text-right text-[13px] text-zinc-400 tnum', wide)}>{r.lost}</td>
                   <td className={cn('px-3 py-2 text-right text-[13px] text-zinc-400 tnum', wide)}>{r.gf}:{r.ga}</td>
-                  <td className="px-3 py-2 text-right text-[13px] text-zinc-400 tnum">{r.gd > 0 ? `+${r.gd}` : r.gd}</td>
-                  <td className="px-3 py-2 text-right text-[13px] font-semibold text-zinc-50 tnum">{r.points}</td>
+                  <td className="px-2 py-2 text-right text-[13px] text-zinc-400 tnum sm:px-3">{r.gd > 0 ? `+${r.gd}` : r.gd}</td>
+                  <td className="py-2 pl-2 pr-3 text-right text-[13px] font-semibold text-zinc-50 tnum sm:pl-3">{r.points}</td>
                 </tr>
               ))}
             </tbody>

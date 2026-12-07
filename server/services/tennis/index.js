@@ -14,8 +14,20 @@ const ls = require('./livescore');
 const ptl = require('./protennislive');
 const { espnDoubles } = require('./doubles');
 const { hits, queryOf } = require('../../shared/search');
+const internal = require('../../shared/internal');
+const fotos = require('./fotos');
+const { fullRanking } = require('./ranking');
 
 const TOURS = { atp: 'ATP', wta: 'WTA' };
+
+// Un administrador (fotos de los tenistas). El gateway pasa el usuario con su firma (shared/internal.js); sin sesión ya da 401 allí
+function adminOf(req) {
+  const id = req.headers['x-user-id'];
+  const admin = req.headers['x-user-admin'] === '1' ? '1' : '0';
+  if (!id || !internal.verify(id, admin, req.headers['x-user-sig'])) throw fail('Inicia sesión', 401);
+  if (admin !== '1') throw fail('Sólo para administradores', 403);
+  return id;
+}
 const site = t => `https://site.api.espn.com/apis/site/v2/sports/tennis/${t}`;
 const core = t => `https://sports.core.api.espn.com/v2/sports/tennis/leagues/${t}`;
 const HISTORY_TOURNAMENTS = 12; // cada torneo del historial cuesta dos peticiones a ESPN
@@ -456,7 +468,21 @@ const routes = [
     return out;
   }],
   ['GET', '/api/tennis/live', async () => { const t = madridDay(Date.now()), y = addDays(t, -1); return withPoints((await withChallengers(await withQualifying(await between(y, t), y, t), y, t)).filter(m => m.state === 'in')); }],
-  ['GET', '/api/tennis/rankings/:tour', ({ params }) => { if (!TOURS[params.tour]) throw fail('Circuito desconocido'); return ranks(params.tour); }],
+  // Hasta el 1000 y con la foto de cada uno (ranking.js, fotos.js)
+  ['GET', '/api/tennis/rankings/:tour', async ({ params }) => {
+    if (!TOURS[params.tour]) throw fail('Circuito desconocido');
+    return fullRanking(params.tour, await ranks(params.tour).catch(() => []));
+  }],
+  // Fotos de los tenistas (fotos.js): la subida se sirve tal cual; subirla o quitarla, sólo un administrador
+  ['GET', '/api/tennis/foto/:clave', async ({ params, res }) => {
+    const r = await fotos.imagen(params.clave);
+    if (!r) throw fail('Sin foto', 404);
+    res.writeHead(200, { 'Content-Type': r.mime, 'Cache-Control': 'public, max-age=604800, immutable' });
+    res.end(r.imagen);
+  }],
+  ['GET', '/api/tennis/foto-de', ({ query: q }) => fotos.fotoDe(q.tour, String(q.name || '').slice(0, 80), q.id)],
+  ['PUT', '/api/tennis/foto', ({ req, body }) => fotos.subir(body || {}, adminOf(req))],
+  ['DELETE', '/api/tennis/foto', ({ req, body }) => fotos.quitar(body || {}, adminOf(req))],
   // Partidos de un jugador en los torneos en juego (su camino en el torneo y lo último que ha jugado)
   ['GET', '/api/tennis/player/:tour/:id', async ({ params }) => {
     if (!TOURS[params.tour]) throw fail('Circuito desconocido');
@@ -472,6 +498,10 @@ warmEvery('tennis', 4 * 60e3, async () => {
   const list = await withChallengers(await between(addDays(t, -1), addDays(t, 1)), addDays(t, -1), addDays(t, 1));
   await withPoints(list.filter(m => m.state === 'in'));
 });
+// Los dos rankings, cada 6 h: así se buscan solas las fotos que falten aunque nadie abra Jugadores (fotos.js, poco a poco)
+warmEvery('tennis-ranking', 6 * 3600e3, async () => {
+  for (const tour of Object.keys(TOURS)) await fullRanking(tour, await ranks(tour).catch(() => []));
+}, 90e3);
 
 migrate('tennis', path.join(__dirname, 'migrations'))
   .then(() => query(`DELETE FROM tennis.cache WHERE t < now() - interval '7 days'`))

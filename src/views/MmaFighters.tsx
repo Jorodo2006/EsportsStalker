@@ -35,15 +35,15 @@ export default function MmaFighters() {
         : !list.length ? <Empty>No hay luchadores con ese filtro.</Empty> : (
           <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-surface">
             <table className="w-full">
-              <thead className="bg-zinc-900/60"><tr><th className={th + ' w-14 text-right'}>Puesto</th><th className={th}>Luchador</th><th className={th}>Org.</th><th className={th + ' text-right'}>Récord</th><th className={th + ' text-right'}>Elo</th><th className={th + ' hidden text-right sm:table-cell'}>Combates</th></tr></thead>
+              <thead className="bg-zinc-900/60"><tr><th className={th + ' w-12 !px-2 text-right sm:w-14 sm:!px-3'}>Puesto</th><th className={th}>Luchador</th><th className={th + ' hidden sm:table-cell'}>Org.</th><th className={th + ' text-right'}>Récord</th><th className={th + ' text-right'}>Elo</th><th className={th + ' hidden text-right sm:table-cell'}>Combates</th></tr></thead>
               <tbody className="divide-y divide-zinc-800/60">
                 {list.slice(0, 200).map(p => (
                   <tr key={p.id} onClick={() => setOpen(p.id)} className="cursor-pointer hover:bg-zinc-800/30">
-                    <td className={td + ' text-right font-score text-lg font-semibold tnum'}>{p.rank}</td>
-                    <td className={td + ' font-medium'}>{p.name}</td>
-                    <td className={td + ' text-zinc-400'}>{ORG[p.org]}</td>
-                    <td className={td + ' text-right text-zinc-400 tnum'}>{p.record || '–'}</td>
-                    <td className={td + ' text-right font-semibold tnum'}>{Math.round(p.elo)}</td>
+                    <td className={td + ' !px-2 text-right font-score text-lg font-semibold tnum sm:!px-3'}>{p.rank}</td>
+                    <td className={td + ' font-medium'}>{p.name}<span className="block text-xs font-normal text-zinc-500 sm:hidden">{ORG[p.org]}</span></td>
+                    <td className={td + ' hidden text-zinc-400 sm:table-cell'}>{ORG[p.org]}</td>
+                    <td className={td + ' whitespace-nowrap text-right text-zinc-400 tnum'}>{p.record || '–'}</td>
+                    <td className={td + ' !pl-2 text-right font-semibold tnum sm:!pl-3'}>{Math.round(p.elo)}</td>
                     <td className={td + ' hidden text-right text-zinc-400 tnum sm:table-cell'}>{p.fights}</td>
                   </tr>
                 ))}

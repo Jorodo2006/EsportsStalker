@@ -409,7 +409,14 @@ export interface TennisMatch {
 }
 // Puntos del juego en curso: "15", "40", "AD"; en el tie-break, los que lleven. at: cuándo cambiaron por última vez (ms); source: de dónde salen
 export interface TennisPoints { a: string; b: string; server: 'a' | 'b' | null; tiebreak: boolean; at: number; source: string }
-export interface TennisRank { rank: number; previous: number; points: number; trend: string; id: string; name: string; short: string; flag: string; country: string }
+// Ranking de Tenis → Jugadores hasta el 1000 (server/services/tennis/ranking.js). approx: del 151 de la ATP en adelante, el puesto de
+// su último partido (el día del torneo); previous null si no se sabe. profile: con qué ficha se abre (null: sin ficha). clave y photo:
+// su foto (tennis/fotos.js); photoFrom 'subida' si la subió un administrador
+export interface TennisRank {
+  rank: number; previous: number | null; points: number; trend: string; id: string; name: string; short: string; flag: string; country: string;
+  approx?: string; profile?: 'atp' | 'wta' | 'challenger' | null; clave?: string; photo?: string | null; photoFrom?: 'subida' | 'espn' | 'wikipedia' | null;
+}
+export interface TennisPhotoResult { clave: string; photo: string | null; photoFrom: 'subida' | null }
 
 // Recomendaciones de un partido (modelo + cuotas). p, pModel y pMarket van de 0 a 1; ev es el valor esperado por unidad
 export interface TennisPick {
@@ -830,6 +837,9 @@ export interface Api {
     days(from: string, n: number): Promise<Record<string, { total: number; live: number; doubles?: number; doublesLive?: number }>>;
     live(): Promise<TennisMatch[]>;
     rankings(tour: Tour): Promise<TennisRank[]>;
+    // Subir o quitar la foto de un tenista (sólo administradores). image: data:image/jpeg;base64,…
+    uploadPhoto(tour: Tour, name: string, image: string): Promise<TennisPhotoResult>;
+    removePhoto(tour: Tour, name: string): Promise<TennisPhotoResult>;
     player(tour: Tour, id: string): Promise<TennisMatch[]>;
     profile(tour: SheetTour, id: string): Promise<TennisProfile>;
     // Cara a cara de los últimos tres años (TennisMyLife, desde el año since), por los nombres y desde a; found: false si no encuentra a alguno

@@ -62,7 +62,7 @@ export default function SettingsView() {
                 <p className="text-xs leading-relaxed text-zinc-500">
                   Sin sesión, Fandom deja muy pocas consultas por minuto. Para subir el límite, crea una cuenta gratis en Fandom y una
                   "bot password" en{' '}
-                  <button type="button" className="cursor-pointer text-amber-400 hover:underline" onClick={() => window.api.openExternal('https://lol.fandom.com/wiki/Special:BotPasswords')}>
+                  <button type="button" className="cursor-pointer text-left text-amber-400 [overflow-wrap:anywhere] hover:underline" onClick={() => window.api.openExternal('https://lol.fandom.com/wiki/Special:BotPasswords')}>
                     lol.fandom.com/wiki/Special:BotPasswords
                   </button>{' '}
                   (sólo con permiso de lectura). Copia aquí el usuario que te da (tipo <code>TuUsuario@app</code>) y la contraseña,

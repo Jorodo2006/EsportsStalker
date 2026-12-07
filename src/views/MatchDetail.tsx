@@ -459,7 +459,7 @@ function PlayerLines({ markets, books, value, onPick, open, onToggle }: {
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar jugador…"
           className="h-8 w-44 rounded-md border border-zinc-700 bg-zinc-950 px-3 text-xs outline-none transition placeholder:text-zinc-600 focus:border-zinc-500" /></>}
       </div>
-      {open && <div className="overflow-x-auto">
+      {open && <div className="sticky-first overflow-x-auto">
         <table className="w-full table-fixed" style={{ minWidth: 640 + cols.length * 170 }}>
           <thead>
             <tr className="font-mono text-xs font-medium text-zinc-500">
@@ -610,7 +610,7 @@ function Bar({ label, a, b, fmt = String }: { label: string; a: number; b: numbe
 
 function Players({ side, name, color }: { side: LiveSide; name: string; color: string }) {
   return (
-    <div className={cn(panelCls, 'overflow-x-auto')}>
+    <div className={cn(panelCls, 'sticky-first overflow-x-auto')}>
       <table className="w-full min-w-[460px]">
         <thead className="border-b border-zinc-800 bg-zinc-900"><tr>
           <th className={cn(th, color)}>{name}</th><th className={th}>Campeón</th><th className={th + ' text-right'}>Nv</th>

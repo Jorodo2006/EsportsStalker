@@ -150,7 +150,7 @@ function SportsTable({ all }: { all: Bet[] }) {
   return (
     // relative: el texto para lectores de pantalla (sr-only, posición absoluta) se coloca dentro de esta caja; sin él se salía de la
     // página y en el móvil se podía desplazar 146 px de lado
-    <div className="relative -mx-5 -mb-5 mt-4 overflow-x-auto border-t border-zinc-800">
+    <div className="sticky-first relative -mx-5 -mb-5 mt-4 overflow-x-auto border-t border-zinc-800">
       <table className="w-full min-w-[520px] text-[13px]">
         <thead><tr className="text-xs text-zinc-500">
           <th className="px-3 py-2 text-left font-medium">Deporte</th><th className="px-3 py-2 text-right font-medium">Resueltas</th>

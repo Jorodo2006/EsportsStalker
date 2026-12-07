@@ -63,7 +63,9 @@ const NAV: { view: View; label: string; icon: typeof Users }[] = [
 ];
 // En fútbol la segunda sección son las clasificaciones de las ligas; en MMA, los luchadores, y sus partidos son combates
 const navLabel = (app: AppId, v: View, label: string) => (v === 'players' && app === 'football' ? 'Clasificación' : v === 'players' && app === 'mma' ? 'Luchadores' : v === 'matches' && app === 'mma' ? 'Combates' : label);
-// En la barra del móvil hay siete entradas y «Clasificación» no cabe en 375 px
+// En la barra del móvil hay siete entradas y «Clasificación» no cabe en 375 px. Cada entrada va con el ancho de su texto más su parte
+// del hueco que sobra (flex-auto): con siete iguales, a 360 px «Luchadores» no cabía y «Jugadores» y «Apuestas» se tocaban, mientras
+// a «Plan» o «Tabla» les sobraba sitio
 const shortNav = (l: string) => (l === 'Clasificación' ? 'Tabla' : l);
 
 // Pelota de tenis (lucide no tiene): círculo con las dos curvas de la costura
@@ -228,12 +230,12 @@ export default function App() {
           <FooterJuego className={cn('mt-6', !wide && slip.length > 0 && 'pb-16')} inner="max-w-[1680px] px-3 lg:px-5" />
         </main>
 
-        <nav className="grid shrink-0 grid-cols-7 border-t border-zinc-800 bg-zinc-950 pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <nav className="flex shrink-0 justify-between border-t border-zinc-800 bg-zinc-950 px-0.5 pb-[env(safe-area-inset-bottom)] lg:hidden">
           {NAV.map(({ view: v, label, icon: Icon }) => (
             <button key={v} onClick={() => go(v)} aria-current={view === v}
-              className={cn('flex min-w-0 cursor-pointer flex-col items-center gap-1 py-2 text-[10px] font-medium min-[400px]:text-[11px]', view === v ? 'text-zinc-50' : 'text-zinc-500')}>
+              className={cn('flex min-w-[44px] flex-auto cursor-pointer flex-col items-center gap-1 py-2 text-[10px] font-medium max-[349px]:text-[9px] min-[420px]:text-[11px]', view === v ? 'text-zinc-50' : 'text-zinc-500')}>
               <span className={cn('grid h-7 place-items-center transition', view === v ? 'text-amber-400' : '')}><Icon size={19} /></span>
-              <span className="flex items-center gap-1">{shortNav(navLabel(app, v, label))}{v === 'friends' && member && <FriendsBadge />}</span>
+              <span className="flex items-center gap-1 whitespace-nowrap">{shortNav(navLabel(app, v, label))}{v === 'friends' && member && <FriendsBadge />}</span>
             </button>
           ))}
         </nav>

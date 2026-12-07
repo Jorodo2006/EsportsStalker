@@ -3,7 +3,8 @@
 // - jugador de baloncesto: su foto (plantilla del equipo) y los escudos de los dos equipos;
 // - tenis y MMA: la foto del jugador o luchador elegido (en los mercados de los dos, las dos fotos);
 // - el resto: los escudos de los dos equipos.
-// Devuelve las direcciones; se descargan al pintar la tarjeta y sólo de ESPN y la Euroliga (IMAGEN de canal.js). null si no hay nada
+// Devuelve las direcciones; se descargan al pintar la tarjeta y sólo de ESPN, la Euroliga, Wikimedia y las fotos de tenistas subidas
+// al servicio de tenis (IMAGEN de canal.js). null si no hay nada
 const client = require('../../../shared/client');
 const est = require('./estadisticas');
 
@@ -45,12 +46,21 @@ function dosLados(a, b, out, foto) {
   }
   return foto(a) && foto(b) ? { escudos: [foto(a), foto(b)], equipos: [a.name, b.name] } : null;
 }
-const tenista = p => (/^\d+$/.test(String(p.id)) ? `https://a.espncdn.com/i/headshots/tennis/players/full/${p.id}.png` : null);
+// La foto de un tenista: la de Tenis → Jugadores (la subida por un administrador, la de ESPN o la de Wikipedia; tennis/fotos.js), por
+// su nombre, que es lo único que traen los de los Challenger. La subida llega con su camino en el servicio de tenis
+async function fotoTenista(tour, p) {
+  if (!p?.name || /\//.test(p.name)) return null; // los dobles no
+  const r = await client.call('tennis', 'GET', `/api/tennis/foto-de?tour=${tour === 'wta' ? 'wta' : 'atp'}&name=${encodeURIComponent(p.name)}&id=${encodeURIComponent(p.id || '')}`).catch(() => null);
+  const url = r && r.url;
+  return !url ? null : url.startsWith('/') ? `${client.URLS.tennis}${url}` : url;
+}
 
 async function tennis(ref) {
   const m = await partidoDe('tennis', /^dbl:/.test(String(ref.match)) ? '/api/tennis/doubles' : '/api/tennis/games', ref);
   if (!m) return null;
-  return dosLados(m.a, m.b, ref.out, tenista) || (m.a.flag && m.b.flag ? { escudos: [m.a.flag, m.b.flag], equipos: [m.a.name, m.b.name] } : null);
+  const [fa, fb] = await Promise.all([fotoTenista(m.tour, m.a), fotoTenista(m.tour, m.b)]);
+  const foto = p => (p === m.a ? fa : p === m.b ? fb : null);
+  return dosLados(m.a, m.b, ref.out, foto) || (m.a.flag && m.b.flag ? { escudos: [m.a.flag, m.b.flag], equipos: [m.a.name, m.b.name] } : null);
 }
 
 async function mma(ref) {

@@ -55,4 +55,4 @@ async function photoOf(id, name) {
   }
 }
 
-module.exports = { photoOf };
+module.exports = { photoOf, espnUrl, fromWikipedia };
