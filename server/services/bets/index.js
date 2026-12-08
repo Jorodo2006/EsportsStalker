@@ -19,6 +19,9 @@ const internal = require('../../shared/internal');
 const client = require('../../shared/client');
 const ticket = require('./ticket');
 const canal = require('./canal/canal');
+const health = require('./health');
+const usage = require('./usage');
+const ipOf = req => String(req.headers['x-real-ip'] || req.socket?.remoteAddress || '');
 
 // Una apuesta apuntada a mano se enlaza a su partido en la pasada del resolvedor: tras guardar se lanza una enseguida (una para
 // varias seguidas) para que salga ya en «Tus apuestas», sin esperar a la de cada 5 min
@@ -106,6 +109,12 @@ const routes = [
   ['POST', '/api/admin/canal/manual', ({ req, body }) => canal.manual(adminOf(req).id, body || {})],
   ['PUT', '/api/admin/canal/ajustes', ({ req, body }) => canal.guardarAjustes(adminOf(req).id, body || {})],
   ['POST', '/api/admin/canal/probar', ({ req }) => { adminOf(req); return canal.probar(); }],
+  // Cómo están las fuentes de datos: servicios, casas, lector, Bet365 y las webs de donde salen los datos (health.js)
+  ['GET', '/api/admin/health', ({ req }) => { adminOf(req); return health.report(); }],
+  // Cuántas veces se abre cada pantalla (usage.js): sólo contadores, sin usuarios
+  ['GET', '/api/admin/usage', ({ req, query: q }) => { adminOf(req); return usage.report(q); }],
+  // La interfaz avisa de cada pantalla que se abre; abierta sin cuenta (gateway/public.js). Sólo cuenta si había sesión, no quién
+  ['POST', '/api/usage', ({ req, body }) => usage.hit(body, { member: !!viewerOf(req), ip: ipOf(req) })],
 
   ['GET', '/api/settings', async ({ req }) => { const u = who(req); return forUi(await store.getSettings(u.id), u.isAdmin); }],
   ['PUT', '/api/settings', async ({ req, body }) => {
@@ -192,4 +201,6 @@ migrate('bets', path.join(__dirname, 'migrations'))
   .then(() => tuning.startTuning())
   .then(() => authEvents.startPurge())
   .then(() => canal.startCanal())
+  .then(() => health.watch(alerts.fromHealth))
+  .then(() => usage.start())
   .catch(e => { console.error(e); process.exit(1); });

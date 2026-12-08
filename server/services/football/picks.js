@@ -10,6 +10,7 @@ const M = require('./model');
 const Sc = require('./scorers');
 const Season = require('./season');
 const T = require('./totals');
+const { lineupOf } = require('./props');
 
 const { clamp } = M;
 const logit = p => Math.log(p / (1 - p));
@@ -158,7 +159,7 @@ const COUNT_MARKETS = [
   [/^realiza (\d+) o más paradas$/i, 'saves', 'paradas'], [/^comete (\d+) o más faltas$/i, 'fouls', 'faltas cometidas'],
   [/^recibe (\d+) o más faltas$/i, 'suffered', 'faltas recibidas']
 ];
-async function playerPicks({ odds, m, pool, e, gap, age }) {
+async function playerPicks({ odds, m, pool, e, gap, age, lineups }) {
   const lines = odds.markets.filter(l => /^wmx\|/.test(l.key));
   const kindOf = l => {
     const title = l.key.split('|')[1];
@@ -172,21 +173,30 @@ async function playerPicks({ odds, m, pool, e, gap, age }) {
   const lastOf = id => rows.filter(x => x.h === String(id) || x.a === String(id)).reverse();
   const recent = await Promise.all([m.home.id, m.away.id].map(id => Sc.teamRecentCached(String(id), lastOf(id))));
   const scorers = [Sc.scorerProbs(recent[0], e.lh), Sc.scorerProbs(recent[1], e.la)];
+  // Con la alineación confirmada (lineups, de la ficha): el titular juega seguro y con sus minutos de titular (atLeastStarter, medido con
+  // backtest-jugador.js) y el que no está convocado no sale. El goleador sigue igual (su modelo reparte los goles del equipo)
+  const inLineup = [m.home.id, m.away.id].map(id => lineupOf(lineups, id));
+  const roleOf = (side, pl) => {
+    if (!inLineup[side]) return null;
+    const l = inLineup[side]({ id: pl.id, key: Sc.norm(pl.name) });
+    return !l ? 'out' : l.starter ? 'starter' : 'bench';
+  };
   const out = [];
   for (const { l: line, k } of wanted) {
     const models = k.stat === 'goals' ? scorers : recent.map(r => Sc.countModel(r, k.stat, Sc.COUNT_PRIOR[k.stat], { prior90s: Sc.COUNT_K[k.stat] }));
-    const probOf = pl => (k.stat === 'goals' ? pl.p : pl.atLeast(k.n));
+    const probOf = (pl, role) => (k.stat === 'goals' ? pl.p : role === 'out' ? 0 : role === 'starter' ? pl.atLeastStarter(k.n) : pl.atLeast(k.n));
     const found = line.outcomes.flatMap(o => {
       const key = Sc.norm(o.label), side = models[0]?.has(key) ? 0 : models[1]?.has(key) ? 1 : -1;
       const books = Object.entries(o.prices).filter(([, v]) => v > 1);
-      return side >= 0 && books.length ? [{ o, side, pl: models[side].get(key), books }] : [];
+      const pl = side >= 0 ? models[side].get(key) : null;
+      return side >= 0 && books.length ? [{ o, side, pl, books, role: k.stat === 'goals' ? null : roleOf(side, pl) }] : [];
     });
     if (found.length < (k.stat === 'goals' ? 6 : 4)) continue;
-    const sumModel = found.reduce((t, x) => t + probOf(x.pl), 0), sumRaw = found.reduce((t, x) => t + 1 / Math.max(...x.books.map(b => b[1])), 0);
+    const sumModel = found.reduce((t, x) => t + probOf(x.pl, x.role), 0), sumRaw = found.reduce((t, x) => t + 1 / Math.max(...x.books.map(b => b[1])), 0);
     if (!(sumModel > 0)) continue;
-    for (const { o, side, pl, books } of found) {
+    for (const { o, side, pl, books, role } of found) {
       const [book, price] = books.sort((a, b) => b[1] - a[1])[0];
-      const pModel = Math.min(k.stat === 'goals' ? 0.6 : 0.9, probOf(pl)), pMarket = Math.min(0.9, (1 / price) * sumModel / sumRaw);
+      const pModel = Math.min(k.stat === 'goals' ? 0.6 : 0.9, probOf(pl, role)), pMarket = Math.min(0.9, (1 / price) * sumModel / sumRaw);
       if (pModel <= 0.003) continue;
       const p = blend(pModel, pMarket, W_PLAYER);
       out.push({
@@ -194,7 +204,7 @@ async function playerPicks({ odds, m, pool, e, gap, age }) {
         family: k.family, side: null, who: side === 0 ? 'a' : 'b', book, price, prices: o.prices, p, pModel, pMarket, fair: 1 / p, ev: p * price - 1,
         rel: reliabilityOf({ family: k.family, pModel, pMarket, gap, minGames: 2 * pl.n, books: books.length, age }),
         note: k.stat === 'goals' ? `${pl.rate90.toFixed(2).replace('.', ',')} goles por 90 minutos en los últimos partidos de su equipo y ${Math.round(pl.minutes)} minutos esperados`
-          : `${pl.rate90.toFixed(2).replace('.', ',')} ${k.what} por 90 minutos en los últimos partidos de su equipo; juega ${Math.round(pl.q * 100)} % de los partidos`
+          : `${pl.rate90.toFixed(2).replace('.', ',')} ${k.what} por 90 minutos en los últimos partidos de su equipo; ${role === 'starter' ? 'titular confirmado' : role === 'bench' ? 'empieza en el banquillo' : `juega ${Math.round(pl.q * 100)} % de los partidos`}`
       });
     }
   }
@@ -285,7 +295,7 @@ async function picksFor(match, espn, opts = {}) {
   const gone = (opts.news || []).filter(s => s.status === 'out' || s.status === 'suspended');
   const removed = new Map();
   if (opts.players && (pool === 'men' || pool === 'aus')) {
-    for (const q of await playerPicks({ odds, m, pool, e, gap, age })) {
+    for (const q of await playerPicks({ odds, m, pool, e, gap, age, lineups: opts.lineups })) {
       const g = gone.find(s => samePlayer(s.name, q.selection));
       if (g) removed.set(g.name, g); else picks.push(q);
     }

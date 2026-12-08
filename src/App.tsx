@@ -45,6 +45,7 @@ import { Notifier } from '@/components/Notifier';
 import { SearchDialog, useSearchShortcut } from '@/components/Search';
 import FriendsView, { FriendsBadge } from './views/FriendsView';
 import { AlertsBell, WatchSync } from './components/Alerts';
+import { countScreen, screenOf } from '@/lib/usage';
 
 // Estructura de la app (diseño de Stitch, tres columnas):
 //   - desde lg: menú lateral a la izquierda (deportes, navegación, competiciones del día y cartera) y el contenido;
@@ -90,7 +91,7 @@ const APPS: { id: AppId; label: string; long: string; color: string; icon: (p: {
 interface LiveItem { id: string; a: string; b: string; sa: ReactNode; sb: ReactNode; info: string; open: () => void }
 
 export default function App() {
-  const { app, switchApp, view, viewParam, go, toastMsg, setOpenMatch, openGame, slip, starting } = useApp();
+  const { app, switchApp, view, viewParam, go, toastMsg, setOpenMatch, openGame, slip, starting, route, openMatch } = useApp();
   const member = useMember();
   // Ajustes y administración sólo se pintan a un administrador: con las direcciones, cualquiera puede escribir /admin, y la pantalla
   // pedía la lista de cuentas (el servidor responde 403) antes de que app-context le devolviera a los partidos
@@ -100,6 +101,11 @@ export default function App() {
   const [searching, setSearching] = useState(false);
   const openSearch = useCallback(() => setSearching(true), []);
   useSearchShortcut(openSearch);
+  // Uso de las pantallas (Administración → Uso): cada pantalla que se abre, sin decir quién (src/lib/usage.ts)
+  const screen = screenOf({ view, param: viewParam, match: route.match ?? (openMatch ? 'lol' : undefined) });
+  // Las pantallas comunes (plan, ranking, cuenta…) van sin deporte
+  const screenSport = view === 'matches' || view === 'players' || view === 'bets' ? app : '';
+  useEffect(() => { if (!starting) countScreen(screen, screenSport); }, [screen, screenSport, starting]);
   // Partidos en juego de cada app: aviso rojo del selector y lista "En directo" de la derecha (src/lib/live.ts)
   const { lol: lolLive, basket: basketLive, tennis: tennisLive, football: footballLive, mma: mmaLive, counts: live } = useLive();
   // Cada sección empieza arriba (si no, se hereda el desplazamiento de la anterior)

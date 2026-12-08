@@ -92,7 +92,8 @@ export function propPredictions(m: { id: string; date: string; leagueName: strin
         out.push({
           sport: 'football', match: m.id, start: m.date, key: `fprop|${s.value}|${n}|${team.id}|${pl.id}`, out: 'yes', group: `Jugador · ${s.what}`,
           title: `${pl.name}: ${n} o más ${s.what}`, event: `${m.home.name} - ${m.away.name}`, league: m.leagueName,
-          book: o?.book ?? '', price: o ? o.price : Math.min(1000, 1 / p), p, pModel: p, pMarket: null, ev: o ? p * o.price - 1 : 0
+          book: o?.book ?? '', price: o ? o.price : Math.min(1000, 1 / p), p, pModel: p, pMarket: null, ev: o ? p * o.price - 1 : 0,
+          ...(o?.key && o.out ? { closeKey: o.key, closeOut: o.out } : {})
         });
       });
     }

@@ -13,6 +13,7 @@ const bet365 = require('./oddspapi-sync');
 const vigia = require('./vigia');
 const oddLines = require('./odd-lines');
 const checks = require('./checks');
+const health = require('./health');
 const internal = require('../../shared/internal');
 const { AUTO_PAGE } = require('./auto-page');
 
@@ -72,6 +73,8 @@ const routes = [
   ['GET', '/internal/odds/bet365', () => bet365.status()],
   // Resumen de las comprobaciones, para Administración (bets lo pide en /api/admin/checks)
   ['GET', '/internal/odds/checks', () => checks.report()],
+  // Lecturas de cada casa, el lector y Bet365, para Administración → Fuentes (bets lo pide en /api/admin/health)
+  ['GET', '/internal/odds/health', () => health.report()],
 
   // ---------- Para el marcador y la extensión de Chrome ----------
   ['GET', '/ping', () => ({ ok: true })],

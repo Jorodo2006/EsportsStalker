@@ -50,7 +50,7 @@ async function pool(items, n, fn) {
       if (recent.n < S.MIN_MATCHES) continue;
       const win = prev.slice(0, S.WINDOW);
       const gf = win.reduce((t, x) => t + (x.h === team ? x.hg : x.ag), 0) / win.length, ga = win.reduce((t, x) => t + (x.h === team ? x.ag : x.hg), 0) / win.length;
-      items.push({ recent, rf: lam / Math.max(0.3, gf), ra: lamOpp / Math.max(0.3, ga), got: new Map((actual[team] || []).map(x => [x.key, x.stats])), t: +new Date(r.date) });
+      items.push({ recent, rf: lam / Math.max(0.3, gf), ra: lamOpp / Math.max(0.3, ga), got: new Map((actual[team] || []).map(x => [x.key, x.stats])), starters: new Set((actual[team] || []).filter(x => x.starter).map(x => x.key)), t: +new Date(r.date) });
     }
   }
   items.sort((x, y) => x.t - y.t);
@@ -79,6 +79,30 @@ async function pool(items, n, fn) {
     }
     res.sort((x, y) => x.a - y.a);
     for (const r of res.slice(0, 5)) console.log(`  K ${String(r.k).padStart(2)} gamma ${r.g}: ${r.a.toFixed(4)} / ${r.b.toFixed(4)}   (${(100 * r.p).toFixed(1)} % frente a ${(100 * r.y).toFixed(1)} %)`);
+  }
+  // Con la alineación confirmada (props.js): sólo los titulares de cada partido, la probabilidad de antes (juega seguro con sus minutos
+  // por aparición) frente a la de ahora (minutos como titular, muStart), con el peso del punto de partida de cada estadística
+  console.log('\nTitulares con la alineación confirmada: log-loss (1.ª / 2.ª mitad), prob. media frente a real en la 2.ª');
+  const starters = (list, stat, how) => {
+    const a = { n: 0, ll: 0, p: 0, y: 0 };
+    for (const it of list) {
+      const m = S.countModel(it.recent, stat, prior[stat], { prior90s: S.COUNT_K[stat] });
+      for (const [key, pl] of m) {
+        if (!it.starters.has(key) || pl.pos === 'G') continue;
+        const real = it.got.get(key)?.[stat] || 0;
+        for (const n of THRESHOLDS[stat]) {
+          const p = how === 'antes' ? S.poissonAtLeast(pl.mu, n) : how === 'sin' ? pl.atLeast(n) : pl.atLeastStarter(n), y = real >= n ? 1 : 0;
+          a.n++; a.ll += ll(p, y); a.p += p; a.y += y;
+        }
+      }
+    }
+    return a;
+  };
+  for (const stat of ['shots', 'sot', 'fouls', 'suffered']) {
+    for (const how of ['sin', 'antes', 'ahora']) {
+      const a = starters(first, stat, how), b = starters(second, stat, how);
+      console.log(`  ${stat.padEnd(9)} ${how.padEnd(6)} ${(a.ll / a.n).toFixed(4)} / ${(b.ll / b.n).toFixed(4)}   (${(100 * b.p / b.n).toFixed(1)} % frente a ${(100 * b.y / b.n).toFixed(1)} %, ${b.n})`);
+    }
   }
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

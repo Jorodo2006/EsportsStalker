@@ -69,7 +69,8 @@ async function forBets() {
 }
 
 async function forPredictions() {
-  const { rows } = await query(`SELECT id, sport, start, event, key, out, book FROM bets.predictions
+  // close_key/close_out: la línea en las casas cuando la clave del registro es otra (fprop|… de «Remates y faltas», migración 028)
+  const { rows } = await query(`SELECT id, sport, start, event, coalesce(close_key, key) AS key, coalesce(close_out, out) AS out, book FROM bets.predictions
     WHERE NOT close_checked AND start < now() - interval '10 minutes' AND start > now() - interval '${DAYS} days'
     ORDER BY start DESC LIMIT ${BATCH}`);
   if (!rows.length) return 0;

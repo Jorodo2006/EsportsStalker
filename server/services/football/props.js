@@ -5,7 +5,9 @@
 // recomendaciones, medido con backtest-jugador.js). Aunque las casas no tengan la línea: el usuario pone la cuota y la interfaz
 // calcula el valor. Si Winamax la tiene leída, va su cuota.
 // Con la alineación confirmada, el titular juega seguro (la probabilidad de jugar pasa a 1) y el que no está convocado no sale; el
-// suplente se queda con la del modelo. Es una decisión, no una medida: las líneas se guardan en bets.predictions y se mide
+// suplente se queda con la del modelo. El titular, además, con los minutos que juega cuando sale de titular (muStart de scorers.js):
+// medido con backtest-jugador.js (LaLiga 2026, titulares): remates 0,379 → 0,354 de log-loss, faltas recibidas 0,532 → 0,502, y la
+// probabilidad media pasa a ser la real (22,2 % frente a 22,1 % en remates; antes, 18,2 %). Las líneas se guardan en bets.predictions y se mide
 const H = require('./history');
 const Sc = require('./scorers');
 
@@ -43,7 +45,8 @@ function winamaxLines(odds, countMarkets) {
       if (!x) continue;
       for (const o of l.outcomes) {
         const best = Object.entries(o.prices).filter(([, v]) => v > 1).sort((a, b) => b[1] - a[1])[0];
-        if (best) out.set(`${Sc.norm(o.label)}|${stat}|${x[1]}`, { price: best[1], book: best[0] });
+        // key y out: la línea en el histórico de cuotas, para la cuota de cierre de su registro (bets/closing.js)
+        if (best) out.set(`${Sc.norm(o.label)}|${stat}|${x[1]}`, { price: best[1], book: best[0], key: l.key, out: String(o.id) });
       }
       break;
     }
@@ -89,8 +92,9 @@ async function propsFor(match, espn, { lineups, odds, countMarkets }) {
       for (const s of STATS) {
         const m = models[s]?.get(pl.key);
         if (!m) continue;
-        const q = lineup === 'starter' ? 1 : m.q;
-        p[s] = { mu: m.mu, rate90: m.rate90, q, lines: LINES.map(n => q * Sc.poissonAtLeast(m.mu, n)) };
+        // Titular: juega seguro y con sus minutos de titular (muStart; backtest-jugador.js, mejor log-loss en las cuatro estadísticas)
+        const q = lineup === 'starter' ? 1 : m.q, mu = lineup === 'starter' ? m.muStart : m.mu;
+        p[s] = { mu, rate90: m.rate90, q, lines: LINES.map(n => q * Sc.poissonAtLeast(mu, n)) };
         const k = streakOf(games, 3 + STATS.indexOf(s));
         if (k) streak[s] = k;
       }

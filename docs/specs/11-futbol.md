@@ -283,13 +283,31 @@ en `bets.predictions`.
   tiene leída la línea («Realiza N o más remates»…), va su cuota. «Apuntar» abre el formulario con el mercado de Winamax y el partido
   (`wmx|<título>|`), que el resolvedor ya sabe resolver.
 - **Alineaciones:** con once titulares en la ficha, cada jugador sale como titular o suplente; el titular juega seguro (la probabilidad de
-  jugar pasa a 1) y el que no está convocado no sale. El suplente se queda con la del modelo. Es una decisión, no una medida.
+  jugar pasa a 1) y el que no está convocado no sale. El suplente se queda con la del modelo.
+- **Minutos del titular (8-12-2026):** el titular confirmado cuenta con los minutos que juega cuando sale de titular (`muStart` de
+  `countModel`, `starts` y `sMin` de `teamRecent`; 75 min si no fue titular en la ventana), no con los minutos por aparición, que cuentan
+  también los ratos desde el banquillo y lo dejaban corto: un delantero con 8 de 10 salía al 52 %. Medido con `backtest-jugador.js`
+  (sólo titulares, log-loss en la 2.ª mitad de 2026, antes → ahora; entre paréntesis, la probabilidad media frente a la real):
+
+  | | LaLiga | Premier |
+  |---|---|---|
+  | Remates | 0,379 → 0,354 (18,2 → 22,2 % / 22,1 %) | 0,403 → 0,365 (21,0 → 24,7 % / 22,7 %) |
+  | A puerta | 0,289 → 0,281 | 0,306 → 0,283 |
+  | Faltas hechas | 0,546 → 0,518 | 0,559 → 0,506 |
+  | Faltas recibidas | 0,532 → 0,502 | 0,557 → 0,507 |
+
+  Las recomendaciones de jugador (`playerPicks` de `picks.js`) usan lo mismo: con la alineación en la ficha (se pide sólo en las 2 h antes
+  del partido, `lineupsOf` de `index.js`), el titular juega seguro con sus minutos de titular, el no convocado no sale y la nota dice
+  «titular confirmado» o «empieza en el banquillo». El goleador no cambia.
 - **«Posible recomendación»:** la línea más alta que cumplió en sus 5 últimos partidos (2 o más en remates y faltas, 1 o más a puerta:
   con 1 remate estaría en racha cualquier delantero). Arriba, todas las del partido, con la probabilidad de Sharpex al lado.
 - **Se mide:** el navegador registra todas las líneas en `bets.predictions` con la clave `fprop|<estadística>|<N>|<equipo>|<jugador>`
   (id de ESPN), y `settle.js` las resuelve con las estadísticas del jugador (`evaluateFootballProp`; si la alineación está y no salió, es
   perdida, porque la probabilidad del modelo cuenta la de no jugar). Sin cuota de Winamax van a la cuota justa y sin casa: en *Acierto del
   modelo* cuentan para el acierto y la calibración, no para el beneficio ni el ROI, y sólo salen en «Todas las líneas».
+- **Cuota de cierre (CLV):** con cuota de las casas, la línea se registra también con su clave y selección en las casas
+  (`close_key`/`close_out`, migración 028 de `bets`: `wmx|Realiza 2 o más remates|…` y el id del jugador), porque el histórico de cuotas
+  no conoce las claves `fprop|…`. Antes ninguna tenía cuota de cierre.
 
 ## Femenino
 

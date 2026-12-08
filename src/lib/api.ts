@@ -147,8 +147,11 @@ export const api: Api = {
       ajustes: p => call('PUT', '/api/admin/canal/ajustes', p),
       probar: () => call('POST', '/api/admin/canal/probar', {})
     },
-    checks: () => get('/api/admin/checks')
+    checks: () => get('/api/admin/checks'),
+    health: () => get('/api/admin/health'),
+    usage: days => get('/api/admin/usage', { days })
   },
+  usage: (screen, sport) => call('POST', '/api/usage', { screen, sport }),
   publicConfig: () => get('/api/public/config'),
   ranking: {
     list: (period, sort) => get('/api/ranking', { period, sort }),

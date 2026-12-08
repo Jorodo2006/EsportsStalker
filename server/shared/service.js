@@ -3,6 +3,7 @@
 // Las rutas /api/* y /internal/* responden { ok: true, data } o { ok: false, error }.
 // Las demás (las del marcador y la extensión) devuelven lo que devuelva el handler tal cual.
 const http = require('http');
+const sources = require('./health');
 
 const MAX_BODY = 12e6; // las fotos de las páginas de las casas pesan bastante
 
@@ -39,8 +40,11 @@ function send(res, code, value) {
 const fail = (msg, status = 400) => Object.assign(new Error(msg), { status });
 
 function start({ name, port, routes, health }) {
+  // Cómo le van las peticiones a internet de este servicio, por web (health.js; Administración → Fuentes)
+  sources.watchFetch();
   const table = [
     ['GET', '/health', async () => (health ? await health() : true)],
+    ['GET', '/internal/health/sources', () => sources.snapshot()],
     ...routes
   ].map(([method, pattern, fn]) => ({ method, fn, wrap: /^\/(api|internal)\//.test(pattern) || pattern === '/health', ...compile(pattern) }));
 

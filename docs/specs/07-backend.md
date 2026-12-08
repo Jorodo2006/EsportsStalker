@@ -152,6 +152,20 @@ Pantalla *Administración* (`src/views/AdminView.tsx`, sólo administradores). D
   existe, para no registrar una contraseña escrita por error en el campo de usuario. Los accesos con Google no se registran todavía. Limpieza al arrancar y cada 24 h.
 - **Último acceso** (`last_seen_at`): se actualiza como mucho cada 5 min por usuario.
 - **Privacidad.** El administrador sólo ve cuántas apuestas tiene cada cuenta (una subconsulta por `user_id`), nunca su contenido.
+- **Fuentes** (`/admin/fuentes`, `src/views/admin/SourcesTab.tsx`, `GET /api/admin/health`, 8-12-2026): si funcionan los servicios, el lector en
+  cada casa (lecturas de 24 h de `odds.jobs`; «no encuentro el partido» no es un fallo), si el lector está parado, la última petición de
+  Bet365 y cada web de donde salen los datos. Lo de las webs lo apunta cada servicio en memoria (`shared/health.js`: `service.js` envuelve
+  `fetch` al arrancar, así ninguna fuente nueva se queda fuera; las peticiones entre servicios no cuentan) y lo enseña en
+  `/internal/health/sources`; lo de las cuotas, `odds/health.js` en `/internal/odds/health`. `bets/health.js` lo junta (la misma web de
+  varios servicios, una fila) y cada 10 min, desde 15 min tras arrancar, avisa a los administradores de lo que no funciona (aviso `health`,
+  migración 029, sin preferencia, una vez cada 6 h por problema; la notificación lleva a `/admin/fuentes`). Las reglas son puras
+  (`hostStatus`, `bookStatus`, `readerStatus`, `apiStatus`; `server/test/salud.test.js`): una web está mal con 3 fallos seguidos y nada bueno
+  en 30 min, y sólo la última petición cuenta para «falló hace poco», porque ESPN responde 403 a lo que no tiene (al arrancar salen cientos).
+- **Uso** (`/admin/uso`, `src/views/admin/UsageTab.tsx`, `bets/usage.js`, migración 030): cuántas veces se abre cada pantalla al día, por
+  deporte y si había sesión. Anónimo: sólo contadores en `bets.usage`, sin usuario, IP ni cookies (lo dice la página de privacidad). Lo manda
+  la interfaz al cambiar de pantalla (`countScreen` y `screenOf` de `src/lib/usage.ts`; Recomendaciones, Noticias y Combinadas de jugadores
+  al pulsar su botón) a `POST /api/usage`, abierta sin cuenta (`gateway/public.js`), con 60 por minuto y por IP como mucho (la IP sólo en
+  memoria). Se suma en memoria y se escribe cada minuto. Una pantalla nueva: añádela a `SCREENS` de `usage.js`, a `Screen` y `SCREEN_NAME`.
 
 ## Producción y seguridad entre servicios
 

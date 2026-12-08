@@ -66,8 +66,9 @@ async function teamRecent(teamId, rows, fetchRow = matchPlayers) {
     if (!p) continue;
     n++;
     for (const x of p) {
-      const a = agg.get(x.key) || { id: x.id, name: x.name, key: x.key, pos: x.pos, min: 0, goals: 0, apps: 0, stats: {} };
+      const a = agg.get(x.key) || { id: x.id, name: x.name, key: x.key, pos: x.pos, min: 0, goals: 0, apps: 0, starts: 0, sMin: 0, stats: {} };
       a.min += x.min; a.goals += x.goals; a.apps++; a.pos = x.pos; a.id = a.id || x.id;
+      if (x.starter) { a.starts++; a.sMin += x.min; }
       for (const k of Object.keys(COUNT_STATS)) a.stats[k] = (a.stats[k] || 0) + (x.stats?.[k] || 0);
       agg.set(x.key, a);
     }
@@ -100,6 +101,7 @@ const COUNT_PRIOR = {
   fouls: { G: 0.014, M: 1.275, D: 1.183, F: 1.205 }, suffered: { G: 0.121, M: 1.174, D: 0.937, F: 1.453 }
 };
 const COUNT_K = { shots: 3, sot: 3, saves: 30, fouls: 8, suffered: 3 };
+const STARTER_MIN = 75;
 const poissonAtLeast = (mu, n) => { let cdf = 0, t = Math.exp(-mu); for (let k = 0; k < n; k++) { cdf += t; t *= mu / (k + 1); } return Math.max(0, 1 - cdf); };
 function countModel(recent, stat, prior, { scale = 1, prior90s = PRIOR_90S } = {}) {
   if (!recent || recent.n < MIN_MATCHES) return null;
@@ -108,7 +110,10 @@ function countModel(recent, stat, prior, { scale = 1, prior90s = PRIOR_90S } = {
     if (!pl.apps) continue;
     const rate = ((pl.stats?.[stat] || 0) + (prior[pl.pos] || 0) * prior90s) / (pl.min / NINETY + prior90s);
     const mu = rate * (pl.min / pl.apps) / NINETY * scale, q = pl.apps / recent.n;
-    out.set(pl.key, { id: pl.id, name: pl.name, pos: pl.pos, q, mu, rate90: rate, atLeast: n => q * poissonAtLeast(mu, n), n: recent.n });
+    // Titular confirmado: juega seguro y sus minutos son los que juega cuando sale de titular (los minutos por aparición cuentan
+    // también los ratos desde el banquillo y lo dejaban corto). Sin ninguna titularidad en la ventana, STARTER_MIN
+    const muStart = rate * (pl.starts ? pl.sMin / pl.starts : STARTER_MIN) / NINETY * scale;
+    out.set(pl.key, { id: pl.id, name: pl.name, pos: pl.pos, q, mu, muStart, rate90: rate, atLeast: n => q * poissonAtLeast(mu, n), atLeastStarter: n => poissonAtLeast(muStart, n), n: recent.n });
   }
   return out;
 }
@@ -123,4 +128,4 @@ async function teamRecentCached(teamId, rows) {
   return v;
 }
 
-module.exports = { COUNT_PRIOR, COUNT_K, countModel, poissonAtLeast, COUNT_STATS, teamRecentCached, playersOfSummary, matchPlayers, teamRecent, scorerProbs, norm, WINDOW, MIN_MATCHES, POS_RATE, PRIOR_90S };
+module.exports = { COUNT_PRIOR, COUNT_K, STARTER_MIN, countModel, poissonAtLeast, COUNT_STATS, teamRecentCached, playersOfSummary, matchPlayers, teamRecent, scorerProbs, norm, WINDOW, MIN_MATCHES, POS_RATE, PRIOR_90S };
