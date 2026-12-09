@@ -97,6 +97,8 @@ vuelven a pedir.
   cargan más margen cuanto más larga es la cuota. Ajustado hasta el 25-11-2026 y comprobado del 26-11 al 2-12 (el exponente sale igual
   cortando el 21-11): log-loss de la casa 0,4949 → 0,4865, de la mezcla con el modelo 0,4889 → 0,4847, y calibrada por tramos. Las
   1.894 de un solo lado que salían con valor esperado positivo perdían 0,21 unidades por apuesta; con la potencia salen 74 (+0,17).
+  Contando por partido (las líneas de un partido no son independientes): son 76 partidos, y la mejora de la mezcla tiene t = −2,8
+  (−1,7 en la comprobación sola, que son 17 partidos): va en el mismo sentido, pero conviene volver a medirla con más partidos.
   Las de «más» y «menos» no lo necesitan (acertaban el 49,3 % frente al 50,5 % que decían). Si lo tocas, repítelo con las líneas de
   `bets.predictions` sin pareja.
 - `devigBooks`: con varias casas, quita a cada una su propio margen y las promedia (las que sólo dan un lado, con la mitad de peso).
