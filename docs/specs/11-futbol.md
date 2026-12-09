@@ -355,3 +355,17 @@ la regla del plan (valor esperado de −10 % o más, cuota de 1,10 a 15); si as�
 lo que devuelven de media según el modelo. La probabilidad de la combinada es el producto, como si fueran independientes: es una
 estimación. La primera vez del día tarda en torno a un minuto (las fichas de ESPN de cada jugador); luego hay 5 min de caché. Las
 entradas no están: ESPN no da las de cada jugador y no hay otra fuente gratuita.
+
+## Medida del 10-12-2026: doble oportunidad y calibración
+
+- **Doble oportunidad**: `marketProb` de `picks.js` repartía la probabilidad de la casa entre 1X, 12 y X2 para que sumaran 1, y
+  suman 2 (cada resultado sale en dos). La casa salía con la mitad (1X: 22 % en vez de 45 %, de media 0,33 frente a 0,67 del modelo
+  en las 21 resueltas), la mezcla la hundía y en el reajuste diario el modelo parecía mucho mejor que la casa. Arreglado (`sumOf`,
+  prueba en `server/test/futbol-margen.test.js`); las líneas guardadas antes no cuentan en el reajuste ni en la vigilancia
+  (`SOUND_SQL` de `bets/tuning.js`).
+- **Calibración, contando por partido** (datos hasta el 6-12, sin la doble oportunidad): goles «menos» 59,2 % acertado frente a 56,6 %
+  dicho (54 partidos, z = 0,6), goles «más» 37,2 % frente a 44,2 % (24 partidos, z = −1,2), resultado y hándicap 46,8 % frente a 46,7 %
+  (33 partidos). Nada significativo. Frente a la casa sola, la app pierde 7 milésimas de log-loss en resultado y hándicap y 4 en
+  goles «más» (sin significación con tan pocos partidos); el modelo solo, peor que la mezcla. Los remates y faltas sólo tienen 2
+  partidos resueltos y las líneas de jugador y córneres de las casas empiezan a guardarse ahora: hay que repetirlo en unas semanas.
+

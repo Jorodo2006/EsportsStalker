@@ -118,6 +118,10 @@ async function weights() {
 const madridDay = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
 
 // El tipo de cada línea guardada (null: no se reajusta). Las de «Remates y faltas» (fprop|…) no: no llevan la casa
+// Líneas guardadas con la probabilidad de la casa mal calculada, que no sirven para medir: la doble oportunidad de fútbol antes del
+// 10-12-2026 (picks.js la repartía a 1 en vez de a 2 y la casa salía con la mitad). Lo usan el reajuste y la vigilancia (model-watch.js)
+const SOUND_SQL = `NOT (sport = 'football' AND key LIKE 'double|%' AND last_at < '2026-12-10T00:00:00+01:00')`;
+
 function kindsOfRow(sport, key) {
   if (sport === 'basket') {
     if (key.startsWith('player|')) return ['player', `player:${key.split('|')[1]}`];
@@ -164,7 +168,7 @@ async function run() {
   const { rows } = await query(`SELECT sport, key, start, last_at, p, p_model, p_market, status
     FROM bets.predictions
     WHERE sport IN ('basket', 'football') AND status IN ('won', 'lost') AND p_model IS NOT NULL AND p_market IS NOT NULL
-      AND start > now() - make_interval(days => $1)`, [RULES.fitDays + RULES.testDays]);
+      AND start > now() - make_interval(days => $1) AND ${SOUND_SQL}`, [RULES.fitDays + RULES.testDays]);
   const xs = rows.map(r => ({
     kinds: kindsOfRow(r.sport, r.key), t: +new Date(r.start), day: madridDay(new Date(r.last_at || r.start)),
     m: Number(r.p_model), f: Number(r.p_market), p: Number(r.p), y: r.status === 'won' ? 1 : 0
@@ -207,4 +211,4 @@ function startTuning() {
   setInterval(go, 3600e3);
 }
 
-module.exports = { fitWeight, logLoss, blend, plain, scaleOf, weightsOf, weightAt, kindsOfRow, plan, weights, summary, run, startTuning, DEFAULTS, RULES, SAMPLE };
+module.exports = { SOUND_SQL, fitWeight, logLoss, blend, plain, scaleOf, weightsOf, weightAt, kindsOfRow, plan, weights, summary, run, startTuning, DEFAULTS, RULES, SAMPLE };

@@ -114,6 +114,11 @@ function rule(line, o, m) {
   return null;
 }
 
+// Lo que suman de verdad las probabilidades de las selecciones de un mercado: 1, salvo en la doble oportunidad (1X, 12 y X2 cubren
+// cada resultado dos veces). Hasta el 10-12-2026 se repartía a 1 y la casa salía con la mitad (1X: 22 % en vez de 45 %), así que la
+// mezcla la hundía y en el reajuste el modelo parecía mucho mejor que la casa
+const sumOf = key => (/^double\|/.test(key) ? 2 : 1);
+
 // Probabilidad de la casa sin margen: la media de cada casa que da la línea completa
 function marketProb(line, outcome) {
   const books = Object.keys(outcome.prices).filter(bk => outcome.prices[bk] > 1);
@@ -121,7 +126,7 @@ function marketProb(line, outcome) {
   const fair = books.map(bk => {
     const prices = line.outcomes.map(o => o.prices[bk]);
     const inv = 1 / outcome.prices[bk];
-    return prices.every(v => v > 1) ? inv / prices.reduce((t, p) => t + 1 / p, 0) : inv / (1 + ASSUMED_MARGIN);
+    return prices.every(v => v > 1) ? sumOf(line.key) * inv / prices.reduce((t, p) => t + 1 / p, 0) : inv / (1 + ASSUMED_MARGIN);
   });
   return fair.reduce((t, x) => t + x, 0) / fair.length;
 }
@@ -350,4 +355,4 @@ async function picksFor(match, espn, opts = {}) {
 // fiabilidad de 40 o más, cuota de 1,15 o más y un EV de −12 % o más); la interfaz las filtra y las ordena
 const scannable = q => Math.abs(q.pModel - q.pMarket) <= MAX_DISAGREE && q.rel.score >= 40 && q.price >= MIN_PRICE && q.ev >= -0.12;
 
-module.exports = { weightsNow, picksFor, stateOf, scannable, samePlayer, oddsOfMatch, COUNT_MARKETS };
+module.exports = { weightsNow, picksFor, stateOf, scannable, samePlayer, oddsOfMatch, marketProb, COUNT_MARKETS };
