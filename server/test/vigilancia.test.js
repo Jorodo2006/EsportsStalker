@@ -39,3 +39,13 @@ test('un deporte que deja de guardar líneas y el reajuste parado', () => {
   assert.deepStrictEqual(ids(r), ['feed|football', 'tuning']);
   assert.deepStrictEqual(checks({ lastTuning: '2026-12-08', today: '2026-12-09' }), []);
 });
+
+test('los «más» y los «menos» de una parte van por separado, con su nombre', () => {
+  const { nameOf } = require('../services/bets/model-watch');
+  assert.strictEqual(nameOf('basket_team|over'), 'Baloncesto · totales y puntos de equipo (más)');
+  assert.strictEqual(nameOf('fb_match'), 'Fútbol · partido');
+  // Los totales de equipo de noviembre de 2026: los «más» aciertan el 46 % diciendo 50 %
+  const r = checks({ groups: [{ ...calm, group: 'basket_team|over', b28: { n: 6282, y: 2883, p: 3160, v: 1570 } }] });
+  assert.deepStrictEqual(ids(r), ['bias|basket_team|over|28']);
+  assert.match(r[0].title, /\(más\): acierta menos/);
+});

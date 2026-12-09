@@ -13,7 +13,7 @@ const { query } = require('../../shared/db');
 
 const LIMITS = {
   worse: { n: 300, t: 2.5, gap: 0.002 },
-  bias28: { n: 150, z: 3, off: 0.03 },
+  bias28: { n: 150, z: 3, off: 0.02 },
   bias7: { n: 80, z: 3.5, off: 0.05 },
   clv: { n: 100, mean: -0.03 },
   feed: { before: 70 },
@@ -32,12 +32,16 @@ const GROUP_SQL = `CASE
   WHEN sport = 'tennis' AND grp LIKE 'Challenger · Valor%' THEN 'ch_value'
   WHEN sport = 'tennis' AND grp LIKE 'Challenger · Más probables%' THEN 'ch_likely'
   WHEN sport = 'tennis' AND grp LIKE 'Challenger%' THEN 'ch_markets'
-  ELSE sport END`;
+  ELSE sport END || CASE out WHEN 'over' THEN '|over' WHEN 'under' THEN '|under' ELSE '' END`;
+// Los «más» y los «menos» por separado: juntos, sus errores se anulan (en noviembre de 2026 los totales de equipo de la NBA salían
+// 50 % frente a 50 %, con los «más» acertando el 46 % y los «menos» el 54 %)
 const GROUP_NAME = {
   basket_player: 'Baloncesto · líneas de jugador', basket_team: 'Baloncesto · totales y puntos de equipo',
   fb_match: 'Fútbol · partido', fb_player: 'Fútbol · jugador (casas)', fb_corners: 'Fútbol · córneres', fb_props: 'Fútbol · remates y faltas',
   tennis: 'Tenis', ch_value: 'Challenger · valor', ch_likely: 'Challenger · más probables', ch_markets: 'Challenger · sets y juegos', mma: 'MMA', lol: 'LoL'
 };
+const SIDE_NAME = { over: 'más', under: 'menos' };
+const nameOf = g => { const [b, s] = String(g).split('|'); return `${GROUP_NAME[b] || b}${s ? ` (${SIDE_NAME[s] || s})` : ''}`; };
 const SPORT_NAME = { basket: 'baloncesto', football: 'fútbol', tennis: 'tenis', mma: 'MMA' };
 const pct = v => `${Math.round(v * 100)} %`;
 const es = (v, d = 1) => v.toFixed(d).replace('.', ',');
@@ -46,7 +50,7 @@ const es = (v, d = 1) => v.toFixed(d).replace('.', ',');
 function checks({ groups = [], feed = [], lastTuning = null, today = null }) {
   const out = [];
   for (const g of groups) {
-    const name = GROUP_NAME[g.group] || g.group;
+    const name = nameOf(g.group);
     // Empeora a la casa: diferencia de pérdida logarítmica línea a línea (app − casa), con su error
     if (g.nm >= LIMITS.worse.n && g.d2 != null) {
       const mean = g.d / g.nm, sd = Math.sqrt(Math.max(0, g.d2 / g.nm - mean * mean));
@@ -142,7 +146,7 @@ async function report() {
     const b = g.b28;
     const mean = g.nm ? g.d / g.nm : null;
     return {
-      group: g.group, name: GROUP_NAME[g.group] || g.group, n: g.n,
+      group: g.group, name: nameOf(g.group), n: g.n,
       said: b?.n ? b.p / b.n : null, hit: b?.n ? b.y / b.n : null, z: b?.v > 0 ? (b.y - b.p) / Math.sqrt(b.v) : null,
       vsMarket: mean, nMarket: g.nm, clv: g.clvN ? g.clv / g.clvN : null, clvN: g.clvN, stuck: g.stuck, unknown7: g.unk7
     };
@@ -162,4 +166,4 @@ function start(fromHealth) {
   setInterval(go, 6 * 3600e3);
 }
 
-module.exports = { checks, stats, report, start, LIMITS, GROUP_NAME };
+module.exports = { checks, stats, report, start, nameOf, LIMITS, GROUP_NAME };
