@@ -25,6 +25,8 @@ function clean(x) {
     league: txt(x.league, 60), book: txt(x.book, 30), price, p, pModel: num(x.pModel, 0, 1), pMarket: num(x.pMarket, 0, 1), ev,
     rel: num(x.rel, 0, 100) == null ? null : Math.round(Number(x.rel)),
     photo: PHOTO.test(String(x.photo || '')) ? String(x.photo) : null,
+    // El nombre del jugador en las líneas de jugador de fútbol de Winamax (wmx|…): con él se resuelven
+    selection: txt(x.selection, 80) || null,
     // La línea en las casas, si la clave es otra (fprop|… → wmx|…): sólo para buscar la cuota de cierre (closing.js)
     closeKey: /^wmx\|/.test(String(x.closeKey || '')) && /^[\w:.-]{1,20}$/.test(String(x.closeOut || '')) ? txt(x.closeKey, 200) : null,
     closeOut: /^wmx\|/.test(String(x.closeKey || '')) && /^[\w:.-]{1,20}$/.test(String(x.closeOut || '')) ? String(x.closeOut) : null
@@ -37,14 +39,14 @@ async function record(list) {
   const rows = list.slice(0, 400).map(clean).filter(Boolean);
   for (const r of rows) {
     await query(`
-      INSERT INTO bets.predictions (sport, match, key, out, start, grp, title, event, league, book, price, first_price, p, p_model, p_market, ev, rel, photo, close_key, close_out)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+      INSERT INTO bets.predictions (sport, match, key, out, start, grp, title, event, league, book, price, first_price, p, p_model, p_market, ev, rel, photo, close_key, close_out, selection)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
       ON CONFLICT (match, key, out) DO UPDATE SET
         book = EXCLUDED.book, price = EXCLUDED.price, p = EXCLUDED.p, p_model = EXCLUDED.p_model, p_market = EXCLUDED.p_market,
         ev = EXCLUDED.ev, rel = EXCLUDED.rel, title = EXCLUDED.title, photo = coalesce(EXCLUDED.photo, bets.predictions.photo),
-        close_key = coalesce(EXCLUDED.close_key, bets.predictions.close_key), close_out = coalesce(EXCLUDED.close_out, bets.predictions.close_out), last_at = now()
+        close_key = coalesce(EXCLUDED.close_key, bets.predictions.close_key), close_out = coalesce(EXCLUDED.close_out, bets.predictions.close_out), selection = coalesce(EXCLUDED.selection, bets.predictions.selection), last_at = now()
       WHERE bets.predictions.status = 'pending' AND (bets.predictions.start IS NULL OR now() < bets.predictions.start)`,
-    [r.sport, r.match, r.key, r.out, r.start, r.grp, r.title, r.event, r.league, r.book, r.price, r.p, r.pModel, r.pMarket, r.ev, r.rel, r.photo, r.closeKey, r.closeOut]);
+    [r.sport, r.match, r.key, r.out, r.start, r.grp, r.title, r.event, r.league, r.book, r.price, r.p, r.pModel, r.pMarket, r.ev, r.rel, r.photo, r.closeKey, r.closeOut, r.selection]);
   }
   return { saved: rows.length };
 }
@@ -53,20 +55,22 @@ async function record(list) {
 // y luego las demás, cada una como mucho una vez cada 30 min: antes eran siempre las 800 más antiguas y, si no se podían resolver
 // todavía, tapaban a las nuevas hasta 4 días (con todas las líneas de un partido de baloncesto se llenaba el lote)
 const BATCH = 3000;
-async function settle(resultOf, evaluate, dayOf) {
-  const { rows } = await query(`SELECT id, sport, match, key, out, start, event FROM bets.predictions
+async function settle(resultOf, evaluate, dayOf, { needsStats = () => false } = {}) {
+  const { rows } = await query(`SELECT id, sport, match, key, out, start, event, selection FROM bets.predictions
     WHERE status = 'pending' AND start < now() - interval '2 hours' AND (tried_at IS NULL OR tried_at < now() - interval '30 minutes')
     ORDER BY tried_at NULLS FIRST, start LIMIT ${BATCH}`);
   let n = 0;
   const tried = [];
   for (const r of rows) {
-    const ref = { sport: r.sport, match: r.match, key: r.key, out: r.out, start: r.start.toISOString(), event: r.event };
+    const ref = { sport: r.sport, match: r.match, key: r.key, out: r.out, start: r.start.toISOString(), event: r.event, selection: r.selection || undefined };
     const R = await resultOf({ ...ref, date: dayOf(r.start) });
     // Las de «Jugadores: remates y faltas» (fprop|…|<equipo>|<jugador>): sus estadísticas se piden aparte, sólo si salió a jugar
     if (R?.statsFor && r.key.startsWith('fprop|')) {
       const [, , , team, id] = r.key.split('|');
       if (R.playedIds?.has(`${team}|${id}`)) ref.stats = await R.statsFor(team, id);
     }
+    // Las de jugador de Winamax (remates, faltas, paradas): como las apuestas, por el nombre del jugador
+    if (R?.statsOf && r.sport === 'football' && r.key.startsWith('wmx|') && r.selection && needsStats(r.key)) ref.stats = await R.statsOf(r.selection);
     const v = R ? evaluate(ref, R) : null;
     if (v) {
       await query(`UPDATE bets.predictions SET status = $2, result = $3, settled_at = now() WHERE id = $1`, [r.id, v.status, v.text]);

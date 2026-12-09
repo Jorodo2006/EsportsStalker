@@ -50,3 +50,9 @@ test('línea de «Remates y faltas»: guarda su línea en las casas para la cuot
   assert.equal(clean({ ...base, closeKey: 'wmx|Realiza 2 o más remates|count=2' }).closeKey, null);
   assert.equal(clean({ ...base, closeKey: 'wmx|x', closeOut: 'a b' }).closeOut, null);
 });
+
+test('la selección (el nombre del jugador de las líneas wmx de fútbol) se guarda recortada, y sin ella queda en null', () => {
+  assert.equal(clean({ ...ok, selection: '  Lamine Yamal ' }).selection, 'Lamine Yamal');
+  assert.equal(clean({ ...ok, selection: 'x'.repeat(200) }).selection.length, 80);
+  assert.equal(clean(ok).selection, null);
+});

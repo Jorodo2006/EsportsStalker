@@ -12,7 +12,7 @@ import UsageTab from '@/views/admin/UsageTab';
 
 type Tab = 'users' | 'activity' | 'model' | 'bet365' | 'checks' | 'canal' | 'sources' | 'usage';
 // Las que tienen dirección propia (/admin/fuentes: adonde llevan los avisos de fuentes caídas; src/lib/route.ts)
-const FROM_PARAM: Record<string, Tab> = { fuentes: 'sources', uso: 'usage' };
+const FROM_PARAM: Record<string, Tab> = { fuentes: 'sources', uso: 'usage', modelo: 'model' };
 
 // Administración: sólo la ven los administradores (el gateway y bets lo comprueban otra vez). Cada pestaña pide lo suyo al
 // abrirse; no hay consultas periódicas

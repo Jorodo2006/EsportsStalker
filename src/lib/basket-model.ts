@@ -20,6 +20,17 @@ export function setPlayerWeight(w: number) {
   MODEL_WEIGHT = w;
   THIN_WEIGHT = w / 2;
 }
+// Desde el 9-12-2026, además, un peso por mercado (por su nombre: «Puntos», «Rebotes»…) cuando el reajuste ha cambiado el de ese
+// mercado con su propia muestra; los demás siguen al general
+let MARKET_WEIGHTS: Record<string, number> = {};
+export function setMarketWeights(m: Record<string, number> | undefined) {
+  MARKET_WEIGHTS = Object.fromEntries(Object.entries(m ?? {}).filter(([, w]) => w >= 0 && w <= 0.5));
+}
+export function playerWeightOf(market: string, thin = false) {
+  const own = MARKET_WEIGHTS[BASKET_MARKETS[market]?.label ?? ''];
+  const w = own ?? MODEL_WEIGHT;
+  return thin ? (own == null ? THIN_WEIGHT : own / 2) : w;
+}
 const THIN_GAMES = 10;
 export const BASKET_MARKETS: Record<string, { label: string; short: string; f: (g: G) => number }> = {
   pts: { label: 'Puntos', short: 'PTS', f: g => g.pts },
@@ -204,7 +215,7 @@ export function analyze(games: G[], market: BasketMarket, line: number, odds: Li
   pUnder = clamp(pUnder / norm, 0.02, 0.98);
 
   const mk = odds.books?.length ? devigBooks(odds.books) : devig(odds.over, odds.under);
-  const w = pool.length < THIN_GAMES ? THIN_WEIGHT : MODEL_WEIGHT;
+  const w = playerWeightOf(market, pool.length < THIN_GAMES);
   const sides: SideValue[] = [];
   if (odds.over && odds.over > 1) sides.push(sideValue('over', pOver, pPush, odds.over, mk.over, odds.book, w));
   if (odds.under && odds.under > 1) sides.push(sideValue('under', pUnder, pPush, odds.under, mk.under, odds.book, w));

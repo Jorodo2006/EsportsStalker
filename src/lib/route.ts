@@ -36,7 +36,7 @@ export const madridDay = (iso: string) => new Date(iso).toLocaleDateString('sv-S
 export const listDay = (d?: string) => (d && d !== localDay() ? d : undefined);
 
 // Las pestañas de Administración que tienen dirección propia
-const ADMIN_TABS = ['fuentes', 'uso'];
+const ADMIN_TABS = ['fuentes', 'uso', 'modelo'];
 const dec = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 // Los ids de fútbol llevan dos puntos ("laliga:401234"): se dejan tal cual, que en un camino son válidos y se leen mejor
 const enc = (s: string) => encodeURIComponent(s).replace(/%3A/gi, ':');

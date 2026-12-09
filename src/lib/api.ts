@@ -149,7 +149,8 @@ export const api: Api = {
     },
     checks: () => get('/api/admin/checks'),
     health: () => get('/api/admin/health'),
-    usage: days => get('/api/admin/usage', { days })
+    usage: days => get('/api/admin/usage', { days }),
+    modelWatch: () => get('/api/admin/model-watch')
   },
   usage: (screen, sport) => call('POST', '/api/usage', { screen, sport }),
   publicConfig: () => get('/api/public/config'),

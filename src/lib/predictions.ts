@@ -67,6 +67,9 @@ export function basketPrediction(p: BasketPick): PredictionIn | null {
 
 // Sólo los mercados que sabe resolver el servidor (settle.js); el resto ("betway|Ganará un set|", sin normalizar) no se cerraría nunca
 const KNOWN = /^(moneyline|total|team_total|spread|double|dnb|btts|player|method|distance|total_rounds)\|/;
+// En fútbol, además, los córneres y las líneas de jugador de Winamax (wmx|…, que se resuelven con el nombre del jugador, selection):
+// hasta el 9-12-2026 no se guardaban y no se podía medir ni reajustar su peso frente a la casa (server/services/bets/tuning.js)
+const FOOTBALL_KNOWN = /^(corners|wmx)\|/;
 
 // Tenis: el id de cada recomendación es "<clave del mercado>#<selección>"
 export function tennisPredictions(m: { id: string; date: string; tournament?: string; level?: string; a: { name: string }; b: { name: string } }, picks: (TennisPick | null | undefined)[]): PredictionIn[] {
@@ -95,9 +98,10 @@ export function footballPredictions(m: { id: string; date: string; leagueName: s
     const [key, out] = x.id.split('#');
     return {
       sport: 'football', match: m.id, start: m.date, key, out, group: x.market, title: x.title, event: `${m.home.name} - ${m.away.name}`,
-      league: m.leagueName, book: x.book, price: x.price, p: x.p, pModel: x.pModel, pMarket: x.pMarket, ev: x.ev, rel: x.rel.score
+      league: m.leagueName, book: x.book, price: x.price, p: x.p, pModel: x.pModel, pMarket: x.pMarket, ev: x.ev, rel: x.rel.score,
+      ...(key.startsWith('wmx|') ? { selection: x.selection } : {})
     };
-  }).filter(x => x.key && x.out && KNOWN.test(x.key));
+  }).filter(x => x.key && x.out && (KNOWN.test(x.key) || FOOTBALL_KNOWN.test(x.key)));
 }
 
 // MMA: el mismo formato de id (clave del mercado + "#" + selección); a es la esquina roja

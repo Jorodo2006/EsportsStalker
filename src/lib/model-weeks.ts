@@ -4,7 +4,7 @@
 import type { ModelTuningRow, PredictionRow } from './types';
 
 export interface WeekGroup { key: string; n: number; pl: number; roi: number; gain: number | null }
-export interface WeekTuning { tries: number; applied: number; from: Partial<Record<'player' | 'team', number>>; to: Partial<Record<'player' | 'team', number>> }
+export interface WeekTuning { tries: number; applied: number; from: Record<string, number>; to: Record<string, number> }
 export interface WeekSummary {
   week: string; n: number; decided: number; hit: number; said: number; pl: number; roi: number; clv: number | null;
   // Brier de lo que enseña la app y de la casa sin margen, con las mismas líneas (las que tienen las dos); más bajo, mejor

@@ -15,11 +15,13 @@ const { lineupOf } = require('./props');
 const { clamp } = M;
 const logit = p => Math.log(p / (1 - p));
 const sigmoid = x => 1 / (1 + Math.exp(-x));
+// Pesos del modelo frente a la casa. Los de aquí son los de partida; desde el 9-12-2026 se reajustan solos cada día con los resultados
+// (server/services/bets/tuning.js: fb_match, fb_player, fb_corners; sólo si mejoran en una semana que no se usó para ajustar, como
+// mucho 0,05 al día) y se piden cada hora a bets (weightsNow)
 const W_MODEL = 0.25; // las casas aciertan más que el modelo (en la comprobación, 1,007 de log-loss frente a ~0,97 de las casas)
-const W_THIN = 0.1; // con pocos partidos de alguno de los dos, todavía menos
+const THIN_SHARE = 0.4; // con pocos partidos de alguno de los dos, el 40 % (0,1 con 0,25): el reajuste lo mueve todo junto
 // Córneres del partido (totals.js): el modelo mejora poco a la media de la liga (backtest-totales.js) y las casas saben más que la
-// media: pesa poco. Decisión, no medida (no hay cuotas históricas de córneres)
-const W_CORNERS = 0.2;
+// media: pesa poco. 0,2 de partida (no hay cuotas históricas de córneres); lo reajusta tuning.js con las líneas resueltas
 const THIN_GAMES = 8; // partidos ponderados (los recientes pesan más)
 const ASSUMED_MARGIN = 0.07;
 const STALE_MS = 6 * 3600e3;
@@ -27,6 +29,19 @@ const MAX_DISAGREE = 0.15; // tanta diferencia con la casa suele ser que falta a
 const MIN_PRICE = 1.15;
 const MAX_PRICE_HARD = 12;
 const REFIT_MS = 3 * 3600e3;
+
+const DEFAULT_W = { match: W_MODEL, player: 0.3, corners: 0.2 };
+let weightsCache = { t: 0, w: DEFAULT_W };
+const okW = v => (typeof v === 'number' && v >= 0 && v <= 0.5 ? v : null);
+// Los pesos de hoy (bets, tuning.js), una vez por hora; si bets no responde, los últimos que tuvo (o los de partida)
+async function weightsNow() {
+  if (Date.now() - weightsCache.t < 3600e3) return weightsCache.w;
+  try {
+    const f = (await client.call('bets', 'GET', '/internal/model-weights', undefined, 5000))?.football || {};
+    weightsCache = { t: Date.now(), w: { match: okW(f.match) ?? DEFAULT_W.match, player: okW(f.player) ?? DEFAULT_W.player, corners: okW(f.corners) ?? DEFAULT_W.corners } };
+  } catch { weightsCache = { t: Date.now() - 3000e3, w: weightsCache.w }; } // reintenta en 10 min
+  return weightsCache.w;
+}
 
 // ---------- Estado del modelo por grupo (hombres, mujeres, selecciones): se reajusta cada pocas horas ----------
 const states = new Map();
@@ -152,14 +167,13 @@ function pickDistinct(list, n, used = new Set()) {
 // Mercados de jugador de Winamax con modelo: "Goleador" y los "N o más" de remates, remates a puerta, paradas y faltas (scorers.js; cifras y
 // pesos en docs/specs/11-futbol.md). La casa no da una probabilidad limpia (las cuotas de cada lista suman mucho más que los jugadores que
 // se esperan), así que la de la casa se reparte según sus cuotas pero con el total del modelo: sólo cuenta cómo reparte entre jugadores, no
-// cuánto. El modelo pesa 0,3 (decisión, no medida: no hay cuotas históricas)
-const W_PLAYER = 0.3;
+// cuánto. El modelo pesa 0,3 de partida (no hay cuotas históricas); desde el 9-12-2026 lo reajusta tuning.js con las líneas resueltas
 const COUNT_MARKETS = [
   [/^realiza (\d+) o más remates a puerta$/i, 'sot', 'remates a puerta'], [/^realiza (\d+) o más remates$/i, 'shots', 'remates'],
   [/^realiza (\d+) o más paradas$/i, 'saves', 'paradas'], [/^comete (\d+) o más faltas$/i, 'fouls', 'faltas cometidas'],
   [/^recibe (\d+) o más faltas$/i, 'suffered', 'faltas recibidas']
 ];
-async function playerPicks({ odds, m, pool, e, gap, age, lineups }) {
+async function playerPicks({ odds, m, pool, e, gap, age, lineups, wPlayer }) {
   const lines = odds.markets.filter(l => /^wmx\|/.test(l.key));
   const kindOf = l => {
     const title = l.key.split('|')[1];
@@ -198,7 +212,7 @@ async function playerPicks({ odds, m, pool, e, gap, age, lineups }) {
       const [book, price] = books.sort((a, b) => b[1] - a[1])[0];
       const pModel = Math.min(k.stat === 'goals' ? 0.6 : 0.9, probOf(pl, role)), pMarket = Math.min(0.9, (1 / price) * sumModel / sumRaw);
       if (pModel <= 0.003) continue;
-      const p = blend(pModel, pMarket, W_PLAYER);
+      const p = blend(pModel, pMarket, wPlayer);
       out.push({
         id: `${line.key}#${o.id}`, title: k.stat === 'goals' ? `Marca ${o.label}` : `${o.label}: ${k.n} o más ${k.what}`, market: line.group, selection: o.label,
         family: k.family, side: null, who: side === 0 ? 'a' : 'b', book, price, prices: o.prices, p, pModel, pMarket, fair: 1 / p, ev: p * price - 1,
@@ -239,7 +253,8 @@ async function picksFor(match, espn, opts = {}) {
   const pMarketHome = oa ? marketProb(ml, oa) : null;
   // Cuanto más se aleja el modelo de la casa, más probable es que le falte algo: pesa menos
   const gap = pMarketHome == null ? 0.1 : Math.abs(x.h - pMarketHome);
-  const w = (minGames < THIN_GAMES ? W_THIN : W_MODEL) * clamp(1 - (gap - 0.04) / 0.16, 0.2, 1);
+  const W = await weightsNow();
+  const w = W.match * (minGames < THIN_GAMES ? THIN_SHARE : 1) * clamp(1 - (gap - 0.04) / 0.16, 0.2, 1);
   const age = Math.max(0, Date.now() - Math.max(0, ...Object.values(odds.sources || {}).map(s => s.ts || 0)));
 
   const picks = [];
@@ -276,7 +291,7 @@ async function picksFor(match, espn, opts = {}) {
         const pMarket = marketProb(line, o);
         if (!books.length || pMarket == null) continue;
         const pModel = T.overUnder(ex.mu, T.PARAMS.corners.r, line.line)[o.id];
-        const p = blend(pModel, pMarket, W_CORNERS);
+        const p = blend(pModel, pMarket, W.corners);
         const [book, price] = books.sort((a, b) => b[1] - a[1])[0];
         const family = 'Córneres del partido';
         picks.push({
@@ -295,7 +310,7 @@ async function picksFor(match, espn, opts = {}) {
   const gone = (opts.news || []).filter(s => s.status === 'out' || s.status === 'suspended');
   const removed = new Map();
   if (opts.players && (pool === 'men' || pool === 'aus')) {
-    for (const q of await playerPicks({ odds, m, pool, e, gap, age, lineups: opts.lineups })) {
+    for (const q of await playerPicks({ odds, m, pool, e, gap, age, lineups: opts.lineups, wPlayer: W.player })) {
       const g = gone.find(s => samePlayer(s.name, q.selection));
       if (g) removed.set(g.name, g); else picks.push(q);
     }
@@ -335,4 +350,4 @@ async function picksFor(match, espn, opts = {}) {
 // fiabilidad de 40 o más, cuota de 1,15 o más y un EV de −12 % o más); la interfaz las filtra y las ordena
 const scannable = q => Math.abs(q.pModel - q.pMarket) <= MAX_DISAGREE && q.rel.score >= 40 && q.price >= MIN_PRICE && q.ev >= -0.12;
 
-module.exports = { picksFor, stateOf, scannable, samePlayer, oddsOfMatch, COUNT_MARKETS };
+module.exports = { weightsNow, picksFor, stateOf, scannable, samePlayer, oddsOfMatch, COUNT_MARKETS };

@@ -112,6 +112,13 @@ const TOO_FAR = 0.12;
 // useBasketWeights lo pone con setTeamWeight
 let MODEL_WEIGHT = 0.25;
 export function setTeamWeight(w: number) { if (w >= 0 && w <= 0.5) MODEL_WEIGHT = w; }
+// Desde el 9-12-2026, el del total del partido y el de los puntos de un equipo por separado cuando el reajuste ha cambiado alguno
+// con su propia muestra (total, team_total); si no, el general
+let KIND_WEIGHTS: { total?: number; team_total?: number } = {};
+export function setTeamKindWeights(m: Record<string, number> | undefined) {
+  KIND_WEIGHTS = Object.fromEntries(Object.entries(m ?? {}).filter(([k, w]) => (k === 'total' || k === 'team_total') && w >= 0 && w <= 0.5));
+}
+const teamWeightOf = (kind: string) => (kind === 'total' ? KIND_WEIGHTS.total : KIND_WEIGHTS.team_total) ?? MODEL_WEIGHT;
 
 function sample(rows: TeamRow[], season: number) {
   const pool = rows.slice(0, 60);
@@ -198,8 +205,8 @@ export function analyzePoints(P: PointProjection, kind: PointKind, line: number,
 
   const mk = odds.books?.length ? devigBooks(odds.books) : devig(odds.over, odds.under);
   const sides: SideValue[] = [];
-  if (odds.over && odds.over > 1) sides.push(sideValue('over', pOver, pPush, odds.over, mk.over, odds.overBook, MODEL_WEIGHT));
-  if (odds.under && odds.under > 1) sides.push(sideValue('under', pUnder, pPush, odds.under, mk.under, odds.underBook, MODEL_WEIGHT));
+  if (odds.over && odds.over > 1) sides.push(sideValue('over', pOver, pPush, odds.over, mk.over, odds.overBook, teamWeightOf(kind)));
+  if (odds.under && odds.under > 1) sides.push(sideValue('under', pUnder, pPush, odds.under, mk.under, odds.underBook, teamWeightOf(kind)));
   const cur = Math.min(P.a.cur, P.b.cur), all = Math.min(P.a.pool.length, P.b.pool.length);
   const gap = Math.max(0, ...sides.map(s => Math.abs(s.gap ?? 0)));
   const hit = outs ? (kind === 'total' ? [outs.away, outs.home] : [kind === 'away' ? outs.away : outs.home]).filter(o => o.big) : [];

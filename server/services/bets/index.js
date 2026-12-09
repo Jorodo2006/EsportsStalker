@@ -11,6 +11,7 @@ const friends = require('./friends');
 const ranking = require('./ranking');
 const alerts = require('./alerts');
 const tuning = require('./tuning');
+const watch = require('./model-watch');
 const authEvents = require('./auth-events');
 const admin = require('./admin');
 const push = require('./push');
@@ -125,6 +126,10 @@ const routes = [
     return out;
   }],
   // Ajustes comunes efectivos para los demás servicios (no pasa por el gateway)
+  // Los pesos de hoy del modelo frente a la casa (tuning.js): los pide el servicio de fútbol
+  ['GET', '/internal/model-weights', () => tuning.weights()],
+  // Vigilancia del modelo (model-watch.js): lo que se está estropeando, antes de que se note en el beneficio
+  ['GET', '/api/admin/model-watch', ({ req }) => { adminOf(req); return watch.report(); }],
   ['GET', '/internal/settings', async () => ({ ...(await store.getSettings(null)), ...env.settings() })],
 
   ['GET', '/api/bets', ({ req }) => store.listBets(who(req).id)],
@@ -203,4 +208,5 @@ migrate('bets', path.join(__dirname, 'migrations'))
   .then(() => canal.startCanal())
   .then(() => health.watch(alerts.fromHealth))
   .then(() => usage.start())
+  .then(() => watch.start(alerts.fromHealth))
   .catch(e => { console.error(e); process.exit(1); });
