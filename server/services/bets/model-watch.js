@@ -4,7 +4,8 @@
 //  · Descalibrado: dice de media un X % y acierta claramente otra cosa (|z| ≥ 3 en 28 días; en 7 días, ≥ 3,5, para pillar antes
 //    una rotura de golpe, como una clave de mercado cambiada que hace que todo salga perdido)
 //  · Cuotas en contra: la cuota de cierre baja de media (CLV negativo): el mercado se mueve contra lo recomendado antes del partido
-//  · Sin líneas: un deporte que guardaba líneas y lleva 2 días sin guardar ninguna (la pantalla falla o nadie la abre)
+//  · Sin líneas: baloncesto o fútbol, que guardaban líneas, llevan 2 días sin guardar ninguna (la pantalla falla o nadie la abre). En
+//    tenis y MMA no: hay semanas sin torneos ni veladas y el fin de temporada avisaría en falso cada día
 //  · Sin resolver: muchas líneas de partidos ya acabados siguen pendientes o salen «sin poder resolver» (claves o nombres que no casan)
 //  · Reajuste parado: el reajuste diario (tuning.js) no se ha ejecutado hoy ni ayer
 // Lo de decidir (checks) es puro y tiene pruebas (server/test/vigilancia.test.js); umbrales en LIMITS
@@ -128,7 +129,7 @@ async function stats() {
   // Líneas guardadas por deporte: últimos 2 días frente a los 7 anteriores
   const feed = (await query(`SELECT sport, count(*) FILTER (WHERE first_at > now() - interval '2 days')::int AS recent,
       count(*) FILTER (WHERE first_at <= now() - interval '2 days')::int AS before
-    FROM bets.predictions WHERE first_at > now() - interval '9 days' AND sport IN ('basket', 'football', 'tennis', 'mma') GROUP BY 1`)).rows;
+    FROM bets.predictions WHERE first_at > now() - interval '9 days' AND sport IN ('basket', 'football') GROUP BY 1`)).rows;
   const t = (await query(`SELECT max(day) AS day FROM bets.model_tuning`)).rows[0]?.day;
   const lastTuning = t ? (t instanceof Date ? t.toISOString().slice(0, 10) : String(t).slice(0, 10)) : null;
   return { groups, feed, lastTuning, today: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }) };
