@@ -91,6 +91,14 @@ vuelven a pedir.
 ## Valor común con LoL (`src/lib/value.ts`)
 
 - `devig`: con las dos cuotas quita el margen exacto; con una, lo estima (7 %).
+- **Escaleras de jugador** (sólo el «más», como «20+» o las líneas de Winamax sin «menos»; 9-12-2026): la probabilidad sin margen es la de
+  la cuota elevada a 1,24 (`LADDER_POWER`, `devig(…, ladder)`), no dividida entre 1,035. Con 21.619 líneas de un solo lado ya
+  resueltas, la casa sin margen decía 35,2 % y acertaban el 30,2 %: las casas
+  cargan más margen cuanto más larga es la cuota. Ajustado hasta el 25-11-2026 y comprobado del 26-11 al 2-12 (el exponente sale igual
+  cortando el 21-11): log-loss de la casa 0,4949 → 0,4865, de la mezcla con el modelo 0,4889 → 0,4847, y calibrada por tramos. Las
+  1.894 de un solo lado que salían con valor esperado positivo perdían 0,21 unidades por apuesta; con la potencia salen 74 (+0,17).
+  Las de «más» y «menos» no lo necesitan (acertaban el 49,3 % frente al 50,5 % que decían). Si lo tocas, repítelo con las líneas de
+  `bets.predictions` sin pareja.
 - `devigBooks`: con varias casas, quita a cada una su propio margen y las promedia (las que sólo dan un lado, con la mitad de peso).
   Lo usan jugadores (analizador, escáner, recomendaciones) y puntos de equipo, con las cuotas de todas las casas de esa línea; lo que se
   paga es la cuota elegida. Hasta el 12 de noviembre de 2026 se quitaba el margen a la mejor cuota de cada lado aunque fueran de casas
@@ -348,7 +356,7 @@ cumplía un 27,5 %. Se buscó la causa con los registros de la caché (32 000 pa
 - **Los minutos muy altos vuelven hacia la media**: 0,7 minutos de menos con 33 o más previstos, incluso en 25-26. Por encima de
   30 se acercan un 15 % (ajustado hasta enero, comprobado después). Quita el sesgo de minutos; la probabilidad no cambia.
 - **Colas más gruesas que la curva**: a ±1,5 desviaciones pasan más partidos muy malos y muy buenos de los que dice. Varianza ×1,2.
-- **Quitar el margen de otra forma no cambia nada**: con un margen del 4,8 %, proporcional, aditivo, potencia y Shin dan lo mismo.
+- **Quitar el margen de otra forma no cambia nada**: con un margen del 4,8 %, proporcional, aditivo, potencia y Shin dan lo mismo. Eso vale con las dos cuotas; con sólo el «más» sí cambia (ver *Escaleras de jugador*).
 
 La prueba pone las líneas a −1,5…+1,5 desviaciones de la media de los últimos 20 partidos (las mismas para todas las variantes,
 como las escaleras de las casas), y no sólo en la proyección. Log-loss en 26-27: 0,469 → 0,463; en 25-26 no cambia (0,494 → 0,493).

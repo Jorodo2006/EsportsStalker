@@ -214,7 +214,7 @@ export function analyze(games: G[], market: BasketMarket, line: number, odds: Li
   pOver = clamp(pOver / norm, 0.02, 0.98);
   pUnder = clamp(pUnder / norm, 0.02, 0.98);
 
-  const mk = odds.books?.length ? devigBooks(odds.books) : devig(odds.over, odds.under);
+  const mk = odds.books?.length ? devigBooks(odds.books, true) : devig(odds.over, odds.under, true);
   const w = playerWeightOf(market, pool.length < THIN_GAMES);
   const sides: SideValue[] = [];
   if (odds.over && odds.over > 1) sides.push(sideValue('over', pOver, pPush, odds.over, mk.over, odds.book, w));

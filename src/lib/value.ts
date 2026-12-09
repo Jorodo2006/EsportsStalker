@@ -10,10 +10,22 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 // Margen típico de las líneas de jugador en las casas europeas cuando sólo hay una cuota
 const DEFAULT_MARGIN = 0.07;
 
+// Líneas de jugador de baloncesto que la casa da sólo en «más» (las escaleras, «20+»): la probabilidad sin margen es la de la cuota
+// elevada a 1,24, no dividida entre 1,035. Medido con 21.619 líneas resueltas (ajuste hasta el 25-11-2026, comprobación del 26-11 al
+// 2-12; mismo exponente cortando el 21-11): con el 7 % repartido, la casa decía 35,2 % y acertaban el 30,2 %; con la potencia, 30,3 %
+// (log-loss de la comprobación 0,4949 → 0,4865; la mezcla con el modelo, 0,4889 → 0,4847). Cuanto más larga la cuota, más margen
+// cargan, y por eso no basta con subir el margen fijo. Las de «más» y «menos» no lo necesitan: acertaban lo que decían (49 % / 50 %)
+export const LADDER_POWER = 1.24;
+
 // Probabilidad sin margen de cada lado. Con las dos cuotas se quita el margen exacto; con una, se estima.
-export function devig(over?: number | null, under?: number | null) {
+// ladder: la línea es de jugador de baloncesto y, con sólo el «más», se quita con LADDER_POWER
+export function devig(over?: number | null, under?: number | null, ladder = false) {
   const io = over && over > 1 ? 1 / over : null, iu = under && under > 1 ? 1 / under : null;
   if (io && iu) return { over: io / (io + iu), under: iu / (io + iu), margin: io + iu - 1, exact: true };
+  if (ladder && io) {
+    const o = Math.pow(io, LADDER_POWER);
+    return { over: o, under: null, margin: io / o - 1, exact: false };
+  }
   const f = 1 + DEFAULT_MARGIN / 2;
   return { over: io ? io / f : null, under: iu ? iu / f : null, margin: io || iu ? DEFAULT_MARGIN : null, exact: false };
 }
@@ -22,10 +34,10 @@ export function devig(over?: number | null, under?: number | null) {
 // da un lado) y se promedian, pesando menos las estimadas. Quitárselo a la mejor cuota de cada lado mezclando casas (el más de una y
 // el menos de otra) daba márgenes casi nulos (0,3 %) y una probabilidad inflada justo del lado que se iba a apostar: la misma
 // apuesta salía con +7 % desde la recomendación y con +0,8 % al pulsar la cuota de una sola casa
-export function devigBooks(books: { over?: number | null; under?: number | null }[]) {
+export function devigBooks(books: { over?: number | null; under?: number | null }[], ladder = false) {
   let w = 0, over = 0, margin = 0, nExact = 0;
   for (const b of books) {
-    const d = devig(b.over, b.under);
+    const d = devig(b.over, b.under, ladder);
     const o = d.over ?? (d.under != null ? 1 - d.under : null);
     if (o == null) continue;
     const k = d.exact ? 1 : 0.5;

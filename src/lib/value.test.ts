@@ -1,7 +1,7 @@
 // Valor común a los deportes (value.ts): quitar el margen, mezclar con la casa y el veredicto. Lo que se rompa aquí cambia
 // lo que la app dice que hay que apostar en todas las pantallas
 import { describe, expect, it } from 'vitest';
-import { blendWithMarket, devig, devigBooks, lineProbs, sideValue, verdict, verdictOf } from './value';
+import { blendWithMarket, devig, devigBooks, LADDER_POWER, lineProbs, sideValue, verdict, verdictOf } from './value';
 
 describe('devig', () => {
   it('con las dos cuotas quita el margen exacto', () => {
@@ -15,6 +15,16 @@ describe('devig', () => {
     expect(d.exact).toBe(false);
     expect(d.under).toBeNull();
     expect(d.over!).toBeLessThan(1 / 2.3);
+  });
+  it('en las escaleras de jugador quita más margen cuanto más larga es la cuota', () => {
+    const corta = devig(1.5, null, true), larga = devig(8, null, true);
+    expect(corta.over).toBeCloseTo(Math.pow(1 / 1.5, LADDER_POWER), 12);
+    expect(larga.over!).toBeLessThan(devig(8, null).over!);
+    // Lo que se quita, en proporción, crece con la cuota (el 7 % fijo quitaba lo mismo en todas)
+    expect(larga.margin!).toBeGreaterThan(corta.margin!);
+  });
+  it('con las dos cuotas la escalera no cambia nada', () => {
+    expect(devig(1.86, 1.76, true)).toEqual(devig(1.86, 1.76));
   });
 });
 
