@@ -35,6 +35,7 @@ const SPORT_NAME = { lol: 'LoL', basket: 'Baloncesto', tennis: 'Tenis', football
 // tardaban, se quedaba en la portada
 const SPORT_SLUG = { lol: 'lol', basket: 'baloncesto', tennis: 'tenis', football: 'futbol', mma: 'mma' };
 function urlOf(id, open) {
+  if (open?.admin === 'fuentes' || open?.admin === 'modelo') return `/admin/${open.admin}?${new URLSearchParams({ aviso: String(id) })}`;
   if (open?.surebets) return `/${open.tab === 'lineas' ? 'lineas-raras' : 'surebets'}?${new URLSearchParams({ aviso: String(id) })}`;
   const slug = SPORT_SLUG[open?.sport];
   if (!slug) return `/?aviso=${id}`;
@@ -437,4 +438,17 @@ async function toAdmins(items, opts) {
   return { sent };
 }
 
-module.exports = { oddLineItems, fromOddLines, linesItems, fromLines, fromFriendRequest, photoOf, iconOf, fromChat, fromSurebets, sureItems, fromNews, newsTargets, newsText, fromOdds, scanValue, list, markRead, getPrefs, setPrefs, setWatch, startAlerts, targetsOf, moveText, mentionsTeam, urlOf, cleanWatch, cleanPrefs, isValue };
+// ---------- Una fuente de datos ha dejado de funcionar (health.js) ----------
+// A todos los administradores activos, sin preferencia: es para arreglarlo. Cada problema, como mucho una vez cada 6 h. Lo usa
+// también la vigilancia del modelo (model-watch.js), que abre Acierto del modelo y repite como mucho una vez al día
+const HEALTH_REPEAT_MS = 6 * 3600e3;
+async function fromHealth(list, { admin = 'fuentes', prefix = 'health', repeatMs = HEALTH_REPEAT_MS } = {}) {
+  const { rows } = await query('SELECT id FROM bets.users WHERE is_admin AND suspended_at IS NULL');
+  let sent = 0;
+  for (const r of rows) for (const x of list) {
+    if (await deliver(String(r.id), { kind: 'health', dedupe: `${prefix}|${x.id}`.slice(0, 300), title: x.title, body: x.body, open: { admin } }, { repeatMs })) sent++;
+  }
+  return { sent };
+}
+
+module.exports = { fromHealth, oddLineItems, fromOddLines, linesItems, fromLines, fromFriendRequest, photoOf, iconOf, fromChat, fromSurebets, sureItems, fromNews, newsTargets, newsText, fromOdds, scanValue, list, markRead, getPrefs, setPrefs, setWatch, startAlerts, targetsOf, moveText, mentionsTeam, urlOf, cleanWatch, cleanPrefs, isValue };

@@ -27,6 +27,7 @@ import { NewsHint, useTeamNews } from './MatchNews';
 import { FootballPlayerCombos } from './FootballPlayerCombos';
 import { keyNews, withNews, type KeyNews } from '@/lib/news';
 import type { NewsItem } from '@/lib/types';
+import { countScreen } from '@/lib/usage';
 
 // La noticia que puede cambiar una recomendación (la del jugador, si es de jugador) y su fiabilidad con ella (lib/news.ts).
 // En la ficha, la del equipo sale una vez, bajo la más fiable; en el resto de filas, sólo las que nombran a su jugador
@@ -242,7 +243,7 @@ function FootballPicksPageInner({ days, onOpen }: { days: { value: string; label
         <BookSelect value={book} onChange={setBook} />
         <span className={segWrap}>
           <button onClick={() => setView('best')} aria-pressed={view === 'best'} className={seg(view === 'best')}>Mejores</button>
-          <button onClick={() => setView('combos')} aria-pressed={view === 'combos'} aria-label="Combinadas de jugadores" className={seg(view === 'combos')}><span className="sm:hidden">Combinadas</span><span className="hidden sm:inline">Combinadas de jugadores</span></button>
+          <button onClick={() => { setView('combos'); countScreen('combinadas', 'football'); }} aria-pressed={view === 'combos'} aria-label="Combinadas de jugadores" className={seg(view === 'combos')}><span className="sm:hidden">Combinadas</span><span className="hidden sm:inline">Combinadas de jugadores</span></button>
           <button onClick={() => setView('lines')} aria-pressed={view === 'lines'} className={seg(view === 'lines')}>Todas las líneas</button>
         </span>
         </span>

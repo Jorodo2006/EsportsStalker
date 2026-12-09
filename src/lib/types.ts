@@ -63,7 +63,8 @@ export interface FootballPropPlayer {
   games: [string, string, number, number, number, number, number, number][];
   p: Partial<Record<FootballPropStat, { mu: number; rate90: number; q: number; lines: number[] }>>;
   streak: Partial<Record<FootballPropStat, number>>;
-  odds: Record<string, { price: number; book: string }>;
+  // key y out: la línea y la selección en las casas (wmx|…), para buscar su cuota de cierre (bets/closing.js)
+  odds: Record<string, { price: number; book: string; key?: string; out?: string }>;
 }
 export interface FootballPropTeam { side: 'home' | 'away'; id: string; name: string; logo: string; n: number; confirmed: boolean; players: FootballPropPlayer[] }
 export interface FootballProps { ready: boolean; reason?: string; teams: FootballPropTeam[] }
@@ -81,7 +82,24 @@ export interface PredictionIn {
   sport: Sport; match: string; key: string; out: string; start: string; group: string; title: string; event: string; league: string;
   book?: string; price: number; p: number; pModel?: number | null; pMarket?: number | null; ev: number; rel?: number;
   photo?: string; // la foto del jugador o el escudo, para la notificación del aviso de valor
+  // La línea en las casas cuando la clave es otra (fprop|… de «Remates y faltas» es wmx|… en las casas): para su cuota de cierre
+  closeKey?: string; closeOut?: string;
+  selection?: string; // el nombre del jugador en las líneas de jugador de fútbol de Winamax (wmx|…), para resolverlas
 }
+// Administración → Fuentes (server/services/bets/health.js). status: ok | warn (algo falló hace poco) | bad (no funciona)
+export type HealthStatus = 'ok' | 'warn' | 'bad';
+export interface SourceRow { id: string; name: string; hosts: string[]; services: string[]; ok: number; fail: number; streak: number; okAt: string | null; failAt: string | null; error: string | null; status: HealthStatus }
+export interface BookHealth { id: string; book: string; name: string; ok: number; fail: number; missing: number; okAt: string | null; lastFail: { at: string; msg: string } | null; recent: number; recentOk: number; status: HealthStatus }
+export interface SourcesHealth {
+  at: string;
+  services: { id: string; name: string; up: boolean; status: HealthStatus }[];
+  books: BookHealth[];
+  reader: { name: string; waiting: number; oldestWaiting: string | null; lastDone: string | null; status: HealthStatus } | null;
+  bet365: { name: string; at?: string; sport?: string; fixtures?: number; matched?: number; error?: string | null; status: HealthStatus } | null;
+  sources: SourceRow[];
+}
+// Administración → Uso (server/services/bets/usage.js): contadores por día, pantalla, deporte y si había sesión
+export interface UsageReport { days: number; rows: { day: string; screen: string; sport: string; member: boolean; n: number }[] }
 export interface PublicConfig {
   ads: { client: string; slots: { rect: string | null; half: string | null } } | null;
   legal: { owner: string | null; nif: string | null; address: string | null; email: string | null };
@@ -104,7 +122,8 @@ export interface FriendRow extends Friend { unread: number; last: string | null;
 // Avisos de cuotas (server/services/bets/alerts.js): caída o subida fuerte en lo tuyo, o recomendación nueva con valor.
 // open: el partido que abre el aviso (sin id, sólo el deporte y el día)
 export type OddsAlertKind = 'drop' | 'rise' | 'value' | 'news' | 'sure' | 'lines' | 'chat';
-export interface OddsAlert { id: string; kind: OddsAlertKind; sport: Sport | ''; title: string; body: string; open: { sport: Sport; id?: string; date?: string; surebets?: boolean; tab?: 'lineas'; pick?: { key: string; out: string } } | null; created: string; read: boolean }
+// health: una fuente de datos ha dejado de funcionar (sólo administradores; open.admin lleva a Administración → Fuentes). No tiene preferencia
+export interface OddsAlert { id: string; kind: OddsAlertKind | 'health'; sport: Sport | ''; title: string; body: string; open: { sport: Sport; id?: string; date?: string; surebets?: boolean; tab?: 'lineas'; pick?: { key: string; out: string }; admin?: 'fuentes' | 'modelo' } | null; created: string; read: boolean }
 export interface AlertsList { list: OddsAlert[]; unread: number; push: { key: string | null; devices: number } }
 // status y reason: lo que respondió el servicio de push (Apple, Google…) si no lo aceptó; gone: dio el dispositivo por caducado
 export interface PushTestResult { ok: boolean; missing?: boolean; gone?: boolean; status?: number; reason?: string }
@@ -341,11 +360,25 @@ export type FootballLeagueId = 'laliga' | 'champions' | 'premier' | 'seriea' | '
 // Reajuste diario del modelo de baloncesto (server/services/bets/tuning.js). ll: pérdida logarítmica en los días de prueba con el peso
 // de antes, el nuevo, la casa sola y el modelo solo
 export interface ModelTuningRow {
-  day: string; kind: 'player' | 'team'; prev: number; fit: number; w: number; applied: boolean; reason: string; nFit: number; nTest: number;
+  day: string; kind: string; prev: number; fit: number; w: number; applied: boolean; reason: string; nFit: number; nTest: number;
   ll: { prev: number | null; next: number | null; market: number | null; model: number | null };
 }
 // feed: las líneas de baloncesto guardadas por día de partido de las dos últimas semanas (de lo que aprende el reajuste)
-export interface ModelWeights { player: number; team: number; updated: string | null; history: ModelTuningRow[]; feed?: { day: string; n: number; resolved: number }[] }
+// kind: player y team (baloncesto, generales), player:<mercado> y team:total | team:team_total (baloncesto, de un mercado con muestra
+// propia), fb_match, fb_player y fb_corners (fútbol). markets y teamKinds: sólo los mercados con un peso propio aplicado
+export interface ModelWeights {
+  player: number; team: number; markets?: Record<string, number>; teamKinds?: Record<string, number>;
+  football?: { match: number; player: number; corners: number };
+  updated: string | null; history: ModelTuningRow[];
+  feed?: { day: string; n: number; resolved: number }[]; feedFootball?: { day: string; n: number; resolved: number }[];
+}
+// Administración → Acierto del modelo → Vigilancia (server/services/bets/model-watch.js)
+export interface ModelWatchCheck { id: string; level: 'warn' | 'bad'; group: string; title: string; body: string }
+export interface ModelWatchGroup {
+  group: string; name: string; n: number; matches: number; said: number | null; hit: number | null; z: number | null;
+  vsMarket: number | null; nMarket: number; clv: number | null; clvN: number; stuck: number; unknown7: number;
+}
+export interface ModelWatch { checks: ModelWatchCheck[]; groups: ModelWatchGroup[]; lastTuning: string | null; at: string }
 export interface NewsBasis { title: string; source: string; url: string; published: string; seen_at: string }
 // Lo que dice una noticia de un jugador (shared/news.js, playerStatuses)
 export type PlayerNewsStatus = 'out' | 'doubt' | 'injured' | 'suspended' | 'back';
@@ -733,7 +766,15 @@ export interface Api {
       probar(): Promise<{ bot: string; chat: string; pruebas: boolean }>;
     };
     checks(): Promise<{ sure: CheckSummary; odd: CheckSummary }>;
+    // Cómo están las fuentes de datos (bets/health.js)
+    health(): Promise<SourcesHealth>;
+    // Cuántas veces se abrió cada pantalla, los últimos días (bets/usage.js)
+    usage(days: number): Promise<UsageReport>;
+    // Lo que se está estropeando en el modelo (bets/model-watch.js)
+    modelWatch(): Promise<ModelWatch>;
   };
+  // Cuenta una pantalla abierta (anónimo: sólo se suma; src/lib/usage.ts)
+  usage(screen: string, sport: string): Promise<{ ok: boolean }>;
   // Anuncios (cuenta de AdSense) y responsable de la web (aviso legal), del .env del servidor
   publicConfig(): Promise<PublicConfig>;
   bets: {

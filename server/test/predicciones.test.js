@@ -40,3 +40,19 @@ test('los textos largos se recortan y lo opcional puede faltar', () => {
   assert.equal(r.rel, null);
   assert.equal(r.start, null);
 });
+
+test('línea de «Remates y faltas»: guarda su línea en las casas para la cuota de cierre, sólo si es de Winamax y con selección', () => {
+  const base = { sport: 'football', match: 'esp.1:1', key: 'fprop|shots|2|83|9', out: 'yes', start: '2026-12-08T20:00:00Z', price: 2.1, p: 0.5, ev: 0.05 };
+  const ok = clean({ ...base, closeKey: 'wmx|Realiza 2 o más remates|count=2', closeOut: '2345615647' });
+  assert.equal(ok.closeKey, 'wmx|Realiza 2 o más remates|count=2');
+  assert.equal(ok.closeOut, '2345615647');
+  assert.equal(clean({ ...base, closeKey: 'moneyline|0||', closeOut: 'a' }).closeKey, null);
+  assert.equal(clean({ ...base, closeKey: 'wmx|Realiza 2 o más remates|count=2' }).closeKey, null);
+  assert.equal(clean({ ...base, closeKey: 'wmx|x', closeOut: 'a b' }).closeOut, null);
+});
+
+test('la selección (el nombre del jugador de las líneas wmx de fútbol) se guarda recortada, y sin ella queda en null', () => {
+  assert.equal(clean({ ...ok, selection: '  Lamine Yamal ' }).selection, 'Lamine Yamal');
+  assert.equal(clean({ ...ok, selection: 'x'.repeat(200) }).selection.length, 80);
+  assert.equal(clean(ok).selection, null);
+});

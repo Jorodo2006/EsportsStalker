@@ -91,6 +91,16 @@ vuelven a pedir.
 ## Valor común con LoL (`src/lib/value.ts`)
 
 - `devig`: con las dos cuotas quita el margen exacto; con una, lo estima (7 %).
+- **Escaleras de jugador** (sólo el «más», como «20+» o las líneas de Winamax sin «menos»; 9-12-2026): la probabilidad sin margen es la de
+  la cuota elevada a 1,24 (`LADDER_POWER`, `devig(…, ladder)`), no dividida entre 1,035. Con 21.619 líneas de un solo lado ya
+  resueltas, la casa sin margen decía 35,2 % y acertaban el 30,2 %: las casas
+  cargan más margen cuanto más larga es la cuota. Ajustado hasta el 25-11-2026 y comprobado del 26-11 al 2-12 (el exponente sale igual
+  cortando el 21-11): log-loss de la casa 0,4949 → 0,4865, de la mezcla con el modelo 0,4889 → 0,4847, y calibrada por tramos. Las
+  1.894 de un solo lado que salían con valor esperado positivo perdían 0,21 unidades por apuesta; con la potencia salen 74 (+0,17).
+  Contando por partido (las líneas de un partido no son independientes): son 76 partidos, y la mejora de la mezcla tiene t = −2,8
+  (−1,7 en la comprobación sola, que son 17 partidos): va en el mismo sentido, pero conviene volver a medirla con más partidos.
+  Las de «más» y «menos» no lo necesitan (acertaban el 49,3 % frente al 50,5 % que decían). Si lo tocas, repítelo con las líneas de
+  `bets.predictions` sin pareja.
 - `devigBooks`: con varias casas, quita a cada una su propio margen y las promedia (las que sólo dan un lado, con la mitad de peso).
   Lo usan jugadores (analizador, escáner, recomendaciones) y puntos de equipo, con las cuotas de todas las casas de esa línea; lo que se
   paga es la cuota elegida. Hasta el 12 de noviembre de 2026 se quitaba el margen a la mejor cuota de cada lado aunque fueran de casas
@@ -348,7 +358,7 @@ cumplía un 27,5 %. Se buscó la causa con los registros de la caché (32 000 pa
 - **Los minutos muy altos vuelven hacia la media**: 0,7 minutos de menos con 33 o más previstos, incluso en 25-26. Por encima de
   30 se acercan un 15 % (ajustado hasta enero, comprobado después). Quita el sesgo de minutos; la probabilidad no cambia.
 - **Colas más gruesas que la curva**: a ±1,5 desviaciones pasan más partidos muy malos y muy buenos de los que dice. Varianza ×1,2.
-- **Quitar el margen de otra forma no cambia nada**: con un margen del 4,8 %, proporcional, aditivo, potencia y Shin dan lo mismo.
+- **Quitar el margen de otra forma no cambia nada**: con un margen del 4,8 %, proporcional, aditivo, potencia y Shin dan lo mismo. Eso vale con las dos cuotas; con sólo el «más» sí cambia (ver *Escaleras de jugador*).
 
 La prueba pone las líneas a −1,5…+1,5 desviaciones de la media de los últimos 20 partidos (las mismas para todas las variantes,
 como las escaleras de las casas), y no sólo en la proyección. Log-loss en 26-27: 0,469 → 0,463; en 25-26 no cambia (0,494 → 0,493).
@@ -472,6 +482,14 @@ modelo*.
   jugadores el ajuste pedía 0,10 y en la prueba apenas cambiaba (0,5648 → 0,5647): se queda en 0,30, que acierta más que la casa
   sola (0,5665). En equipos el ajuste pedía 0,75 y en la prueba empeoraba (0,6615 → 0,6625; la casa sola, 0,6577): se queda en 0,25.
 - No cambia la proyección (`PROJ`, el contexto): eso se sigue midiendo con `scripts/calib-basket.ts` y los backtests.
+
+### Totales de equipo: sin sesgo (9-12-2026)
+
+En noviembre parecía que los «más» de los totales y puntos de equipo acertaban el 46 % y los «menos» el 54 %, con todos (modelo, casa
+y app) diciendo 50 %, sobre 12.565 líneas. Pero eran unos 120 partidos con su escalera de ~35 líneas, que sale entera arriba o abajo.
+Medido por partido (dónde quedó el total frente a la mediana de la casa): total del partido +0,1 ± 0,5 puntos (60 partidos), puntos de
+un equipo −0,1 ± 0,1; en la NBA, +0,1 ± 0,8. Las diferencias por liga (Euroliga +2,4 ± 1,2 con 8 partidos, NBA Cup −2,0 ± 1,0 con 5)
+no tienen muestra. No se corrige nada; la vigilancia del modelo cuenta desde entonces por partido.
 
 ## Pendiente
 

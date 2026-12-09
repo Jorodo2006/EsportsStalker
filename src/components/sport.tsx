@@ -6,6 +6,7 @@ import { CalendarDays, CalendarX, ChevronDown, ChevronLeft, ChevronRight, Lightb
 import { cn, odd } from '@/lib/format';
 import { Button, Empty, TeamLogo, chip, oddBtn, panelCls } from './ui';
 import { useApp } from '@/lib/app-context';
+import { countScreen } from '@/lib/usage';
 import { SPORT_NAME, gamesWord, useLive } from '@/lib/live';
 import type { Sport } from '@/lib/types';
 import { sized, fallbackTo } from '@/lib/img';
@@ -93,8 +94,11 @@ const PICKS_SEEN = 'picks-seen';
 // news: el tercer apartado, Noticias y bajas (baloncesto y fútbol), fuera de las recomendaciones
 export function ModeSwitch<T extends 'games' | 'picks' | 'news'>({ value, onChange, news }: { value: T; onChange: (v: T) => void; news?: boolean }) {
   const [seen, setSeen] = useState(() => { try { return localStorage.getItem(PICKS_SEEN) === '1'; } catch { return true; } });
+  const { app } = useApp();
   const go = (v: T) => {
     if (v === 'picks' && !seen) { setSeen(true); try { localStorage.setItem(PICKS_SEEN, '1'); } catch { /* sin almacenamiento */ } }
+    // Uso de las pantallas: Recomendaciones y Noticias no tienen dirección propia (src/lib/usage.ts)
+    countScreen(v === 'picks' ? 'recomendaciones' : v === 'news' ? 'noticias' : 'partidos', app);
     onChange(v);
   };
   // Con tres botones, en el móvil el icono va encima del texto y Recomendaciones lleva más ancho: en fila, a 375 px se cortaba

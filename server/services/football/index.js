@@ -417,7 +417,7 @@ const routes = [
   ['GET', '/api/football/picks', async ({ query: q }) => {
     const m = (await between(valid(q.date), valid(q.date))).find(x => x.id === q.id);
     if (!m) throw fail('Partido no encontrado');
-    return picksFor(m, BY_ID[m.league].espn, { all: q.all === '1', players: true, news: await newsOf(m) });
+    return picksFor(m, BY_ID[m.league].espn, { all: q.all === '1', players: true, news: await newsOf(m), lineups: await lineupsOf(m) });
   }],
   // «Jugadores: remates y faltas» de un partido (props.js): lo de cada jugador en sus últimos partidos y la probabilidad del modelo,
   // con o sin cuota de las casas. Va bajo /picks: como las recomendaciones, pide cuenta (gateway/public.js)
@@ -471,7 +471,7 @@ const routes = [
     const list = (await between(date, date)).filter(m => m.state === 'pre' && !m.off);
     const out = [];
     for (const m of list) {
-      const r = await picksFor(m, BY_ID[m.league].espn, { all: true, players: true, news: await newsOf(m), book }).catch(e => { console.error('[football] líneas:', m.id, e.message); return null; });
+      const r = await picksFor(m, BY_ID[m.league].espn, { all: true, players: true, news: await newsOf(m), book, lineups: await lineupsOf(m) }).catch(e => { console.error('[football] líneas:', m.id, e.message); return null; });
       for (const pick of r?.ready ? r.all.filter(scannable) : []) out.push({ id: m.id, league: m.league, leagueName: m.leagueName, date: m.date, home: m.home, away: m.away, pick });
     }
     out.sort((x, y) => y.pick.ev - x.pick.ev);
@@ -481,6 +481,10 @@ const routes = [
   }]
 ];
 const dayPicks = new Map(), dayLines = new Map(), dayCombos = new Map();
+// La alineación de un partido para el modelo de jugadores: ESPN la publica una hora antes, así que sólo se pide la ficha en las 2 h
+// previas (la de la lista no la trae y pedir la de todos los partidos del día sería una petición más por partido para nada)
+const LINEUP_MS = 2 * 3600e3;
+const lineupsOf = m => (+new Date(m.date) - Date.now() < LINEUP_MS ? detail(m.id).then(d => d?.lineups || null).catch(() => null) : Promise.resolve(null));
 // Cómo están los jugadores de los dos equipos según las noticias de las últimas 48 h (news.js): las recomendaciones se basan en ellas
 const newsOf = m => news.statusOfPlayers([String(m.home.id), String(m.away.id)], 48).catch(() => []);
 

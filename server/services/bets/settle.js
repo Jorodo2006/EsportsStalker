@@ -452,7 +452,7 @@ async function run() {
   }
   // Las recomendaciones del modelo, con los mismos resultados (un partido se pide una vez para todo)
   try {
-    await predictions.settle(resultOf, evaluate, madridDay);
+    await predictions.settle(resultOf, evaluate, madridDay, { needsStats: key => !!footballCountOf(key.split('|')[1]) });
   } catch (e) {
     console.error('Resolver recomendaciones:', e.message);
   }

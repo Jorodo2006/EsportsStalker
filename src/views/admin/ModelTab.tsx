@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { cn, odd, pct, tone } from '@/lib/format';
 import { tooFar, verdictOf } from '@/lib/value';
 import { MIN_GROUP, MIN_PRECISE, tuningHealth, weekly, type TuningHealth, type WeekGroup, type WeekSummary } from '@/lib/model-weeks';
-import type { PredictionQueue, PredictionReport, PredictionRow, Sport } from '@/lib/types';
+import type { ModelTuningRow, ModelWatch, PredictionQueue, PredictionReport, PredictionRow, Sport } from '@/lib/types';
 import { Button, chip, Empty, ErrorBox, Loading, Tabs } from '@/components/ui';
 import { Panel, panel, TvTabs } from '@/components/viz';
 
@@ -134,9 +134,10 @@ export default function ModelTab() {
   if (!rows.length) return (
     <>
       {toolbar}
+      <Watch />
       <Registry data={data} sport={sport} />
       <WeeklySummary rows={weekRows} sport={sport} />
-      {(sport === 'all' || sport === 'basket') && <Tuning />}
+      <Tunings sport={sport} />
       <Empty>
         Todavía no hay recomendaciones resueltas{sport !== 'all' ? ` de ${league !== 'all' ? leagueName(league) : SPORT_NAME[sport].toLowerCase()}` : ''}{scope === 'picks' && (sport === 'basket' || sport === 'all') ? ' entre las recomendadas (prueba con «Todas las líneas»)' : ''}.
         Se guardan todas las líneas que calcula el modelo de baloncesto y las recomendaciones de tenis, fútbol y MMA que se ven en la app; cuando
@@ -183,8 +184,10 @@ export default function ModelTab() {
   return (
     <>
       {toolbar}
+      <Watch />
       <Registry data={data} sport={sport} />
       <WeeklySummary rows={weekRows} sport={sport} />
+      <Tunings sport={sport} />
 
       <section className={cn(panel, 'mb-4 grid overflow-hidden 2xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]')} aria-label="Resumen">
         <div className="flex flex-col gap-3 border-b border-zinc-800 p-5 2xl:border-b-0 2xl:border-r">
@@ -506,17 +509,18 @@ function ProfitCurve({ rows }: { rows: PredictionRow[] }) {
 
 // Resumen semanal (src/lib/model-weeks.ts): la última semana en grande y las anteriores en una tabla, para ver de un vistazo si el
 // modelo va a mejor. «Frente a la casa» es el Brier con las mismas líneas: si la app acierta peor que la casa sin margen, el modelo
-// no aporta esa semana. El reajuste es el de baloncesto (lo único que se reentrena solo con los resultados de cada día)
+// no aporta esa semana. El reajuste es el diario de baloncesto y fútbol (lo que se reentrena solo con los resultados de cada día)
 const weekLabel = (w: string) => {
   const a = new Date(`${w}T12:00:00Z`), b = new Date(a.getTime() + 6 * 864e5);
   const f = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('es-ES', { timeZone: 'UTC', ...o });
   return a.getUTCMonth() === b.getUTCMonth() ? `${f(a, { day: 'numeric' })}-${f(b, { day: 'numeric', month: 'short' })}` : `${f(a, { day: 'numeric', month: 'short' })}-${f(b, { day: 'numeric', month: 'short' })}`;
 };
-const KIND_SHORT = { player: 'jugador', team: 'equipo' } as const;
+// Los generales siempre; los de un mercado sólo si cambiaron esa semana (si no, serían una docena)
 function tuningText(w: WeekSummary) {
   const t = w.tuning;
   if (!t) return null;
-  const moves = (['player', 'team'] as const).filter(k => t.from[k] != null).map(k => `${KIND_SHORT[k]} ${dec(t.from[k]!)}${t.to[k] !== t.from[k] ? ` → ${dec(t.to[k]!)}` : ''}`);
+  const moves = Object.keys(t.from).filter(k => !k.includes(':') || t.to[k] !== t.from[k]).sort((a, b) => Number(a.includes(':')) - Number(b.includes(':')))
+    .map(k => `${kindShort(k)} ${dec(t.from[k]!)}${t.to[k] !== t.from[k] ? ` → ${dec(t.to[k]!)}` : ''}`);
   return `${t.tries} ${t.tries === 1 ? 'intento' : 'intentos'}, ${t.applied ? `${t.applied} ${t.applied === 1 ? 'aplicado' : 'aplicados'}` : 'ninguno aplicado'} · ${moves.join(' · ')}`;
 }
 // Cuánto mejor (o peor) que la casa: diferencia de Brier en milésimas, positivo si la app acierta más
@@ -534,8 +538,8 @@ function GroupLine({ label, g, value }: { label: string; g: WeekGroup | null; va
 
 function WeeklySummary({ rows, sport }: { rows: PredictionRow[]; sport: SportF }) {
   const t = useQuery({ queryKey: ['bets', 'model-weights'], queryFn: () => window.api.bets.modelWeights(), staleTime: 10 * 60e3 });
-  const tuned = sport === 'all' || sport === 'basket';
-  const weeks = useMemo(() => weekly(rows, tuned ? t.data?.history ?? [] : [], r => (sport === 'all' ? `${SPORT_NAME[r.sport] ?? r.sport} · ` : '') + r.group), [rows, t.data, tuned, sport]);
+  const tuned = sport === 'all' || sport === 'basket' || sport === 'football';
+  const weeks = useMemo(() => weekly(rows, tuned ? (t.data?.history ?? []).filter(h => sport === 'all' || sportOfKind(h.kind) === sport) : [], r => (sport === 'all' ? `${SPORT_NAME[r.sport] ?? r.sport} · ` : '') + r.group), [rows, t.data, tuned, sport]);
   if (!weeks.length) return null;
   const [cur, ...prev] = weeks;
   const last = prev[0];
@@ -543,7 +547,7 @@ function WeeklySummary({ rows, sport }: { rows: PredictionRow[]; sport: SportF }
   return (
     <Panel title="Resumen semanal" aside={`últimas ${weeks.length} semanas`} className="mb-4">
       <div className="flex flex-col gap-4 p-4">
-        <Lead>Cada semana, de lunes a domingo: lo que se resolvió, si acertó lo que decía, lo que habría dado a 1 unidad cada una, si acertó más que la casa y qué aprendió el reajuste diario de baloncesto. El mercado más rentable o el más preciso sólo se nombra con {MIN_GROUP} casos o más ({MIN_PRECISE} para la precisión).</Lead>
+        <Lead>Cada semana, de lunes a domingo: lo que se resolvió, si acertó lo que decía, lo que habría dado a 1 unidad cada una, si acertó más que la casa y qué aprendió el reajuste diario de baloncesto y fútbol. El mercado más rentable o el más preciso sólo se nombra con {MIN_GROUP} casos o más ({MIN_PRECISE} para la precisión).</Lead>
         <div className="flex flex-col gap-3 rounded-md border border-zinc-800 p-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="text-[13px] font-semibold text-zinc-100">Semana del {weekLabel(cur.week)}</span>
@@ -619,54 +623,144 @@ function WeeklySummary({ rows, sport }: { rows: PredictionRow[]; sport: SportF }
 
 // ¿Se está reentrenando de verdad? (tuningHealth): que se ejecute cada día y que tenga líneas de las que aprender
 const shortDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'short' });
-function HealthLine({ h }: { h: TuningHealth }) {
+function HealthLine({ h, what = 'las recomendaciones de baloncesto' }: { h: TuningHealth; what?: string }) {
   if (h.ok) return <p className="rounded-md bg-emerald-500/10 px-3 py-2 text-[13px] leading-5 text-emerald-200" role="status">Funcionando: se ha ejecutado {h.lastRun ? `el ${shortDay(h.lastRun)}` : ''} y hay líneas guardadas de los últimos días para aprender.</p>;
   return (
     <div className="flex flex-col gap-1 rounded-md bg-rose-500/10 px-3 py-2 text-[13px] leading-5 text-rose-200" role="status">
       {h.stale && <p>No se ejecuta desde {h.lastRun ? `el ${shortDay(h.lastRun)}` : 'nunca'}: mira que el servicio bets esté en marcha (lo intenta cada hora y lo hace una vez al día).</p>}
-      {h.emptyDays.length > 2 && <p>Sin líneas guardadas: {h.emptyDays.map(shortDay).join(', ')}. Se guardan cuando alguien abre las recomendaciones de baloncesto; si no hubo partidos esos días, es normal.</p>}
+      {h.emptyDays.length > 2 && <p>Sin líneas guardadas: {h.emptyDays.map(shortDay).join(', ')}. Se guardan cuando alguien abre {what}; si no hubo partidos esos días, es normal.</p>}
       {h.lowSample && <p>El último intento no tenía muestra suficiente para decidir: el peso se queda como estaba hasta que haya más líneas resueltas.</p>}
     </div>
   );
 }
-
-// Reajuste diario del modelo de baloncesto (server/services/bets/tuning.js): cuánto pesa hoy frente a la casa y qué ha probado
-// cada día. Sólo cambia si en los días de prueba (la última semana, que no se usa para ajustar) acierta mejor, y como mucho 0,05
-const KIND_NAME = { player: 'Líneas de jugador', team: 'Totales y puntos de equipo' } as const;
+// Reajuste diario de los modelos de baloncesto y fútbol (server/services/bets/tuning.js): cuánto pesa hoy el modelo frente a la casa
+// y qué ha probado cada día. Sólo cambia si en los días de prueba (la última semana, que no se usa para ajustar) acierta mejor, y
+// como mucho 0,05. En baloncesto, además, un peso por mercado cuando ese mercado tiene muestra propia (player:Puntos, team:total…)
+const KIND_NAME: Record<string, string> = {
+  player: 'Líneas de jugador', team: 'Totales y puntos de equipo', 'team:total': 'Total del partido', 'team:team_total': 'Puntos de un equipo',
+  fb_match: 'Partido (1X2, goles, hándicap…)', fb_player: 'Jugador (remates, faltas, goleador)', fb_corners: 'Córneres'
+};
+const KIND_SHORT: Record<string, string> = { player: 'jugador', team: 'equipo', fb_match: 'partido', fb_player: 'jugador', fb_corners: 'córneres', 'team:total': 'total', 'team:team_total': 'puntos de equipo' };
+const kindName = (k: string) => KIND_NAME[k] ?? (k.startsWith('player:') ? k.slice(7) : k);
+const kindShort = (k: string) => KIND_SHORT[k] ?? (k.startsWith('player:') ? k.slice(7).toLowerCase() : k);
+const sportOfKind = (k: string): Sport => (k.startsWith('fb_') ? 'football' : 'basket');
 const dec = (v: number | null, d = 2) => (v == null ? '–' : v.toFixed(d).replace('.', ','));
-function Tuning() {
+
+function Tunings({ sport }: { sport: SportF }) {
+  return (
+    <>
+      {(sport === 'all' || sport === 'basket') && <Tuning sport="basket" />}
+      {(sport === 'all' || sport === 'football') && <Tuning sport="football" />}
+    </>
+  );
+}
+
+function Tuning({ sport }: { sport: 'basket' | 'football' }) {
   const q = useQuery({ queryKey: ['bets', 'model-weights'], queryFn: () => window.api.bets.modelWeights(), staleTime: 10 * 60e3 });
   const d = q.data;
   if (!d) return null;
+  const history: ModelTuningRow[] = d.history.filter(h => sportOfKind(h.kind) === sport);
+  const main = history.filter(h => !h.kind.includes(':'));
+  const feed = (sport === 'basket' ? d.feed : d.feedFootball) ?? [];
+  const cards: [string, number][] = sport === 'basket'
+    ? [['player', d.player], ['team', d.team]]
+    : [['fb_match', d.football?.match ?? 0.25], ['fb_player', d.football?.player ?? 0.3], ['fb_corners', d.football?.corners ?? 0.2]];
+  // Los mercados de baloncesto con un peso propio aplicado (los demás siguen al general)
+  const own: [string, number][] = sport === 'basket'
+    ? [...Object.entries(d.markets ?? {}).map(([k, w]): [string, number] => [`player:${k}`, w]), ...Object.entries(d.teamKinds ?? {}).map(([k, w]): [string, number] => [`team:${k}`, w])]
+    : [];
+  const last = history.map(h => h.day).sort().pop();
   return (
-    <Panel title="Reajuste diario del modelo de baloncesto" aside={d.updated ? `último, ${d.updated}` : 'todavía sin ninguno'} className="mb-4">
+    <Panel title={`Reajuste diario del modelo de ${sport === 'basket' ? 'baloncesto' : 'fútbol'}`} aside={last ? `último, ${last}` : 'todavía sin ninguno'} className="mb-4">
       <div className="flex flex-col gap-3 p-4">
-        <Lead>Cada día, con lo que se ha resuelto, prueba cuánto debe pesar el modelo frente a la casa: ajusta con lo de hasta hace una semana y lo comprueba con la última semana, que no ha usado. Sólo cambia si ahí acierta mejor (pérdida logarítmica más baja), y como mucho 0,05 al día, para no aprenderse de memoria unos días buenos.</Lead>
-        <HealthLine h={tuningHealth(d.history, d.feed ?? [], new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }))} />
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {(['player', 'team'] as const).map(k => (
+        <Lead>
+          Cada día, con lo que se ha resuelto, prueba cuánto debe pesar el modelo frente a la casa: ajusta con lo de hasta hace una semana y lo comprueba con la última semana, que no ha usado. Sólo cambia si ahí acierta mejor (pérdida logarítmica más baja), y como mucho 0,05 al día, para no aprenderse de memoria unos días buenos.
+          {sport === 'basket' ? ' Cada mercado con muestra propia (unas 800 líneas resueltas) se reajusta también por separado; mientras no cambie, usa el general.' : ' Aprende de las recomendaciones que se abren en la ficha de cada partido.'}
+        </Lead>
+        <HealthLine h={tuningHealth(main, feed, new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }))} what={sport === 'basket' ? 'las recomendaciones de baloncesto' : 'las recomendaciones de un partido de fútbol'} />
+        <div className={cn('grid grid-cols-1 gap-2', cards.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+          {cards.map(([k, w]) => (
             <div key={k} className="rounded-md border border-zinc-800 px-3 py-2">
-              <div className="text-xs text-zinc-400">{KIND_NAME[k]}</div>
-              <div className="font-score text-2xl font-semibold tnum">{dec(d[k])}</div>
+              <div className="text-xs text-zinc-400">{kindName(k)}</div>
+              <div className="font-score text-2xl font-semibold tnum">{dec(w)}</div>
               <div className="text-xs text-zinc-500">peso del modelo hoy (0 = sólo la casa)</div>
             </div>
           ))}
         </div>
-        {!!d.history.length && (
+        {!!own.length && (
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs">
+            <span className="text-zinc-500">Con peso propio:</span>
+            {own.map(([k, w]) => <span key={k} className="text-zinc-300">{kindName(k)} <span className="font-semibold tnum text-zinc-50">{dec(w)}</span></span>)}
+          </div>
+        )}
+        {!!history.length && (
           <div className="sticky-first overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="text-zinc-500">
                 <tr><th className="py-1.5 pr-3 font-normal">día</th><th className="pr-3 font-normal">mercado</th><th className="pr-3 font-normal">peso</th><th className="pr-3 font-normal">ajuste</th><th className="pr-3 font-normal">prueba: antes → nuevo · casa sola</th><th className="font-normal">qué pasó</th></tr>
               </thead>
               <tbody>
-                {d.history.slice(0, 28).map(h => (
+                {history.slice(0, 40).map(h => (
                   <tr key={`${h.day}|${h.kind}`} className="border-t border-zinc-800 text-zinc-300">
                     <td className="py-1.5 pr-3 tnum">{h.day}</td>
-                    <td className="pr-3">{KIND_NAME[h.kind]}</td>
+                    <td className="pr-3">{kindName(h.kind)}</td>
                     <td className={cn('pr-3 tnum', h.applied && 'font-semibold text-zinc-50')}>{dec(h.prev)} → {dec(h.w)}</td>
                     <td className="pr-3 tnum">{dec(h.fit)}</td>
                     <td className="pr-3 tnum">{dec(h.ll.prev, 4)} → {dec(h.ll.next, 4)} · {dec(h.ll.market, 4)}</td>
                     <td className={h.applied ? 'text-emerald-400' : 'text-zinc-400'}>{h.reason} <span className="text-zinc-600">({h.nFit.toLocaleString('es-ES')} / {h.nTest.toLocaleString('es-ES')})</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+// Vigilancia del modelo (server/services/bets/model-watch.js): lo que se está estropeando antes de que se note en el beneficio. Lo
+// mismo llega como aviso a los administradores (como mucho uno al día por problema)
+const sign = (v: number, d = 1) => `${v > 0 ? '+' : ''}${v.toFixed(d).replace('.', ',')}`;
+function Watch() {
+  const q = useQuery({ queryKey: ['admin', 'model-watch'], queryFn: () => window.api.admin.modelWatch(), staleTime: 10 * 60e3 });
+  const d = q.data as ModelWatch | undefined;
+  if (!d) return null;
+  return (
+    <Panel title="Vigilancia del modelo" aside={d.checks.length ? `${d.checks.length} ${d.checks.length === 1 ? 'aviso' : 'avisos'}` : 'sin avisos'} className="mb-4">
+      <div className="flex flex-col gap-3 p-4">
+        <Lead>Cada 6 h mira, en cada parte del modelo, si acierta peor que la casa, si lo que dice se aleja de lo que sale (28 días, y 7 días para pillar antes una rotura), si las cuotas se mueven en contra antes del partido, si se dejan de guardar líneas o de resolver, y si el reajuste diario se ejecuta. Lo que encuentre llega también como aviso.</Lead>
+        {d.checks.length ? (
+          <ul className="flex flex-col gap-2">
+            {d.checks.map(c => (
+              <li key={c.id} className={cn('rounded-md px-3 py-2 text-[13px] leading-5', c.level === 'bad' ? 'bg-rose-500/10 text-rose-200' : 'bg-amber-500/10 text-amber-200')}>
+                <div className="font-semibold">{c.title}</div>
+                <div className="text-xs opacity-90">{c.body}</div>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="rounded-md bg-emerald-500/10 px-3 py-2 text-[13px] leading-5 text-emerald-200" role="status">Nada raro: ninguna parte del modelo se sale de lo normal.</p>}
+        {!!d.groups.length && (
+          <div className="sticky-first overflow-x-auto">
+            <table className="w-full min-w-[620px] text-left text-xs">
+              <thead className="text-zinc-500">
+                <tr>
+                  <th className="py-1.5 pr-3 font-normal">parte del modelo</th><th className="pr-3 text-right font-normal" title="Líneas resueltas en 28 días y, entre paréntesis, de cuántos partidos: las de un mismo partido no son independientes">28 días</th>
+                  <th className="pr-3 font-normal">acierto · esperaba</th>
+                  <th className="pr-3 text-right font-normal" title="Pérdida logarítmica de la app menos la de la casa, en milésimas: negativo, la app acierta más">vs casa</th>
+                  <th className="pr-3 text-right font-normal" title="Cuota de la primera vez frente a la de cierre, 14 días">CLV</th>
+                  <th className="text-right font-normal" title="Líneas de partidos acabados hace más de 30 h sin resolver">sin resolver</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.groups.map(g => (
+                  <tr key={g.group} className="border-t border-zinc-800 text-zinc-300">
+                    <td className="py-1.5 pr-3">{g.name}</td>
+                    <td className="pr-3 text-right tnum">{g.n.toLocaleString('es-ES')}{g.matches ? <span className="text-zinc-500"> ({g.matches})</span> : null}</td>
+                    <td className="pr-3 tnum">{g.hit != null && g.said != null ? <><span className={g.z != null && Math.abs(g.z) >= 3 ? 'text-rose-400' : ''}>{pct(g.hit)}</span><span className="text-zinc-500"> · {pct(g.said)}</span></> : '–'}</td>
+                    <td className={cn('pr-3 text-right tnum', g.vsMarket == null ? 'text-zinc-500' : tone(-g.vsMarket))}>{g.vsMarket == null || g.nMarket < 30 ? '–' : sign(g.vsMarket * 1000)}</td>
+                    <td className={cn('pr-3 text-right tnum', g.clv == null ? 'text-zinc-500' : tone(g.clv))}>{g.clv == null || g.clvN < 20 ? '–' : `${sign(g.clv * 100)} %`}</td>
+                    <td className={cn('text-right tnum', g.stuck ? 'text-amber-300' : 'text-zinc-500')}>{g.stuck || '–'}</td>
                   </tr>
                 ))}
               </tbody>

@@ -35,6 +35,8 @@ export const madridDay = (iso: string) => new Date(iso).toLocaleDateString('sv-S
 // El día de una lista en la dirección: hoy no se escribe, para que /futbol sea siempre la de hoy
 export const listDay = (d?: string) => (d && d !== localDay() ? d : undefined);
 
+// Las pestañas de Administración que tienen dirección propia
+const ADMIN_TABS = ['fuentes', 'uso', 'modelo'];
 const dec = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 // Los ids de fútbol llevan dos puntos ("laliga:401234"): se dejan tal cual, que en un camino son válidos y se leen mejor
 const enc = (s: string) => encodeURIComponent(s).replace(/%3A/gi, ':');
@@ -49,6 +51,8 @@ export function parseRoute(pathname: string, search: string, fallback: Sport): R
   if (seg.length === 1 && (LEGAL_PATHS as string[]).includes(seg[0])) return { app: fallback, view: 'legal', param: seg[0] };
   if (seg.length === 1 && seg[0] === 'bet365-paga-mas') return { app: fallback, view: 'surebets', param: 'bet365' };
   if (seg.length === 1 && seg[0] === 'lineas-raras') return { app: fallback, view: 'surebets', param: 'lineas' };
+  // Una pestaña de Administración (/admin/fuentes, adonde llevan los avisos de fuentes caídas)
+  if (seg.length === 2 && seg[0] === 'admin' && ADMIN_TABS.includes(seg[1])) return { app: fallback, view: 'admin', param: seg[1] };
   if (seg.length === 1 && VIEW_OF[seg[0]]) return { app: fallback, view: VIEW_OF[seg[0]] };
   if (seg.length === 2 && seg[0] === 'ranking' && seg[1]) return { app: fallback, view: 'ranking', param: seg[1] };
   const app = SPORT_OF[seg[0]];
@@ -70,6 +74,7 @@ export function hrefOf(r: Route): string {
   if (r.view === 'surebets' && r.param === 'bet365') return '/bet365-paga-mas';
   if (r.view === 'surebets' && r.param === 'lineas') return '/lineas-raras';
   if (r.view === 'ranking' && r.param) return `/ranking/${enc(r.param)}`;
+  if (r.view === 'admin' && r.param && ADMIN_TABS.includes(r.param)) return `/admin/${r.param}`;
   const global = GLOBAL[r.view];
   if (global) return `/${global}`;
   const base = `/${SPORT_SLUG[r.app]}`;

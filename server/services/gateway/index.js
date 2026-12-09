@@ -21,7 +21,7 @@ function lectorTokenOk(req) {
 
 // Prefijo de la ruta → servicio. /internal/* no se publica: es sólo entre servicios.
 const ROUTES = [
-  [/^\/api\/(auth|bets|settings|friends|shared|alerts|admin|ranking)(\/|$)/, 'bets'],
+  [/^\/api\/(auth|bets|settings|friends|shared|alerts|admin|ranking|usage)(\/|$)/, 'bets'],
   [/^\/api\/(esports|stats)(\/|$)/, 'esports'],
   [/^\/api\/odds(\/|$)/, 'odds'],
   [/^\/api\/basket(\/|$)/, 'basket'],

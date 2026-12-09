@@ -8,7 +8,8 @@ test('se abren las lecturas de los deportes y de las cuotas', () => {
   for (const p of ['/api/esports/schedule', '/api/stats/players', '/api/basket/games', '/api/tennis/match-stats', '/api/tennis/doubles', '/api/tennis/gamelog/atp/3782', '/api/tennis/profile/challenger/Christian%20Langmo', '/api/football/standings/laliga', '/api/mma/fighter', '/api/search', '/api/settings/public', '/api/public/config']) {
     assert.equal(isPublic('GET', p), true, p);
   }
-  for (const p of ['/api/odds/match', '/api/odds/board', '/api/odds/history', '/api/football/photos', '/api/tennis/fotos']) assert.equal(isPublic('POST', p), true, p);
+  for (const p of ['/api/odds/match', '/api/odds/board', '/api/odds/history', '/api/football/photos', '/api/usage', '/api/tennis/fotos']) assert.equal(isPublic('POST', p), true, p);
+  assert.equal(isPublic('GET', '/api/usage'), false); // contar sí; leer lo contado es de Administración
   assert.equal(isPublic('POST', '/api/auth/login'), true);
 });
 
@@ -26,7 +27,7 @@ test('lo de cada usuario, las recomendaciones y leer cuotas a mano piden cuenta'
     ['GET', '/api/odds/auto/status'], ['GET', '/api/odds/surebets'], ['GET', '/api/odds/bet365'], ['GET', '/api/odds/odd-lines'], ['POST', '/api/odds/checks'], ['GET', '/api/admin/checks'], ['GET', '/api/bets/predictions'], ['POST', '/api/auth/password'],
     // Panel de administración: nunca abierto (el gateway además exige ser administrador)
     ['GET', '/api/admin/users'], ['PATCH', '/api/admin/users/3'], ['POST', '/api/admin/users/3/password'], ['DELETE', '/api/admin/users/3'],
-    ['GET', '/api/admin/log'], ['GET', '/api/admin/auth-events'], ['GET', '/api/admin/predictions'],
+    ['GET', '/api/admin/log'], ['GET', '/api/admin/auth-events'], ['GET', '/api/admin/predictions'], ['GET', '/api/admin/health'], ['GET', '/api/admin/usage'], ['GET', '/api/admin/model-watch'],
     ['GET', '/api/admin/canal'], ['GET', '/api/admin/canal/posts/3/tarjeta'], ['POST', '/api/admin/canal/posts/3/publicar'], ['PUT', '/api/admin/canal/ajustes'],
     // Avisos de cuotas: los de cada usuario y su suscripción a las notificaciones
     ['GET', '/api/alerts'], ['POST', '/api/alerts/read'], ['GET', '/api/alerts/prefs'], ['PUT', '/api/alerts/prefs'], ['PUT', '/api/alerts/watch'],

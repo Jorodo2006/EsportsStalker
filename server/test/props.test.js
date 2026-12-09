@@ -39,13 +39,14 @@ test('alineación: confirmada con once titulares; por id o por nombre', () => {
 
 test('cuotas de Winamax: «Realiza 2 o más remates» por jugador; la mejor de cada uno', () => {
   const odds = { markets: [
-    { key: 'wmx|Realiza 2 o más remates|', outcomes: [{ label: 'Kylian Mbappé', prices: { Winamax: 1.65 } }, { label: 'Vinícius Júnior', prices: { Winamax: 2.1 } }] },
-    { key: 'wmx|Recibe 1 o más faltas|', outcomes: [{ label: 'Vinícius Júnior', prices: { Winamax: 1.3 } }] },
+    { key: 'wmx|Realiza 2 o más remates|', outcomes: [{ id: '11', label: 'Kylian Mbappé', prices: { Winamax: 1.65 } }, { id: '12', label: 'Vinícius Júnior', prices: { Winamax: 2.1 } }] },
+    { key: 'wmx|Recibe 1 o más faltas|', outcomes: [{ id: '13', label: 'Vinícius Júnior', prices: { Winamax: 1.3 } }] },
     { key: 'moneyline|0||', outcomes: [] }
   ] };
   const m = winamaxLines(odds, COUNT_MARKETS);
-  assert.deepEqual(m.get('kylian mbappe|shots|2'), { price: 1.65, book: 'Winamax' });
-  assert.deepEqual(m.get('vinicius junior|suffered|1'), { price: 1.3, book: 'Winamax' });
+  // key y out: la línea y la selección en el histórico de cuotas, para la cuota de cierre (bets/closing.js)
+  assert.deepEqual(m.get('kylian mbappe|shots|2'), { price: 1.65, book: 'Winamax', key: 'wmx|Realiza 2 o más remates|', out: '11' });
+  assert.deepEqual(m.get('vinicius junior|suffered|1'), { price: 1.3, book: 'Winamax', key: 'wmx|Recibe 1 o más faltas|', out: '13' });
   assert.equal(m.size, 3);
 });
 
@@ -80,4 +81,21 @@ test('combinadas de jugadores: las líneas de 33 % a 91 %, con 5 partidos o más
   assert.equal(legs[0].pModel, 0.6);
   assert.ok(legs[0].p > 0.55 && legs[0].p < 0.57, String(legs[0].p));
   assert.equal(comboLegs(m, data, 'Bet365')[0].p, 0.6); // sin cuota, la del modelo
+});
+
+test('modelo de jugador: el titular confirmado cuenta con sus minutos de titular, no con los de cada aparición', async () => {
+  const { teamRecent, countModel, COUNT_PRIOR, COUNT_K, STARTER_MIN } = require('../services/football/scorers');
+  const pl = (starter, min, shots) => ({ id: '9', name: 'Delantero', key: 'delantero', pos: 'F', starter, min, goals: 0, stats: { shots } });
+  // 4 partidos: titular 90' en dos, 20' desde el banquillo en otro y en uno no juega
+  const rows = [[pl(true, 90, 3)], [pl(true, 90, 2)], [pl(false, 20, 1)], []].map((x, i) => ({ id: String(i), x }));
+  const recent = await teamRecent('7', rows, async r => ({ 7: r.x }));
+  const p = recent.players[0];
+  assert.equal(p.starts, 2); assert.equal(p.sMin, 180); assert.equal(p.apps, 3);
+  const m = countModel(recent, 'shots', COUNT_PRIOR.shots, { prior90s: COUNT_K.shots }).get('delantero');
+  assert.ok(Math.abs(m.muStart / m.mu - 90 / (200 / 3)) < 1e-9); // 90' de titular frente a 66,7' por aparición
+  assert.ok(m.atLeastStarter(1) > m.atLeast(1));
+  // Sin ninguna titularidad en la ventana, STARTER_MIN
+  const sub = await teamRecent('7', rows.slice(2), async r => ({ 7: r.x }));
+  const s = countModel({ ...sub, n: 4 }, 'shots', COUNT_PRIOR.shots, { prior90s: COUNT_K.shots }).get('delantero');
+  assert.ok(Math.abs(s.muStart / s.mu - STARTER_MIN / 20) < 1e-9);
 });
