@@ -8,13 +8,18 @@
 //    tenis y MMA no: hay semanas sin torneos ni veladas y el fin de temporada avisaría en falso cada día
 //  · Sin resolver: muchas líneas de partidos ya acabados siguen pendientes o salen «sin poder resolver» (claves o nombres que no casan)
 //  · Reajuste parado: el reajuste diario (tuning.js) no se ha ejecutado hoy ni ayer
+// Las cuentas van por partido, no por línea: de cada partido de baloncesto se guardan decenas de líneas (la escalera de totales, 35
+// de un mismo partido) que salen todas a la vez o fallan todas a la vez. Contadas como independientes, los totales de equipo de
+// noviembre de 2026 daban un sesgo de z ≈ 6,5 (46 % de «más» acertados con 12.565 líneas) que, con los 60 partidos que eran, no existía
+// (el total real quedó a +0,1 ± 0,5 puntos de la mediana de la casa). La varianza es la de los partidos (suma de cuadrados de lo que se
+// desvía cada uno) y se pide un mínimo de partidos distintos
 // Lo de decidir (checks) es puro y tiene pruebas (server/test/vigilancia.test.js); umbrales en LIMITS
 const { query } = require('../../shared/db');
 
 const LIMITS = {
-  worse: { n: 300, t: 2.5, gap: 0.002 },
-  bias28: { n: 150, z: 3, off: 0.02 },
-  bias7: { n: 80, z: 3.5, off: 0.05 },
+  worse: { n: 300, m: 30, t: 2.5, gap: 0.002 },
+  bias28: { n: 150, m: 30, z: 3, off: 0.02 },
+  bias7: { n: 80, m: 15, z: 3.5, off: 0.05 },
   clv: { n: 100, mean: -0.03 },
   feed: { before: 70 },
   stuck: { n: 30, share: 0.4 },
@@ -51,22 +56,22 @@ function checks({ groups = [], feed = [], lastTuning = null, today = null }) {
   const out = [];
   for (const g of groups) {
     const name = nameOf(g.group);
-    // Empeora a la casa: diferencia de pérdida logarítmica línea a línea (app − casa), con su error
-    if (g.nm >= LIMITS.worse.n && g.d2 != null) {
-      const mean = g.d / g.nm, sd = Math.sqrt(Math.max(0, g.d2 / g.nm - mean * mean));
-      const t = sd > 0 ? mean / (sd / Math.sqrt(g.nm)) : 0;
+    // Empeora a la casa: diferencia de pérdida logarítmica (app − casa) por línea, con el error de los partidos (dv: varianza de la suma)
+    if (g.nm >= LIMITS.worse.n && (g.mm ?? 0) >= LIMITS.worse.m && g.dv != null) {
+      const mean = g.d / g.nm;
+      const t = g.dv > 0 ? g.d / Math.sqrt(g.dv) : 0;
       if (mean > LIMITS.worse.gap && t >= LIMITS.worse.t) {
         out.push({ id: `worse|${g.group}`, level: 'bad', group: g.group, title: `${name}: acierta peor que la casa`, body: `En los últimos 28 días, con ${g.nm} líneas, la probabilidad de la app tiene una pérdida logarítmica ${es(mean * 1000)} milésimas peor que la casa sola. El reajuste debería bajar su peso; si no lo hace, mira el modelo.` });
       }
     }
     for (const [w, L] of [['28', LIMITS.bias28], ['7', LIMITS.bias7]]) {
       const s = g[`b${w}`];
-      if (!s || s.n < L.n || !(s.v > 0)) continue;
+      if (!s || s.n < L.n || (s.m ?? 0) < L.m || !(s.v > 0)) continue;
       const z = (s.y - s.p) / Math.sqrt(s.v), hit = s.y / s.n, said = s.p / s.n;
       if (Math.abs(z) >= L.z && Math.abs(hit - said) >= L.off) {
         // Si ya sale en 28 días, no se repite en 7
         if (w === '7' && out.some(x => x.id === `bias|${g.group}|28`)) continue;
-        out.push({ id: `bias|${g.group}|${w}`, level: 'bad', group: g.group, title: `${name}: ${hit < said ? 'acierta menos' : 'acierta más'} de lo que dice`, body: `En los últimos ${w} días dice de media ${pct(said)} y acierta ${pct(hit)} (${s.n} líneas). ${w === '7' ? 'Es de golpe: puede ser una rotura (una clave de mercado o un nombre que se resuelve mal) más que el modelo.' : 'El modelo está descalibrado en este grupo.'}` });
+        out.push({ id: `bias|${g.group}|${w}`, level: 'bad', group: g.group, title: `${name}: ${hit < said ? 'acierta menos' : 'acierta más'} de lo que dice`, body: `En los últimos ${w} días dice de media ${pct(said)} y acierta ${pct(hit)} (${s.n} líneas de ${s.m} partidos). ${w === '7' ? 'Es de golpe: puede ser una rotura (una clave de mercado o un nombre que se resuelve mal) más que el modelo.' : 'El modelo está descalibrado en este grupo.'}` });
       }
     }
     if (g.clvN >= LIMITS.clv.n && g.clv / g.clvN <= LIMITS.clv.mean) {
@@ -92,21 +97,32 @@ function checks({ groups = [], feed = [], lastTuning = null, today = null }) {
 }
 
 const n = v => (v == null ? 0 : Number(v));
+// Varianza de la suma de d agrupando por partido: Σ (d_partido − media · líneas_partido)²
+function dvOf(r) {
+  const mu = n(r.d) / r.nm;
+  return Math.max(0, n(r.dd) - 2 * mu * n(r.dn) + mu * mu * n(r.nn));
+}
 async function stats() {
   // Resueltas de los últimos 28 días: calibración (y, p, varianza) y, con la casa, la pérdida de la app frente a la de la casa
   const settled = await query(`
     WITH r AS (
-      SELECT ${GROUP_SQL} AS grp_, start, (status = 'won')::int AS y, least(0.995, greatest(0.005, p::float8)) AS p,
+      SELECT ${GROUP_SQL} AS grp_, match, start, (status = 'won')::int AS y, least(0.995, greatest(0.005, p::float8)) AS p,
         CASE WHEN p_market IS NULL THEN NULL ELSE least(0.995, greatest(0.005, p_market::float8)) END AS f
       FROM bets.predictions WHERE status IN ('won', 'lost') AND start > now() - interval '28 days'),
-    l AS (SELECT grp_, start, y, p, f,
+    l AS (SELECT grp_, match, start, y, p, f,
         CASE WHEN f IS NULL THEN NULL ELSE (CASE WHEN y = 1 THEN -ln(p) ELSE -ln(1 - p) END) - (CASE WHEN y = 1 THEN -ln(f) ELSE -ln(1 - f) END) END AS d
-      FROM r)
-    SELECT grp_ AS gk, count(*)::int AS n, sum(y)::float8 AS y, sum(p) AS p, sum(p * (1 - p)) AS v,
-      count(d)::int AS nm, sum(d) AS d, sum(d * d) AS d2,
-      count(*) FILTER (WHERE start > now() - interval '7 days')::int AS n7, sum(y) FILTER (WHERE start > now() - interval '7 days')::float8 AS y7,
-      sum(p) FILTER (WHERE start > now() - interval '7 days') AS p7, sum(p * (1 - p)) FILTER (WHERE start > now() - interval '7 days') AS v7
-    FROM l GROUP BY 1`);
+      FROM r),
+    -- Un partido por fila: lo que suma y lo que se desvía (e = aciertos − probabilidad)
+    pm AS (SELECT grp_, match, max(start) > now() - interval '7 days' AS w7, count(*) AS n, sum(y) AS y, sum(p) AS p, sum(y - p) AS e,
+        count(d) AS nm, sum(d) AS d
+      FROM l GROUP BY 1, 2),
+    g AS (SELECT grp_, sum(n)::int AS n, sum(y)::float8 AS y, sum(p) AS p, sum(e * e) AS v, count(*)::int AS m,
+        sum(nm)::int AS nm, sum(d) AS d, count(*) FILTER (WHERE nm > 0)::int AS mm,
+        sum(d * d) AS dd, sum(d * nm) AS dn, sum((nm * nm)::float8) AS nn,
+        sum(n) FILTER (WHERE w7)::int AS n7, sum(y) FILTER (WHERE w7)::float8 AS y7, sum(p) FILTER (WHERE w7) AS p7,
+        sum(e * e) FILTER (WHERE w7) AS v7, count(*) FILTER (WHERE w7)::int AS m7
+      FROM pm GROUP BY 1)
+    SELECT grp_ AS gk, * FROM g`);
   // CLV de 14 días (cuota de la primera vez frente a la de cierre), lo pendiente de partidos ya acabados y lo que no se pudo resolver
   const other = await query(`
     SELECT ${GROUP_SQL} AS gk,
@@ -120,12 +136,12 @@ async function stats() {
   const byGroup = new Map();
   for (const r of settled.rows) {
     byGroup.set(r.gk, {
-      group: r.gk, n: r.n, nm: r.nm, d: n(r.d), d2: r.nm ? n(r.d2) : null,
-      b28: { n: r.n, y: n(r.y), p: n(r.p), v: n(r.v) }, b7: { n: r.n7, y: n(r.y7), p: n(r.p7), v: n(r.v7) }
+      group: r.gk, n: r.n, nm: r.nm, mm: r.mm, d: n(r.d), dv: r.nm ? dvOf(r) : null,
+      b28: { n: r.n, y: n(r.y), p: n(r.p), v: n(r.v), m: r.m }, b7: { n: n(r.n7), y: n(r.y7), p: n(r.p7), v: n(r.v7), m: n(r.m7) }
     });
   }
   for (const r of other.rows) {
-    const g = byGroup.get(r.gk) || { group: r.gk, n: 0, nm: 0, d: 0, d2: null, b28: null, b7: null };
+    const g = byGroup.get(r.gk) || { group: r.gk, n: 0, nm: 0, mm: 0, d: 0, dv: null, b28: null, b7: null };
     Object.assign(g, { clvN: r.clv_n, clv: n(r.clv), stuck: r.stuck, recentDone: r.recent_done, unk7: r.unk7, done7: r.done7 });
     byGroup.set(r.gk, g);
   }
@@ -146,7 +162,7 @@ async function report() {
     const b = g.b28;
     const mean = g.nm ? g.d / g.nm : null;
     return {
-      group: g.group, name: nameOf(g.group), n: g.n,
+      group: g.group, name: nameOf(g.group), n: g.n, matches: b?.m ?? 0,
       said: b?.n ? b.p / b.n : null, hit: b?.n ? b.y / b.n : null, z: b?.v > 0 ? (b.y - b.p) / Math.sqrt(b.v) : null,
       vsMarket: mean, nMarket: g.nm, clv: g.clvN ? g.clv / g.clvN : null, clvN: g.clvN, stuck: g.stuck, unknown7: g.unk7
     };
@@ -166,4 +182,4 @@ function start(fromHealth) {
   setInterval(go, 6 * 3600e3);
 }
 
-module.exports = { checks, stats, report, start, nameOf, LIMITS, GROUP_NAME };
+module.exports = { checks, stats, report, start, nameOf, dvOf, LIMITS, GROUP_NAME };

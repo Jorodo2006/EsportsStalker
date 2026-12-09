@@ -745,7 +745,7 @@ function Watch() {
             <table className="w-full min-w-[620px] text-left text-xs">
               <thead className="text-zinc-500">
                 <tr>
-                  <th className="py-1.5 pr-3 font-normal">parte del modelo</th><th className="pr-3 text-right font-normal">28 días</th>
+                  <th className="py-1.5 pr-3 font-normal">parte del modelo</th><th className="pr-3 text-right font-normal" title="Líneas resueltas en 28 días y, entre paréntesis, de cuántos partidos: las de un mismo partido no son independientes">28 días</th>
                   <th className="pr-3 font-normal">acierto · esperaba</th>
                   <th className="pr-3 text-right font-normal" title="Pérdida logarítmica de la app menos la de la casa, en milésimas: negativo, la app acierta más">vs casa</th>
                   <th className="pr-3 text-right font-normal" title="Cuota de la primera vez frente a la de cierre, 14 días">CLV</th>
@@ -756,7 +756,7 @@ function Watch() {
                 {d.groups.map(g => (
                   <tr key={g.group} className="border-t border-zinc-800 text-zinc-300">
                     <td className="py-1.5 pr-3">{g.name}</td>
-                    <td className="pr-3 text-right tnum">{g.n.toLocaleString('es-ES')}</td>
+                    <td className="pr-3 text-right tnum">{g.n.toLocaleString('es-ES')}{g.matches ? <span className="text-zinc-500"> ({g.matches})</span> : null}</td>
                     <td className="pr-3 tnum">{g.hit != null && g.said != null ? <><span className={g.z != null && Math.abs(g.z) >= 3 ? 'text-rose-400' : ''}>{pct(g.hit)}</span><span className="text-zinc-500"> · {pct(g.said)}</span></> : '–'}</td>
                     <td className={cn('pr-3 text-right tnum', g.vsMarket == null ? 'text-zinc-500' : tone(-g.vsMarket))}>{g.vsMarket == null || g.nMarket < 30 ? '–' : sign(g.vsMarket * 1000)}</td>
                     <td className={cn('pr-3 text-right tnum', g.clv == null ? 'text-zinc-500' : tone(g.clv))}>{g.clv == null || g.clvN < 20 ? '–' : `${sign(g.clv * 100)} %`}</td>

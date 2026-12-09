@@ -375,7 +375,7 @@ export interface ModelWeights {
 // Administración → Acierto del modelo → Vigilancia (server/services/bets/model-watch.js)
 export interface ModelWatchCheck { id: string; level: 'warn' | 'bad'; group: string; title: string; body: string }
 export interface ModelWatchGroup {
-  group: string; name: string; n: number; said: number | null; hit: number | null; z: number | null;
+  group: string; name: string; n: number; matches: number; said: number | null; hit: number | null; z: number | null;
   vsMarket: number | null; nMarket: number; clv: number | null; clvN: number; stuck: number; unknown7: number;
 }
 export interface ModelWatch { checks: ModelWatchCheck[]; groups: ModelWatchGroup[]; lastTuning: string | null; at: string }

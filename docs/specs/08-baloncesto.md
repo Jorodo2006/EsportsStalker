@@ -481,6 +481,14 @@ modelo*.
   sola (0,5665). En equipos el ajuste pedía 0,75 y en la prueba empeoraba (0,6615 → 0,6625; la casa sola, 0,6577): se queda en 0,25.
 - No cambia la proyección (`PROJ`, el contexto): eso se sigue midiendo con `scripts/calib-basket.ts` y los backtests.
 
+### Totales de equipo: sin sesgo (9-12-2026)
+
+En noviembre parecía que los «más» de los totales y puntos de equipo acertaban el 46 % y los «menos» el 54 %, con todos (modelo, casa
+y app) diciendo 50 %, sobre 12.565 líneas. Pero eran unos 120 partidos con su escalera de ~35 líneas, que sale entera arriba o abajo.
+Medido por partido (dónde quedó el total frente a la mediana de la casa): total del partido +0,1 ± 0,5 puntos (60 partidos), puntos de
+un equipo −0,1 ± 0,1; en la NBA, +0,1 ± 0,8. Las diferencias por liga (Euroliga +2,4 ± 1,2 con 8 partidos, NBA Cup −2,0 ± 1,0 con 5)
+no tienen muestra. No se corrige nada; la vigilancia del modelo cuenta desde entonces por partido.
+
 ## Pendiente
 
 - Flechas de subida y bajada de las cuotas (el histórico se guarda en `odds.price_history` y lo da `POST /api/odds/history`; falta la interfaz).
