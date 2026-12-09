@@ -253,8 +253,17 @@ No cuestan ninguna petición nueva.
     como mucho, comprobado por sus primeros bytes). Si no, el retrato de ESPN o la imagen de su artículo de Wikipedia (Wikimedia
     Commons, licencias libres), que se buscan solas poco a poco: una pregunta a Wikipedia cada 3 s y, si corta (429), 10 min de espera.
     Las que no aparecen se vuelven a buscar a los 30 días; una quitada por un administrador, nunca. Son también las de las tarjetas
-    del canal de Telegram (`fotoDe`, `GET /api/tennis/foto-de`). De SofaScore o de la web de la ATP no: sus fotos tienen derechos y no
-    dejan entrar a programas.
+    del canal de Telegram (`fotoDe`, `GET /api/tennis/foto-de`).
+  - **Fotos de SofaScore** (`sofascore.js`, recuadro *Fotos de SofaScore* de Jugadores y el enlace de cada fila, sólo administradores): van
+    detrás de las subidas a mano y delante de ESPN y Wikipedia, y nunca pisan una subida ni una quitada. SofaScore responde 403 a los
+    programas en su web y su API (también el `robots.txt`): no se piden desde el servidor ni se finge ser un navegador. Lo que llega es lo
+    que el administrador ve en su navegador: el marcador (`src/lib/sofascore-marcador.ts`) copia los enlaces de los jugadores de la página
+    de SofaScore abierta (`/tennis/player/<nombre>/<número>`) y se pegan en la app (`POST /api/tennis/fotos/sofascore`; uno suelto con
+    `PUT /api/tennis/foto/sofascore`). Se emparejan por nombre con los dos rankings (`emparejar`: los mismos nombres en cualquier orden, o
+    uno dentro del otro con dos en común; si dos se parecen igual, no se asigna) y las fotos se bajan de `img.sofascore.com`, que sí
+    responde, de una en una cada 1,5 s, y se guardan. La imagen que sale igual para tres jugadores o más es la silueta de «sin foto»
+    (`tennis.sofascore_siluetas`) y no se guarda. Su número de SofaScore va en `sofa`. El equipo dice tener permiso de SofaScore de
+    palabra (diciembre de 2026). La web de la ATP no se usa: responde 403.
 
 ## Perfil del tenista: pestaña *Líneas* (`src/components/TennisLines.tsx`, `src/lib/tennis-lines.ts`)
 

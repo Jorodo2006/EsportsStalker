@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, ChevronDown, Loader2, PlugZap, ShieldAlert, XCircle } from 'lucide-react';
+import { Activity, ChevronDown, ShieldAlert } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import type { Settings } from '@/lib/types';
 import { fmtTime } from '@/lib/format';
@@ -8,15 +8,15 @@ import { useUser } from '@/components/AuthGate';
 import { Button, Card, Empty, Field, Input, PageHeader } from '@/components/ui';
 import { Toggle } from '@/components/sport';
 
-type Check = { name: string; ok?: boolean; msg?: string; ms?: number };
-
 // Ajustes de la app: sólo los ve y los cambia el administrador, y valen para todos los usuarios (el servidor rechaza los de
-// los demás). Lo de cada uno (contraseña, banca inicial, avisos) está en AccountView
+// los demás). Lo de cada uno (contraseña, banca inicial, avisos) está en AccountView. Lo que sólo usa LoL (casas de su comparador,
+// refresco, Leaguepedia y la clave de lolesports) va plegado; el estado de las fuentes está en Administración → Fuentes, y el
+// marcador de cuotas, plegado, sólo hace falta si una casa bloquea al lector. La extensión de Chrome ya no sale aquí
+// (npm run extension sigue existiendo, ver docs/specs/06-ajustes.md)
 export default function SettingsView() {
-  const { settings, saveSettings, toast } = useApp();
+  const { settings, saveSettings, toast, go } = useApp();
   const isAdmin = !!useUser().data?.isAdmin;
   const [f, setF] = useState<Partial<Settings>>({});
-  const [checks, setChecks] = useState<Check[]>([]);
   useEffect(() => { if (settings) setF(settings); }, [settings]);
   const env = (k: keyof Settings) => !!settings?.envKeys?.includes(k);
   const envPh = 'Definido en .env';
@@ -30,21 +30,6 @@ export default function SettingsView() {
     toast('Ajustes guardados para todos los usuarios');
   }
 
-  async function test() {
-    const names = ['lolesports (calendario y directo)', 'Leaguepedia (stats)'];
-    setChecks(names.map(name => ({ name })));
-    const put = (name: string, r: Omit<Check, 'name'>) => setChecks(c => c.map(x => (x.name === name ? { name, ...r } : x)));
-    const timed = async (name: string, fn: () => Promise<string>) => {
-      const t = performance.now();
-      try { put(name, { ok: true, msg: await fn(), ms: Math.round(performance.now() - t) }); }
-      catch (e) { put(name, { ok: false, msg: (e as Error).message }); }
-    };
-    await Promise.all([
-      timed(names[0], async () => `${(await window.api.esports.schedule({})).events.length} partidos`),
-      timed(names[1], async () => `${(await window.api.stats.searchPlayers('Faker')).length} resultados`)
-    ]);
-  }
-
   if (!isAdmin) return <Empty icon={<ShieldAlert size={22} />}>Los ajustes de la app sólo los cambia el administrador. Lo tuyo está en «Tu cuenta».</Empty>;
   return (
     <>
@@ -54,9 +39,15 @@ export default function SettingsView() {
           <Card title="General">
             <div className="space-y-5">
               <Field label="Moneda" hint="La de todas las cantidades, para todos."><Input maxLength={4} value={f.currency ?? ''} onChange={set('currency')} /></Field>
-              <Field label="Casas del comparador" hint="Orden de las columnas al abrir un partido, separadas por comas.">
+              <details className="group rounded-lg border border-zinc-800 p-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between text-sm text-zinc-300">
+                  League of Legends <ChevronDown size={16} className="text-zinc-500 transition group-open:rotate-180" />
+                </summary>
+                <div className="mt-4 space-y-5">
+              <Field label="Casas del comparador" hint="Orden de las columnas al abrir un partido de LoL, separadas por comas.">
                 <Input value={f.featuredBooks ?? ''} onChange={set('featuredBooks')} />
               </Field>
+              <Field label="Refresco automático (segundos)" hint="Cada cuánto se recargan la lista y el partido de LoL en directo."><Input type="number" min={10} value={f.refreshSeconds ?? ''} onChange={set('refreshSeconds')} /></Field>
               <div className="space-y-3 rounded-lg border border-zinc-800 bg-zinc-900/50 p-4">
                 <div className="text-sm font-medium">Leaguepedia (opcional)</div>
                 <p className="text-xs leading-relaxed text-zinc-500">
@@ -74,13 +65,7 @@ export default function SettingsView() {
                   <Field label="Contraseña del bot"><Input type="password" value={f.leaguepediaPassword ?? ''} onChange={set('leaguepediaPassword')} disabled={env('leaguepediaPassword')} placeholder={env('leaguepediaPassword') ? envPh : ''} /></Field>
                 </div>
               </div>
-              <Field label="Refresco automático (segundos)"><Input type="number" min={10} value={f.refreshSeconds ?? ''} onChange={set('refreshSeconds')} /></Field>
-              <details className="group rounded-lg border border-zinc-800 p-4">
-                <summary className="flex cursor-pointer list-none items-center justify-between text-sm text-zinc-400">
-                  Avanzado: claves públicas de las webs <ChevronDown size={16} className="transition group-open:rotate-180" />
-                </summary>
-                <div className="mt-4 space-y-3">
-                  <Field label="Clave lolesports"><Input value={f.lolesportsKey ?? ''} onChange={set('lolesportsKey')} disabled={env('lolesportsKey')} placeholder={env('lolesportsKey') ? envPh : ''} /></Field>
+              <Field label="Clave pública de lolesports" hint="La del calendario y el directo; sólo cambia si lolesports la cambia."><Input value={f.lolesportsKey ?? ''} onChange={set('lolesportsKey')} disabled={env('lolesportsKey')} placeholder={env('lolesportsKey') ? envPh : ''} /></Field>
                 </div>
               </details>
               <Button type="submit">Guardar para todos</Button>
@@ -88,32 +73,14 @@ export default function SettingsView() {
           </Card>
         </form>
 
-        <Card title="Fuentes de datos" action={<Button variant="secondary" size="sm" onClick={test}><PlugZap size={14} />Probar conexiones</Button>}>
-          <ul className="space-y-3 text-sm text-zinc-300">
-            <li><b>Calendario, resultados y directo:</b> API de lolesports.com (no oficial, gratis).</li>
-            <li><b>Stats de jugadores y equipos:</b> Leaguepedia (lol.fandom.com), gratis.</li>
-            <li><b>Cuotas:</b> Winamax y Betway, leídas de sus webs por el lector de Docker (Chromium sin cabeza), sin abrir tu Chrome. Bet365 bloquea al lector y llega por OddsPapi (plan gratuito, unas pocas lecturas al día): es la única API de cuotas.</li>
-            <li><b>Datos guardados:</b> apuestas, ajustes, cuotas e histórico en PostgreSQL, en el backend de Docker (<code>npm run backend</code>).</li>
-          </ul>
-          {!!checks.length && (
-            <div className="mt-5 space-y-2 border-t border-zinc-800 pt-4">
-              {checks.map(c => (
-                <div key={c.name} className="flex items-start gap-2.5 text-sm">
-                  {c.ok === undefined ? <Loader2 size={16} className="mt-0.5 animate-spin text-zinc-500" />
-                    : c.ok ? <CheckCircle2 size={16} className="mt-0.5 text-emerald-400" /> : <XCircle size={16} className="mt-0.5 text-rose-400" />}
-                  <div>
-                    <div className="font-medium">{c.name}</div>
-                    {c.msg && <div className={c.ok ? 'text-zinc-500' : 'text-rose-300'}>{c.msg}{c.ms !== undefined && ` · ${c.ms} ms`}</div>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-
-        <SignupCard />
+        <div className="flex flex-col gap-5">
+          <SignupCard />
+          <Card title="Fuentes de datos">
+            <p className="mb-4 text-sm text-zinc-400">Si funcionan los servicios, el lector en cada casa, Bet365 y las webs de donde salen los datos: está en Administración, y si algo deja de funcionar te llega un aviso.</p>
+            <Button variant="secondary" onClick={() => go('admin', 'fuentes')}><Activity size={14} />Ver el estado de las fuentes</Button>
+          </Card>
+        </div>
         <AutoOddsCard />
-        <ExtensionCard />
         <MarcadorCard />
       </div>
     </>
@@ -207,23 +174,8 @@ function AutoOddsCard() {
   );
 }
 
-// Extensión de Chrome: hace el trabajo del marcador sola al pulsar "Actualizar cuotas" en un partido
-function ExtensionCard() {
-  return (
-    <Card className="2xl:col-span-2" title="Extensión de Chrome (opcional)">
-      <p className="mb-2 text-sm text-zinc-400">Ya no hace falta: las lecturas las hace el contenedor <code>lector</code> de Docker. La extensión sólo sirve de reserva si Winamax o Betway bloquean el lector; entonces abre las casas en pestañas de fondo de tu Chrome y hace lo mismo.</p>
-      <ol className="list-decimal space-y-1.5 pl-5 text-sm text-zinc-400">
-        <li>En la carpeta del proyecto ejecuta <code className="text-zinc-300">npm run extension</code>: prepara la carpeta <code className="text-zinc-300">extension-chrome</code>.</li>
-        <li>En Chrome abre <code>chrome://extensions</code> y activa el <b>Modo de desarrollador</b> (arriba a la derecha).</li>
-        <li>Pulsa <b>Cargar descomprimida</b> y elige esa carpeta.</li>
-        <li>Listo. Si la web se actualiza, repite el comando y pulsa el botón de recargar ⟳ de la extensión en <code>chrome://extensions</code>.</li>
-      </ol>
-      <p className="mt-2 text-xs text-zinc-500">Si no encuentra un partido en una casa, ábrelo allí una vez y pulsa el marcador: la web recuerda la dirección y la próxima vez va directa.</p>
-    </Card>
-  );
-}
-
-// Marcador de cuotas: reserva por si una casa bloquea al lector de Docker; lee las cuotas desde tu Chrome normal
+// Marcador de cuotas: reserva por si una casa bloquea al lector de Docker; lee las cuotas desde tu Chrome normal. Plegado: casi nunca
+// hace falta
 function MarcadorCard() {
   const { toast } = useApp();
   const [url, setUrl] = useState('');
@@ -232,8 +184,13 @@ function MarcadorCard() {
   // React no deja poner "javascript:" en href desde JSX: se pone directamente en el elemento
   useEffect(() => { if (url && link.current) link.current.setAttribute('href', url); }, [url]);
   return (
-    <Card className="2xl:col-span-2" title="Marcador de cuotas (Winamax, Betway)">
-      <ol className="list-decimal space-y-1.5 pl-5 text-sm text-zinc-400">
+    <Card className="2xl:col-span-2" title="Si el lector falla">
+      <p className="text-sm text-zinc-400">Las cuotas las lee solo el contenedor <code>lector</code>. Si Winamax o Betway lo bloquean, puedes leerlas desde tu Chrome con el marcador.</p>
+      <details className="group mt-3 rounded-lg border border-zinc-800 p-4">
+        <summary className="flex cursor-pointer list-none items-center justify-between text-sm text-zinc-300">
+          Marcador de cuotas (Winamax, Betway) <ChevronDown size={16} className="text-zinc-500 transition group-open:rotate-180" />
+        </summary>
+      <ol className="mt-4 list-decimal space-y-1.5 pl-5 text-sm text-zinc-400">
         <li>Instálalo una vez: pulsa <b>Copiar marcador</b>. En Chrome, Ctrl+Shift+B → clic derecho en la barra de favoritos → <b>Añadir página…</b> → pega en <b>URL</b> y guarda.</li>
         <li>Abre el partido en la app y déjalo abierto.</li>
         <li>En Chrome abre ese partido en la casa. En Betway abre la pestaña <b>Mapa N - Especiales de Jugadores</b> (el marcador despliega solo los mercados). En Winamax basta con la página del partido.</li>
@@ -244,9 +201,10 @@ function MarcadorCard() {
         <Button size="sm" disabled={!url} onClick={async () => { await navigator.clipboard.writeText(url); toast('Marcador copiado'); }}>Copiar marcador</Button>
         <a ref={link} onClick={e => e.preventDefault()} draggable
           className="cursor-grab rounded-lg border-2 border-dashed border-amber-500 px-4 py-1.5 text-sm font-semibold text-amber-400" title="También puedes arrastrarlo a la barra de favoritos">
-          ⚡ LoL Tracker
+          Sharpex · cuotas
         </a>
       </div>
+      </details>
     </Card>
   );
 }

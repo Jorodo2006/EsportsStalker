@@ -2,6 +2,7 @@
 // Fotos de los tenistas del ranking (tabla tennis.fotos, migración 002). Cada jugador va por su circuito y su nombre (clave
 // 'atp|max wiskandt'), porque los de los Challenger llegan de LiveScore sin el id de ESPN; los de los Challenger van como 'atp'.
 // - Las que sube un administrador desde Tenis → Jugadores (origen 'subida') mandan sobre todo y las sirve este servicio.
+// - Luego las de SofaScore (origen 'sofascore', sofascore.js), que un administrador trae con el marcador; también las sirve este servicio.
 // - Si no, la de ESPN (los que tienen id de ESPN y retrato) o la de su artículo de Wikipedia (Wikimedia Commons, licencias libres),
 //   que se buscan solas poco a poco (encolar): Wikipedia corta enseguida si se le piden muchas seguidas.
 // - 'ninguna': se buscó y no hay (se vuelve a mirar a los REBUSCAR_DIAS) o, con por, la quitó un administrador (no se vuelve a buscar).
@@ -22,7 +23,8 @@ const pausa = ms => new Promise(r => setTimeout(r, ms));
 
 // Lo que se enseña de una fila: la dirección de la foto (la subida, servida aquí, con su versión para que el navegador no guarde la
 // vieja) o null si no hay
-const urlDe = r => (!r || r.origen === 'ninguna' ? null : r.origen === 'subida' ? `/api/tennis/foto/${encodeURIComponent(r.clave)}?v=${new Date(r.updated_at).getTime()}` : r.url || null);
+const guardada = r => r.origen === 'subida' || r.origen === 'sofascore';
+const urlDe = r => (!r || r.origen === 'ninguna' ? null : guardada(r) ? `/api/tennis/foto/${encodeURIComponent(r.clave)}?v=${new Date(r.updated_at).getTime()}` : r.url || null);
 
 // ¿Hay que buscarla? Sin fila, o sin foto encontrada hace más de REBUSCAR_DIAS y sin que la quitara un administrador
 const buscar = (r, now = Date.now()) => !r || (r.origen === 'ninguna' && !r.por && now - new Date(r.updated_at).getTime() > REBUSCAR_DIAS * 864e5);
@@ -126,9 +128,9 @@ async function quitar({ tour, name }, por) {
   return { clave, photo: null, photoFrom: null };
 }
 
-// La imagen subida, para servirla
+// La imagen subida o traída de SofaScore, para servirla
 async function imagen(clave) {
-  const { rows } = await query(`SELECT imagen, mime FROM tennis.fotos WHERE clave = $1 AND origen = 'subida' AND imagen IS NOT NULL`, [String(clave).slice(0, 120)]);
+  const { rows } = await query(`SELECT imagen, mime FROM tennis.fotos WHERE clave = $1 AND origen IN ('subida', 'sofascore') AND imagen IS NOT NULL`, [String(clave).slice(0, 120)]);
   return rows[0] || null;
 }
 

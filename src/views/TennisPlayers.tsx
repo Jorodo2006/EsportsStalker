@@ -1,14 +1,16 @@
 // Tenis · Jugadores: rankings de la ATP y la WTA hasta el 1000 (server/services/tennis/ranking.js), con buscador, subida o bajada
-// de cada jugador, sus puntos y su foto (tennis/fotos.js: la de ESPN, la de Wikipedia o la que suba un administrador, que aquí ve
-// los botones para subirla o quitarla; esas fotos salen también en las tarjetas del canal de Telegram). Al pulsar un jugador se abre
+// de cada jugador, sus puntos y su foto (tennis/fotos.js: la de ESPN, la de Wikipedia, la de SofaScore que traiga un administrador
+// con el marcador (SofascorePanel, tennis/sofascore.js) o la que suba él, que aquí ve los botones para subirla, pegar su enlace de
+// SofaScore o quitarla; esas fotos salen también en las tarjetas del canal de Telegram). Al pulsar un jugador se abre
 // su ficha: la de ESPN o, del 151 de la ATP en adelante, la de TennisMyLife; las de la WTA fuera del top 150 de ESPN no tienen
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, Search, X } from 'lucide-react';
+import { Camera, ChevronDown, Link2, Search, X } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import { cn } from '@/lib/format';
 import { countryEs } from '@/lib/countries';
-import type { SheetTour, TennisRank, Tour } from '@/lib/types';
+import type { SheetTour, SofascoreImport, TennisRank, Tour } from '@/lib/types';
+import { SOFASCORE_MARCADOR } from '@/lib/sofascore-marcador';
 import { useUser } from '@/components/AuthGate';
 import { TennisPlayerSheet } from '@/components/TennisPlayerSheet';
 import { Button, ErrorBox, Input, Loading, PageHeader, Tabs, td, th } from '@/components/ui';
@@ -67,17 +69,21 @@ export default function TennisPlayers() {
       {r.isLoading ? <Loading label="Cargando el ranking…" /> : r.error ? <ErrorBox error={r.error} /> : (
         <>
           {isAdmin && (
-            <p className="mb-3 text-xs text-zinc-500">
-              <span className="tnum">{withPhoto}</span> de <span className="tnum">{all.length}</span> con foto. Las que faltan se buscan solas en ESPN y
-              Wikipedia poco a poco; si no aparece, súbela con la cámara de su fila (también sale en las tarjetas del canal de Telegram).
-            </p>
+            <>
+              <p className="mb-3 text-xs text-zinc-500">
+                <span className="tnum">{withPhoto}</span> de <span className="tnum">{all.length}</span> con foto. Las que faltan se buscan solas en ESPN y
+                Wikipedia poco a poco; tráelas de SofaScore con el marcador, pega su enlace o súbela con la cámara de su fila (también salen en las
+                tarjetas del canal de Telegram).
+              </p>
+              <SofascorePanel />
+            </>
           )}
           <div className="overflow-hidden rounded-xl border border-zinc-800 bg-surface">
             <table className="w-full table-fixed">
               <thead className="bg-zinc-900/60">
                 <tr>
                   <th className={th + ' w-14 !px-2 text-right sm:w-16 sm:!px-3'}>Puesto</th><th className={th + ' hidden w-14 sm:table-cell'} /><th className={th}>Jugador</th>
-                  <th className={th + ' hidden w-36 sm:table-cell'}>País</th><th className={th + ' w-[68px] !px-2 text-right sm:w-24 sm:!px-3'}>Puntos</th>{isAdmin && <th className={th + ' w-11 sm:w-[84px]'} />}
+                  <th className={th + ' hidden w-36 sm:table-cell'}>País</th><th className={th + ' w-[68px] !px-2 text-right sm:w-24 sm:!px-3'}>Puntos</th>{isAdmin && <th className={th + ' w-11 sm:w-[116px]'} />}
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800/60">
@@ -155,6 +161,16 @@ function PhotoTools({ p, tour }: { p: TennisRank; tour: Tour }) {
       toast(`Foto de ${p.name} guardada`);
     } catch (err) { toast((err as Error).message); } finally { setBusy(false); }
   }
+  async function fromLink() {
+    const url = prompt(`Enlace de ${p.name} en SofaScore (sofascore.com/…/tennis/player/nombre/número):`);
+    if (!url) return;
+    setBusy(true);
+    try {
+      const r = await window.api.tennis.sofascorePhoto(tour, p.name, url);
+      patch(r.photo, 'sofascore');
+      toast(`Foto de ${p.name} traída de SofaScore`);
+    } catch (err) { toast((err as Error).message); } finally { setBusy(false); }
+  }
   async function remove() {
     if (!confirm(`¿Quitar la foto de ${p.name}? No se volverá a buscar sola.`)) return;
     setBusy(true);
@@ -165,15 +181,96 @@ function PhotoTools({ p, tour }: { p: TennisRank; tour: Tour }) {
   return (
     <span className="flex items-center justify-end gap-0.5">
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={pick} />
+      <button type="button" disabled={busy} onClick={fromLink} className={cn(btn, 'hidden sm:grid')}
+        title={`Pegar el enlace de ${p.name} en SofaScore y traer su foto`} aria-label={`Traer la foto de ${p.name} de SofaScore`}>
+        <Link2 size={15} />
+      </button>
       <button type="button" disabled={busy} onClick={() => input.current?.click()} className={btn}
         title={p.photo ? `Cambiar la foto de ${p.name}` : `Subir una foto de ${p.name}`} aria-label={p.photo ? `Cambiar la foto de ${p.name}` : `Subir una foto de ${p.name}`}>
         <Camera size={15} />
       </button>
-      {p.photo && (
+      {p.photo ? (
         <button type="button" disabled={busy} onClick={remove} className={cn(btn, 'hidden sm:grid')} title={`Quitar la foto de ${p.name}`} aria-label={`Quitar la foto de ${p.name}`}>
           <X size={15} />
         </button>
-      )}
+      ) : <span className="hidden w-8 sm:block" aria-hidden="true" />}
     </span>
+  );
+}
+
+// Sólo administradores: traer de SofaScore las fotos de los jugadores que se ven en una página suya abierta en el navegador. El marcador
+// copia sus enlaces (src/lib/sofascore-marcador.ts); aquí se pegan, el servidor los empareja por nombre con los dos rankings y descarga
+// las fotos de una en una (tennis/sofascore.js). Nunca pisa las subidas a mano ni las quitadas
+function SofascorePanel() {
+  const { toast } = useApp();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [texto, setTexto] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<SofascoreImport | null>(null);
+  const link = useRef<HTMLAnchorElement>(null);
+  // React no deja poner "javascript:" en href desde JSX: se pone directamente en el elemento (como el marcador de cuotas)
+  useEffect(() => { if (open && link.current) link.current.setAttribute('href', SOFASCORE_MARCADOR); }, [open]);
+  const st = useQuery({
+    queryKey: ['tennis', 'sofascore'], queryFn: () => window.api.tennis.sofascoreStatus(), enabled: open,
+    refetchInterval: q => (q.state.data?.activa ? 4000 : false)
+  });
+  // Al acabar una importación, el ranking se recarga con las fotos nuevas
+  const was = useRef(false);
+  useEffect(() => {
+    const a = !!st.data?.activa;
+    if (was.current && !a) qc.invalidateQueries({ queryKey: ['tennis', 'rankings'] });
+    was.current = a;
+  }, [st.data?.activa, qc]);
+  async function importar() {
+    setBusy(true);
+    try {
+      const r = await window.api.tennis.sofascoreImport(texto);
+      setRes(r);
+      setTexto('');
+      qc.invalidateQueries({ queryKey: ['tennis', 'sofascore'] });
+      toast(r.emparejados ? `${r.emparejados} jugadores emparejados: sus fotos se descargan ahora` : 'Ninguno coincide con nuestro ranking');
+    } catch (err) { toast((err as Error).message); } finally { setBusy(false); }
+  }
+  const d = st.data;
+  return (
+    <div className="mb-3 rounded-xl border border-zinc-800 bg-surface">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+        className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-[13px] font-medium text-zinc-200">
+        Fotos de SofaScore
+        {d?.activa && <span className="text-xs font-normal text-zinc-500 tnum">descargando {d.hechas} de {d.total}</span>}
+        <ChevronDown size={15} className={cn('ml-auto text-zinc-500 transition', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <div className="flex flex-col gap-3 border-t border-zinc-800 px-4 py-3 text-[13px] text-zinc-400">
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>Instala el marcador una vez: arrástralo a la barra de favoritos o pulsa <b className="text-zinc-200">Copiar marcador</b> y créalo a mano (Ctrl+Shift+B, clic derecho, <i>Añadir página</i>, pégalo en <i>URL</i>).</li>
+            <li>En tu navegador abre SofaScore, <i>Tenis</i>, <i>Rankings</i> (ATP o WTA) y baja hasta el final para que se carguen los jugadores. También vale la página de un torneo.</li>
+            <li>Pulsa el marcador: copia los jugadores de esa página. Pégalos aquí y pulsa <b className="text-zinc-200">Importar</b>.</li>
+          </ol>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="sm" variant="secondary" onClick={async () => { await navigator.clipboard.writeText(SOFASCORE_MARCADOR); toast('Marcador copiado'); }}>Copiar marcador</Button>
+            <a ref={link} onClick={e => e.preventDefault()} draggable title="Arrástralo a la barra de favoritos"
+              className="cursor-grab rounded-lg border-2 border-dashed border-amber-500 px-3 py-1 text-[13px] font-semibold text-amber-400">
+              Fotos de SofaScore
+            </a>
+          </div>
+          <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={3} placeholder="Pega aquí lo que copia el marcador (o enlaces de jugadores de SofaScore, uno por línea)"
+            className="w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-base text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none lg:text-sm" />
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="sm" disabled={busy || !texto.trim() || !!d?.activa} onClick={importar}>Importar</Button>
+            {d?.activa && <span className="text-xs tnum">Descargando {d.hechas} de {d.total}: {d.guardadas} guardadas{d.sinFoto ? `, ${d.sinFoto} sin foto` : ''}{d.errores ? `, ${d.errores} errores` : ''}</span>}
+            {!d?.activa && d?.acabada && <span className="text-xs tnum">Última: {d.guardadas} fotos guardadas de {d.total}{d.sinFoto ? ` (${d.sinFoto} sin foto en SofaScore)` : ''}</span>}
+          </div>
+          {res && (
+            <p className="text-xs">
+              {res.recibidos} jugadores pegados: {res.emparejados} coinciden con nuestro ranking{res.emparejados ? ` (unos ${Math.ceil(res.segundos / 60)} min de descarga)` : ''}
+              {res.sinEmparejar ? <>; {res.sinEmparejar} no, porque no están en nuestro ranking o hay dos con el mismo nombre{res.ejemplosSinEmparejar.length ? `: ${res.ejemplosSinEmparejar.slice(0, 8).join(', ')}${res.sinEmparejar > 8 ? '…' : ''}` : ''}</> : ''}.
+            </p>
+          )}
+          <p className="text-xs text-zinc-500">Las de SofaScore sustituyen a las de ESPN y Wikipedia, nunca a las subidas a mano ni a las que quitaste.</p>
+        </div>
+      )}
+    </div>
   );
 }

@@ -53,11 +53,16 @@ Secciones de la pantalla:
 
 - **Tu cuenta**: cambiar la contraseña, salir y, si eres administrador, abrir o cerrar el registro.
 - **Preferencias.**
-- **Fuentes de datos**: incluye *Probar conexiones* para comprobar lolesports y Leaguepedia.
+- **General**: la moneda y, plegado en *League of Legends*, lo que sólo usa LoL: las casas de su comparador (`featuredBooks`), el
+  refresco de su lista y su partido en directo (`refreshSeconds`), el bot de Leaguepedia y la clave pública de lolesports.
+- **Registro de cuentas** (abrir o cerrarlo).
+- **Fuentes de datos**: sólo un botón a *Administración → Fuentes* (`/admin/fuentes`, `SourcesTab`), que comprueba de verdad todas las
+  fuentes. Antes había aquí una lista de fuentes de LoL y un *Probar conexiones* que sólo probaba LoL (quitados en diciembre de 2026).
 - **Cuotas automáticas** (administrador): activar, cada cuántos minutos y qué horizonte, más el estado (lector, cola,
   partidos que entran ahora).
-- **Extensión de Chrome** (administrador): `npm run extension` y los pasos para cargarla en `chrome://extensions`.
-- **Marcador de cuotas**: un enlace que se arrastra a la barra de favoritos.
+- **Si el lector falla**: el marcador de cuotas (Winamax, Betway), plegado; un enlace que se arrastra a la barra de favoritos.
+- La **extensión de Chrome** ya no sale en la pantalla (el lector de Docker la sustituyó y su propia tarjeta decía que no hacía falta).
+  Sigue `npm run extension` por si una casa bloquea al lector: prepara `extension-chrome` para cargarla en `chrome://extensions`.
 
 Al cargar los ajustes:
 

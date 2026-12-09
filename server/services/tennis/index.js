@@ -16,6 +16,7 @@ const { espnDoubles } = require('./doubles');
 const { hits, queryOf } = require('../../shared/search');
 const internal = require('../../shared/internal');
 const fotos = require('./fotos');
+const sofascore = require('./sofascore');
 const { fullRanking } = require('./ranking');
 
 const TOURS = { atp: 'ATP', wta: 'WTA' };
@@ -492,6 +493,15 @@ const routes = [
   ['GET', '/api/tennis/foto-de', ({ query: q }) => fotos.fotoDe(q.tour, String(q.name || '').slice(0, 80), q.id)],
   ['PUT', '/api/tennis/foto', ({ req, body }) => fotos.subir(body || {}, adminOf(req))],
   ['DELETE', '/api/tennis/foto', ({ req, body }) => fotos.quitar(body || {}, adminOf(req))],
+  // Fotos de SofaScore (sofascore.js): lo que pega un administrador del marcador, o el enlace de un jugador suelto
+  ['POST', '/api/tennis/fotos/sofascore', async ({ req, body }) => {
+    const por = adminOf(req);
+    const rankings = {};
+    for (const tour of Object.keys(TOURS)) rankings[tour] = await fullRanking(tour, await ranks(tour).catch(() => []));
+    return sofascore.importar(body?.texto, rankings, por);
+  }],
+  ['GET', '/api/tennis/fotos/sofascore', ({ req }) => { adminOf(req); return sofascore.estadoImportacion(); }],
+  ['PUT', '/api/tennis/foto/sofascore', ({ req, body }) => sofascore.porEnlace(body || {}, adminOf(req))],
   // Partidos de un jugador en los torneos en juego (su camino en el torneo y lo último que ha jugado)
   ['GET', '/api/tennis/player/:tour/:id', async ({ params }) => {
     if (!TOURS[params.tour]) throw fail('Circuito desconocido');
