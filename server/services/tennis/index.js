@@ -480,6 +480,15 @@ const routes = [
     res.writeHead(200, { 'Content-Type': r.mime, 'Cache-Control': 'public, max-age=604800, immutable' });
     res.end(r.imagen);
   }],
+  // Las fotos de una lista de jugadores (los partidos del día, los Challenger, las apuestas): { 'atp|Nombre': url, '' si no hay o null si se está buscando }. Las que
+  // aún no se conocen se buscan por detrás (fotos.js) y salen al volver a preguntar; con id de ESPN, la interfaz pone su retrato mientras
+  ['POST', '/api/tennis/fotos', async ({ body }) => {
+    const list = (Array.isArray(body && body.players) ? body.players : []).slice(0, 200)
+      .map(p => ({ tour: p && p.tour === 'wta' ? 'wta' : 'atp', name: String((p && p.name) || '').trim().slice(0, 80), espnId: /^\d+$/.test(String((p && p.id) || '')) ? String(p.id) : '' }))
+      .filter(p => p.name && !p.name.includes('/')); // los dobles no
+    const r = await fotos.conFotos(list);
+    return Object.fromEntries(r.map((x, i) => [`${list[i].tour}|${list[i].name}`, x.photo || (x.buscando ? null : '')]));
+  }],
   ['GET', '/api/tennis/foto-de', ({ query: q }) => fotos.fotoDe(q.tour, String(q.name || '').slice(0, 80), q.id)],
   ['PUT', '/api/tennis/foto', ({ req, body }) => fotos.subir(body || {}, adminOf(req))],
   ['DELETE', '/api/tennis/foto', ({ req, body }) => fotos.quitar(body || {}, adminOf(req))],

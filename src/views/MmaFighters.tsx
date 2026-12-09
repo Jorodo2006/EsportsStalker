@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { MmaFighterSheet } from '@/components/MmaFighterSheet';
+import { mmaPhoto } from '@/components/Faces';
+import { PickAvatar } from '@/components/PickParts';
 import { Empty, ErrorBox, Input, Loading, PageHeader, Tabs, td, th } from '@/components/ui';
 import type { MmaOrg } from '@/lib/types';
 import { useBackLayer } from '@/lib/history';
@@ -40,7 +42,7 @@ export default function MmaFighters() {
                 {list.slice(0, 200).map(p => (
                   <tr key={p.id} onClick={() => setOpen(p.id)} className="cursor-pointer hover:bg-zinc-800/30">
                     <td className={td + ' !px-2 text-right font-score text-lg font-semibold tnum sm:!px-3'}>{p.rank}</td>
-                    <td className={td + ' font-medium'}>{p.name}<span className="block text-xs font-normal text-zinc-500 sm:hidden">{ORG[p.org]}</span></td>
+                    <td className={td + ' font-medium'}><span className="flex items-center gap-2.5"><PickAvatar sm photo={mmaPhoto(p)} name={p.name} /><span className="min-w-0">{p.name}<span className="block text-xs font-normal text-zinc-500 sm:hidden">{ORG[p.org]}</span></span></span></td>
                     <td className={td + ' hidden text-zinc-400 sm:table-cell'}>{ORG[p.org]}</td>
                     <td className={td + ' whitespace-nowrap text-right text-zinc-400 tnum'}>{p.record || '–'}</td>
                     <td className={td + ' !pl-2 text-right font-semibold tnum sm:!pl-3'}>{Math.round(p.elo)}</td>

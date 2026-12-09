@@ -517,7 +517,7 @@ export interface MmaProfile {
   strikesPerMin: number | null; strikeAccuracy: number | null; takedownAvg: number | null; submissionAvg: number | null;
 }
 // Ranking por Elo del modelo (no es el oficial de ninguna organización): luchadores activos con al menos 5 combates
-export interface MmaRank { id: string; rank: number; name: string; record: string; org: MmaOrg; elo: number; fights: number; lastDate: string }
+export interface MmaRank { id: string; rank: number; name: string; record: string; org: MmaOrg; photo?: string; elo: number; fights: number; lastDate: string }
 export interface MmaFighterCard {
   id: string; name: string; record: string; rating: { elo: number; fights: number; lastDate: string } | null;
   stats: { fights: number; wins: number; losses: number; streak: number; methods: { ko: number; sub: number; dec: number } | null };
@@ -788,6 +788,8 @@ export interface Api {
     live(): Promise<MatchEvent[]>;
     eventDetails(id: string): Promise<EventDetails | null>;
     liveWindow(gameId: string): Promise<LiveWindow | null>;
+    // Fotos de jugadores (las de lolesports) por su nombre: { nombre: url o null }
+    playerPhotos(names: string[]): Promise<Record<string, string | null>>;
   };
   stats: {
     searchPlayers(q: string): Promise<PlayerHit[]>;
@@ -862,6 +864,8 @@ export interface Api {
     days(from: string, n: number): Promise<Record<string, { total: number; live: number; doubles?: number; doublesLive?: number }>>;
     live(): Promise<TennisMatch[]>;
     rankings(tour: Tour): Promise<TennisRank[]>;
+    // Las fotos de una lista de jugadores, { 'atp|Nombre': url, '' si no hay o null mientras se busca (hay que volver a preguntar)
+    fotos(players: { tour: string; name: string; id?: string }[]): Promise<Record<string, string | null>>;
     // Subir o quitar la foto de un tenista (sólo administradores). image: data:image/jpeg;base64,…
     uploadPhoto(tour: Tour, name: string, image: string): Promise<TennisPhotoResult>;
     removePhoto(tour: Tour, name: string): Promise<TennisPhotoResult>;

@@ -10,11 +10,25 @@ import { SPORT_NAME, gamesWord, useLive } from '@/lib/live';
 import type { Sport } from '@/lib/types';
 import { sized, fallbackTo } from '@/lib/img';
 import { FavStar } from './Favorites';
+import { PickAvatar } from './PickParts';
 
 export type MatchState = 'pre' | 'live' | 'post';
 
 // Punto rojo de "en juego"
-export const LiveDot = ({ className }: { className?: string }) => <span aria-hidden className={cn('inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-rose-400', className)} />;
+// El punto del directo: late despacio (sin movimiento si el sistema lo pide reducido)
+export const LiveDot = ({ className }: { className?: string }) => <span aria-hidden className={cn('inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-directo motion-safe:animate-pulse', className)} />;
+
+// Una cifra del marcador que, al cambiar con el partido abierto en pantalla, se ilumina un momento con el color del deporte: se
+// ve qué ha cambiado sin buscarlo. La primera cifra no cuenta como cambio (no destella todo al cargar)
+export function Score({ value, className, title }: { value: ReactNode; className?: string; title?: string }) {
+  const prev = useRef(value);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (prev.current !== value && prev.current != null && prev.current !== '') setN(x => x + 1);
+    prev.current = value;
+  }, [value]);
+  return <span key={n} className={cn(className, n > 0 && 'destello')} title={title}>{value}</span>;
+}
 
 // ---------- días ----------
 export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -85,7 +99,7 @@ export function ModeSwitch<T extends 'games' | 'picks' | 'news'>({ value, onChan
   };
   // Con tres botones, en el móvil el icono va encima del texto y Recomendaciones lleva más ancho: en fila, a 375 px se cortaba
   const base = cn('flex min-w-0 cursor-pointer items-center justify-center rounded-lg font-semibold transition',
-    news ? 'h-14 flex-col gap-0.5 whitespace-nowrap px-1 text-[12.5px] leading-4 sm:h-11 sm:flex-row sm:gap-2 sm:px-6 sm:text-sm' : 'h-11 gap-2 px-4 text-sm sm:px-6');
+    news ? 'h-14 flex-col gap-0.5 whitespace-nowrap px-1 text-xs leading-4 sm:h-11 sm:flex-row sm:gap-2 sm:px-6 sm:text-sm' : 'h-11 gap-2 px-4 text-sm sm:px-6');
   const picks = value === 'picks';
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -105,7 +119,7 @@ export function ModeSwitch<T extends 'games' | 'picks' | 'news'>({ value, onChan
           </button>
         )}
       </div>
-      {!picks && <span className="hidden text-[13px] text-zinc-400 sm:inline">Las apuestas en las que el modelo ve valor, con su probabilidad</span>}
+      {!picks && <span className="hidden text-fila text-zinc-400 sm:inline">Las apuestas en las que el modelo ve valor, con su probabilidad</span>}
     </div>
   );
 }
@@ -193,7 +207,7 @@ export function StateFilterBar({ value, onChange, counts, above, children }: {
               <button key={v} onClick={() => onChange(v)} disabled={v !== 'all' && !counts[v]} aria-pressed={value === v} className={chip(value === v)}>
                 {v === 'live' && (counts.live ? <LiveDot /> : <span className="h-1.5 w-1.5 rounded-full bg-zinc-600" />)}
                 {label}
-                <span className={cn('tnum', v === 'live' && counts.live ? 'text-rose-300' : value === v ? 'text-amber-300' : 'text-zinc-500')}>{counts[v]}</span>
+                <span className={cn('tnum', v === 'live' && counts.live ? 'text-directo' : value === v ? 'text-amber-300' : 'text-zinc-500')}>{counts[v]}</span>
               </button>
             ))}
           </div>
@@ -227,12 +241,12 @@ export function CompetitionBlock({ id, name, sub, logo, count, live, open, onTog
   return (
     <section id={id} className="scroll-mt-4">
       <button onClick={onToggle} aria-expanded={open} className="mb-2.5 flex w-full cursor-pointer items-center gap-2.5 rounded-md px-1 py-1 text-left transition hover:bg-zinc-900/60">
-        {logo ? <img src={sized(logo, 20)} onError={fallbackTo(logo)} alt="" loading="lazy" decoding="async" className="h-5 w-5 object-contain" /> : <span className="grid h-5 w-5 place-items-center rounded bg-zinc-800 text-[9px] font-semibold text-zinc-400">{name.slice(0, 2).toUpperCase()}</span>}
+        {logo ? <img src={sized(logo, 20)} onError={fallbackTo(logo)} alt="" loading="lazy" decoding="async" className="h-5 w-5 object-contain" /> : <span className="grid h-5 w-5 place-items-center rounded bg-zinc-800 text-nota font-semibold text-zinc-400">{name.slice(0, 2).toUpperCase()}</span>}
         <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-2">
-          <span className="truncate text-[15px] font-semibold text-zinc-50">{name}</span>
+          <span className="truncate text-nombre font-semibold text-zinc-50">{name}</span>
           {sub && <span className="label-data truncate text-zinc-500">{sub}</span>}
         </div>
-        {!!live && <span className="text-xs font-medium text-rose-300">{live} en juego</span>}
+        {!!live && <span className="text-xs font-medium text-directo">{live} en juego</span>}
         <span className="text-xs text-zinc-500 tnum">{count}</span>
         <ChevronDown size={16} className={cn('text-zinc-500 transition-transform', !open && '-rotate-90')} />
       </button>
@@ -247,7 +261,7 @@ export function LiveSection({ count, children }: { count: number; children: Reac
     <section id="comp-en-directo" className="scroll-mt-4">
       <div className="mb-3 flex items-center gap-2.5 px-1 py-1">
         <LiveDot className="h-2 w-2" />
-        <span className="text-[15px] font-semibold text-zinc-50">En directo</span>
+        <span className="text-nombre font-semibold text-zinc-50">En directo</span>
         <span className="text-xs text-zinc-500">{count} {count === 1 ? 'partido' : 'partidos'}</span>
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{children}</div>
@@ -259,7 +273,8 @@ export function LiveSection({ count, children }: { count: number; children: Reac
 // alt: el nombre corto ("Knicks", "Atlético"), que sale cuando el entero no cabe en la tarjeta
 // badge: lo que pone el hueco del escudo sin imagen (si no, el principio de short o del nombre); noFav: sin estrella de favoritos
 // (una pareja de dobles: el buscador, que es con lo que se encuentran los favoritos, no tiene dobles)
-export interface RowTeam { name: string; short?: string; alt?: string; logo?: string; score?: string | number | null; win?: boolean; lose?: boolean; games?: number | null; points?: string | null; serving?: boolean; color?: string; plate?: boolean; badge?: string; noFav?: boolean }
+// person: es un jugador (tenis, MMA): en el marcador grande va su foto (photo; sin ella, sus iniciales) con la bandera (logo) en la esquina
+export interface RowTeam { name: string; short?: string; alt?: string; logo?: string; score?: string | number | null; win?: boolean; lose?: boolean; games?: number | null; points?: string | null; serving?: boolean; color?: string; plate?: boolean; badge?: string; noFav?: boolean; person?: boolean; photo?: string }
 
 // El nombre entero si cabe y, si no, el corto: «Knicks» se lee mejor que «New York Kn…». Mide el entero con una copia
 // invisible del mismo tamaño de letra cada vez que cambia el ancho de la tarjeta
@@ -309,9 +324,9 @@ export function MatchCard({ state, time, status, a, b, odds, noOdds, active, onC
       <TeamLogo src={t.logo} name={t.short || t.name} size={featured ? 36 : 26} />
       <FitName name={t.name} alt={t.alt} className={cn(featured ? 'text-base' : 'text-sm', t.win ? 'font-semibold text-zinc-50' : t.lose ? 'text-zinc-500' : 'font-medium text-zinc-100')} />
       {t.serving && <span title="Saca" aria-label="Saca" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />}
-      {state !== 'pre' && <span className={cn('font-score font-semibold tnum', featured ? 'text-2xl' : 'text-lg', t.lose ? 'text-zinc-500' : games ? 'text-zinc-50' : t.win || state === 'live' ? 'text-amber-400' : 'text-zinc-50')} title={games ? 'Sets' : undefined}>{t.score ?? ''}</span>}
-      {games && <span className={cn('w-5 text-right font-score tnum text-zinc-400', featured ? 'text-xl' : 'text-base')} title="Juegos de este set">{t.games ?? ''}</span>}
-      {points && <span className={cn('w-7 text-right font-score font-semibold tnum text-amber-400', featured ? 'text-xl' : 'text-base')} title="Puntos del juego">{t.points ?? ''}</span>}
+      {state !== 'pre' && <Score value={t.score ?? ''} className={cn('font-score font-semibold tnum', featured ? 'text-2xl' : 'text-lg', t.lose ? 'text-zinc-500' : games ? 'text-zinc-50' : t.win || state === 'live' ? 'text-amber-400' : 'text-zinc-50')} title={games ? 'Sets' : undefined} />}
+      {games && <Score value={t.games ?? ''} className={cn('w-5 text-right font-score tnum text-zinc-400', featured ? 'text-xl' : 'text-base')} title="Juegos de este set" />}
+      {points && <Score value={t.points ?? ''} className={cn('w-7 text-right font-score font-semibold tnum text-amber-400', featured ? 'text-xl' : 'text-base')} title="Puntos del juego" />}
     </div>
   );
   // Se resalta el favorito (la cuota más baja), como antes
@@ -322,7 +337,7 @@ export function MatchCard({ state, time, status, a, b, odds, noOdds, active, onC
   const who = (side: 'a' | 'x' | 'b') => (side === 'x' ? 'Empate' : side === 'a' ? a.name : b.name);
   const oddChip = (o: number, tag: string, side: 'a' | 'x' | 'b') => {
     const cls = cn(oddBtn(!!o && o === best), 'flex h-10 min-w-0 items-center justify-between text-sm', three ? 'gap-1 px-2' : 'gap-1.5 px-2.5', !o && 'bg-zinc-900 text-zinc-600');
-    const inner = <><span className={cn('min-w-0 truncate font-medium opacity-70', three ? 'text-[10.5px]' : 'text-xs')}>{tag}</span><span>{o ? odd(o) : '–'}</span></>;
+    const inner = <><span className={cn('min-w-0 truncate font-medium opacity-70', three ? 'text-nota' : 'text-xs')}>{tag}</span><span>{o ? odd(o) : '–'}</span></>;
     return pick && o
       ? <button type="button" onClick={() => pick(side)} aria-label={`Añadir al cupón: ${who(side)} a ${odd(o)}`} title={`${who(side)}: añadir al cupón${o === best ? ' · la del favorito' : ''}`} className={cn(cls, 'active:scale-[.97]')}>{inner}</button>
       : <span className={cls}>{inner}</span>;
@@ -331,17 +346,17 @@ export function MatchCard({ state, time, status, a, b, odds, noOdds, active, onC
   // Las cuotas van fuera del botón que abre el partido (un botón dentro de otro no vale); donde no son botones, abren el partido
   const open = pick ? undefined : onClick;
   return (
-    <div className={cn('flex h-full w-full flex-col gap-3 rounded-2xl border bg-surface text-left transition hover:bg-zinc-900',
+    <div className={cn('flex h-full w-full flex-col gap-3 rounded-xl border bg-surface text-left transition hover:bg-zinc-900',
       featured ? 'p-4' : 'p-3.5', active ? 'border-amber-500/60' : 'border-zinc-800 hover:border-zinc-700')}>
       <button onClick={onClick} aria-current={active} className="flex cursor-pointer flex-col items-stretch gap-3 text-left">
         <div className="flex min-w-0 items-center gap-2">
           {state === 'live'
-            ? <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-rose-300"><LiveDot />{time}</span>
+            ? <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-directo"><LiveDot />{time}</span>
             : state === 'pre'
-              ? <span className="shrink-0 text-[13px] font-semibold text-zinc-100 tnum">{time}</span>
+              ? <span className="shrink-0 text-fila font-semibold text-zinc-100 tnum">{time}</span>
               : <span className="shrink-0 text-xs text-zinc-500">{time}</span>}
           {info && <span className="min-w-0 truncate text-xs text-zinc-500">{info}</span>}
-          {tag && <span className="ml-auto shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 text-[11px] text-zinc-400">{tag}</span>}
+          {tag && <span className="ml-auto shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 text-nota text-zinc-400">{tag}</span>}
         </div>
         <div className={cn('flex flex-col', featured ? 'gap-3' : 'gap-2')}>{team(a)}{team(b)}</div>
       </button>
@@ -378,7 +393,9 @@ export function Scoreboard({ competition, detail, a, b, state, center, centerSub
   const lead = state !== 'pre' && isFinite(sa) && isFinite(sb) && sa !== sb ? (sa > sb ? 'a' : 'b') : null;
   const side = (t: RowTeam, which: 'a' | 'b') => (
     <div className={cn('relative flex w-full min-w-0 flex-col items-center gap-1.5 text-center sm:w-auto sm:flex-row sm:gap-3', which === 'a' ? 'sm:flex-row sm:justify-self-start sm:text-left' : 'sm:flex-row-reverse sm:justify-self-end sm:text-right')}>
-      <span className={cn('shrink-0', t.plate && 'rounded-lg bg-white/90 p-1')}><TeamLogo src={t.logo} name={t.badge || t.short || t.name} size={44} /></span>
+      {t.person
+        ? <PickAvatar big photo={t.photo} name={t.name} badge={t.logo || undefined} />
+        : <span className={cn('shrink-0', t.plate && 'rounded-lg bg-white/90 p-1')}><TeamLogo src={t.logo} name={t.badge || t.short || t.name} size={44} /></span>}
       <div className="min-w-0 max-w-full">
         <div className={cn('flex min-w-0 items-center justify-center gap-0.5', which === 'a' ? 'sm:justify-start' : 'sm:flex-row-reverse sm:justify-start')}>
           <span className="line-clamp-2 text-sm font-semibold tracking-tight sm:text-xl" title={t.name}>{t.name}</span>
@@ -389,7 +406,7 @@ export function Scoreboard({ competition, detail, a, b, state, center, centerSub
     </div>
   );
   const num = (t: RowTeam, which: 'a' | 'b') => (
-    <span className={cn('text-3xl font-bold leading-none tracking-tight tnum sm:text-5xl', lead === which ? 'text-amber-400' : lead ? 'text-zinc-500' : 'text-zinc-50')}>{t.score ?? 0}</span>
+    <Score value={t.score ?? 0} className={cn('text-3xl font-bold leading-none tracking-tight tnum sm:text-5xl', lead === which ? 'text-amber-400' : lead ? 'text-zinc-500' : 'text-zinc-50')} />
   );
   return (
     <div className={cn(panelCls, 'overflow-hidden')}>
@@ -398,7 +415,7 @@ export function Scoreboard({ competition, detail, a, b, state, center, centerSub
         {detail && <span className="text-xs text-zinc-500">· {detail}</span>}
         {centerSub && (
           <span className={cn('ml-auto flex items-center gap-1.5 text-xs font-medium first-letter:uppercase',
-            state === 'live' ? 'text-rose-300' : 'text-zinc-400')}>
+            state === 'live' ? 'text-directo' : 'text-zinc-400')}>
             {state === 'live' && <LiveDot />}{centerSub}
           </span>
         )}
@@ -430,7 +447,7 @@ export function SheetTabs<T extends string>({ value, onChange, items, right }: {
       <div className="fade-r flex min-w-[10rem] max-w-full flex-1 gap-x-4 sm:flex-none overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-visible" role="tablist">
         {items.map(([v, label]) => (
           <button key={v} type="button" role="tab" onClick={() => onChange(v)} aria-selected={value === v} ref={value === v ? onPick : undefined}
-            className={cn('cursor-pointer sm:-mb-px whitespace-nowrap border-b-2 py-2.5 text-[13px] font-medium transition',
+            className={cn('cursor-pointer sm:-mb-px whitespace-nowrap border-b-2 py-2.5 text-fila font-medium transition',
               value === v ? 'border-amber-500 text-zinc-50' : 'border-transparent text-zinc-400 hover:text-zinc-100')}>{label}</button>
         ))}
       </div>

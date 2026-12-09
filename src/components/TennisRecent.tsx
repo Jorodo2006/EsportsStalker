@@ -14,6 +14,12 @@ import { CircuitBadge, CIRCUIT_NAME, type Circuit } from './tennis-logos';
 import { SURFACE } from './TennisList';
 import { surname } from './viz';
 import { Loading, panelCls, seg, segWrap } from './ui';
+import { useTennisPhotos } from './Faces';
+import { PickAvatar } from './PickParts';
+
+// La foto de un jugador de la lista (con su bandera en la esquina), del lote de tenis (components/Faces.tsx)
+type PhotoOf = (w: Who) => string | undefined;
+const Face = ({ w, photoOf }: { w: Who; photoOf: PhotoOf }) => <PickAvatar sm photo={photoOf(w)} name={w.name} badge={w.flag || undefined} />;
 
 type View = 'a' | 'h2h' | 'b';
 interface Who { id: string; name: string; flag: string }
@@ -105,6 +111,9 @@ export function TennisRecent({ tour, a, b, current, onPlayer }: {
   const loading = q ? q.isLoading : !settled;
   const rows = lists[shown];
   const from = page * PAGE, slice = rows.slice(from, from + PAGE);
+  // Las fotos de los dos y de los rivales de la página que se ve (los Challenger van como ATP)
+  const photos = useTennisPhotos([meA, meB, ...slice.flatMap(r => [r.top, r.bottom])].map(w => ({ tour, name: w.name, id: w.id })));
+  const photoOf: PhotoOf = w => photos({ tour, name: w.name, id: w.id });
   const src = tour === 'challenger' ? 'TennisMyLife' : 'ESPN';
   const aWins = lists.h2h.filter(r => r.topWon).length;
 
@@ -127,12 +136,12 @@ export function TennisRecent({ tour, a, b, current, onPlayer }: {
 
       {loading ? <div className="px-4"><Loading /></div> : <>
         {shown === 'h2h' ? <H2HHead a={a} b={b} aWins={aWins} bWins={lists.h2h.length - aWins} since={qh.data?.since} />
-          : <FormHead p={shown === 'a' ? a : b} me={shown === 'a' ? meA : meB} rows={rows} onPlayer={onPlayer} />}
+          : <FormHead p={shown === 'a' ? a : b} me={shown === 'a' ? meA : meB} rows={rows} onPlayer={onPlayer} photoOf={photoOf} />}
         {!rows.length ? (
           <p className="border-t border-zinc-800 px-3.5 py-3 text-[13px] text-zinc-400">
             {shown === 'h2h' ? `No se han enfrentado${qh.data?.since ? ` desde ${qh.data.since}` : ' en sus últimos torneos'}.` : q?.error ? `${src} no tiene sus partidos anteriores.` : 'Sin partidos anteriores.'}
           </p>
-        ) : groupsOf(slice).map(g => <Group key={g.key} rows={g.rows} mark={shown !== 'h2h'} weekOnly={tour === 'challenger'} onPlayer={onPlayer} />)}
+        ) : groupsOf(slice).map(g => <Group key={g.key} rows={g.rows} mark={shown !== 'h2h'} weekOnly={tour === 'challenger'} onPlayer={onPlayer} photoOf={photoOf} />)}
         {rows.length > PAGE && (
           <div className="flex items-center justify-end gap-1 border-t border-zinc-800 px-2 py-1 text-xs text-zinc-400">
             <span className="mr-1 tnum">{from + 1}-{Math.min(from + PAGE, rows.length)} de {rows.length}</span>
@@ -147,11 +156,11 @@ export function TennisRecent({ tour, a, b, current, onPlayer }: {
 const pager = 'grid h-8 w-8 cursor-pointer place-items-center rounded-md text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-50 disabled:cursor-default disabled:text-zinc-700 disabled:hover:bg-transparent';
 
 // El jugador elegido: su ranking y cómo le han ido los últimos (el más reciente a la derecha)
-function FormHead({ p, me, rows, onPlayer }: { p: TennisPlayer; me: Who; rows: Row[]; onPlayer: (id: string) => void }) {
+function FormHead({ p, me, rows, onPlayer, photoOf }: { p: TennisPlayer; me: Who; rows: Row[]; onPlayer: (id: string) => void; photoOf: PhotoOf }) {
   const last = rows.slice(0, FORM_N), wins = last.filter(r => r.topWon).length;
   return (
     <div className="flex items-center gap-2.5 px-3.5 py-2">
-      <FlagImg src={me.flag} />
+      <Face w={me} photoOf={photoOf} />
       <button onClick={() => onPlayer(p.id)} title="Ver su ficha" className="min-w-0 cursor-pointer truncate text-[13px] font-semibold text-zinc-100 hover:text-amber-400">{p.name}</button>
       {p.rank && <span className="shrink-0 text-xs text-zinc-500 tnum">n.º {p.rank}</span>}
       {!!last.length && (
@@ -182,7 +191,7 @@ function H2HHead({ a, b, aWins, bWins, since }: { a: TennisPlayer; b: TennisPlay
 }
 
 // Un torneo: su cabecera y sus partidos. mark: la G o la P del jugador elegido (el de arriba en cada fila)
-function Group({ rows, mark, weekOnly, onPlayer }: { rows: Row[]; mark: boolean; weekOnly: boolean; onPlayer: (id: string) => void }) {
+function Group({ rows, mark, weekOnly, onPlayer, photoOf }: { rows: Row[]; mark: boolean; weekOnly: boolean; onPlayer: (id: string) => void; photoOf: PhotoOf }) {
   const r0 = rows[0];
   const surface = r0.surface ? SURFACE[r0.surface] : null;
   const circuit = r0.major ? `Grand Slam · ${CIRCUIT_NAME[r0.circuit]}` : CIRCUIT_NAME[r0.circuit];
@@ -200,19 +209,19 @@ function Group({ rows, mark, weekOnly, onPlayer }: { rows: Row[]; mark: boolean;
         </div>
       </div>
       <div className="divide-y divide-zinc-800/60">
-        {rows.map(r => <MatchLine key={r.id} r={r} mark={mark} weekOnly={weekOnly} onPlayer={onPlayer} />)}
+        {rows.map(r => <MatchLine key={r.id} r={r} mark={mark} weekOnly={weekOnly} onPlayer={onPlayer} photoOf={photoOf} />)}
       </div>
     </div>
   );
 }
 
-function MatchLine({ r, mark, weekOnly, onPlayer }: { r: Row; mark: boolean; weekOnly: boolean; onPlayer: (id: string) => void }) {
+function MatchLine({ r, mark, weekOnly, onPlayer, photoOf }: { r: Row; mark: boolean; weekOnly: boolean; onPlayer: (id: string) => void; photoOf: PhotoOf }) {
   const n = r.sets.length;
   const line = (w: Who, side: 'top' | 'bottom') => {
     const won = side === 'top' ? r.topWon : !r.topWon;
     return (
-      <div className="flex h-6 min-w-0 items-center gap-2">
-        <FlagImg src={w.flag} />
+      <div className="flex h-8 min-w-0 items-center gap-2">
+        <Face w={w} photoOf={photoOf} />
         <span className="flex min-w-0 flex-1 items-baseline gap-1">
           {w.id ? (
             <button onClick={() => onPlayer(w.id)} title={`Ver la ficha de ${w.name}`}

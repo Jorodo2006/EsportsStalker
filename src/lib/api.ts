@@ -205,7 +205,8 @@ export const api: Api = {
     schedule: o => get('/api/esports/schedule', { leagueIds: (o?.leagueIds || []).join(','), pageToken: o?.pageToken }),
     live: () => get('/api/esports/live'),
     eventDetails: id => get(`/api/esports/events/${part(id)}`),
-    liveWindow: id => get(`/api/esports/live-window/${part(id)}`)
+    liveWindow: id => get(`/api/esports/live-window/${part(id)}`),
+    playerPhotos: names => get('/api/esports/player-photos', { names: names.join(',') })
   },
   stats: {
     searchPlayers: q => get('/api/stats/players', { q }),
@@ -279,6 +280,7 @@ export const api: Api = {
     days: (from, n) => get('/api/tennis/days', { from, n }),
     live: () => get('/api/tennis/live'),
     rankings: tour => get(`/api/tennis/rankings/${part(tour)}`),
+    fotos: players => call('POST', '/api/tennis/fotos', { players }),
     uploadPhoto: (tour, name, image) => call('PUT', '/api/tennis/foto', { tour, name, image }),
     removePhoto: (tour, name) => call('DELETE', '/api/tennis/foto', { tour, name }),
     player: (tour, id) => get(`/api/tennis/player/${part(tour)}/${part(id)}`),

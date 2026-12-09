@@ -8,6 +8,8 @@ import { leagueAverages, PLAYER_LINE_STATS, PLAYER_SORTS, playerLines, playerRow
 import type { FootballLeagueId, FootballSeasonStats } from '@/lib/types';
 import { Empty, ErrorBox, Input, Loading, panelCls, Tabs, TeamLogo } from '@/components/ui';
 import { TvTabs } from '@/components/viz';
+import { useFootballPhotos } from '@/components/Faces';
+import { PickAvatar } from '@/components/PickParts';
 
 const d2 = (v: number) => decimal(v, 2);
 const PAGE = 40;
@@ -41,6 +43,8 @@ function Players({ s }: { s: FootballSeasonStats }) {
   const [text, setText] = useState('');
   const [n, setN] = useState(PAGE);
   const rows = playerRows(s, sort, Number(min), text);
+  // Las fotos de los que se ven, en lote (components/Faces.tsx)
+  const photoOf = useFootballPhotos(rows.slice(0, n).map(p => ({ id: p.id, name: p.name, team: p.teamName })));
   const head = (key: PlayerSort | null, label: string) => <span className={cn('text-right', key === sort && 'text-zinc-200')}>{label}</span>;
   return (
     <>
@@ -60,8 +64,8 @@ function Players({ s }: { s: FootballSeasonStats }) {
             {rows.slice(0, n).map((p, i) => (
               <li key={`${p.id}|${p.team}`} className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 md:grid-cols-[28px_minmax(0,1fr)_44px_64px_64px_48px_64px_64px]">
                 <span className="text-xs text-zinc-500 tnum">{i + 1}</span>
-                <div className="flex min-w-0 items-center gap-2">
-                  <TeamLogo src={p.logo} name={p.teamName} size={20} />
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <PickAvatar sm photo={photoOf(p)} name={p.name} badge={p.logo || undefined} />
                   <div className="min-w-0">
                     <div className="truncate text-[13px] font-medium text-zinc-100">{p.name}</div>
                     <div className="truncate text-xs text-zinc-500"><span className="md:hidden">{p.games} PJ · </span>{p.teamName}</div>
@@ -172,13 +176,14 @@ function LineControls<T extends string>({ stats, stat, setStat, side, setSide, l
   );
 }
 
-// Una fila: en cuántos partidos cumplió la línea, su porcentaje, la media y los últimos 5
-function LineRow({ i, logo, name, sub, hits, n, rate, avg, last }: { i: number; logo: string; name: string; sub: string; hits: number; n: number; rate: number; avg: number; last: { v: number; ok: boolean }[] }) {
+// Una fila: en cuántos partidos cumplió la línea, su porcentaje, la media y los últimos 5. person: es un jugador (su foto, photo, con
+// el escudo en la esquina); si no, un equipo
+function LineRow({ i, logo, name, sub, hits, n, rate, avg, last, person, photo }: { i: number; logo: string; name: string; sub: string; hits: number; n: number; rate: number; avg: number; last: { v: number; ok: boolean }[]; person?: boolean; photo?: string }) {
   return (
     <li className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2.5 md:grid-cols-[28px_minmax(0,1fr)_120px_64px_160px]">
       <span className="text-xs text-zinc-500 tnum">{i + 1}</span>
-      <div className="flex min-w-0 items-center gap-2">
-        <TeamLogo src={logo} name={name} size={20} />
+      <div className={cn('flex min-w-0 items-center', person ? 'gap-2.5' : 'gap-2')}>
+        {person ? <PickAvatar sm photo={photo} name={name} badge={logo || undefined} /> : <TeamLogo src={logo} name={name} size={20} />}
         <div className="min-w-0">
           <div className="truncate text-[13px] font-medium text-zinc-100">{name}</div>
           {sub && <div className="truncate text-xs text-zinc-500">{sub}</div>}
@@ -214,6 +219,7 @@ function PlayerLinesView({ s }: { s: FootballSeasonStats }) {
   const cfg = PLAYER_LINE_STATS.find(x => x.value === stat)!;
   const ln = cfg.lines.includes(line) ? line : cfg.lines[0];
   const rows = playerLines(s, stat, ln, side, Number(min), text);
+  const photoOf = useFootballPhotos(rows.slice(0, n).map(p => ({ id: p.id, name: p.name, team: p.teamName })));
   return (
     <>
       <LineControls stats={PLAYER_LINE_STATS} stat={stat} setStat={v => { setStat(v); setN(PAGE); }} side={side} setSide={setSide} lines={cfg.lines} line={ln} setLine={setLine} />
@@ -226,7 +232,7 @@ function PlayerLinesView({ s }: { s: FootballSeasonStats }) {
         <LineHead what="Jugador" />
         {!rows.length ? <div className="p-4"><Empty>Nadie cumple el filtro.</Empty></div> : (
           <ul className="divide-y divide-zinc-800/60">
-            {rows.slice(0, n).map((p, i) => <LineRow key={`${p.id}|${p.team}`} i={i} logo={p.logo} name={p.name} sub={p.teamName} hits={p.hits} n={p.n} rate={p.rate} avg={p.avg} last={p.last} />)}
+            {rows.slice(0, n).map((p, i) => <LineRow key={`${p.id}|${p.team}`} i={i} logo={p.logo} name={p.name} sub={p.teamName} hits={p.hits} n={p.n} rate={p.rate} avg={p.avg} last={p.last} person photo={photoOf(p)} />)}
           </ul>
         )}
         {rows.length > n && <div className="border-t border-zinc-800/70 px-4 py-2.5"><button type="button" className="text-xs font-medium text-zinc-400 hover:text-zinc-200" onClick={() => setN(n + PAGE * 2)}>Ver más ({rows.length - n})</button></div>}

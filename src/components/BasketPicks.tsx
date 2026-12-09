@@ -188,7 +188,7 @@ function PickFace({ pick, big }: { pick: BasketPick; big?: boolean }) {
     <span className={circle}>
       <span className="absolute inset-0 grid place-items-center overflow-hidden rounded-full">
         {photo ? <img src={sized(photo, big ? 64 : 40)} onError={() => setBroken(true)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-top" />
-          : <span className={cn('font-score font-semibold text-zinc-300', big ? 'text-lg' : 'text-[13px]')}>{initials(pick.who.name)}</span>}
+          : <span className={cn('font-score font-semibold text-zinc-300', big ? 'text-lg' : 'text-fila')}>{initials(pick.who.name)}</span>}
       </span>
       {team?.logo && <span className={cn('absolute -bottom-0.5 -right-0.5 grid place-items-center rounded-full bg-zinc-950 ring-1 ring-zinc-800', big ? 'h-6 w-6' : 'h-[18px] w-[18px]')}>{logo(team, big ? 'h-4 w-4' : 'h-3 w-3')}</span>}
     </span>
@@ -196,7 +196,7 @@ function PickFace({ pick, big }: { pick: BasketPick; big?: boolean }) {
 }
 // Que se vea que la recomendación se abre: su análisis (el del jugador o el de los puntos del partido)
 const OpenHint = ({ pick, big }: { pick: BasketPick; big?: boolean }) => (
-  <span className={cn('mt-1 flex items-center gap-0.5 whitespace-nowrap font-medium text-amber-400 group-hover:underline', big ? 'text-xs' : 'text-[11px] leading-[14px]')}>
+  <span className={cn('mt-1 flex items-center gap-0.5 whitespace-nowrap font-medium text-amber-400 group-hover:underline', big ? 'text-xs' : 'text-nota leading-[14px]')}>
     {pick.who ? 'Pulsa para ver su análisis' : 'Pulsa para ver el análisis'}<ChevronRight size={big ? 14 : 12} className="shrink-0" />
   </span>
 );
@@ -212,8 +212,8 @@ function PickRow({ pick, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; o
         <button onClick={() => onOpen(pick)} title={tip(pick)} aria-label={`${pick.title}: ver su análisis`} className="group flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left">
           <PickFace pick={pick} />
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 font-score text-[15px] font-semibold leading-[18px] text-white transition group-hover:text-amber-300">{pick.title}</span>
-            <span className="mt-0.5 block truncate text-[11px] leading-[14px] text-zinc-400">
+            <span className="line-clamp-2 font-score text-nombre font-semibold leading-[18px] text-white transition group-hover:text-amber-300">{pick.title}</span>
+            <span className="mt-0.5 block truncate text-nota leading-[14px] text-zinc-400">
               {!oneGame && <span className="text-zinc-300">{eventOf(pick.game)}{cupTag(pick.game)}, {esTime(pick.game.date)} · </span>}
               {pick.injury && <span className="text-amber-300">{injuryEs(pick.injury)} · </span>}
               {pick.why}
@@ -228,7 +228,7 @@ function PickRow({ pick, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; o
           <SaveStar pick={basketPlanPick(pick)} />
         </div>
       </div>
-      {farAbove(pick) && <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-[14px] text-amber-300 sm:pl-[50px]"><AlertTriangle size={12} className="mt-px shrink-0" />{farNote(pick)}</p>}
+      {farAbove(pick) && <p className="mt-1.5 flex items-start gap-1.5 text-nota leading-[14px] text-amber-300 sm:pl-[50px]"><AlertTriangle size={12} className="mt-px shrink-0" />{farNote(pick)}</p>}
       {news && <NewsHint k={news} className="mt-1.5 sm:pl-[50px]" />}
     </div>
   );
@@ -251,8 +251,8 @@ function TopPick({ pick, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; o
       <button onClick={() => onOpen(pick)} title={tip(pick)} className="group col-span-2 flex min-w-0 cursor-pointer items-start gap-3.5 text-left md:col-span-1">
         <PickFace pick={pick} big />
         <span className="min-w-0 flex-1">
-          <span className="block font-score text-[26px] font-bold leading-[28px] text-white transition group-hover:text-amber-300 md:text-[30px] md:leading-[32px]">{pick.title}</span>
-          <span className="mt-1.5 block text-[13px] text-zinc-300">
+          <span className="block font-score text-2xl font-bold leading-[28px] text-white transition group-hover:text-amber-300 md:text-3xl md:leading-[32px]">{pick.title}</span>
+          <span className="mt-1.5 block text-fila text-zinc-300">
             {!oneGame && <>{eventOf(pick.game)}{cupTag(pick.game)}, {esTime(pick.game.date)} · </>}
             {pick.injury && <span className="text-amber-300">{injuryEs(pick.injury)} · </span>}
             {pick.why}
@@ -261,19 +261,19 @@ function TopPick({ pick, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; o
         </span>
       </button>
       <div className="text-center" title={`Modelo ${p0(pick.pModel)}${pick.pMarket != null ? `, casa ${p0(pick.pMarket)}` : ''}`}>
-        <div className="font-score text-[44px] font-bold leading-[42px] text-[var(--tv-mark)] tnum">{p0(pick.p)}</div>
-        <div className="font-score text-[11px] font-semibold text-zinc-400">Probabilidad</div>
+        <div className="font-score text-5xl font-bold leading-[42px] text-[var(--tv-mark)] tnum">{p0(pick.p)}</div>
+        <div className="font-score text-nota font-semibold text-zinc-400">Probabilidad</div>
       </div>
       <div className="col-span-2 min-w-32 md:order-none md:col-span-1">
-        <div className="mb-1 flex justify-between font-score text-[11px] font-semibold text-zinc-400"><span>Fiabilidad del cálculo</span><span>{pick.rel.label}</span></div>
+        <div className="mb-1 flex justify-between font-score text-nota font-semibold text-zinc-400"><span>Fiabilidad del cálculo</span><span>{pick.rel.label}</span></div>
         <ReliabilityMeter rel={pick.rel} />
-        <div className="mt-1 flex justify-between gap-3 text-[11px] text-zinc-400"><span>Justa <span className="tnum text-zinc-200">{odd(pick.fair)}</span></span><span className={cn('font-semibold tnum', hasValue(pick) ? 'text-[var(--tv-mark)]' : 'text-zinc-200')}>{hasValue(pick) ? 'Con valor ' : 'Valor '}{signed(pick.ev)}</span></div>
+        <div className="mt-1 flex justify-between gap-3 text-nota text-zinc-400"><span>Justa <span className="tnum text-zinc-200">{odd(pick.fair)}</span></span><span className={cn('font-semibold tnum', hasValue(pick) ? 'text-[var(--tv-mark)]' : 'text-zinc-200')}>{hasValue(pick) ? 'Con valor ' : 'Valor '}{signed(pick.ev)}</span></div>
       </div>
       <div className="col-start-2 row-start-2 flex items-center gap-1 md:col-start-auto md:row-start-auto">
         <RefreshOdds match={matchOfGame(pick.game)} focus={playerKeyOf(pick)} />
         <button onClick={() => onAdd(pick)} title="Añadir al cupón" className="flex h-[58px] w-[92px] cursor-pointer flex-col items-center justify-center rounded-sm bg-[var(--tv-mark)] text-black transition hover:opacity-85">
-          <span className="flex items-center gap-1 font-score text-[24px] font-bold leading-none tnum"><Plus size={15} />{odd(pick.price)}</span>
-          <span className="text-[11px] font-medium">{pick.book}</span>
+          <span className="flex items-center gap-1 font-score text-2xl font-bold leading-none tnum"><Plus size={15} />{odd(pick.price)}</span>
+          <span className="text-nota font-medium">{pick.book}</span>
         </button>
         <SaveStar pick={basketPlanPick(pick)} className="h-[58px]" />
       </div>
@@ -295,15 +295,15 @@ function Returning({ list, oneGame, onOpen, onAdd }: { list: ReturnType<typeof r
           <button onClick={() => onOpen(pick)} title={tip(pick)} aria-label={`${pick.title}: ver su análisis`} className="group flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left">
             <PickFace pick={pick} />
             <span className="min-w-0 flex-1">
-              <span className="block text-[11px] font-semibold text-emerald-400">{pick.who!.name.split(' ').at(-1)} vuelve tras {pick.back!.missed} partidos{pick.back!.debut ? ', su primero esta temporada' : ''}</span>
-              <span className="line-clamp-2 font-score text-[15px] font-semibold leading-[18px] text-white transition group-hover:text-amber-300">{pick.title}</span>
-              <span className="mt-0.5 block truncate text-[11px] text-zinc-400">{!oneGame && <>{eventOf(pick.game)}{cupTag(pick.game)}, {esTime(pick.game.date)} · </>}{more ? `y ${more} ${more === 1 ? 'línea más' : 'líneas más'} con valor` : 'su línea con más valor'}</span>
+              <span className="block text-nota font-semibold text-emerald-400">{pick.who!.name.split(' ').at(-1)} vuelve tras {pick.back!.missed} partidos{pick.back!.debut ? ', su primero esta temporada' : ''}</span>
+              <span className="line-clamp-2 font-score text-nombre font-semibold leading-[18px] text-white transition group-hover:text-amber-300">{pick.title}</span>
+              <span className="mt-0.5 block truncate text-nota text-zinc-400">{!oneGame && <>{eventOf(pick.game)}{cupTag(pick.game)}, {esTime(pick.game.date)} · </>}{more ? `y ${more} ${more === 1 ? 'línea más' : 'líneas más'} con valor` : 'su línea con más valor'}</span>
             </span>
           </button>
           <div className="flex items-center justify-end gap-3 pl-[50px] sm:pl-0">
             <span className="text-right" title="Lo que dice el modelo solo, con sus partidos, frente a la casa sin su margen">
-              <span className="block font-score text-[13px] tnum"><span className="font-bold text-zinc-50">{p0(pick.pModel)}</span>{pick.pMarket != null && <span className="text-zinc-400"> · casa {p0(pick.pMarket)}</span>}</span>
-              <span className="text-[10px] text-zinc-500">modelo · casa</span>
+              <span className="block font-score text-fila tnum"><span className="font-bold text-zinc-50">{p0(pick.pModel)}</span>{pick.pMarket != null && <span className="text-zinc-400"> · casa {p0(pick.pMarket)}</span>}</span>
+              <span className="text-nota text-zinc-500">modelo · casa</span>
             </span>
             <RefreshOdds match={matchOfGame(pick.game)} focus={playerKeyOf(pick)} />
             <PickOdd price={pick.price} book={pick.book} fair={pick.fair} onAdd={() => onAdd(pick)} />
@@ -311,7 +311,7 @@ function Returning({ list, oneGame, onOpen, onAdd }: { list: ReturnType<typeof r
           </div>
         </div>
       ))}
-      <p className="border-t border-white/10 px-3 py-1.5 text-[11px] text-zinc-500">
+      <p className="border-t border-white/10 px-3 py-1.5 text-nota text-zinc-500">
         Cuando alguien vuelve, la casa puede tardar en ajustar su línea, y ahí suele estar el valor. Pero el modelo proyecta con sus partidos de antes
         y no sabe cuántos minutos le darán: en su primer partido tras una baja larga suelen jugar bastante menos. Por eso estas no salen como
         recomendación: mira si tiene límite de minutos antes de apostar.
@@ -361,7 +361,7 @@ function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: Bas
   if (nothing) return (
     <div className="flex flex-col items-center gap-2">
       <Empty>{oneGame ? 'Todavía no hay cuotas de este partido, y sin ellas no se puede saber qué sale rentable.' : 'Todavía no hay cuotas de estos partidos, y sin ellas no se puede saber qué sale rentable. El lector las trae solo antes de cada partido.'} Mientras, en Jugadores → Líneas tienes la probabilidad y la cuota justa de cualquier línea.</Empty>
-      {onOdds && <button onClick={onOdds} className="cursor-pointer text-[13px] text-amber-400 hover:underline">Ir a Cuotas y actualizarlas</button>}
+      {onOdds && <button onClick={onOdds} className="cursor-pointer text-fila text-amber-400 hover:underline">Ir a Cuotas y actualizarlas</button>}
     </div>
   );
 
@@ -372,7 +372,7 @@ function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: Bas
       <FoldOnPhone always label="Más filtros" remember="basket-picks-more" summary={[PICK_GROUPS.find(g => g.value === group)?.label, side === 'over' ? 'Más' : side === 'under' ? 'Menos' : '', line != null && `línea ${lineText}`, book !== 'all' && book, onlyValue && 'con valor', `cuota ≥ ${odd(minOdds).replace('.', ',')}`].filter(Boolean).join(' · ')}>
       <div className={cn(panel, 'flex flex-col gap-2.5 px-3.5 py-2.5')}>
         <TvTabs value={group} onChange={setGroup} items={PICK_GROUPS} />
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-zinc-400">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-fila text-zinc-400">
           <TvTabs value={side} onChange={setSide} items={[{ value: 'all' as const, label: 'Más y menos' }, { value: 'over' as const, label: 'Más' }, { value: 'under' as const, label: 'Menos' }]} />
           <label className="flex items-center gap-2" title="Sólo esta línea exacta. +2,5 es Más de 2,5 y -2,5, Menos de 2,5">Línea<Input aria-label="Línea" inputMode="decimal" className="h-7 w-20 text-center font-semibold lg:h-7" placeholder="Todas" value={lineText} onChange={e => onLine(e.target.value)} /></label>
           <label className="flex items-center gap-2" title="Calcular sólo con las cuotas de una casa: la cuota, la probabilidad de la casa y el valor salen de ella, y se pueden comprobar en su web">Casa<Select className="h-7 w-36 text-xs lg:h-7 lg:w-28 lg:text-xs" value={book} onChange={e => setBook(e.target.value as PickBook)}>{PICK_BOOKS.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}</Select></label>
@@ -384,7 +384,7 @@ function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: Bas
 
       {q.loaded < q.total && (
         <div className={cn(panel, 'px-3.5 py-2')} role="status">
-          <div className="mb-1.5 text-[13px] text-zinc-400">Leyendo los partidos de los jugadores: {q.loaded} de {q.total}. La primera vez tarda algo más.</div>
+          <div className="mb-1.5 text-fila text-zinc-400">Leyendo los partidos de los jugadores: {q.loaded} de {q.total}. La primera vez tarda algo más.</div>
           <div className="h-1 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-amber-500 transition-all" style={{ width: `${(q.loaded / Math.max(1, q.total)) * 100}%` }} /></div>
         </div>
       )}
@@ -403,7 +403,7 @@ function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: Bas
 
         <TvBand>La mejor opción</TvBand>
         {A.top ? <TopPick pick={A.top} {...props} /> : (
-          <p className="px-4 py-3 text-[13px] text-zinc-300">{!q.considered ? (q.loaded < q.total ? 'Calculando…' : 'Las casas todavía no tienen líneas de jugadores ni totales que el modelo sepa calcular.') : 'Ninguna sale rentable con estos filtros. Abajo tienes las que menos pierden; prueba a bajar la cuota mínima o a quitar filtros.'}</p>
+          <p className="px-4 py-3 text-fila text-zinc-300">{!q.considered ? (q.loaded < q.total ? 'Calculando…' : 'Las casas todavía no tienen líneas de jugadores ni totales que el modelo sepa calcular.') : 'Ninguna sale rentable con estos filtros. Abajo tienes las que menos pierden; prueba a bajar la cuota mínima o a quitar filtros.'}</p>
         )}
 
         <PickTabs lists={{ easy: A.easy, mid: A.mid, hard: A.hard }} {...props} />
@@ -418,7 +418,7 @@ function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: Bas
             {!!q.stale.length && <Note>Cuotas de hace más de 6 h en {q.stale.map(eventOf).join(', ')}: actualízalas antes de apostar.</Note>}
           </div>
         )}
-        <p className="border-t border-white/10 px-3 py-1.5 text-[11px] text-zinc-400">
+        <p className="border-t border-white/10 px-3 py-1.5 text-nota text-zinc-400">
           Las cuotas de Winamax y Betway se leen solas de sus webs y las de Bet365 llegan de OddsPapi unas pocas veces al día (mira de cuándo son en las cuotas del partido); alguna lectura puede equivocarse: compruébala en {book === 'all' ? 'la casa que sale en cada una' : book} antes de apostar.{book === 'all' ? ' Con «Todas», cada recomendación lleva la casa con la mejor cuota; elige una casa para ver sólo las suyas.' : ''} Es una estimación, no una garantía: el valor mezcla el modelo con la casa sin margen, y la casa pesa más. Sin cuotas históricas no se ha podido comprobar si a la larga da dinero. Las bajas de los compañeros no cambian la proyección: si son nuevas, bajan la fiabilidad de los «menos». En robos y tapones se desvía más. Ganador y hándicap no salen porque el modelo no los calcula.
         </p>
       </TvFrame>
@@ -441,8 +441,8 @@ function BasketDayPicksInner({ games, injuries, onOpen, onAll }: { games: Basket
           className="group grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-white/10 px-3 py-2.5 text-left transition hover:bg-white/[.05]">
           <span className="row-span-2 self-center"><PickFace pick={p} /></span>
           <span className="min-w-0">
-            <span className="line-clamp-2 text-[14px] font-semibold leading-[18px] text-white transition group-hover:text-amber-300">{p.title}</span>
-            <span className="block truncate text-[11px] text-zinc-400">{eventOf(p.game)}{cupTag(p.game)}, {esTime(p.game.date)} · {VERDICT_LABEL[pickVerdict(p)]}</span>
+            <span className="line-clamp-2 text-sm font-semibold leading-[18px] text-white transition group-hover:text-amber-300">{p.title}</span>
+            <span className="block truncate text-nota text-zinc-400">{eventOf(p.game)}{cupTag(p.game)}, {esTime(p.game.date)} · {VERDICT_LABEL[pickVerdict(p)]}</span>
           </span>
           <span className="flex items-center gap-2.5"><PickNums p={p.p} ev={p.ev} good={hasValue(p)} /><PickOddText price={p.price} book={p.book} /></span>
           <span className="col-span-2 col-start-2"><OpenHint pick={p} /></span>

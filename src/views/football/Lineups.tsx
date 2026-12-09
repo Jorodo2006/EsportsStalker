@@ -2,6 +2,8 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { cn } from '@/lib/format';
+import { sized } from '@/lib/img';
+import { useFootballPhotos } from '@/components/Faces';
 import type { FootballDetail, FootballEvent } from '@/lib/types';
 import { FootballIcon, themeOf } from '@/components/football';
 import { Empty, TeamLogo, panelCls } from '@/components/ui';
@@ -16,9 +18,10 @@ import { Card } from './MatchHeader';
 
 // ---------- alineaciones ----------
 // El campo entero con los dos onces: en horizontal desde lg (local a la izquierda) y en vertical por debajo (local abajo).
-// Cada jugador es un círculo del color de su equipo con el dorsal y el apellido debajo: ESPN casi no tiene fotos de
-// futbolistas (la mayoría dan 404), y un campo medio con fotos y medio con huecos se ve peor. Encima, lo que hizo en el
-// partido (goles, tarjetas y el minuto en que lo cambiaron), sacado del resumen.
+// Cada jugador es un círculo del color de su equipo con su foto (ESPN o Wikipedia, en lote: components/Faces.tsx) y el dorsal en
+// la esquina, y el apellido debajo. ESPN casi no tiene fotos de futbolistas, así que el que no tiene foto lleva el dorsal en grande en
+// el mismo círculo: nunca un hueco. Encima, lo que hizo en el partido (goles, tarjetas y el minuto en que lo cambiaron), sacado del
+// resumen.
 
 // Profundidad de cada posición de ESPN (0 portero, 5 delantero) para repartir el once en las líneas de la formación
 const DEPTH: Record<string, number> = {
@@ -110,6 +113,21 @@ export function PitchLines({ horizontal, bright }: { horizontal?: boolean; brigh
   );
 }
 
+// El círculo de un jugador: su foto sobre el color del equipo con el dorsal en la esquina o, sin foto (o si no carga), el dorsal
+function Shirt({ fill, ink, number, photo, size, small }: { fill: string; ink: string; number: string; photo?: string; size: string; small?: boolean }) {
+  const [broken, setBroken] = useState(false);
+  const show = !!photo && !broken;
+  return (
+    <span className={cn('relative grid place-items-center rounded-full border-2 border-white font-extrabold tnum', size)} style={{ background: fill, color: ink }}>
+      {show ? <img src={sized(photo, small ? 28 : 48)} onError={() => setBroken(true)} alt="" loading="lazy" decoding="async" className="h-full w-full rounded-full object-cover object-top" /> : number || ''}
+      {show && !!number && (
+        <span className={cn('absolute -bottom-1 -left-1.5 grid place-items-center rounded-full px-0.5 font-bold leading-none ring-1 ring-white/70', small ? 'h-3.5 min-w-3.5 text-[8px]' : 'h-4 min-w-4 text-[9px] lg:h-5 lg:min-w-5 lg:text-[11px]')}
+          style={{ background: fill, color: ink }}>{number}</span>
+      )}
+    </span>
+  );
+}
+
 export const PITCH = '#16281e'; // verde muy apagado, plano: que el campo se reconozca sin chillar sobre el fondo oscuro
 const PITCH_LINEUP = '#1b3a27'; // alineaciones: un verde que se vea como campo, con sus franjas
 
@@ -118,6 +136,7 @@ export function Lineups({ d }: { d: FootballDetail }) {
   const { match: m } = d;
   // Jugador pulsado: se abren sus estadísticas del partido
   const [sel, setSel] = useState<Selected | null>(null);
+  const photoOf = useFootballPhotos(d.lineups.flatMap(l => l.players.map(p => ({ id: p.id, name: p.name, team: (l.team === m.home.id ? m.home : m.away).name }))));
   if (!d.lineups.length) return <Empty>{m.state === 'pre' ? 'Las alineaciones salen una hora antes del partido, más o menos.' : 'ESPN no tiene las alineaciones de este partido.'}</Empty>;
   const deeds = deedsOf(d.timeline);
   const teams = ([['home', m.home], ['away', m.away]] as const).map(([which, t]) => {
@@ -130,12 +149,10 @@ export function Lineups({ d }: { d: FootballDetail }) {
     };
   });
 
-  // Círculo relleno del color del equipo con el dorsal en blanco (la banda ya está oscurecida para que se lea) y borde
+  // Círculo relleno del color del equipo con la foto o el dorsal en blanco (la banda ya está oscurecida para que se lea) y borde
   // blanco, que lo despega del césped aunque el equipo sea verde o negro
-  const avatar = (team: typeof teams[number], p: LineupPlayer, size: string) => (
-    <span className={cn('grid place-items-center rounded-full border-2 border-white font-extrabold tnum', size)} style={{ background: team.fill, color: team.ink }}>
-      {p.number || ''}
-    </span>
+  const avatar = (team: typeof teams[number], p: LineupPlayer, size: string, small?: boolean) => (
+    <Shirt fill={team.fill} ink={team.ink} number={p.number} photo={photoOf(p)} size={size} small={small} />
   );
 
   const node = (team: typeof teams[number], s: typeof team.spots[number], horizontal: boolean) => {
@@ -210,8 +227,8 @@ export function Lineups({ d }: { d: FootballDetail }) {
                       title={p.subIn ? 'Sus estadísticas del partido' : 'No llegó a jugar'}
                       className="flex h-9 w-full items-center gap-3 px-4 text-left text-[13px] enabled:cursor-pointer enabled:hover:bg-zinc-900">
                       {p.subIn
-                        ? <span className="shrink-0">{avatar(team, p, 'h-7 w-7 text-[11px]')}</span>
-                        : <span className="grid h-7 w-7 shrink-0 place-items-center text-[11px] font-bold text-zinc-500 tnum">{p.number}</span>}
+                        ? <span className="shrink-0">{avatar(team, p, 'h-7 w-7 text-[11px]', true)}</span>
+                        : <span className="shrink-0 opacity-50">{avatar(team, p, 'h-7 w-7 text-[11px]', true)}</span>}
                       <span className={cn('min-w-0 flex-1 truncate', p.subIn ? 'text-zinc-100' : 'text-zinc-500')}>{p.name}</span>
                       {!!did?.goals && <span className="flex shrink-0 items-center gap-0.5 text-zinc-200"><FootballIcon size={12} />{did.goals > 1 && <span className="text-xs">{did.goals}</span>}</span>}
                       {did?.card && <Card red={did.card === 'red'} />}

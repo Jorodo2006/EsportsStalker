@@ -16,7 +16,8 @@ import { SportOdds } from '@/components/BasketOdds';
 import { targetOfMatch } from '@/lib/odds-targets';
 import { TennisPlayerSheet } from '@/components/TennisPlayerSheet';
 import { TennisDayPicks, TennisPicksPage, TennisPicksPanel, ChallengerMarkets } from '@/components/TennisPicks';
-import { Flag, TennisSpotlight, TournamentGroup, countriesOf } from '@/components/TennisList';
+import { TennisFace, TennisSpotlight, TournamentGroup, countriesOf, playersOf } from '@/components/TennisList';
+import { useTennisPhotos } from '@/components/Faces';
 import { ChallengerPicksPanel } from '@/components/ChallengerPicks';
 import { TennisCompare } from '@/components/TennisStats';
 import { TennisRecent } from '@/components/TennisRecent';
@@ -196,14 +197,16 @@ function MatchDetail({ m, date, initialTab, onClose }: { m: TennisMatch; date: s
   const t = targetOfMatch(m);
   const [sheet, setSheet] = useState<string | null>(null);
   useBackLayer(!!sheet, () => setSheet(null));
+  const photoOf = useTennisPhotos(playersOf([m]));
+  const face = (p: TennisPlayer) => (p.players ? {} : { person: true, photo: photoOf({ tour: m.tour, name: p.name, id: p.id }) });
   if (sheet) return <TennisPlayerSheet key={sheet} tour={sheetTour} id={sheet} backLabel="Partido" onBack={() => setSheet(null)} onPlayer={setSheet} />;
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-3">
       <SheetScroll />
       <button onClick={onClose} className="flex w-fit cursor-pointer items-center gap-1.5 text-sm text-zinc-400 transition hover:text-zinc-100"><ArrowLeft size={16} />Volver a partidos</button>
       <Scoreboard competition={m.tournament} detail={[m.round, m.court].filter(Boolean).join(', ')} state={st}
-        a={{ name: label(m.a), short: countriesOf(m.a), logo: m.a.flag, score: setsWon(m.a), ...pairSide(m.a) }}
-        b={{ name: label(m.b), short: countriesOf(m.b), logo: m.b.flag, score: setsWon(m.b), ...pairSide(m.b) }}
+        a={{ name: label(m.a), short: countriesOf(m.a), logo: m.a.flag, score: setsWon(m.a), ...pairSide(m.a), ...face(m.a) }}
+        b={{ name: label(m.b), short: countriesOf(m.b), logo: m.b.flag, score: setsWon(m.b), ...pairSide(m.b), ...face(m.b) }}
         center={esTime(m.date)}
         centerSub={st === 'pre' ? new Date(m.date).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) : st === 'live' ? (m.points ? `${m.status} · ${m.points.a}-${m.points.b}` : m.status) : 'Final'}>
         <SheetTabs value={tab} onChange={setTab} items={[
@@ -218,6 +221,7 @@ function MatchDetail({ m, date, initialTab, onClose }: { m: TennisMatch; date: s
 
 // Marcador por sets, con el tie-break en pequeño y, en juego, los puntos del juego y quién saca
 function Sets({ m }: { m: TennisMatch }) {
+  const photoOf = useTennisPhotos(playersOf([m]));
   const n = Math.max(m.a.sets.length, m.b.sets.length);
   if (!n) return <Empty>{m.doubles ? 'El partido aún no ha empezado. Mira las cuotas mientras tanto.' : 'El partido aún no ha empezado. Mira las cuotas o la forma de los jugadores mientras tanto.'}</Empty>;
   const live = m.state === 'in', pts = m.points ?? null;
@@ -226,7 +230,7 @@ function Sets({ m }: { m: TennisMatch }) {
   const setHead = (i: number) => (stb && i === 2 ? ['STB', 'Súper tie-break'] : [`S${i + 1}`, `Set ${i + 1}`]);
   const row = (p: TennisPlayer, o: TennisPlayer, side: 'a' | 'b') => (
     <tr>
-      <td className={td}><span className="flex items-center gap-2">{(p.flag || p.players?.some(x => x.flag)) && <Flag p={p} big />}<span className={cn(p.winner && 'font-semibold text-zinc-50')}>{label(p)}</span>{pts?.server === side && <span title="Saca" aria-label="Saca" className="h-2 w-2 shrink-0 rounded-full bg-amber-400" />}{p.rank && <span className="hidden text-xs text-zinc-500 sm:inline">n.º {p.rank}</span>}</span></td>
+      <td className={td}><span className="flex items-center gap-2"><TennisFace m={m} p={p} photoOf={photoOf} /><span className={cn(p.winner && 'font-semibold text-zinc-50')}>{label(p)}</span>{pts?.server === side && <span title="Saca" aria-label="Saca" className="h-2 w-2 shrink-0 rounded-full bg-amber-400" />}{p.rank && <span className="hidden text-xs text-zinc-500 sm:inline">n.º {p.rank}</span>}</span></td>
       {Array.from({ length: n }, (_, i) => (
         <td key={i} className={cn(td, 'text-center font-score text-xl tnum', p.setWins[i] ? 'font-semibold text-zinc-50' : (o.setWins[i] ? 'text-zinc-500' : 'text-zinc-200'))}>
           {p.sets[i] ?? ''}{p.tiebreaks[i] != null && <sup className="ml-0.5 text-xs text-zinc-500">{p.tiebreaks[i]}</sup>}

@@ -127,7 +127,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
                   <span className="block truncate text-sm font-medium text-zinc-50">{m.home} <span className="text-zinc-500">-</span> {m.away}</span>
                   <span className="block truncate text-xs text-zinc-500">{[m.league, m.stage].filter(Boolean).join(' · ')}</span>
                 </span>
-                <span className={cn('shrink-0 text-right text-xs tnum', m.state === 'in' ? 'text-rose-300' : 'text-zinc-400')}>
+                <span className={cn('shrink-0 text-right text-xs tnum', m.state === 'in' ? 'text-directo' : 'text-zinc-400')}>
                   {m.state === 'in' ? <>En juego{m.score ? ` · ${m.score}` : ''}</> : m.state === 'post' ? <>Final{m.score ? ` · ${m.score}` : ''}</> : when(m.date)}
                 </span>
               </button>

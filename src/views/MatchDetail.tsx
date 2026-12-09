@@ -11,6 +11,8 @@ import { Badge, Button, Empty, ErrorBox, Loading, chip, oddBtn, panelCls, td, th
 import { BookHead, BookIcon, bookKey } from '@/components/BookIcon';
 import { ago, movesOf, type Move } from '@/components/BasketOdds';
 import { SheetScroll, Scoreboard, SheetTabs } from '@/components/sport';
+import { useLolPhotos } from '@/components/Faces';
+import { PickAvatar } from '@/components/PickParts';
 import { oddsMeta } from '@/lib/odds-live';
 import { useUser } from '@/components/AuthGate';
 import { askLogin, useMember } from '@/components/AuthGate';
@@ -609,6 +611,7 @@ function Bar({ label, a, b, fmt = String }: { label: string; a: number; b: numbe
 }
 
 function Players({ side, name, color }: { side: LiveSide; name: string; color: string }) {
+  const photoOf = useLolPhotos(side.players.map(p => p.name));
   return (
     <div className={cn(panelCls, 'sticky-first overflow-x-auto')}>
       <table className="w-full min-w-[460px]">
@@ -619,7 +622,7 @@ function Players({ side, name, color }: { side: LiveSide; name: string; color: s
         <tbody className="divide-y divide-zinc-800">
           {side.players.map(p => (
             <tr key={p.name} className="hover:bg-zinc-900/70">
-              <td className={td + ' font-medium'}>{p.name}</td><td className={td + ' text-zinc-400'}>{p.champion}</td>
+              <td className={td + ' font-medium'}><span className="flex items-center gap-2"><PickAvatar sm photo={photoOf(p.name)} name={p.name.replace(/^\S+\s+(?=\S)/, '')} />{p.name}</span></td><td className={td + ' text-zinc-400'}>{p.champion}</td>
               <td className={td + ' text-right font-mono tabular-nums'}>{p.level}</td>
               <td className={td + ' text-right font-mono tabular-nums'}>{p.kills}/<span className="text-rose-400">{p.deaths}</span>/{p.assists}</td>
               <td className={td + ' text-right font-mono tabular-nums'}>{p.cs}</td><td className={td + ' text-right font-mono tabular-nums'}>{k(p.gold)}</td>

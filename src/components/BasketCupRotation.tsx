@@ -5,6 +5,10 @@ import { cn } from '@/lib/format';
 import { cupRotation, type CupTeam } from '@/lib/basket-cup';
 import type { BasketGame, BasketTeamLogs } from '@/lib/types';
 import { TvBand } from './viz';
+import { PickAvatar } from './PickParts';
+
+// Los registros son de ESPN: su retrato sale del id (sin él, las iniciales)
+const headshot = (id: string) => (/^\d+$/.test(id) ? `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png` : undefined);
 
 const d1 = (v: number) => v.toFixed(1).replace('.', ',');
 const signed1 = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1).replace('.', ',')}`;
@@ -47,7 +51,7 @@ export function BasketCupRotation({ game, logsOf }: { game: BasketGame; logsOf: 
                   const dlt = p.cup == null ? null : p.cup - p.league;
                   return (
                     <div key={p.id} className="grid grid-cols-[minmax(0,1fr)_56px_56px_56px] items-center gap-2 border-t border-zinc-800/60 py-1 text-[13px] tabular-nums">
-                      <span className="truncate text-zinc-200">{p.name}</span>
+                      <span className="flex min-w-0 items-center gap-2"><PickAvatar sm photo={headshot(p.id)} name={p.name} /><span className="truncate text-zinc-200">{p.name}</span></span>
                       <span className="text-right text-zinc-400">{d1(p.league)}</span>
                       <span className="text-right text-zinc-100" title={p.nCup ? `${p.nCup} partidos de Cup` : 'No ha jugado en la Cup'}>{p.cup == null ? '–' : d1(p.cup)}</span>
                       <span className={cn('text-right font-semibold', dlt == null ? 'text-zinc-500' : toneOf(dlt))}>{dlt == null ? 'no jugó' : signed1(dlt)}</span>

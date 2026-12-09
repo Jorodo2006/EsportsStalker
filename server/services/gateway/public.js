@@ -18,7 +18,7 @@ const isAdminPath = pathname => pathname === '/api/admin' || pathname.startsWith
 function isPublic(method, pathname) {
   if (AUTH.test(pathname)) return true;
   if (method === 'GET') return SPORT_READ.test(pathname) || pathname === '/api/search' || pathname === '/api/settings/public' || pathname.startsWith('/api/public/') || RANKING.test(pathname);
-  if (method === 'POST') return ODDS_READ.test(pathname) || pathname === '/api/football/photos';
+  if (method === 'POST') return ODDS_READ.test(pathname) || pathname === '/api/football/photos' || pathname === '/api/tennis/fotos';
   return false;
 }
 

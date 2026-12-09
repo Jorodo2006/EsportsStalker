@@ -15,6 +15,16 @@
   --font-score: "Inter", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Inter", "Segoe UI", system-ui, sans-serif;
 
+  /* Escala de tamaños: cada uno con su papel y nada por debajo de 11 px en lo que se lee (insignia, 10 px, sólo para las letras
+     dentro de un círculo o un cuadro de 18-28 px). xs (12), sm (14), base (16), 2xl (24), 3xl (30), 5xl (48) y 7xl (72) son los
+     de Tailwind. Antes había 8, 9, 10, 10,5, 11, 12,5, 13, 15, 17, 22, 26, 44 y 46 px escritos a mano */
+  --text-insignia: 10px; --text-insignia--line-height: 1;
+  --text-nota: 11px; --text-nota--line-height: 14px; /* etiquetas bajo una cifra, notas, la casa de una cuota */
+  --text-fila: 13px; --text-fila--line-height: 18px; /* el texto de las filas y listas */
+  --text-nombre: 15px; --text-nombre--line-height: 20px; /* nombres destacados (el jugador de una recomendación) */
+  --text-cifra: 17px; --text-cifra--line-height: 20px; /* cifras de las recomendaciones */
+  --text-titulo: 22px; --text-titulo--line-height: 28px; /* el valor de un dato grande (Stat) */
+
   --color-zinc-50: #f4f4f6;
   --color-zinc-100: #e6e6ea;
   --color-zinc-200: #d0d0d6;
@@ -41,6 +51,8 @@
 
   /* Superficie de paneles y tarjetas: un punto por encima del fondo (zinc-950) */
   --color-surface: #18181c;
+  /* El directo: un rojo propio, más puro que el rosa de las perdidas (rose), para que «en juego» y «va mal» no se confundan */
+  --color-directo: #ff4d4d;
 
   --color-amber-200: var(--acc-200);
   --color-amber-300: var(--acc-300);
@@ -120,6 +132,13 @@ select option { background: #1d1d22; }
 input[type=number]::-webkit-inner-spin-button { opacity: .4; }
 :focus-visible { outline: 1px solid var(--acc-500); outline-offset: 1px; }
 .tnum { font-variant-numeric: tabular-nums; }
+/* El destello de una cifra del marcador que acaba de cambiar (Score de sport.tsx): el color del deporte, que se apaga en 1,6 s */
+@keyframes destello {
+  from { background-color: color-mix(in oklab, var(--acc-400) 38%, transparent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--acc-400) 38%, transparent); }
+  to { background-color: transparent; box-shadow: 0 0 0 4px transparent; }
+}
+.destello { animation: destello 1.6s ease-out; border-radius: 3px; }
+@media (prefers-reduced-motion: reduce) { .destello { animation: none; } }
 /* Cifras alineadas en columna donde antes iba la letra de máquina */
 .font-mono, .font-score { font-variant-numeric: tabular-nums; }
 /* Etiqueta pequeña (cabeceras de tabla, rótulos de cifras): en minúsculas normales, sin espaciar */

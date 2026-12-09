@@ -6,6 +6,8 @@ import { cn, decimal, fmtDate, k, pct, utc } from '@/lib/format';
 import type { PlayerGame, TeamGame } from '@/lib/types';
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader, Stat, td, th } from '@/components/ui';
 import { SearchBox } from '@/components/SearchBox';
+import { useLolPhotos } from '@/components/Faces';
+import { PickAvatar } from '@/components/PickParts';
 
 // Equipo: "nombre|siglas" cuando viene de lolesports (hay que buscar su nombre en Leaguepedia); exact si ya es el de Leaguepedia
 type Sel = { kind: 'player' | 'team'; name: string; exact?: boolean } | null;
@@ -39,6 +41,14 @@ function TeamLoader({ sel, onPlayer, onTeam }: { sel: NonNullable<Sel>; onPlayer
   return <TeamPanel team={res.data || name} onPlayer={onPlayer} onTeam={onTeam} />;
 }
 
+// La foto de un jugador (las de lolesports, por su nombre; sin ella, sus iniciales). Leaguepedia desambigua con paréntesis
+// («Faker (Lee Sang-hyeok)»): se busca sin ellos
+function LolFace({ name, big }: { name: string; big?: boolean }) {
+  const clean = name.replace(/\s*\(.*\)\s*$/, '');
+  const photoOf = useLolPhotos([clean]);
+  return <PickAvatar big={big} photo={photoOf(clean)} name={clean} />;
+}
+
 function PlayerPanel({ page, onTeam }: { page: string; onTeam: (t: string) => void }) {
   const { data: games, error, isLoading } = useQuery({ queryKey: ['player', page], queryFn: () => window.api.stats.playerGames(page), staleTime: 10 * 60e3 });
   const s = useMemo(() => games?.length ? stats(games) : null, [games]);
@@ -50,6 +60,7 @@ function PlayerPanel({ page, onTeam }: { page: string; onTeam: (t: string) => vo
   return (
     <div className="space-y-5">
       <div className="flex items-baseline gap-3">
+        <span className="self-center"><LolFace name={page} big /></span>
         <h2 className="text-xl font-bold">{page}</h2>
         <span className="text-sm text-zinc-400">{last.role} · <button className="cursor-pointer text-amber-400 hover:underline" onClick={() => onTeam(last.team)}>{last.team}</button></span>
         <span className="ml-auto text-xs text-zinc-500">Últimas {games.length} partidas</span>
@@ -126,6 +137,7 @@ const ROLES = ['Top', 'Jungle', 'Mid', 'Bot', 'Support'];
 function TeamPanel({ team, onPlayer, onTeam }: { team: string; onPlayer: (p: string) => void; onTeam: (t: string) => void }) {
   const games = useQuery({ queryKey: ['teamGames', team], queryFn: () => window.api.stats.teamGames(team), staleTime: 10 * 60e3 });
   const roster = useQuery({ queryKey: ['roster', team], queryFn: () => window.api.stats.teamRoster(team), staleTime: 10 * 60e3 });
+  const rosterPhoto = useLolPhotos((roster.data ?? []).map(p => p.id));
   if (games.isLoading || roster.isLoading) return <Loading label={`Cargando ${team}…`} />;
   if (games.error || roster.error) return <ErrorBox error={games.error || roster.error} />;
   const list = games.data ?? [], players = roster.data ?? [];
@@ -156,9 +168,12 @@ function TeamPanel({ team, onPlayer, onTeam }: { team: string; onPlayer: (p: str
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
             {[...players].sort((a, b) => rank(a.role) - rank(b.role)).map(p => (
               <button key={p.page || p.id} onClick={() => onPlayer(p.page || p.id)}
-                className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-left transition hover:border-amber-500/50">
-                <div className="text-[11px] text-zinc-500">{p.role || '—'}</div>
-                <div className="font-semibold">{p.id}</div>
+                className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-left transition hover:border-amber-500/50">
+                <span className="flex shrink-0"><PickAvatar photo={rosterPhoto(p.id)} name={p.id} /></span>
+                <span className="min-w-0">
+                  <span className="block text-[11px] text-zinc-500">{p.role || '—'}</span>
+                  <span className="block truncate font-semibold">{p.id}</span>
+                </span>
               </button>
             ))}
           </div>

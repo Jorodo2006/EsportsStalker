@@ -108,12 +108,12 @@ async function fighterCard(id) {
 // Ranking por Elo de los luchadores activos (sin pelear hace más de `maxIdleDays`, fuera) y con al menos `minFights` combates
 function rankingOf(fights, ratings, now = Date.now(), { minFights = 5, maxIdleDays = 540, limit = 300 } = {}) {
   const last = new Map();
-  for (const f of fights) for (const x of [f.a, f.b]) last.set(x.id, { name: x.name, record: x.record || '', org: f.org });
+  for (const f of fights) for (const x of [f.a, f.b]) last.set(x.id, { name: x.name, record: x.record || '', org: f.org, photo: x.photo || '' });
   return [...ratings.entries()]
     .filter(([id, r]) => last.has(id) && r.fights >= minFights && r.lastDate && now - new Date(r.lastDate).getTime() <= maxIdleDays * 864e5)
     .sort((x, y) => y[1].elo - x[1].elo)
     .slice(0, limit)
-    .map(([id, r], i) => ({ id, rank: i + 1, name: last.get(id).name, record: last.get(id).record, org: last.get(id).org, elo: r.elo, fights: r.fights, lastDate: r.lastDate }));
+    .map(([id, r], i) => ({ id, rank: i + 1, name: last.get(id).name, record: last.get(id).record, org: last.get(id).org, photo: last.get(id).photo, elo: r.elo, fights: r.fights, lastDate: r.lastDate }));
 }
 
 const ranking = async () => { const { fights, ratings } = await all(); return rankingOf(fights, ratings); };

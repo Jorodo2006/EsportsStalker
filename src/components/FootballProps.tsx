@@ -10,11 +10,12 @@ import { cn, odd } from '@/lib/format';
 import { PROP_LINES, PROP_STATS, PROP_WINDOWS, parseOdds, propPredictions, propRows, streaks, valueOf, type PropRow } from '@/lib/football-props';
 import { logPredictions } from '@/lib/predictions';
 import type { FootballMatch, FootballPropStat } from '@/lib/types';
-import { Badge, Empty, ErrorBox, Input, Loading, Tabs, TeamLogo } from './ui';
+import { Badge, Empty, ErrorBox, Input, Loading, Tabs } from './ui';
 import { Panel, TvTabs } from './viz';
 import { memberOnly } from './MemberOnly';
 import { madridDay } from './FootballPicks';
-import { p0, signed } from './PickParts';
+import { PickAvatar, p0, signed } from './PickParts';
+import { useFootballPhotos } from './Faces';
 
 const PAGE = 12;
 const POS: Record<string, string> = { F: 'Delantero', M: 'Centrocampista', D: 'Defensa' };
@@ -37,7 +38,7 @@ function LastFive({ last }: { last: PropRow['last'] }) {
   );
 }
 
-function Row({ row, stat, n, typed, setTyped, onBet }: { row: PropRow; stat: FootballPropStat; n: number; typed: string; setTyped: (v: string) => void; onBet: (r: PropRow, price: number | null, book: string) => void }) {
+function Row({ row, photo, stat, n, typed, setTyped, onBet }: { row: PropRow; photo?: string; stat: FootballPropStat; n: number; typed: string; setTyped: (v: string) => void; onBet: (r: PropRow, price: number | null, book: string) => void }) {
   const cfg = PROP_STATS.find(s => s.value === stat)!;
   const price = parseOdds(typed) ?? row.odds?.price ?? null;
   const v = price ? valueOf(row.p, price) : null;
@@ -45,7 +46,7 @@ function Row({ row, stat, n, typed, setTyped, onBet }: { row: PropRow; stat: Foo
   return (
     <li className="flex flex-col gap-2 px-4 py-3 lg:grid lg:grid-cols-[minmax(0,1fr)_84px_150px_80px_292px] lg:items-center lg:gap-4">
       <div className="flex min-w-0 items-start gap-2.5">
-        <TeamLogo src={row.team.logo} name={row.team.name} size={22} />
+        <PickAvatar photo={photo} name={row.player.name} badge={row.team.logo || undefined} />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[14px] font-semibold text-zinc-50">{row.player.name}</span>
@@ -57,7 +58,7 @@ function Row({ row, stat, n, typed, setTyped, onBet }: { row: PropRow; stat: Foo
           )}
         </div>
       </div>
-      <div className="flex items-center gap-4 pl-[32px] lg:contents">
+      <div className="flex items-center gap-4 pl-[50px] lg:contents">
         <div className="lg:text-right">
           <div className={cn('text-[13px] font-semibold tnum', rate >= 0.7 ? 'text-emerald-400' : rate <= 0.3 ? 'text-rose-300' : 'text-zinc-100')}>{row.hits} de {row.played}</div>
           <div className="text-[11px] text-zinc-500 tnum">media {d1(row.avg)}</div>
@@ -99,6 +100,8 @@ function FootballPropsInner({ m }: { m: FootballMatch }) {
   useEffect(() => { if (q.data?.ready) logPredictions(propPredictions(m, q.data), { alert: false }); }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = useMemo(() => propRows(q.data, stat, n, win, side), [q.data, stat, n, win, side]);
   const hot = useMemo(() => streaks(q.data), [q.data]);
+  // Las fotos de los que se ven (la lista y los que van en racha), en lote
+  const photoOf = useFootballPhotos([...rows.slice(0, shown), ...hot.slice(0, 6)].map(r => ({ id: r.player.id, name: r.player.name, team: r.team.name })));
   if (q.isLoading) return <Loading label="Mirando los últimos partidos de los dos equipos…" />;
   if (q.error) return <ErrorBox error={q.error} />;
   const d = q.data!;
@@ -123,7 +126,7 @@ function FootballPropsInner({ m }: { m: FootballMatch }) {
               return (
                 <li key={`${h.player.key}|${h.stat}`}>
                   <button type="button" onClick={() => { setStat(h.stat); setN(h.n); setSide('all'); setShown(PAGE); }} className="flex w-full cursor-pointer items-center gap-2.5 px-4 py-2.5 text-left transition hover:bg-white/[.04]">
-                    <TeamLogo src={h.team.logo} name={h.team.name} size={20} />
+                    <PickAvatar photo={photoOf(h.player)} name={h.player.name} badge={h.team.logo || undefined} />
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13px] font-semibold text-zinc-100">{h.player.name}: {h.n} o más {s.what}</span>
                       <span className="block text-xs text-zinc-500">Lo hizo en sus 5 últimos partidos{h.player.lineup === 'starter' ? ' · titular hoy' : h.player.lineup === 'bench' ? ' · suplente hoy' : ''}</span>
@@ -159,7 +162,7 @@ function FootballPropsInner({ m }: { m: FootballMatch }) {
         </div>
         {!rows.length ? <div className="p-4"><Empty>Nadie con datos para esta línea.</Empty></div> : (
           <ul className="divide-y divide-white/10">
-            {rows.slice(0, shown).map(r => <Row key={keyOf(r)} row={r} stat={stat} n={n} typed={typed[keyOf(r)] ?? ''} setTyped={v => setTypedAll(t => ({ ...t, [keyOf(r)]: v }))} onBet={bet} />)}
+            {rows.slice(0, shown).map(r => <Row key={keyOf(r)} row={r} photo={photoOf(r.player)} stat={stat} n={n} typed={typed[keyOf(r)] ?? ''} setTyped={v => setTypedAll(t => ({ ...t, [keyOf(r)]: v }))} onBet={bet} />)}
           </ul>
         )}
         {rows.length > shown && <button type="button" onClick={() => setShown(rows.length)} className="w-full cursor-pointer border-t border-white/10 py-2 text-xs text-zinc-400 hover:text-zinc-100">Ver los {rows.length}</button>}

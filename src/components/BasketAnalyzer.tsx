@@ -264,9 +264,9 @@ function CasaTable({ casa, line, onPick, note }: { casa: CasaLine[]; line: numbe
     <div className="overflow-hidden rounded-xl border border-zinc-800 bg-surface">
       <div className="flex items-baseline justify-between gap-2 border-b border-zinc-800/60 px-4 py-2.5">
         <span className="text-sm font-semibold">En las casas</span>
-        <span className="text-[11px] text-zinc-500">{books.length > 1 ? 'Resaltada, la que paga más' : `Sólo la tiene ${books[0]}`}</span>
+        <span className="text-nota text-zinc-500">{books.length > 1 ? 'Resaltada, la que paga más' : `Sólo la tiene ${books[0]}`}</span>
       </div>
-      {note && <p className="border-b border-zinc-800/60 px-4 py-1.5 text-[11px] text-zinc-500">{note}</p>}
+      {note && <p className="border-b border-zinc-800/60 px-4 py-1.5 text-nota text-zinc-500">{note}</p>}
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead className="bg-zinc-900/60">
@@ -290,7 +290,7 @@ function CasaTable({ casa, line, onPick, note }: { casa: CasaLine[]; line: numbe
                       return (
                         <td key={s} className="px-1 py-1.5 text-center">
                           {p
-                            ? <button onClick={() => onPick(only(c, b))} title={`${b}: ${s === 'over' ? 'Más' : 'Menos'} de ${fmtLine(c.line)} a ${odd(p)}`} className={cn(oddBtn(best), 'h-8 w-[62px] text-[13px]')}>{odd(p)}</button>
+                            ? <button onClick={() => onPick(only(c, b))} title={`${b}: ${s === 'over' ? 'Más' : 'Menos'} de ${fmtLine(c.line)} a ${odd(p)}`} className={cn(oddBtn(best), 'h-8 w-[62px] text-fila')}>{odd(p)}</button>
                             : <span className="text-zinc-700">–</span>}
                         </td>
                       );
@@ -370,7 +370,7 @@ function LastGames({ games, missed = [], market, line, mu, season, side, onSide 
           </BarChart>
         </ResponsiveContainer>
       </div>}
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-zinc-500">
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-nota text-zinc-500">
         <span><span className="text-amber-400">- -</span> línea {line}</span><span><span className="text-zinc-300">··</span> proyección {fx(mu)}</span>
         {out > 0 && <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-sm bg-zinc-700" />no jugó (el motivo, al pasar por encima)</span>}
       </div>
@@ -410,7 +410,7 @@ function Moved({ seen, now }: { seen?: Picked['seen']; now: SideValue[] }) {
   const mins = Math.max(1, Math.round((Date.now() - seen.at) / 60e3));
   const down = cur.price < seen.price;
   return (
-    <div className="rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-[13px] text-zinc-200">
+    <div className="rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-fila text-zinc-200">
       En la recomendación la cuota era <b className="tnum">{odd(seen.price)}</b>{seen.book ? ` (${seen.book})` : ''} con valor {signedPct(seen.ev)}; ahora es <b className="tnum">{odd(cur.price)}</b>{cur.book ? ` (${cur.book})` : ''} con {signedPct(cur.ev)}.
       {down ? ' La casa la ha bajado: el modelo piensa lo mismo, pero ahora paga menos y queda menos valor.' : ' La casa la ha subido: ahora paga más.'}
       <span className="text-zinc-500"> El veredicto de abajo es con la cuota de ahora{mins < 120 ? ` (la lista era de hace ${mins} min)` : ''}.</span>

@@ -34,6 +34,8 @@ import { useMedia } from '@/lib/use-media';
 import { sized, fallbackTo } from '@/lib/img';
 import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
+import { useBasketPhotos } from '@/components/Faces';
+import { PickAvatar } from '@/components/PickParts';
 import { SavedPicksPanel } from '@/components/SavedPicks';
 import { clearFocus, focusedPlayer } from '@/lib/focus-player';
 import { findPlayer } from '@/lib/bet-track';
@@ -460,14 +462,42 @@ function BoxTable({ team, game, onPick, focus }: { team: BoxTeam; game: BasketGa
     : byDefault;
   const click = (k: StatKey) => setSort(s => (!s || s.k !== k ? { k, dir: 'desc' } : s.dir === 'desc' ? { k, dir: 'asc' } : null));
   const top = Math.max(...list.map(p => p.pts));
+  // Las fotos, de la plantilla del equipo (la misma consulta que su ficha)
+  const photoOf = useBasketPhotos([{ league: game.league, id: team.id }]);
   return (
     <div className="overflow-hidden rounded-xl border border-zinc-800 bg-surface">
       <div className="flex items-center gap-2.5 border-b border-zinc-800/60 px-4 py-2.5">
         {team.logo && <img loading="lazy" decoding="async" src={sized(team.logo, 24)} onError={fallbackTo(team.logo)} alt="" className="h-6 w-6 object-contain" />}
         <span className="font-semibold">{team.name}</span>
-        <span className="ml-auto text-xs text-zinc-500">Pulsa un jugador para ver su partido</span>
+        <span className="ml-auto hidden text-xs text-zinc-500 sm:inline">Pulsa un jugador para ver su partido</span>
       </div>
-      <div className="sticky-first overflow-x-auto">
+      {/* En el móvil, una fila por jugador con minutos, puntos, rebotes y asistencias (lo que más se mira); al pulsarla, su partido
+          entero con el resto. La tabla de 720 px obligaba a moverse de lado */}
+      <ul className="divide-y divide-zinc-800/60 sm:hidden">
+        {byDefault.map(p => (
+          <li key={p.id || p.name}>
+            <button type="button" onClick={() => setSel(p)} className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition active:bg-zinc-800/40">
+              <PickAvatar sm photo={photoOf(game.league, p)?.photo} name={p.name} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-fila font-medium text-zinc-100">{p.name}{p.starter && <span className="ml-1.5 text-nota text-zinc-500" title="Titular">T</span>}</span>
+                <span className="block text-nota text-zinc-500 tnum">{p.min ? `${Math.round(p.min)} min` : 'No jugó'}</span>
+              </span>
+              {(['pts', 'reb', 'ast'] as const).map(k => (
+                <span key={k} className="w-9 shrink-0 text-right">
+                  <span className={cn('block text-nombre font-semibold leading-5 tnum', k === 'pts' && p.pts === top && top > 0 ? 'text-amber-300' : 'text-zinc-100')}>{p[k]}</span>
+                  <span className="block text-nota text-zinc-500">{k === 'pts' ? 'PTS' : k === 'reb' ? 'REB' : 'AST'}</span>
+                </span>
+              ))}
+              <ChevronRight size={14} className="shrink-0 text-zinc-600" aria-hidden />
+            </button>
+          </li>
+        ))}
+        <li className="flex items-center justify-between gap-3 bg-zinc-900/60 px-4 py-2.5 text-fila font-semibold">
+          <span>Total</span>
+          <span className="text-zinc-300 tnum">{team.totals.pts} pts · {team.totals.reb} reb · {team.totals.ast} ast</span>
+        </li>
+      </ul>
+      <div className="sticky-first hidden overflow-x-auto sm:block">
         <table className="w-full min-w-[720px]">
           <thead className="bg-zinc-900/60"><tr>
             <th className={th}>Jugador</th>
@@ -486,7 +516,7 @@ function BoxTable({ team, game, onPick, focus }: { team: BoxTeam; game: BasketGa
           <tbody className="divide-y divide-zinc-800/60">
             {list.map(p => (
               <tr key={p.id || p.name} onClick={() => setSel(p)} className="cursor-pointer hover:bg-zinc-800/30" title="Su partido: tiros y estadísticas">
-                <td className={td}><span className="flex items-center gap-2">{p.name}{p.starter && <span className="text-[10px] text-zinc-500" title="Titular">T</span>}</span></td>
+                <td className={td}><span className="flex items-center gap-2"><PickAvatar sm photo={photoOf(game.league, p)?.photo} name={p.name} />{p.name}{p.starter && <span className="text-nota text-zinc-500" title="Titular">T</span>}</span></td>
                 {STAT_COLS.map(([k]) => (
                   <td key={k} className={cn(td, 'text-right tnum', k === 'pts' ? cn('font-semibold', p.pts === top && top > 0 ? 'text-amber-300' : 'text-zinc-100') : 'text-zinc-300')}>
                     {k === 'min' ? Math.round(p.min) : p[k]}

@@ -16,6 +16,8 @@ import { useApp } from '@/lib/app-context';
 import { cardNote } from '@/lib/odds-window';
 import { useMember } from './AuthGate';
 import { useChallengerTop } from './ChallengerPicks';
+import { useTennisPhotos } from './Faces';
+import { PickAvatar } from './PickParts';
 
 type Odds = { a: number; b: number } | null | undefined;
 type St = 'pre' | 'live' | 'post';
@@ -57,6 +59,14 @@ export function Flag({ p, big }: { p: TennisPlayer; big?: boolean }) {
   return one(p.flag);
 }
 
+// La cara de un jugador: su foto con la bandera en la esquina (sin foto, sus iniciales). Los dobles, las banderas de la pareja
+export type TennisPhotoOf = ReturnType<typeof useTennisPhotos>;
+export function TennisFace({ m, p, photoOf, big }: { m: TennisMatch; p: TennisPlayer; photoOf: TennisPhotoOf; big?: boolean }) {
+  if (p.players) return <Flag p={p} big={big} />;
+  return <PickAvatar sm={!big} photo={photoOf({ tour: m.tour, name: p.name, id: p.id })} name={p.name} badge={p.flag || undefined} />;
+}
+export const playersOf = (list: TennisMatch[]) => list.flatMap(m => [m.a, m.b].map(p => ({ tour: m.tour, name: p.name, id: p.id })));
+
 // ---------- Torneo ----------
 // Las rondas en el orden en que se juegan (la que empieza antes, arriba) y, dentro, primero las que están en juego
 function roundsOf(list: TennisMatch[]) {
@@ -77,6 +87,8 @@ export function TournamentGroup({ id, matches, open, onToggle, odds, selected, o
   const live = matches.filter(x => x.state === 'in').length;
   const rounds = useMemo(() => roundsOf(matches), [matches]);
   const where = m0.level ? '' : m0.city;
+  // Las fotos de los jugadores, sólo con el torneo abierto (una petición por torneo)
+  const photoOf = useTennisPhotos(open ? playersOf(matches) : []);
   return (
     <section id={id} className={cn(panelCls, 'scroll-mt-4 overflow-hidden')}>
       <button onClick={onToggle} aria-expanded={open} className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-zinc-900/60">
@@ -89,7 +101,7 @@ export function TournamentGroup({ id, matches, open, onToggle, odds, selected, o
             {where && <><span className="text-zinc-700">·</span><span className="truncate">{where}</span></>}
           </span>
         </span>
-        {!!live && <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-rose-300"><LiveDot />{live} en juego</span>}
+        {!!live && <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-directo"><LiveDot />{live} en juego</span>}
         <span className="w-5 shrink-0 text-right text-xs text-zinc-500 tnum">{matches.length}</span>
         <ChevronDown size={16} className={cn('shrink-0 text-zinc-500 transition-transform', !open && '-rotate-90')} />
       </button>
@@ -97,7 +109,7 @@ export function TournamentGroup({ id, matches, open, onToggle, odds, selected, o
         <div key={round}>
           {round && <div className="border-t border-zinc-800 bg-zinc-900/50 px-3.5 py-1 text-[11px] font-medium text-zinc-400">{round}</div>}
           <div className="divide-y divide-zinc-800/70 border-t border-zinc-800">
-            {list.map(m => <MatchRow key={m.id} m={m} odds={odds?.[m.id]} active={selected === m.id} onClick={() => onPick(m)} onOdd={onOdd && (s => onOdd(m, s))} />)}
+            {list.map(m => <MatchRow key={m.id} m={m} photoOf={photoOf} odds={odds?.[m.id]} active={selected === m.id} onClick={() => onPick(m)} onOdd={onOdd && (s => onOdd(m, s))} />)}
           </div>
         </div>
       ))}
@@ -108,7 +120,7 @@ export function TournamentGroup({ id, matches, open, onToggle, odds, selected, o
 // ---------- Partido en la lista ----------
 // onOdd: la cuota de cada jugador es un botón que la añade al cupón, en el móvil y en el ordenador (antes en el ordenador abría
 // el partido, y la misma cuota hacía dos cosas según la pantalla); el resto de la fila abre el partido
-function MatchRow({ m, odds, active, onClick, onOdd }: { m: TennisMatch; odds: Odds; active: boolean; onClick: () => void; onOdd?: (side: 'a' | 'b') => void }) {
+function MatchRow({ m, photoOf, odds, active, onClick, onOdd }: { m: TennisMatch; photoOf: TennisPhotoOf; odds: Odds; active: boolean; onClick: () => void; onOdd?: (side: 'a' | 'b') => void }) {
   const st = stOf(m);
   const n = Math.max(m.a.sets.length, m.b.sets.length);
   const pts = st === 'live' ? m.points ?? null : null;
@@ -116,10 +128,10 @@ function MatchRow({ m, odds, active, onClick, onOdd }: { m: TennisMatch; odds: O
   const line = (p: TennisPlayer, o: TennisPlayer, side: 'a' | 'b') => {
     const lost = st === 'post' && !p.winner;
     return (
-      <div className="flex h-7 min-w-0 items-center gap-2 lg:h-[22px]">
-        <Flag p={p} />
+      <div className="flex h-8 min-w-0 items-center gap-2 lg:h-7">
+        <TennisFace m={m} p={p} photoOf={photoOf} />
         <span className={cn('min-w-0 flex-1 truncate text-[13px]', p.winner ? 'font-semibold text-zinc-50' : lost ? 'text-zinc-500' : 'text-zinc-100')} title={p.name}>
-          {rowName(p)}{p.seed ? <span className="ml-1 text-[11px] text-zinc-500">({p.seed})</span> : null}
+          <span className="sm:hidden">{p.short || rowName(p)}</span><span className="max-sm:hidden">{rowName(p)}</span>{p.seed ? <span className="ml-1 text-[11px] text-zinc-500">({p.seed})</span> : null}
         </span>
         {pts?.server === side && <span title="Saca" aria-label="Saca" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />}
         {st !== 'pre' && Array.from({ length: n }, (_, i) => (
@@ -151,7 +163,7 @@ function MatchRow({ m, odds, active, onClick, onOdd }: { m: TennisMatch; odds: O
         <span className="flex w-12 shrink-0 flex-col text-[12px] leading-[18px]">
           <span className={cn('tnum', st === 'pre' ? 'font-semibold text-zinc-100' : 'text-zinc-500')}>{hhmm(m.date)}</span>
           {st === 'live'
-            ? <span className="flex min-w-0 items-center gap-1 font-medium text-rose-300"><LiveDot /><span className="truncate">{m.status || 'En juego'}</span></span>
+            ? <span className="flex min-w-0 items-center gap-1 font-medium text-directo"><LiveDot /><span className="truncate">{m.status || 'En juego'}</span></span>
             : st === 'post' ? <span className="text-zinc-500">Final</span> : null}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">{line(m.a, m.b, 'a')}{line(m.b, m.a, 'b')}</span>
@@ -181,6 +193,7 @@ export function TennisSpotlight({ m, odds, date, onOpen }: { m: TennisMatch; odd
   const top = board.data?.matches.find(x => x.m.id === m.id)?.top ?? null;
   // En los Challenger, la más probable de su motor aparte (sin ventaja sobre la casa). Los dobles no tienen recomendaciones
   const chTop = useChallengerTop(m.id, date, member && st === 'pre' && !!m.level && !m.doubles);
+  const photoOf = useTennisPhotos(playersOf([m]));
   const n = Math.max(m.a.sets.length, m.b.sets.length);
   const pts = st === 'live' ? m.points ?? null : null;
   // Lo que dan las casas a cada uno, quitando su margen
@@ -193,7 +206,7 @@ export function TennisSpotlight({ m, odds, date, onOpen }: { m: TennisMatch; odd
     const lost = st === 'post' && !p.winner;
     return (
       <div className="flex min-w-0 items-center gap-3">
-        <Flag p={p} big />
+        <TennisFace m={m} p={p} photoOf={photoOf} big />
         <span className="min-w-0 flex-1">
           <span className={cn('block truncate text-[15px] leading-5', p.winner ? 'font-semibold text-zinc-50' : lost ? 'text-zinc-500' : 'font-medium text-zinc-50')}>{p.name}</span>
           <span className="block truncate text-[11px] leading-4 text-zinc-500">{[p.rank ? `n.º ${p.rank}` : '', p.seed ? `cabeza de serie ${p.seed}` : '', countriesOf(p)].filter(Boolean).join(' · ') || ' '}</span>
@@ -218,7 +231,7 @@ export function TennisSpotlight({ m, odds, date, onOpen }: { m: TennisMatch; odd
           <span className="block truncate text-[13px] font-semibold text-zinc-100">{m.tournament}</span>
           <span className="block truncate text-[11px] text-zinc-500">{[m.round, surface?.label, m.level ? '' : m.city].filter(Boolean).join(' · ')}</span>
         </span>
-        <span className={cn('flex shrink-0 items-center gap-1.5 text-xs font-medium first-letter:uppercase', st === 'live' ? 'text-rose-300' : 'text-zinc-400')}>{st === 'live' && <LiveDot />}{when}</span>
+        <span className={cn('flex shrink-0 items-center gap-1.5 text-xs font-medium first-letter:uppercase', st === 'live' ? 'text-directo' : 'text-zinc-400')}>{st === 'live' && <LiveDot />}{when}</span>
       </div>
 
       {m.fixed && <div className="flex items-start gap-2 border-b border-zinc-800 px-4 py-2 text-[11px] leading-4 text-amber-300"><AlertTriangle size={12} className="mt-0.5 shrink-0" />{m.fixed}</div>}

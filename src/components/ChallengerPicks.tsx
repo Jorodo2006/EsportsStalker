@@ -20,6 +20,14 @@ import { today } from './sport';
 import { Empty, ErrorBox, Loading } from './ui';
 import { TvBand, TvFrame, TvHeader, TvStat, surname } from './viz';
 import { CircuitBadge, CircuitMark } from './tennis-logos';
+import { useTennisPhotos } from './Faces';
+import { PickAvatar } from './PickParts';
+
+// La cara del jugador de la recomendación: su foto por el nombre (los de los Challenger no traen id; tennis/fotos.js los guarda como ATP)
+function ChallengerFace({ name }: { name: string }) {
+  const photoOf = useTennisPhotos([{ tour: 'atp', name }]);
+  return <PickAvatar photo={photoOf({ tour: 'atp', name })} name={name} />;
+}
 
 const p0 = (v: number) => `${Math.round(v * 100)} %`;
 const signed = (v: number) => `${v > 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1).replace('.', ',')} %`;
@@ -98,6 +106,7 @@ function PickRow({ m, p, withMatch, onOpen, onAdd }: { m: ChallengerMatchPicks; 
   const tip = `Modelo ${p0(p.pModelo)}, casa ${p0(p.pCasa)} sin margen. Fiabilidad ${p.fiabilidad}/100`;
   return (
     <div className="flex items-center gap-3 px-3 py-2 transition hover:bg-zinc-800/30">
+      <ChallengerFace name={p.jugador} />
       {onOpen
         ? <button onClick={onOpen} title={`${tip}. Pulsa para abrir el partido`} className="min-w-0 flex-1 cursor-pointer text-left">{text}</button>
         : <div title={tip} className="min-w-0 flex-1">{text}</div>}
@@ -221,6 +230,7 @@ export function ChallengerBestRows({ date, max = 3, onOpen }: { date: string; ma
     {best.map(({ m, p }) => (
       <button key={m.id + p.lado} onClick={() => onOpen(m.id, date)} title={`Modelo ${p0(p.pModelo)}, casa ${p0(p.pCasa)}. Sin ventaja sobre la casa`}
         className="flex w-full cursor-pointer items-center gap-3 border-b border-zinc-800 px-4 py-2.5 text-left transition hover:bg-zinc-800/40">
+        <ChallengerFace name={p.jugador} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-semibold text-zinc-50">Gana {p.jugador}</span>
           <span className="block truncate text-xs text-zinc-500"><CircuitMark circuit="challenger" className="mr-1.5" /><span className="tnum">{hhmm(m.fecha)}</span> · {surname(m.a)} - {surname(m.b)} · sin ventaja sobre la casa</span>

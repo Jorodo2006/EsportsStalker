@@ -66,7 +66,7 @@ function pick(matches: SearchMatch[], f: Favorite) {
 }
 
 function when(m: SearchMatch) {
-  if (m.state === 'in') return <span className="text-rose-300">En juego{m.score ? ` · ${m.score}` : ''}</span>;
+  if (m.state === 'in') return <span className="text-directo">En juego{m.score ? ` · ${m.score}` : ''}</span>;
   if (m.state === 'post') return <span className="text-zinc-500">Final{m.score ? ` · ${m.score}` : ''}</span>;
   const d = new Date(m.date);
   const day = d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }), today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });

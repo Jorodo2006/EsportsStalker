@@ -50,6 +50,8 @@ const routes = [
     leagueIds: q.leagueIds ? q.leagueIds.split(',').filter(Boolean) : [], pageToken: q.pageToken || undefined
   })],
   ['GET', '/api/esports/live', async () => lolesports.getLive(await key())],
+  // Fotos de jugadores por su nombre (names=Faker,Gumayusi; 60 como mucho): { nombre: url o null }
+  ['GET', '/api/esports/player-photos', async ({ query: q }) => lolesports.playerPhotos(await key(), String(q.names || '').split(',').map(s => s.trim().slice(0, 40)).filter(Boolean).slice(0, 60))],
   ['GET', '/api/esports/events/:id', async ({ params }) => lolesports.getEventDetails(await key(), params.id)],
   ['GET', '/api/esports/live-window/:gameId', ({ params }) => lolesports.getLiveWindow(params.gameId)],
 

@@ -2,6 +2,8 @@
 // con una barra para las líneas (puntos de un jugador, totales) y quién va por delante en el resto (lib/bet-track.ts). Pulsar
 // una abre su partido y, si es de un jugador de baloncesto, sus estadísticas en ese partido (lib/focus-player.ts).
 // Sólo las apuestas que saben su partido (ref, las que salen del cupón); las apuntadas a mano sin partido no se pueden seguir.
+// Cada selección lleva su cara a la izquierda, como las recomendaciones: la foto del jugador, el tenista o el luchador, o el escudo
+// del equipo; en las del partido (totales, empate), las dos (useRefFaces).
 import { useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
@@ -10,8 +12,10 @@ import { trackOf, playerOf, type LiveGame, type Track } from '@/lib/bet-track';
 import { focusPlayer } from '@/lib/focus-player';
 import { cn, decEs, money, odd } from '@/lib/format';
 import { madridDay } from '@/lib/route';
-import type { BasketBox, BasketGame, Bet, BetLeg, BetRef, FootballMatch, MmaFight, Sport, TennisMatch } from '@/lib/types';
+import type { BasketBox, BasketGame, Bet, BetLeg, BetRef, FootballMatch, MmaFight, PickFaceData, Sport, TennisMatch } from '@/lib/types';
 import { Card } from './ui';
+import { mmaPhoto, useBasketPhotos, useFootballPhotos, useTennisPhotos } from './Faces';
+import { PickAvatar } from './PickParts';
 
 // Desde 24 h antes del partido hasta 12 h después (por si tarda en resolverse)
 const BEFORE = 24 * 3600e3, AFTER = 12 * 3600e3;
@@ -96,8 +100,8 @@ function mmaSnap(f: MmaFight): Snap {
 
 // El partido de cada selección (marcador y cómo va), con las listas del día de su deporte (y la ficha de baloncesto cuando hace falta):
 // lo usan «Tus apuestas» y las apuestas favoritas (SavedPicks.tsx). Sólo las que saben su partido y su hora
-export function useRefSnaps(all: (BetRef | undefined)[]) {
-  const refs = all.filter((r): r is BetRef => !!r?.start && r.sport !== 'lol');
+type AnyGame = BasketGame | FootballMatch | TennisMatch | MmaFight;
+function useRefGames(refs: BetRef[]) {
   const lists = [...new Map(refs.map(r => [listId(r), r])).values()];
   // ¿Alguna en juego ahora? Por la hora (el estado llega con la propia consulta): empezada hace menos de 4 h
   const anyLive = refs.some(r => { const t = +new Date(r.start!); return t < Date.now() && t > Date.now() - 4 * 3600e3; });
@@ -105,8 +109,14 @@ export function useRefSnaps(all: (BetRef | undefined)[]) {
     // Cada 15 s mientras se juega alguna, y al volver a la app (en el móvil, al desbloquear); si no, cada minuto
     queries: lists.map(r => ({ ...listQuery(r.sport, madridDay(r.start!), /^dbl:/.test(r.match))!, staleTime: 10_000, refetchInterval: anyLive ? 15_000 : 60_000, refetchOnWindowFocus: true }))
   });
-  const games = new Map<string, BasketGame | FootballMatch | TennisMatch | MmaFight>();
+  const games = new Map<string, AnyGame>();
   lists.forEach((r, i) => { for (const g of (listQs[i]?.data ?? []) as { id: string }[]) games.set(`${r.sport}|${g.id}`, g as never); });
+  return games;
+}
+
+export function useRefSnaps(all: (BetRef | undefined)[]) {
+  const refs = all.filter((r): r is BetRef => !!r?.start && r.sport !== 'lol');
+  const games = useRefGames(refs);
 
   // La ficha de baloncesto sólo hace falta para las líneas de jugador y los periodos, y desde que empieza
   const boxIds = [...new Set(refs.filter(r => {
@@ -135,6 +145,98 @@ export function useRefSnaps(all: (BetRef | undefined)[]) {
   };
 }
 
+// La cara de una selección: una (el jugador, el tenista o luchador elegido, el equipo) o las dos del partido; null si no se sabe.
+// names: el nombre del futbolista de cada línea de jugador (por clave|selección), que su clave no lleva: fprop|estadística|n|equipo|id
+// en las recomendaciones y wmx|mercado| en Remates y faltas, donde la selección es el nombre
+export type RefFace = PickFaceData | [PickFaceData, PickFaceData];
+const httpsUrl = (u?: string | null) => (u && /^https:\/\//.test(u) ? u : undefined);
+const titleCase = (s: string) => s.replace(/(^|[\s'-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
+
+type FaceRef = BetRef & { selection?: string };
+// ¿La selección de una de Winamax o de Remates y faltas es un jugador? Un nombre de persona: sin cifras ni las palabras de los
+// mercados de equipo
+const looksLikePlayer = (s: string) => /^\p{Lu}[\p{L}'’. -]+$/u.test(s.trim()) && !/^(sí|si|no|empate|más|menos|local|visitante|ambos|ninguno|otro|cualquier)\b/i.test(s.trim());
+
+export function useRefFaces(all: (FaceRef | undefined)[], names: Map<string, string> = new Map()) {
+  const refs = all.filter((r): r is FaceRef => !!r?.start && r.sport !== 'lol');
+  const nameOf = (r: FaceRef) => names.get(r.key + '|' + (r.selection ?? '')) ?? '';
+  const footPlayer = (r: FaceRef) => r.sport === 'football' && (r.key.startsWith('fprop|') || (r.key.startsWith('wmx|') && looksLikePlayer(nameOf(r))));
+  const games = useRefGames(refs);
+  const game = (r: BetRef) => games.get(`${r.sport}|${r.match}`);
+  // Las fotos de los jugadores: plantillas de baloncesto, el lote de fútbol y el de tenis
+  const basketPhoto = useBasketPhotos(refs.filter(r => r.sport === 'basket' && r.key.startsWith('player|')).flatMap(r => {
+    const g = game(r) as BasketGame | undefined;
+    return g ? [g.away, g.home].map(t => ({ league: g.league, id: t.id })) : [];
+  }));
+  const footPhoto = useFootballPhotos(refs.filter(footPlayer).flatMap(r => {
+    const g = game(r) as FootballMatch | undefined;
+    const [type, , , team, id] = r.key.split('|');
+    if (!g) return [];
+    return type === 'fprop' ? [{ id, name: nameOf(r), team: (team === g.home.id ? g.home : g.away).name }] : [{ name: nameOf(r), team: '' }];
+  }));
+  const tennisPhoto = useTennisPhotos(refs.filter(r => r.sport === 'tennis').flatMap(r => {
+    const m = game(r) as TennisMatch | undefined;
+    return m ? [m.a, m.b].map(p => ({ tour: m.tour, name: p.name, id: p.id })) : [];
+  }));
+
+  return (ref?: FaceRef): RefFace | null => {
+    const g = ref && game(ref);
+    if (!ref || !g) return null;
+    const parts = ref.key.split('|');
+    const [type, , side] = parts;
+    // El lado elegido (ganador, hándicap, 1X2, puntos de un equipo); si no hay, los dos (totales, empate)
+    const pick = (a: PickFaceData, b: PickFaceData): RefFace => {
+      const s = ref.out === 'a' || ref.out === 'b' ? ref.out : type === 'team_total' && (side === 'a' || side === 'b') ? side : null;
+      return s === 'a' ? a : s === 'b' ? b : [a, b];
+    };
+    const team = (t: { name: string; logo?: string | null }): PickFaceData => ({ logo: httpsUrl(t.logo), name: t.name });
+    if (ref.sport === 'basket') {
+      const x = g as BasketGame;
+      if (type === 'player' && side) {
+        const hit = basketPhoto(x.league, { name: side });
+        const t = hit?.team === x.home.id ? x.home : hit?.team === x.away.id ? x.away : null;
+        return { photo: hit?.photo, name: titleCase(side), badge: httpsUrl(t?.logo) };
+      }
+      return pick(team(x.away), team(x.home)); // en baloncesto, a es el visitante
+    }
+    if (ref.sport === 'football') {
+      const x = g as FootballMatch;
+      if (type === 'fprop') {
+        const t = parts[3] === x.home.id ? x.home : x.away;
+        const name = nameOf(ref);
+        return { photo: footPhoto({ id: parts[4], name }), name: name || t.name, badge: httpsUrl(t.logo) };
+      }
+      if (footPlayer(ref)) return { photo: footPhoto({ name: nameOf(ref) }), name: nameOf(ref) };
+      return pick(team(x.home), team(x.away));
+    }
+    if (ref.sport === 'tennis') {
+      const x = g as TennisMatch;
+      const p = (s: TennisMatch['a']): PickFaceData => ({ photo: tennisPhoto({ tour: x.tour, name: s.name, id: s.id }), name: s.name, badge: httpsUrl(s.flag) });
+      return pick(p(x.a), p(x.b));
+    }
+    if (ref.sport === 'mma') {
+      const x = g as MmaFight;
+      const p = (s: MmaFight['a']): PickFaceData => ({ photo: mmaPhoto(s), name: s.name, badge: httpsUrl(s.flag) });
+      return pick(p(x.a), p(x.b));
+    }
+    return null;
+  };
+}
+
+// La cara a la izquierda de una selección: una foto o escudo, o los dos del partido montados uno sobre otro
+export function RefAvatar({ face }: { face: RefFace | null }) {
+  if (!face) return null;
+  if (Array.isArray(face)) {
+    return (
+      <span className="relative h-10 w-10 shrink-0" aria-hidden="true">
+        <span className="absolute left-0 top-0 flex"><PickAvatar sm {...face[0]} /></span>
+        <span className="absolute bottom-0 right-0 flex"><PickAvatar sm {...face[1]} /></span>
+      </span>
+    );
+  }
+  return <span className="flex shrink-0" aria-hidden="true"><PickAvatar {...face} /></span>;
+}
+
 export function MyBetsLive() {
   const { app, openGame, openList, go } = useApp();
   const cur = useCurrency();
@@ -157,6 +259,11 @@ export function MyBetsLive() {
   // Sólo hace falta el partido de las que aún se juegan
   const refs = rows.flatMap(r => r.legs.filter(l => l.status === 'pending').map(l => l.ref)).filter((r): r is BetRef => !!r?.start && r.sport !== 'lol');
   const snapOf = useRefSnaps(refs);
+  // El nombre del futbolista de sus líneas, del texto de la selección: «Nombre: 2 o más remates» en las recomendaciones y el nombre
+  // solo en las de Remates y faltas (wmx|…, como las de Winamax)
+  const names = new Map(rows.flatMap(r => r.legs).filter(l => l.ref?.sport === 'football' && /^(fprop|wmx)\|/.test(l.ref.key))
+    .map(l => [l.ref!.key + '|' + l.selection, [l.selection, l.market].map(t => /^([^:]+):/.exec(t ?? '')?.[1]).find(Boolean)?.trim() ?? l.selection.trim()]));
+  const faceOf = useRefFaces(rows.flatMap(r => r.legs.map(l => l.ref && { ...l.ref, selection: l.selection })), names);
 
   if (!rows.length) return null;
 
@@ -199,7 +306,7 @@ export function MyBetsLive() {
                 </div>
               )}
               {legs.map((l, i) => (
-                <LegRow key={i} leg={l} snap={l.status === 'pending' ? snapOf(l.ref) : null} onOpen={() => open(l)}
+                <LegRow key={i} leg={l} snap={l.status === 'pending' ? snapOf(l.ref) : null} face={faceOf(l.ref && { ...l.ref, selection: l.selection })} onOpen={() => open(l)}
                   other={!!l.sport && l.sport !== app} stake={combo ? null : money(bet.stake, cur)} />
               ))}
             </div>
@@ -228,7 +335,7 @@ function when(ref: BetRef) {
 // Las selecciones ya resueltas de una combinada: lo que fue, sin barra
 const SETTLED = { won: ['Acertada', 'text-emerald-400'], lost: ['Fallada', 'text-rose-300'], void: ['Nula', 'text-sky-300'] } as const;
 
-function LegRow({ leg, snap, stake, other, onOpen }: { leg: Leg; snap: Snap | null; stake: string | null; other: boolean; onOpen: () => void }) {
+function LegRow({ leg, snap, face, stake, other, onOpen }: { leg: Leg; snap: Snap | null; face: RefFace | null; stake: string | null; other: boolean; onOpen: () => void }) {
   const { ref } = leg;
   const t: Track | null = ref && leg.status === 'pending' ? trackOf(ref, snap?.live, leg.selection) : null;
   const state = snap?.live.state;
@@ -239,7 +346,8 @@ function LegRow({ leg, snap, stake, other, onOpen }: { leg: Leg; snap: Snap | nu
   return (
     <button type="button" onClick={onOpen} disabled={!ref} title={!ref ? undefined : player ? 'Ver sus estadísticas en el partido' : 'Abrir el partido'}
       className={cn('group flex w-full flex-col gap-1.5 px-5 py-2 text-left transition', ref ? 'cursor-pointer hover:bg-zinc-800/30' : 'cursor-default')}>
-      <span className="flex w-full items-start gap-3">
+      <span className="flex w-full items-center gap-3">
+        <RefAvatar face={face} />
         <span className="min-w-0 flex-1">
           <span className={cn('block truncate text-sm font-medium', done ? 'text-zinc-300' : 'text-zinc-50')}>{decEs(leg.selection) || decEs(leg.market)}</span>
           <span className="block truncate text-xs text-zinc-500">
@@ -249,14 +357,14 @@ function LegRow({ leg, snap, stake, other, onOpen }: { leg: Leg; snap: Snap | nu
         <span className="max-w-[45%] shrink-0 text-right text-xs tnum">
           <span className="block truncate font-medium text-zinc-200">{snap?.label ?? leg.event}</span>
           {done ? <span className={cn('block', done[1])}>{done[0]}</span>
-            : state === 'in' ? <span className="block truncate text-rose-300">{snap?.status || 'En juego'}</span>
+            : state === 'in' ? <span className="block truncate text-directo">{snap?.status || 'En juego'}</span>
               : state === 'post' ? <span className="block text-zinc-500">Final · por resolver</span>
                 : ref?.start ? <span className="block text-zinc-400">{when(ref)}</span> : null}
         </span>
-        <ChevronRight size={14} className={cn('mt-1 shrink-0 text-zinc-600 transition group-hover:text-zinc-300', !ref && 'invisible')} />
+        <ChevronRight size={14} className={cn('shrink-0 text-zinc-600 transition group-hover:text-zinc-300', !ref && 'invisible')} />
       </span>
-      {t?.kind === 'bar' && <TrackBar t={t} />}
-      {t?.kind === 'lead' && <span className={cn('text-xs font-medium', MOOD_TEXT[t.mood])}>{t.text}</span>}
+      {t?.kind === 'bar' && <span className={cn('flex w-full', face && 'pl-[52px]')}><TrackBar t={t} /></span>}
+      {t?.kind === 'lead' && <span className={cn('text-xs font-medium', MOOD_TEXT[t.mood], face && 'pl-[52px]')}>{t.text}</span>}
     </button>
   );
 }

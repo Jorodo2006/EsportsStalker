@@ -13,11 +13,12 @@ import { sized, fallbackTo } from '@/lib/img';
 import { useBackLayer } from '@/lib/history';
 
 // ---------- estilos compartidos ----------
-export const panelCls = 'rounded-2xl border border-zinc-800 bg-surface';
+// Un solo panel en toda la app (Card, Panel y TvFrame de viz.tsx): 8 px de radio, borde fino y la superficie
+export const panelCls = 'rounded-xl border border-zinc-800 bg-surface';
 export const chip = (on: boolean) => cn('inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition disabled:cursor-default disabled:opacity-35 sm:h-8',
   on ? 'border-amber-500/40 bg-amber-500/10 text-amber-300' : 'border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-100');
 export const segWrap = 'inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-zinc-900 p-0.5 ring-1 ring-inset ring-zinc-800 no-scrollbar';
-export const seg = (on: boolean) => cn('shrink-0 cursor-pointer whitespace-nowrap rounded-md px-3 py-2 text-[13px] sm:py-1.5 font-medium transition disabled:cursor-default disabled:opacity-35',
+export const seg = (on: boolean) => cn('shrink-0 cursor-pointer whitespace-nowrap rounded-md px-3 py-2 text-fila sm:py-1.5 font-medium transition disabled:cursor-default disabled:opacity-35',
   on ? 'bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:text-zinc-100');
 export const oddBtn = (best?: boolean) => cn('cursor-pointer rounded-md font-mono font-semibold tnum transition disabled:cursor-default',
   best ? 'bg-amber-500/10 text-amber-300 ring-1 ring-inset ring-amber-500/35 hover:bg-amber-500/20' : 'bg-zinc-800 text-zinc-100 hover:bg-zinc-700');
@@ -52,8 +53,8 @@ export function Card({ className, children, title, action }: { className?: strin
   return (
     <div className={cn(panelCls, className)}>
       {(title || action) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-1 pt-4">
-          <h3 className="flex items-center gap-2 text-[15px] font-semibold text-zinc-50">{title}</h3>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/70 px-5 py-3">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-50">{title}</h3>
           {action}
         </div>
       )}
@@ -64,14 +65,14 @@ export function Card({ className, children, title, action }: { className?: strin
 
 const BADGE: Record<string, string> = {
   neutral: 'bg-zinc-800 text-zinc-300',
-  live: 'bg-rose-500/15 text-rose-300',
+  live: 'bg-directo/15 text-directo',
   success: 'bg-emerald-500/15 text-emerald-300',
   danger: 'bg-rose-500/15 text-rose-300',
   warning: 'bg-amber-500/15 text-amber-300',
   info: 'bg-sky-500/15 text-sky-300'
 };
 export function Badge({ tone = 'neutral', children, className }: { tone?: keyof typeof BADGE; children: ReactNode; className?: string }) {
-  return <span className={cn('inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium', BADGE[tone], className)}>{children}</span>;
+  return <span className={cn('inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-nota font-medium', BADGE[tone], className)}>{children}</span>;
 }
 
 // 16 px en el móvil: con menos, el iPhone amplía la página al tocar el campo
@@ -98,7 +99,7 @@ export function Stat({ label, value, sub, valueClass, icon }: { label: string; v
   return (
     <div className={cn(panelCls, 'px-4 py-3.5')}>
       <div className="label-data flex items-center justify-between gap-2 text-zinc-400">{label}<span className="text-zinc-500 empty:hidden">{icon}</span></div>
-      <div className={cn('mt-1.5 font-score text-[22px] font-semibold leading-7 tracking-tight tnum', valueClass)}>{value}</div>
+      <div className={cn('mt-1.5 font-score text-titulo font-semibold leading-7 tracking-tight tnum', valueClass)}>{value}</div>
       {sub && <div className="mt-1 text-xs text-zinc-500">{sub}</div>}
     </div>
   );
@@ -148,8 +149,20 @@ export function ErrorBox({ error, children }: { error: unknown; children?: React
   );
 }
 
+// Mientras carga, unas filas grises con la forma de una lista (laten despacio, sin movimiento si se pide reducido) y debajo lo
+// que se está cargando: la pantalla no salta tanto al llegar los datos como con la rueda sola
 export function Loading({ label = 'Cargando…' }: { label?: string }) {
-  return <div className="flex items-center gap-2 py-8 text-xs text-zinc-500"><Loader2 size={14} className="animate-spin" />{label}</div>;
+  return (
+    <div role="status" className="flex flex-col gap-2.5 py-6">
+      {[88, 64, 76].map((w, i) => (
+        <span key={i} aria-hidden className="flex items-center gap-3">
+          <span className="h-7 w-7 shrink-0 rounded-full bg-zinc-800/80 motion-safe:animate-pulse" />
+          <span className="h-2.5 rounded bg-zinc-800/80 motion-safe:animate-pulse" style={{ width: `${w}%` }} />
+        </span>
+      ))}
+      <span className="flex items-center gap-2 pt-1 text-xs text-zinc-500"><Loader2 size={13} className="motion-safe:animate-spin" />{label}</span>
+    </div>
+  );
 }
 
 // Escudo del equipo o, si no hay imagen, su código en una placa
@@ -185,7 +198,7 @@ export function FoldOnPhone({ summary, children, always, label = 'Filtros', reme
   return (
     <>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-        className={cn('flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-2xl border border-zinc-800 bg-surface px-3.5 text-left text-[13px] transition hover:border-zinc-700', !always && 'lg:hidden')}>
+        className={cn('flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-2xl border border-zinc-800 bg-surface px-3.5 text-left text-fila transition hover:border-zinc-700', !always && 'lg:hidden')}>
         <SlidersHorizontal size={15} className="shrink-0 text-zinc-400" />
         <span className="shrink-0 font-medium text-zinc-100">{label}</span>
         <span className="min-w-0 flex-1 truncate text-zinc-500">{summary}</span>
@@ -219,7 +232,7 @@ export const SAFE_PLAY_URL = 'https://www.juegoseguro.es';
 export function AgeBadge({ className }: { className?: string }) {
   return (
     <span role="img" aria-label="Sólo para mayores de 18 años" title="Sólo para mayores de 18 años"
-      className={cn('inline-grid h-6 w-6 shrink-0 place-items-center rounded-full border-[1.5px] border-rose-500 align-middle text-[9px] font-bold leading-none tracking-tight text-rose-400 tnum', className)}>
+      className={cn('inline-grid h-6 w-6 shrink-0 place-items-center rounded-full border-[1.5px] border-rose-500 align-middle text-insignia font-bold leading-none tracking-tight text-rose-400 tnum', className)}>
       +18
     </span>
   );
@@ -234,4 +247,4 @@ export function PlayNotice({ className }: { className?: string }) {
 }
 
 export const th = 'px-3 py-2 text-left text-xs font-medium text-zinc-500';
-export const td = 'px-3 py-2.5 text-[13px]';
+export const td = 'px-3 py-2.5 text-fila';

@@ -12,16 +12,16 @@ import { Dialog, Select } from './ui';
 
 // La cara de una recomendación, como la del baloncesto (PickFace de BasketPicks.tsx), para el tenis, el fútbol y la MMA: la foto del
 // jugador o luchador con su bandera o su escudo en la esquina (sin foto, sus iniciales); logo: un escudo solo (el equipo de la
-// apuesta); pair: los dos escudos o banderas, en las apuestas del partido
+// apuesta); pair: los dos escudos o banderas, en las apuestas del partido. sm: la pequeña de las listas (marcador, alineaciones, rankings)
 const initialsOf = (name: string) => { const w = name.split(/\s+/).filter(Boolean); return ((w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); };
-export function PickAvatar({ photo, name, badge, logo, pair, big }: { photo?: string | null; name?: string; badge?: string | null; logo?: string | null; pair?: (string | null | undefined)[]; big?: boolean }) {
+export function PickAvatar({ photo, name, badge, logo, pair, big, sm }: { photo?: string | null; name?: string; badge?: string | null; logo?: string | null; pair?: (string | null | undefined)[]; big?: boolean; sm?: boolean }) {
   const [broken, setBroken] = useState(false);
-  const circle = cn('relative grid shrink-0 place-items-center rounded-full bg-zinc-800 ring-1 ring-inset ring-white/10', big ? 'h-14 w-14 md:h-16 md:w-16' : 'h-10 w-10');
-  if (logo) return <span className={circle}><img src={sized(logo, 40)} alt="" loading="lazy" decoding="async" className={cn('object-contain', big ? 'h-9 w-9' : 'h-6 w-6')} /></span>;
+  const circle = cn('relative grid shrink-0 place-items-center rounded-full bg-zinc-800 ring-1 ring-inset ring-white/10', big ? 'h-14 w-14 md:h-16 md:w-16' : sm ? 'h-7 w-7' : 'h-10 w-10');
+  if (logo) return <span className={circle}><img src={sized(logo, 40)} alt="" loading="lazy" decoding="async" className={cn('object-contain', big ? 'h-9 w-9' : sm ? 'h-[18px] w-[18px]' : 'h-6 w-6')} /></span>;
   if (!name) {
     return (
       <span className={circle}>
-        <span className="flex items-center -space-x-1">{(pair ?? []).filter(Boolean).map((src, i) => <img key={i} src={sized(src!, 40)} alt="" loading="lazy" decoding="async" className={cn('rounded-[3px] object-cover', big ? 'h-6 w-7' : 'h-3.5 w-[18px]')} />)}</span>
+        <span className="flex items-center -space-x-1">{(pair ?? []).filter(Boolean).map((src, i) => <img key={i} src={sized(src!, 40)} alt="" loading="lazy" decoding="async" className={cn('rounded-[3px] object-cover', big ? 'h-6 w-7' : sm ? 'h-2.5 w-[13px]' : 'h-3.5 w-[18px]')} />)}</span>
       </span>
     );
   }
@@ -29,10 +29,10 @@ export function PickAvatar({ photo, name, badge, logo, pair, big }: { photo?: st
   return (
     <span className={circle}>
       <span className="absolute inset-0 grid place-items-center overflow-hidden rounded-full">
-        {show ? <img src={sized(photo!, big ? 64 : 40)} onError={() => setBroken(true)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-top" />
-          : <span className={cn('font-score font-semibold text-zinc-300', big ? 'text-lg' : 'text-[13px]')}>{initialsOf(name)}</span>}
+        {show ? <img src={sized(photo!, big ? 64 : sm ? 28 : 40)} onError={() => setBroken(true)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-top" />
+          : <span className={cn('font-score font-semibold text-zinc-300', big ? 'text-lg' : sm ? 'text-insignia' : 'text-fila')}>{initialsOf(name)}</span>}
       </span>
-      {badge && <span className={cn('absolute -bottom-0.5 -right-0.5 grid place-items-center overflow-hidden rounded-full bg-zinc-950 ring-1 ring-zinc-800', big ? 'h-6 w-6' : 'h-[18px] w-[18px]')}><img src={sized(badge, 20)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /></span>}
+      {badge && <span className={cn('absolute -bottom-0.5 -right-0.5 grid place-items-center overflow-hidden rounded-full bg-zinc-950 ring-1 ring-zinc-800', big ? 'h-6 w-6' : sm ? 'h-3.5 w-3.5' : 'h-[18px] w-[18px]')}><img src={sized(badge, 20)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /></span>}
     </span>
   );
 }
@@ -42,23 +42,23 @@ export const FromAlert = ({ children }: { children: ReactNode }) => (
   <div className="bg-amber-500/[.07]"><TvBand>Del aviso: aquí se vio valor</TvBand>{children}</div>
 );
 export const OpenHint = ({ text = 'Pulsa para ver el partido', big }: { text?: string; big?: boolean }) => (
-  <span className={cn('mt-1 flex items-center gap-0.5 whitespace-nowrap font-medium text-amber-400 group-hover:underline', big ? 'text-xs' : 'text-[11px] leading-[14px]')}>{text}<ChevronRight size={big ? 14 : 12} className="shrink-0" /></span>
+  <span className={cn('mt-1 flex items-center gap-0.5 whitespace-nowrap font-medium text-amber-400 group-hover:underline', big ? 'text-xs' : 'text-nota leading-[14px]')}>{text}<ChevronRight size={big ? 14 : 12} className="shrink-0" /></span>
 );
 
 export const p0 = (v: number) => `${Math.round(v * 100)} %`;
 export const signed = (v: number) => `${v > 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1).replace('.', ',')} %`;
 
-const label = 'block text-[10.5px] leading-3 text-zinc-500';
+const label = 'block text-nota leading-3 text-zinc-500';
 
 // Probabilidad y valor, una columna cada una. good: tiene valor de verdad (hasValue), en el color de la marca
 export function PickNums({ p, ev, good }: { p: number; ev: number; good: boolean }) {
   return <>
     <span className="w-11 shrink-0 text-right" title="Probabilidad: lo a menudo que debería salir, según el modelo mezclado con la casa">
-      <span className="block font-score text-[17px] font-bold leading-5 text-zinc-50 tnum">{p0(p)}</span>
+      <span className="block font-score text-cifra font-bold leading-5 text-zinc-50 tnum">{p0(p)}</span>
       <span className={label}>prob.</span>
     </span>
     <span className="w-[52px] shrink-0 text-right" title="Valor esperado por cada euro apostado con esta probabilidad y esta cuota. Si es negativo, a la larga gana la casa">
-      <span className={cn('block whitespace-nowrap font-score text-[13px] font-semibold leading-5 tnum', good ? 'text-[var(--tv-mark)]' : ev > 0 ? 'text-zinc-200' : 'text-zinc-500')}>{signed(ev)}</span>
+      <span className={cn('block whitespace-nowrap font-score text-fila font-semibold leading-5 tnum', good ? 'text-[var(--tv-mark)]' : ev > 0 ? 'text-zinc-200' : 'text-zinc-500')}>{signed(ev)}</span>
       <span className={label}>valor</span>
     </span>
   </>;
@@ -69,8 +69,8 @@ export function PickOdd({ price, book, fair, onAdd }: { price: number; book?: st
   return (
     <button onClick={onAdd} title={`Añadir al cupón${book ? `: ${book}` : ''}${fair ? `. Cuota justa ${odd(fair)}` : ''}`} aria-label={`Añadir al cupón: cuota ${odd(price)}${book ? ` en ${book}` : ''}`}
       className="flex h-10 w-16 shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg bg-zinc-800 text-zinc-50 transition hover:bg-zinc-700 hover:text-[var(--tv-mark)]">
-      <span className="font-score text-[16px] font-bold leading-none tnum">{odd(price)}</span>
-      <span className="mt-0.5 max-w-full truncate px-1 text-[10px] leading-tight text-zinc-400">{book || 'cuota'}</span>
+      <span className="font-score text-base font-bold leading-none tnum">{odd(price)}</span>
+      <span className="mt-0.5 max-w-full truncate px-1 text-nota leading-tight text-zinc-400">{book || 'cuota'}</span>
     </button>
   );
 }
@@ -79,7 +79,7 @@ export function PickOdd({ price, book, fair, onAdd }: { price: number; book?: st
 export function PickOddText({ price, book }: { price: number; book?: string | null }) {
   return (
     <span className="w-14 shrink-0 text-right">
-      <span className="block font-score text-[17px] font-bold leading-5 text-zinc-50 tnum">{odd(price)}</span>
+      <span className="block font-score text-cifra font-bold leading-5 text-zinc-50 tnum">{odd(price)}</span>
       <span className={cn(label, 'truncate')}>{book || 'cuota'}</span>
     </span>
   );
@@ -132,9 +132,9 @@ export function TierTabs<T extends string, P>({ tiers, lists, row, keyOf, rememb
     <div className="border-t border-white/10">
       <div className="flex flex-col gap-1.5 px-3 pb-2 pt-3">
         <TvTabs tabs value={tier} onChange={pick} items={tiers.map(t => ({ value: t.value, label: <><span className="sm:hidden">{t.short ?? t.label}</span><span className="hidden sm:inline">{t.label}</span> <span className="tnum text-zinc-500">{lists[t.value]?.length ?? 0}</span></> }))} />
-        {hint && <p className="text-[11px] text-zinc-500">{hint}</p>}
+        {hint && <p className="text-nota text-zinc-500">{hint}</p>}
       </div>
-      {!list.length ? <p className="border-t border-white/10 px-3 py-3 text-[13px] text-zinc-400">{empty}</p>
+      {!list.length ? <p className="border-t border-white/10 px-3 py-3 text-fila text-zinc-400">{empty}</p>
         : <div className="divide-y divide-white/10 border-t border-white/10">{(all ? list : list.slice(0, page)).map(p => <div key={keyOf(p)}>{row(p)}</div>)}</div>}
       {list.length > page && <button onClick={() => setAll(!all)} className="w-full cursor-pointer border-t border-white/10 py-2 text-xs text-zinc-400 hover:text-zinc-100">{all ? `Ver sólo las ${page} primeras` : `Ver las ${list.length}`}</button>}
     </div>
@@ -150,8 +150,8 @@ export function PickLine({ face, title, context, tip, onOpen, nums, odds, note }
   const text = <>
     {face}
     <span className="min-w-0 flex-1">
-      <span className="line-clamp-2 font-score text-[15px] font-semibold leading-[18px] text-white transition group-hover:text-amber-300">{title}</span>
-      <span className="mt-0.5 line-clamp-2 text-[11px] leading-[14px] text-zinc-400">{context}</span>
+      <span className="line-clamp-2 font-score text-nombre font-semibold leading-[18px] text-white transition group-hover:text-amber-300">{title}</span>
+      <span className="mt-0.5 line-clamp-2 text-nota leading-[14px] text-zinc-400">{context}</span>
     </span>
   </>;
   return (
@@ -172,7 +172,7 @@ export function PickLine({ face, title, context, tip, onOpen, nums, odds, note }
 // comprobar en su web. Lo calcula el servidor (?book=); nunca se mezcla la cuota de una con la probabilidad de otra
 export function BookSelect({ value, onChange }: { value: PickBook; onChange: (b: PickBook) => void }) {
   return (
-    <label className="flex items-center gap-2 text-[13px] text-zinc-400" title="Calcular sólo con las cuotas de una casa: la cuota, la probabilidad de la casa y el valor salen de ella, y se pueden comprobar en su web">Casa
+    <label className="flex items-center gap-2 text-fila text-zinc-400" title="Calcular sólo con las cuotas de una casa: la cuota, la probabilidad de la casa y el valor salen de ella, y se pueden comprobar en su web">Casa
       <Select className="h-7 w-28 text-xs lg:h-7 lg:text-xs" value={value} onChange={e => onChange(e.target.value as PickBook)}>{PICK_BOOKS.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}</Select>
     </label>
   );

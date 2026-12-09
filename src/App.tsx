@@ -165,7 +165,7 @@ export default function App() {
             app === id ? 'bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:text-zinc-100')}>
           <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />
           <span className="truncate">{label}</span>
-          {!!live[id] && <span className="text-[11px] font-semibold text-rose-300 tnum">{live[id]}</span>}
+          {!!live[id] && <span className="text-nota font-semibold text-directo tnum">{live[id]}</span>}
         </button>
       ))}
     </div>
@@ -286,7 +286,7 @@ function Sidebar({ live, onSearch }: { live: Record<AppId, number>; onSearch: ()
                   app === id ? 'bg-zinc-800 font-medium text-zinc-50' : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-100')}>
                 <span className="grid w-4 place-items-center" style={{ color }}><Icon size={16} /></span>
                 <span className="min-w-0 flex-1 truncate">{long}</span>
-                {!!live[id] && <span className="shrink-0 text-xs text-rose-300 tnum" title="Partidos en juego">{live[id]} en juego</span>}
+                {!!live[id] && <span className="shrink-0 text-xs text-directo tnum" title="Partidos en juego">{live[id]} en juego</span>}
               </button>
             ))}
           </div>

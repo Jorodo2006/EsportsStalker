@@ -108,4 +108,27 @@ async function getLiveWindow(gameId) {
   };
 }
 
-module.exports = { getLeagues, getSchedule, getLive, getEventDetails, getLiveWindow };
+// Fotos de los jugadores (las oficiales de lolesports, las mismas de su web): getTeams sin id trae todos los equipos con su
+// plantilla, unos MB, así que se pide una vez al día. Por el nombre de invocador en minúsculas; los equipos en activo mandan
+// sobre los viejos, que repiten nombres. En las partidas en directo el nombre lleva delante las siglas del equipo («T1 Faker»):
+// si no está entero, se prueba sin la primera palabra
+const lolKey = s => String(s || '').toLowerCase().trim();
+async function playerPhotos(key, names) {
+  const j = await api('getTeams', {}, key, 24 * 3600e3);
+  const teams = (j && j.data && j.data.teams) || [];
+  const photos = new Map();
+  for (const t of [...teams.filter(t => t.status === 'active'), ...teams.filter(t => t.status !== 'active')]) {
+    for (const p of t.players || []) {
+      const k = lolKey(p.summonerName);
+      if (k && p.image && !photos.has(k)) photos.set(k, img(p.image));
+    }
+  }
+  const out = {};
+  for (const n of names) {
+    const k = lolKey(n);
+    out[n] = photos.get(k) || photos.get(k.split(/\s+/).slice(1).join(' ')) || null;
+  }
+  return out;
+}
+
+module.exports = { getLeagues, getSchedule, getLive, getEventDetails, getLiveWindow, playerPhotos };

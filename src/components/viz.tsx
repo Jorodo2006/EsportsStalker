@@ -6,13 +6,13 @@ import { cn } from '@/lib/format';
 import { chip } from './ui';
 
 export const panel = 'rounded-xl border border-zinc-800 bg-[var(--tv-bg)]';
-export const tdc = 'px-3 py-1.5 text-[13px]';
+export const tdc = 'px-3 py-1.5 text-fila';
 
 // Cabecera de sección: título y, a la derecha, un dato de contexto
 export function TvBand({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="flex items-center gap-2 border-b border-zinc-800/70 px-4 py-2.5">
-      <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-zinc-50">{children}</span>
+      <span className="min-w-0 flex-1 truncate text-fila font-semibold text-zinc-50">{children}</span>
       {aside && <span className="label-data hidden shrink-0 text-zinc-500 sm:block">{aside}</span>}
     </div>
   );
@@ -50,7 +50,7 @@ export function TvStat({ label, value, sub, title }: { label: string; value: Rea
     <div title={title} className="min-w-0 border-l border-zinc-700 pl-3 first:border-0 first:pl-0 max-sm:odd:border-0 max-sm:odd:pl-0">
       <div className="label-data text-zinc-500">{label}</div>
       <div className="mt-0.5 font-score text-xl font-semibold leading-6 text-zinc-50 tnum">{value}</div>
-      {sub != null && sub !== '' && <div className="font-mono text-[11px] text-zinc-500 tnum">{sub}</div>}
+      {sub != null && sub !== '' && <div className="font-mono text-nota text-zinc-500 tnum">{sub}</div>}
     </div>
   );
 }
@@ -64,7 +64,7 @@ export function KpiStrip({ items, className }: { items: Kpi[]; className?: strin
         <div key={k.label} title={k.title} className="min-w-0 border-b border-l border-zinc-800 px-3 py-2 text-center first:border-l-0 sm:border-b-0">
           <div className="label-data truncate text-zinc-500">{k.label}</div>
           <div className="mt-0.5 truncate font-score text-lg font-semibold leading-tight text-zinc-50 tnum">{k.value}</div>
-          {k.sub != null && k.sub !== '' && <div className="truncate font-mono text-[11px] text-zinc-500 tnum">{k.sub}</div>}
+          {k.sub != null && k.sub !== '' && <div className="truncate font-mono text-nota text-zinc-500 tnum">{k.sub}</div>}
         </div>
       ))}
     </div>
@@ -102,9 +102,9 @@ export function TvRow({ label, a, b, aText, bText, better, spread, muted, dim, t
   return (
     <div tabIndex={0} title={title ?? `${label}: ${aText} / ${bText}`} className={cn('px-4 py-0.5 outline-none transition hover:bg-zinc-900 focus-visible:bg-zinc-900', dim && 'opacity-50')}>
       <div className="grid h-[25px] grid-cols-[4.5rem_minmax(0,1fr)_4.5rem] items-center gap-2">
-        <span className={cn('font-mono text-[14px] tnum', aTop ? 'font-bold text-zinc-50' : 'font-medium text-zinc-400')}>{aText}</span>
+        <span className={cn('font-mono text-sm tnum', aTop ? 'font-bold text-zinc-50' : 'font-medium text-zinc-400')}>{aText}</span>
         <span className="truncate text-center font-mono text-xs font-medium text-zinc-400">{label}</span>
-        <span className={cn('text-right font-mono text-[14px] tnum', bTop && !muted ? 'font-bold text-zinc-50' : 'font-medium text-zinc-400')}>{bText}</span>
+        <span className={cn('text-right font-mono text-sm tnum', bTop && !muted ? 'font-bold text-zinc-50' : 'font-medium text-zinc-400')}>{bText}</span>
       </div>
       <div className="relative h-[3px] rounded-full bg-zinc-800">
         {!!size && <span className={cn('absolute top-0 h-full rounded-full', bTop && muted ? 'bg-zinc-500' : 'bg-[var(--tv-mark)]')} style={{ ...(aTop ? { right: '50%' } : { left: '50%' }), width: `${Math.max(size, 0.04) * 50}%`, ...(aTop && aMark ? { background: aMark } : bTop && bMark ? { background: bMark } : {}) }} />}
@@ -130,8 +130,8 @@ export function TvPortrait({ name, photo, logo, side, heroLabel, hero, lead, her
   const right = side === 'right';
   const vertical = (
     <div className="shrink-0 rotate-180 uppercase leading-none text-zinc-50 [writing-mode:vertical-rl]">
-      <div className="font-mono text-[11px] font-medium text-zinc-400">{first}</div>
-      <div className="max-h-44 truncate text-[22px] font-bold tracking-tight">{last}</div>
+      <div className="font-mono text-nota font-medium text-zinc-400">{first}</div>
+      <div className="max-h-44 truncate text-titulo font-bold tracking-tight">{last}</div>
     </div>
   );
   return (
@@ -142,13 +142,13 @@ export function TvPortrait({ name, photo, logo, side, heroLabel, hero, lead, her
           className={cn('absolute inset-x-0 top-0 w-full', logo ? `h-[58%] object-contain p-9 ${logoGlow}` : 'h-[74%] object-cover object-top')}
           style={logo ? undefined : { maskImage: 'linear-gradient(to bottom, #000 66%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to bottom, #000 66%, transparent 100%)' }} />
       ) : (
-        <div className="absolute inset-x-0 top-10 text-center font-mono text-[72px] font-bold uppercase leading-none text-zinc-800">{(first[0] ?? '') + (last[0] ?? '')}</div>
+        <div className="absolute inset-x-0 top-10 text-center font-mono text-7xl font-bold uppercase leading-none text-zinc-800">{(first[0] ?? '') + (last[0] ?? '')}</div>
       )}
       <div className={cn('absolute inset-x-0 bottom-0 flex items-end gap-2.5 p-3', right && 'flex-row-reverse')}>
         {vertical}
         <div className={cn('min-w-0 flex-1', right && 'text-right')} title={heroTitle}>
           <div className={cn('label-data', lead ? 'text-[var(--tv-mark)]' : 'text-zinc-400')}>{heroLabel}</div>
-          <div className={cn('text-[46px] font-bold leading-[48px] tracking-tight tnum', lead ? 'text-[var(--tv-mark)]' : 'text-zinc-50')}>{hero}</div>
+          <div className={cn('text-5xl font-bold leading-[48px] tracking-tight tnum', lead ? 'text-[var(--tv-mark)]' : 'text-zinc-50')}>{hero}</div>
         </div>
       </div>
     </div>
@@ -159,7 +159,7 @@ export function TvPortrait({ name, photo, logo, side, heroLabel, hero, lead, her
 export function FormChips({ list }: { list: { win: boolean; title?: string }[] }) {
   return (
     <span className="flex gap-0.5">
-      {list.map((m, i) => <span key={i} title={m.title} className={cn('grid h-[18px] w-[18px] place-items-center rounded font-mono text-[10px] font-semibold', m.win ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300')}>{m.win ? 'G' : 'P'}</span>)}
+      {list.map((m, i) => <span key={i} title={m.title} className={cn('grid h-[18px] w-[18px] place-items-center rounded font-mono text-insignia font-semibold', m.win ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300')}>{m.win ? 'G' : 'P'}</span>)}
     </span>
   );
 }

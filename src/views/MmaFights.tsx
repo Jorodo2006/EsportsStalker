@@ -16,6 +16,7 @@ import { useMedia } from '@/lib/use-media';
 import { MmaFighterSheet } from '@/components/MmaFighterSheet';
 import { MmaSpotlight } from '@/components/MmaSpotlight';
 import { fightTime, METHOD_ES, resultShort, surname, targetOfFight, winnerText } from '@/components/mma';
+import { mmaPhoto } from '@/components/Faces';
 import { SheetScroll, CompetitionBlock, DayStrip, LiveSection, MatchCard, MatchesTitle, ModeSwitch, OddsLegend, NoGames, Scoreboard, SheetTabs, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
 import { Badge, Button, ErrorBox, Loading } from '@/components/ui';
 import { Panel, TvFrame, TvHeader, panel } from '@/components/viz';
@@ -172,7 +173,8 @@ function FightDetail({ f, onClose }: { f: MmaFight; onClose: () => void }) {
   const t = targetOfFight(f);
   if (sheet) return <MmaFighterSheet key={sheet} id={sheet} backLabel="Combate" onBack={() => setSheet(null)} onFighter={setSheet} />;
   const done = st === 'post' || !!f.cancelled;
-  const side = (x: MmaFighter) => ({ name: x.name, short: x.record, logo: x.photo || x.flag });
+  // Su foto en grande con la bandera en la esquina (sin foto, sus iniciales)
+  const side = (x: MmaFighter) => ({ name: x.name, short: x.record, logo: x.flag, person: true, photo: mmaPhoto(x) });
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-3">
       <SheetScroll />

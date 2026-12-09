@@ -49,13 +49,14 @@ async function filas(claves) {
 }
 
 // Las fotos de una lista de jugadores ({ tour, name, espnId }): a cada uno su clave y su foto, y los que falten se buscan por detrás
+// (buscando: aún no se sabe si hay)
 async function conFotos(list) {
   const conClave = list.map(p => ({ ...p, clave: claveDe(p.tour, p.name) }));
   const f = await filas(conClave.map(p => p.clave));
   encolar(conClave.filter(p => buscar(f.get(p.clave))));
   return conClave.map(p => {
     const r = f.get(p.clave);
-    return { clave: p.clave, photo: urlDe(r), photoFrom: r?.origen && r.origen !== 'ninguna' ? r.origen : null };
+    return { clave: p.clave, photo: urlDe(r), photoFrom: r?.origen && r.origen !== 'ninguna' ? r.origen : null, buscando: buscar(r) };
   });
 }
 

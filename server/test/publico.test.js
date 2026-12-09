@@ -8,7 +8,7 @@ test('se abren las lecturas de los deportes y de las cuotas', () => {
   for (const p of ['/api/esports/schedule', '/api/stats/players', '/api/basket/games', '/api/tennis/match-stats', '/api/tennis/doubles', '/api/tennis/gamelog/atp/3782', '/api/tennis/profile/challenger/Christian%20Langmo', '/api/football/standings/laliga', '/api/mma/fighter', '/api/search', '/api/settings/public', '/api/public/config']) {
     assert.equal(isPublic('GET', p), true, p);
   }
-  for (const p of ['/api/odds/match', '/api/odds/board', '/api/odds/history', '/api/football/photos']) assert.equal(isPublic('POST', p), true, p);
+  for (const p of ['/api/odds/match', '/api/odds/board', '/api/odds/history', '/api/football/photos', '/api/tennis/fotos']) assert.equal(isPublic('POST', p), true, p);
   assert.equal(isPublic('POST', '/api/auth/login'), true);
 });
 

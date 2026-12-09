@@ -5,6 +5,8 @@ import { cn } from '@/lib/format';
 import type { FootballDetail, FootballEvent } from '@/lib/types';
 import { FootballIcon } from '@/components/football';
 import { Empty, seg, segWrap } from '@/components/ui';
+import { useFootballPhotos } from '@/components/Faces';
+import { PickAvatar } from '@/components/PickParts';
 import { Panel } from '@/components/viz';
 import { stateOf } from './shared';
 import { Card, EVENT_TEXT, goalNote, isGoal, scoreLine, shortName } from './MatchHeader';
@@ -14,13 +16,18 @@ import { Card, EVENT_TEXT, goalNote, isGoal, scoreLine, shortName } from './Matc
 
 // ---------- resumen ----------
 // Goles, tarjetas y cambios en orden, con el minuto en un eje central: los del local a la izquierda y los del visitante a
-// la derecha. Los goles destacan con el marcador de ese momento; los cambios son una línea fina (entra / sale).
+// la derecha. Los goles destacan con el marcador de ese momento; los cambios son una línea fina (entra / sale). Goles y tarjetas
+// llevan la foto del jugador (la del lote de las alineaciones: el resumen sólo trae el nombre y se busca en ellas su id)
 // Separadores en el descanso, al final del tiempo reglamentario si hay prórroga y al final
 const PHASE_END: Record<number, string> = { 1: 'Descanso', 2: 'Final del tiempo reglamentario', 3: 'Final de la prórroga' };
 
 export function Timeline({ d }: { d: FootballDetail }) {
   const [only, setOnly] = useState(false);
   const { match: m, timeline } = d;
+  const lineup = new Map(d.lineups.flatMap(l => l.players.map(p => [p.name, { id: p.id, name: p.name, team: (l.team === m.home.id ? m.home : m.away).name }] as const)));
+  const extra = timeline.filter(e => e.player && !lineup.has(e.player)).map(e => ({ name: e.player!, team: (e.team === m.home.id ? m.home : m.away).name }));
+  const photoOf = useFootballPhotos([...lineup.values(), ...extra]);
+  const face = (name: string) => photoOf(lineup.get(name) ?? { name });
   if (!timeline.length) return <Empty>{m.state === 'pre' ? 'El partido aún no ha empezado.' : 'Todavía no hay goles, tarjetas ni cambios.'}</Empty>;
   const st = stateOf(m);
   const { after, phases } = scoreLine(m, timeline);
@@ -36,7 +43,7 @@ export function Timeline({ d }: { d: FootballDetail }) {
 
   const cell = (e: FootballEvent, right: boolean) => {
     const goal = isGoal(e);
-    const box = cn('flex min-w-0 items-start gap-2', right ? '' : 'flex-row-reverse text-right');
+    const box = cn('flex min-w-0 items-center gap-2', right ? '' : 'flex-row-reverse text-right');
     if (e.kind === 'sub') {
       return (
         <div className={cn('flex min-w-0 flex-col gap-0.5 text-[13px]', right ? 'items-start' : 'items-end text-right')} title="Cambio">
@@ -47,10 +54,11 @@ export function Timeline({ d }: { d: FootballDetail }) {
     }
     return (
       <div className={box} title={EVENT_TEXT[e.kind]}>
-        <span className="mt-0.5 shrink-0">
+        <span className="shrink-0">
           {e.kind === 'yellow' || e.kind === 'red' ? <Card red={e.kind === 'red'} />
             : <span className={e.kind === 'missed' ? 'text-zinc-500' : 'text-zinc-100'}><FootballIcon size={14} /></span>}
         </span>
+        {e.player && <PickAvatar sm photo={face(e.player)} name={e.player} />}
         <div className="min-w-0">
           <div className={cn('flex min-w-0 items-center gap-2', !right && 'flex-row-reverse')}>
             <span className={cn('truncate', goal ? 'text-sm font-semibold text-zinc-50' : 'text-[13px] text-zinc-200')} title={e.player}>
