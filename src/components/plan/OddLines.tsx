@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ageMinutes } from '@/lib/surebets';
 import { cn, decEs, decimal, fmtTime, odd, pct } from '@/lib/format';
 import type { OddLine, OddLineMatch } from '@/lib/types';
-import { Badge, chip, Empty, ErrorBox, Loading, panelCls, PlayNotice } from '@/components/ui';
+import { Badge, chip, Empty, ErrorBox, Loading, panelCls, PlayNotice, ScrollRow } from '@/components/ui';
 import { BookIcon } from '@/components/BookIcon';
 import { CheckButtons } from '@/components/plan/CheckButtons';
 
@@ -32,13 +32,13 @@ export function OddLines() {
           Sitios en los que una casa tiene una línea o una cuota <b>muy distinta</b> de las otras en lo mismo. Puede ser un error de la casa, una
           noticia que las otras todavía no tienen o una lectura nuestra mal hecha. <b>No son recomendaciones:</b> ábrela en las casas antes de nada.
         </p>
-        <div className="fade-r -mx-1 flex gap-2 overflow-x-auto px-1" role="group" aria-label="Deporte">
+        <ScrollRow className="gap-2" role="group" aria-label="Deporte">
           {SPORTS.map(k => (
             <button key={k} type="button" className={chip(sport === k)} aria-pressed={sport === k} onClick={() => setSport(k)}>
               {k === 'all' ? 'Todos' : SPORT[k]}<span className="tnum text-zinc-500">{count(k)}</span>
             </button>
           ))}
-        </div>
+        </ScrollRow>
         {data && <span className="text-xs text-zinc-500">Revisados {data.matches} partidos con cuotas de al menos dos casas · {fmtTime(data.at)}</span>}
       </section>
       {isLoading ? <Loading label="Comparando las líneas de las casas…" /> : error ? <ErrorBox error={error} /> : !list.length ? (

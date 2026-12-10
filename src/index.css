@@ -111,7 +111,8 @@ body { @apply bg-zinc-950 text-zinc-100 antialiased; font-feature-settings: "cv1
 /* Filas que se deslizan de lado: se difuminan en el borde para que se note que siguen (sólo en el móvil) */
 .fade-x { -webkit-mask-image: linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 18px), transparent); }
 .fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
-@media (min-width: 640px) { .fade-x, .fade-r { -webkit-mask-image: none; mask-image: none; } }
+.fade-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px); mask-image: linear-gradient(to right, transparent, #000 24px); }
+@media (min-width: 640px) { .fade-x, .fade-r, .fade-l { -webkit-mask-image: none; mask-image: none; } }
 /* Tablas anchas que se desplazan de lado en el móvil (estadísticas de un partido, rendimiento por deporte…): la primera columna (el
    jugador, el deporte, la semana) se queda quieta, para saber de quién son los números al desplazar */
 @media (max-width: 1023px) {

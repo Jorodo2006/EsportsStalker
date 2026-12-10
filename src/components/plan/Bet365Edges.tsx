@@ -7,7 +7,7 @@ import { useApp } from '@/lib/app-context';
 import { ageText } from '@/lib/book-age';
 import { cn, decEs, fmtTime, odd, pct } from '@/lib/format';
 import type { Bet365EdgeMatch } from '@/lib/types';
-import { Button, chip, Empty, ErrorBox, Loading, panelCls, PlayNotice } from '@/components/ui';
+import { Button, chip, Empty, ErrorBox, Loading, panelCls, PlayNotice, ScrollRow } from '@/components/ui';
 import { BookIcon } from '@/components/BookIcon';
 import { MatchDuo, useMatchFaces } from '@/components/MatchFaces';
 import { PickAvatar } from '@/components/PickParts';
@@ -36,13 +36,13 @@ export function Bet365Edges() {
           veces va tarde frente a las otras, que se leen cada pocos minutos: ahí puede haber valor. El <b>valor</b> se calcula con la
           probabilidad de las otras casas sin su margen, no con el modelo de Sharpex.
         </p>
-        <div className="fade-r -mx-1 flex gap-2 overflow-x-auto px-1" role="group" aria-label="Deporte">
+        <ScrollRow className="gap-2" role="group" aria-label="Deporte">
           {SPORTS.map(k => (
             <button key={k} type="button" className={chip(sport === k)} aria-pressed={sport === k} onClick={() => setSport(k)}>
               {k === 'all' ? 'Todos' : SPORT[k]}<span className="tnum text-zinc-500">{count(k)}</span>
             </button>
           ))}
-        </div>
+        </ScrollRow>
       </section>
       {isLoading ? <Loading label="Comparando Bet365 con las otras casas…" /> : error ? <ErrorBox error={error} /> : !list.length ? (
         <Empty>

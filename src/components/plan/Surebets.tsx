@@ -5,7 +5,7 @@ import { useApp, useCurrency } from '@/lib/app-context';
 import { ageMinutes, bestStakes } from '@/lib/surebets';
 import { jobFailed, jobStage, waitJob } from '@/lib/odds-read';
 import { cn, decEs, fmtTime, money, odd, pct } from '@/lib/format';
-import { Badge, Button, chip, Empty, ErrorBox, Field, Input, Loading, panelCls, PlayNotice } from '@/components/ui';
+import { Badge, Button, chip, Empty, ErrorBox, Field, Input, Loading, panelCls, PlayNotice, ScrollRow } from '@/components/ui';
 import type { SurebetMatch, Surebet } from '@/lib/types';
 import { CheckButtons } from '@/components/plan/CheckButtons';
 import { filterSurebets, SUREBET_SPORTS, type SurebetSport } from '@/lib/surebets';
@@ -56,14 +56,14 @@ export function Surebets() {
           Se buscan solas tras cada lectura de cuotas y cada 15 minutos, y si sale una nueva te llega el aviso al momento
           (actívalo o quítalo en <b>Tu cuenta</b>).
         </p>
-        <div className="fade-r -mx-1 flex gap-2 overflow-x-auto px-1" role="group" aria-label="Deporte">
+        <ScrollRow className="gap-2" role="group" aria-label="Deporte">
           {SUREBET_SPORTS.filter(k => k === 'all' || ['basket', 'tennis', 'football'].includes(k) || counts[k]).map(k => (
             <button key={k} type="button" className={chip(sport === k)} aria-pressed={sport === k} onClick={() => setSport(k)}>
               {k === 'all' ? 'Todos' : SPORT[k]}
               <span className="tnum text-zinc-500">{counts[k] ?? 0}</span>
             </button>
           ))}
-        </div>
+        </ScrollRow>
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-40">
             <Field label="Dinero total">

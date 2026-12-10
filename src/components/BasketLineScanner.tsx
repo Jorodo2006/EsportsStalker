@@ -17,12 +17,12 @@ import { targetOfGame } from './BasketOdds';
 import { BookIcon } from './BookIcon';
 import { restart } from './BasketPoints';
 import { Toggle } from './sport';
-import { Badge, Empty, Input, Select, chip, th } from './ui';
+import { Badge, Empty, Input, Select, chip, ScrollRow, th } from './ui';
 import { ReliabilityMeter } from './ValuePanel';
 import { Panel, TvTabs, panel, tdc } from './viz';
 import { gameMinutes } from '@/lib/basket-leagues';
 import { ODDS_FALLBACK, oddsMeta } from '@/lib/odds-live';
-import { sized } from '@/lib/img';
+import { PickAvatar } from './PickParts';
 import { useBasketWeights } from '@/lib/basket-weights';
 import { lineForMarket, linesOfMarket } from '@/lib/basket-line-range';
 
@@ -151,7 +151,7 @@ export function BasketLineScanner({ games, injuries, onPick }: { games: BasketGa
         </div>
         <TvTabs value={market} onChange={pickMarket} items={(Object.keys(BASKET_MARKETS) as BasketMarket[]).map(k => ({ value: k, label: BASKET_MARKETS[k].short, title: BASKET_MARKETS[k].label }))} />
         <div className="flex flex-col gap-1">
-          <div ref={strip} role="group" aria-label={`Línea de ${M.label.toLowerCase()}`} className="fade-x -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          <ScrollRow stripRef={strip} role="group" aria-label={`Línea de ${M.label.toLowerCase()}`} className="relative gap-1.5 py-0.5">
             {options.map(l => {
               const on = L === l, n = bookLines.get(l) ?? 0;
               return (
@@ -162,7 +162,7 @@ export function BasketLineScanner({ games, injuries, onPick }: { games: BasketGa
                 </button>
               );
             })}
-          </div>
+          </ScrollRow>
           <p className="text-[11px] text-zinc-500">De {fmtLine(options[0])} a {fmtLine(options.at(-1)!)} en {M.label.toLowerCase()}. Con número, las que tienen las casas y de cuántos jugadores; en las demás sale la cuota justa.</p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-zinc-400">
@@ -187,7 +187,7 @@ export function BasketLineScanner({ games, injuries, onPick }: { games: BasketGa
       ) : (
         <Panel title={`${SIDE_LABEL[side]} de ${fmtLine(L)}: ${M.label.toLowerCase()}`} aside={`${rows.length} jugadores, ${sort === 'p' || (sort === 'ev' && !rows.some(r => r.value)) ? 'de más a menos probabilidad' : sort === 'ev' ? 'primero los más rentables' : `por ${SORTS.find(s => s.value === sort)!.label.toLowerCase()}`}`}>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1040px]">
+            <table className={cn('w-full', oneGame ? 'min-w-[900px]' : 'min-w-[1000px]')}>
               <thead className="bg-zinc-900/60"><tr>
                 <th className={th + ' w-8 text-right'}>#</th><th className={th}>Jugador</th>{!oneGame && <th className={th}>Partido</th>}
                 <th className={th + ' text-right'} title="Proyección del modelo y minutos previstos">Proyección</th>
@@ -203,7 +203,7 @@ export function BasketLineScanner({ games, injuries, onPick }: { games: BasketGa
                     <td className={tdc + ' text-right text-zinc-500 tnum'}>{i + 1}</td>
                     <td className={tdc}>
                       <span className="flex items-center gap-2 whitespace-nowrap">
-                        {r.player.headshot ? <img src={sized(r.player.headshot, 24)} alt="" loading="lazy" className="h-6 w-6 shrink-0 rounded-full bg-zinc-800 object-cover" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} /> : <span className="h-6 w-6 shrink-0 rounded-full bg-zinc-800" />}
+                        <PickAvatar sm photo={r.player.headshot} name={r.player.name} />
                         <button className="cursor-pointer font-medium hover:text-amber-300" title="Ver su análisis">{r.player.name}</button>
                         {r.injury && <Badge tone={badInjury(r.injury) ? 'danger' : 'warning'}>{injuryEs(r.injury)}</Badge>}
                         {r.miss > 0 && <span title={`No jugó los últimos ${r.miss} partidos de su equipo`}><Badge tone={r.miss >= 3 ? 'danger' : 'warning'}>Sin jugar: {r.miss}</Badge></span>}
