@@ -1,6 +1,6 @@
-// Las cuentas del canal: unidades, yield y acierto de la cuenta oficial, separados por sello (modelo o equipo). Puro.
-// Una unidad es el unitSize de la cuenta oficial (en la app, el «Tamaño de la unidad» de Tu cuenta): con 1, el stake que se
-// apunta ya son unidades. Las cifras tienen que cuadrar con Mis apuestas de esa cuenta.
+// Las cuentas del canal: unidades, yield y acierto de lo publicado, separados por sello (modelo o equipo). Puro.
+// Cada pronóstico va en las unidades de la cuenta de quien lo subió (b.unidad: su «Tamaño de la unidad» de Tu cuenta o, sin él, el
+// 1 % de su banca inicial, como useUnit de la app), así que las cifras de cada uno cuadran con sus Mis apuestas.
 
 // Beneficio de una apuesta resuelta, en dinero; null si sigue pendiente. Mismo criterio que Mis apuestas
 function beneficio(b) {
@@ -24,9 +24,10 @@ function origenDe(b) {
 }
 
 const vacio = () => ({ picks: 0, ganadas: 0, perdidas: 0, nulas: 0, u: 0, apostado: 0 });
-function sumar(acc, b, unidad) {
+function sumar(acc, b, porDefecto) {
   const g = beneficio(b);
   if (g == null) return;
+  const unidad = Number(b.unidad) > 0 ? Number(b.unidad) : porDefecto;
   acc.picks++;
   if (b.status === 'won' || b.status === 'halfwon') acc.ganadas++;
   else if (b.status === 'lost' || b.status === 'halflost') acc.perdidas++;
@@ -47,6 +48,7 @@ function cerrar(acc) {
 
 /**
  * Resumen de las apuestas resueltas con fecha entre desde y hasta (AAAA-MM-DD, ambos incluidos; la fecha es la del partido).
+ * Cada una en su unidad (b.unidad); unidad, la de las que no la traen.
  * Devuelve el total, el de cada sello y la curva de unidades acumuladas en el orden en que se apuntaron (para la tarjeta)
  */
 function resumen(bets, desde, hasta, unidad = 1) {

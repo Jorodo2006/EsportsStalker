@@ -720,13 +720,20 @@ export interface AdminLogRow { id: string; at: string; adminId: string | null; a
 export type AuthEventKind = 'login_ok' | 'login_fail' | 'register' | 'register_blocked';
 export interface AuthEventRow { id: string; at: string; kind: AuthEventKind; userId: string | null; username: string | null; ip: string | null }
 
-// Canal de Telegram (server/services/bets/canal): bandeja de pronósticos de la cuenta oficial y registro de lo publicado
+// Canal de Telegram (server/services/bets/canal): bandeja de los pronósticos que los administradores marcan en el cupón y registro
+// de lo publicado
 export type CanalKind = 'buenos_dias' | 'pronostico' | 'resultado' | 'resumen_dia' | 'resumen_semana' | 'resumen_mes' | 'manual';
 export type CanalState = 'borrador' | 'publicado' | 'error' | 'descartado' | 'retirado';
-export interface CanalPost { id: string; kind: CanalKind; betId: string | null; state: CanalState; clave: string | null; texto: string; flyer: string | null; tarjeta: boolean; messageIds: string[]; pruebas: boolean; error: string | null; por: string | null; createdAt: string; publishedAt: string | null }
+// Un jugador o luchador de un pronóstico que sale sin foto: se le pone desde la bandeja (tour, sólo en tenis)
+export interface CanalFalta { deporte: 'tennis' | 'basket' | 'mma'; nombre: string; tour?: Tour }
+// por: quien la publicó, descartó o retiró; autor: de quién es la apuesta de un pronóstico
+export interface CanalPost {
+  id: string; kind: CanalKind; betId: string | null; state: CanalState; clave: string | null; texto: string; flyer: string | null; tarjeta: boolean;
+  messageIds: string[]; pruebas: boolean; error: string | null; por: string | null; autor: string | null; faltan: CanalFalta[]; createdAt: string; publishedAt: string | null;
+}
 export interface CanalHorarios { buenosDias: string; resumenDia: string; resumenSemana: string; resumenMes: string }
 // telegram: si están el token y el canal en el .env (nunca llegan aquí)
-export interface CanalAjustes { usuario: string | null; activo: boolean; pruebas: boolean; horarios: CanalHorarios; telegram: boolean }
+export interface CanalAjustes { activo: boolean; pruebas: boolean; horarios: CanalHorarios; telegram: boolean }
 export interface CanalPanel { ajustes: CanalAjustes; flyers: string[]; posts?: CanalPost[] }
 
 export interface AuthUser { id: string; username: string; isAdmin: boolean; google?: boolean; googleEmail?: string | null; hasPassword?: boolean }
@@ -763,6 +770,10 @@ export interface Api {
       publicar(id: string): Promise<CanalPost>;
       descartar(id: string): Promise<CanalPost>;
       retirar(id: string): Promise<CanalPost>;
+      // La foto que le falta a un pronóstico de baloncesto o MMA (enlace de SofaScore o subida, data:image/jpeg) y lo rehace
+      foto(id: string, p: { nombre: string; url?: string; image?: string }): Promise<CanalPost>;
+      // Rehacer un pronóstico (tras poner la foto de un tenista por la API de tenis)
+      rehacer(id: string): Promise<CanalPost>;
       manual(p: { texto: string; flyer?: string | null }): Promise<CanalPost>;
       ajustes(p: Partial<Omit<CanalAjustes, 'telegram'>>): Promise<CanalAjustes>;
       probar(): Promise<{ bot: string; chat: string; pruebas: boolean }>;
@@ -780,7 +791,8 @@ export interface Api {
   // Anuncios (cuenta de AdSense) y responsable de la web (aviso legal), del .env del servidor
   publicConfig(): Promise<PublicConfig>;
   bets: {
-    list(): Promise<Bet[]>; save(b: BetDraft): Promise<Bet>; delete(id: string): Promise<void>;
+    // canal: subir su pronóstico a la bandeja del canal de Telegram (sólo cuenta si quien la guarda es administrador)
+    list(): Promise<Bet[]>; save(b: BetDraft, o?: { canal?: boolean }): Promise<Bet>; delete(id: string): Promise<void>;
     // Mira ya los resultados de las pendientes (el servidor también lo hace solo cada 5 minutos)
     settle(): Promise<{ changed: number }>;
     export(): Promise<string | null>; import(): Promise<number>;

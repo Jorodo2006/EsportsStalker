@@ -1,15 +1,18 @@
-// Canal de Telegram (server/services/bets/canal): el centro de control. Cada apuesta de la cuenta oficial deja aquí su pronóstico
-// listo (texto y tarjeta) y sólo sale al canal al pulsar «Publicar». Los resultados, los buenos días y los resúmenes salen solos
-// cuando el canal está activo. Todo lo publicado queda en el registro
-import { useEffect, useState } from 'react';
+// Canal de Telegram (server/services/bets/canal): el centro de control. Lo que un administrador registra en el cupón con «Subir a
+// Telegram» deja aquí su pronóstico listo (texto y tarjeta), y sólo sale al canal al pulsar «Publicar». Si al jugador o luchador le
+// falta la foto, se le pone aquí mismo. Los resultados, los buenos días y los resúmenes (de lo publicado) salen solos cuando el canal
+// está activo. Todo lo publicado queda en el registro
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CanalAjustes, CanalHorarios, CanalKind, CanalPost, CanalState } from '@/lib/types';
+import { ImageOff, Link2, Upload } from 'lucide-react';
+import type { CanalAjustes, CanalFalta, CanalHorarios, CanalKind, CanalPost, CanalState } from '@/lib/types';
 import { useApp } from '@/lib/app-context';
 import { Badge, Button, Empty, ErrorBox, Field, Loading, Select, Tabs, inputCls } from '@/components/ui';
 import { Toggle } from '@/components/sport';
 import { panel } from '@/components/viz';
 import { cn } from '@/lib/format';
 import { fmtWhen } from '@/views/admin/shared';
+import { squareJpeg } from '@/lib/img';
 
 type Vista = 'bandeja' | 'registro' | 'ajustes';
 const KIND: Record<CanalKind, string> = {
@@ -58,7 +61,6 @@ function Estado({ a }: { a: CanalAjustes }) {
       <Badge tone={a.activo ? 'success' : 'neutral'}>{a.activo ? 'Automático encendido' : 'Automático apagado'}</Badge>
       {a.pruebas && <Badge tone="info">Modo pruebas: todo va al chat de pruebas</Badge>}
       {!a.telegram && <Badge tone="danger">Falta el bot en el .env</Badge>}
-      {!a.usuario && <Badge tone="warning">Sin cuenta oficial</Badge>}
     </div>
   );
 }
@@ -68,6 +70,49 @@ function Tarjeta({ id }: { id: string }) {
   if (q.isLoading) return <div className="grid aspect-[4/5] w-full place-items-center rounded-lg bg-zinc-900 text-xs text-zinc-500">Pintando la tarjeta…</div>;
   if (q.error) return <p className="text-xs text-rose-300">{(q.error as Error).message}</p>;
   return <img src={q.data!.png} alt="Tarjeta que se publicará" className="w-full rounded-lg ring-1 ring-zinc-800" />;
+}
+
+// La foto que le falta a un jugador o luchador del pronóstico: el enlace de su página en SofaScore o una del ordenador (cualquier
+// formato que abra el navegador: se recorta en cuadrado y se pasa a JPEG). Se guarda como su foto para las próximas tarjetas; la de
+// un tenista, en Tenis → Jugadores (la misma del ranking). Después se rehace la tarjeta
+function FaltaFoto({ p, f }: { p: CanalPost; f: CanalFalta }) {
+  const [url, setUrl] = useState('');
+  const file = useRef<HTMLInputElement>(null);
+  const { busy, err, run } = useRun();
+  const poner = (get: () => Promise<{ url?: string; image?: string }>) => run('foto', async () => {
+    const x = await get();
+    if (f.deporte === 'tennis') {
+      const tour = f.tour ?? 'atp';
+      if (x.url) await window.api.tennis.sofascorePhoto(tour, f.nombre, x.url);
+      else await window.api.tennis.uploadPhoto(tour, f.nombre, x.image!);
+      await api().rehacer(p.id);
+    } else {
+      await api().foto(p.id, { nombre: f.nombre, ...x });
+    }
+    setUrl('');
+  }, `Foto de ${f.nombre} puesta`);
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-dashed border-amber-500/40 bg-amber-500/5 p-3">
+      <div className="flex items-center gap-2 text-[13px] text-amber-200">
+        <ImageOff size={14} className="shrink-0" /><span className="min-w-0">Falta la foto de <b className="font-semibold">{f.nombre}</b></span>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <input value={url} onChange={e => setUrl(e.target.value)} placeholder="Enlace de su página en SofaScore" disabled={!!busy}
+          className={cn(inputCls, 'h-9 min-w-[200px] flex-1 text-[13px]')} />
+        <Button size="sm" variant="secondary" disabled={!!busy || !url.trim()} onClick={() => poner(async () => ({ url: url.trim() }))}>
+          <Link2 size={13} />{busy ? 'Poniendo…' : 'Traer'}
+        </Button>
+        <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => file.current?.click()}><Upload size={13} />Subir foto</Button>
+        <input ref={file} type="file" accept="image/*" hidden onChange={e => {
+          const fl = e.target.files?.[0];
+          e.target.value = '';
+          if (fl) void poner(async () => ({ image: await squareJpeg(fl) }));
+        }} />
+      </div>
+      {err && <p className="text-xs text-rose-300">{err}</p>}
+      <p className="text-[11px] text-zinc-500">Queda como su foto{f.deporte === 'tennis' ? ' en el ranking de tenis y' : ''} para las próximas tarjetas.</p>
+    </div>
+  );
 }
 
 function Borrador({ p }: { p: CanalPost }) {
@@ -83,10 +128,12 @@ function Borrador({ p }: { p: CanalPost }) {
         <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
           <span className="text-sm font-semibold text-zinc-100">{KIND[p.kind]}</span>
           <Badge tone={STATE[p.state][1]}>{STATE[p.state][0]}</Badge>
+          {p.autor && <span>de <b className="font-medium text-zinc-300">{p.autor}</b></span>}
           {p.flyer && <span>flyer {p.flyer}</span>}
           <span>{fmtWhen(p.createdAt)}</span>
         </div>
         {p.error && <p className="text-[13px] text-rose-300">No salió: {p.error}</p>}
+        {p.kind === 'pronostico' && p.faltan.map(f => <FaltaFoto key={`${f.deporte}|${f.nombre}`} p={p} f={f} />)}
         <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={9} maxLength={1024}
           className={cn(inputCls, 'h-auto min-h-[180px] resize-y py-2 font-mono text-[13px] leading-5')} />
         <div className="flex flex-wrap items-center gap-2">
@@ -139,11 +186,9 @@ function Bandeja() {
   return (
     <div className="flex flex-col gap-4">
       <Estado a={ajustes} />
-      {!ajustes.usuario
-        ? <Empty>Elige en Ajustes la cuenta oficial: sus apuestas son las que llegan aquí para publicarse.</Empty>
-        : !posts.length
-          ? <Empty>No hay nada pendiente. Cada apuesta nueva de la cuenta oficial aparece aquí lista para publicar.</Empty>
-          : posts.map(p => <Borrador key={p.id} p={p} />)}
+      {!posts.length
+        ? <Empty>No hay nada pendiente. Al registrar una apuesta en el cupón con «Subir a Telegram», su pronóstico aparece aquí listo para publicar.</Empty>
+        : posts.map(p => <Borrador key={p.id} p={p} />)}
       <AMano flyers={flyers} />
     </div>
   );
@@ -170,7 +215,7 @@ function Registro() {
             </div>
             <p className="min-w-0 flex-1 whitespace-pre-line text-[13px] leading-5 text-zinc-300 line-clamp-3">{p.texto}</p>
             <div className="flex shrink-0 items-center gap-3 text-xs text-zinc-500">
-              <span>{fmtWhen(p.publishedAt ?? p.createdAt)}{p.por ? ` · ${p.por}` : ''}</span>
+              <span>{fmtWhen(p.publishedAt ?? p.createdAt)}{p.autor ? ` · de ${p.autor}` : ''}{p.por ? ` · ${p.por}` : ''}</span>
               {retirable && (
                 <Button size="sm" variant="ghost" disabled={!!busy}
                   onClick={() => { if (confirm('¿Borrar este mensaje del canal?')) void run(p.id, () => api().retirar(p.id), 'Retirado del canal'); }}>
@@ -187,7 +232,6 @@ function Registro() {
 
 function Ajustes() {
   const q = usePanel('ajustes');
-  const users = useQuery({ queryKey: ['admin', 'users'], queryFn: () => window.api.admin.users() });
   const { busy, err, run } = useRun();
   const [horas, setHoras] = useState<CanalHorarios | null>(null);
   const [prueba, setPrueba] = useState<string | null>(null);
@@ -200,12 +244,10 @@ function Ajustes() {
     <div className="flex flex-col gap-4">
       <Estado a={a} />
       <div className={cn(panel, 'flex flex-col gap-4 p-4')}>
-        <Field label="Cuenta oficial" hint="Sus apuestas son las que se publican. Es la única cuenta cuyas apuestas ve este panel.">
-          <Select value={a.usuario ?? ''} disabled={!!busy} onChange={e => guardar({ usuario: e.target.value || null }, 'Cuenta oficial cambiada')}>
-            <option value="">Ninguna</option>
-            {(users.data ?? []).map(u => <option key={u.id} value={u.id}>{u.username}</option>)}
-          </Select>
-        </Field>
+        <p className="text-xs text-zinc-500">
+          Los pronósticos llegan a la bandeja cuando un administrador registra su apuesta en el cupón con «Subir a Telegram», cada uno en las
+          unidades de su cuenta. Los resúmenes cuentan lo publicado.
+        </p>
         <div className="flex flex-col gap-1">
           <Toggle on={a.activo} label="Publicar solo resultados, buenos días y resúmenes" onChange={v => guardar({ activo: v }, v ? 'Automático encendido' : 'Automático apagado')} />
           <p className="pl-1.5 text-xs text-zinc-500">Los pronósticos nunca salen solos: siempre con «Publicar» en la bandeja.</p>

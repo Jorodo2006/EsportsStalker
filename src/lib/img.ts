@@ -18,6 +18,27 @@ export function sized(src: string | null | undefined, px: number): string | unde
   return WIDTH_CDN.test(src) ? `${src}?width=${w}` : src;
 }
 
+// Una foto elegida en el ordenador, recortada en cuadrado (centrada y algo hacia arriba, donde suele estar la cara) y pasada a
+// JPEG de 400 px (unos 40 KB): sobra para las listas y para la tarjeta del canal. Vale cualquier formato que sepa abrir el navegador
+// (JPEG, PNG, WebP, GIF, AVIF…). La usan Tenis → Jugadores y la bandeja del canal de Telegram
+const PHOTO_SIZE = 400;
+export async function squareJpeg(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, bad) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => bad(new Error('No se puede leer esa imagen'));
+      i.src = url;
+    });
+    const s = Math.min(img.naturalWidth, img.naturalHeight);
+    const c = document.createElement('canvas');
+    c.width = c.height = Math.min(PHOTO_SIZE, s);
+    c.getContext('2d')!.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) * 0.25, s, s, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.85);
+  } finally { URL.revokeObjectURL(url); }
+}
+
 // Si el redimensionador falla, se prueba con la original (una sola vez)
 export const fallbackTo = (src: string | null | undefined) => (e: SyntheticEvent<HTMLImageElement>) => {
   const t = e.currentTarget;

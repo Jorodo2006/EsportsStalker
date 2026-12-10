@@ -114,3 +114,40 @@ test('resúmenes y buenos días: +18 y sin stake con número', () => {
   assert.ok(!textos.llevaStake(dia));
   assert.match(textos.buenosDias({ n: 2, deportes: ['basket', 'tennis'], primera: '18:00' }), /Hoy hay 2 pronósticos gratuitos: baloncesto y tenis\./);
 });
+
+// Desde el 10-12-2026 suben pronósticos los administradores que lo marcan en el cupón: cada uno en las unidades de su cuenta
+test('cuentas de lo publicado: cada apuesta en la unidad de quien la subió', () => {
+  const bets = [
+    { ...modelo, status: 'won', unidad: 10 }, // +17 € con unidad de 10 → +1,7 u
+    { ...equipo, status: 'lost', stake: 50, unidad: 50 }, // −50 € con unidad de 50 → −1 u
+    { ...modelo, id: 'b6', status: 'won', stake: 2, odds: 2 } // sin unidad: la de por defecto (1) → +2 u
+  ];
+  const r = est.resumen(bets, '2026-12-01', '2026-12-07');
+  assert.equal(r.u, 2.7);
+  assert.equal(r.apostado, 4); // 1 + 1 + 2 unidades
+  assert.equal(r.picks, 3);
+});
+
+test('pronóstico: lleva los jugadores que se quedan sin foto, para ponérsela desde la bandeja', () => {
+  const faltan = [{ deporte: 'tennis', tour: 'atp', nombre: 'Jan Kumstat' }];
+  assert.deepEqual(pronosticoDe(equipo, 10, { escudos: ['https://a.espncdn.com/a.png', 'https://a.espncdn.com/b.png'], faltan }, null).faltan, faltan);
+  assert.deepEqual(pronosticoDe(modelo, 10).faltan, []);
+});
+
+test('fotos de la bandeja: enlaces de SofaScore y subidas', () => {
+  const fotos = require('../services/bets/canal/fotos');
+  // Jugadores de equipo: su foto está en /player; tenistas y luchadores van como «equipo»
+  assert.deepEqual(fotos.deEnlace('https://www.sofascore.com/player/lebron-james/817050'), { id: '817050', tipos: ['player', 'team'] });
+  assert.deepEqual(fotos.deEnlace('https://www.sofascore.com/es/basketball/player/anthony-black/1153234#tab'), { id: '1153234', tipos: ['player', 'team'] });
+  assert.deepEqual(fotos.deEnlace('https://www.sofascore.com/tennis/player/carlos-alcaraz/275923'), { id: '275923', tipos: ['team', 'player'] });
+  assert.deepEqual(fotos.deEnlace('https://www.sofascore.com/mma/fighter/jon-jones/464412'), { id: '464412', tipos: ['team', 'player'] });
+  assert.equal(fotos.deEnlace('https://www.flashscore.com/player/x/123'), null);
+  assert.equal(fotos.deEnlace('sofascore lebron'), null);
+  assert.equal(fotos.claveDe('Nikola Jokić'), 'nikola jokic');
+  // La subida: sólo imágenes de verdad, por sus primeros bytes
+  const png = `data:image/png;base64,${Buffer.from('89504e470d0a1a0a0000', 'hex').toString('base64')}`;
+  assert.equal(fotos.leerImagen(png).mime, 'image/png');
+  assert.throws(() => fotos.leerImagen(`data:image/png;base64,${Buffer.from('hola').toString('base64')}`), /no es una imagen/);
+  assert.throws(() => fotos.leerImagen('data:image/gif;base64,R0lGODlh'), /JPEG, PNG o WebP/);
+  assert.ok(fotos.esPropia('canal-foto:basket|anthony black?v=1') && !fotos.esPropia('https://a.espncdn.com/x.png'));
+});

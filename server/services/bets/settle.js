@@ -443,7 +443,8 @@ async function run() {
       }
       if (!touched) continue;
       const saved = await store.saveBet(r.user_id, bet, { system: true, kickoff: kickoff == null ? null : new Date(kickoff).toISOString() });
-      // Si es de la cuenta oficial del canal de Telegram y ha quedado resuelta, sale su acertada, fallada o nula (canal/canal.js)
+      // Si tiene pronóstico en el canal de Telegram: enlazada a su partido, se rehace su borrador; resuelta, sale su acertada,
+      // fallada o nula si se publicó (canal/canal.js)
       await canal.alGuardar(r.user_id, saved).catch(e => console.error('canal:', e.message));
       if (bet.status !== 'pending' || items.some(i => i.ref?.settled)) changed++;
     }

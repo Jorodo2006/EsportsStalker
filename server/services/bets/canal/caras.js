@@ -3,10 +3,13 @@
 // - jugador de baloncesto: su foto (plantilla del equipo) y los escudos de los dos equipos;
 // - tenis y MMA: la foto del jugador o luchador elegido (en los mercados de los dos, las dos fotos);
 // - el resto: los escudos de los dos equipos.
-// Devuelve las direcciones; se descargan al pintar la tarjeta y sólo de ESPN, la Euroliga, Wikimedia y las fotos de tenistas subidas
-// al servicio de tenis (IMAGEN de canal.js). null si no hay nada
+// Devuelve las direcciones; se descargan al pintar la tarjeta y sólo de ESPN, la Euroliga, Wikimedia, las fotos de tenistas subidas
+// al servicio de tenis (IMAGEN de canal.js) y las que pone un administrador desde la bandeja (canal/fotos.js, que mandan). null si
+// no hay nada. faltan: los jugadores o luchadores de la apuesta que se quedan sin foto, para que la bandeja deje ponérsela
+// ({ deporte, nombre, tour? })
 const client = require('../../../shared/client');
 const est = require('./estadisticas');
+const fotos = require('./fotos');
 
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const dia = ref => (ref.start && !Number.isNaN(Date.parse(ref.start)) ? est.ymdMadrid(new Date(ref.start)) : null);
@@ -30,16 +33,24 @@ async function basket(ref) {
   // Línea de jugador: player|<estadística>|<jugador>|<línea>. Se busca en las plantillas de los dos equipos
   const [tipo, , nombre] = String(ref.key).split('|');
   if (tipo !== 'player' || !nombre) return base;
+  let jugador = nombre.replace(/(^|[\s'-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()), espn = null;
   for (const t of [g.away, g.home]) {
     const plantilla = await client.call('basket', 'GET', `/api/basket/roster/${encodeURIComponent(g.league)}/${encodeURIComponent(t.id)}`).catch(() => []);
     const p = (plantilla || []).find(x => norm(x.name) === norm(nombre));
-    if (p) return { ...base, foto: p.headshot || null, jugador: p.name };
+    if (p) { jugador = p.name; espn = p.headshot || null; break; }
   }
-  return base;
+  // La puesta desde la bandeja manda sobre la de ESPN
+  const foto = (await fotos.fotoDe('basket', jugador).catch(() => null)) || espn;
+  return foto ? { ...base, foto, jugador } : { ...base, faltan: [{ deporte: 'basket', nombre: jugador }] };
 }
 
-// Tenis y MMA: el lado elegido (a o b) en los mercados de ganador y método; en el resto, los dos
+// Tenis y MMA: el lado elegido (a o b) en los mercados de ganador y método; en el resto, los dos. faltan: los que salen en la
+// tarjeta y no tienen foto (los dobles no cuentan)
 function dosLados(a, b, out, foto) {
+  const quien = out === 'a' ? [a] : out === 'b' ? [b] : [a, b];
+  return { cara: dosLadosCara(a, b, out, foto), faltan: quien.filter(x => x && x.name && !/\//.test(x.name) && !foto(x)) };
+}
+function dosLadosCara(a, b, out, foto) {
   if ((out === 'a' || out === 'b') && foto(out === 'a' ? a : b)) {
     const x = out === 'a' ? a : b;
     return { foto: foto(x), jugador: x.name, escudos: a.flag && b.flag ? [a.flag, b.flag] : null };
@@ -60,7 +71,10 @@ async function tennis(ref) {
   if (!m) return null;
   const [fa, fb] = await Promise.all([fotoTenista(m.tour, m.a), fotoTenista(m.tour, m.b)]);
   const foto = p => (p === m.a ? fa : p === m.b ? fb : null);
-  return dosLados(m.a, m.b, ref.out, foto) || (m.a.flag && m.b.flag ? { escudos: [m.a.flag, m.b.flag], equipos: [m.a.name, m.b.name] } : null);
+  const { cara, faltan } = dosLados(m.a, m.b, ref.out, foto);
+  const tour = m.tour === 'wta' ? 'wta' : 'atp';
+  const c = cara || (m.a.flag && m.b.flag ? { escudos: [m.a.flag, m.b.flag], equipos: [m.a.name, m.b.name] } : {});
+  return { ...c, faltan: faltan.map(p => ({ deporte: 'tennis', tour, nombre: p.name })) };
 }
 
 async function mma(ref) {
@@ -68,7 +82,11 @@ async function mma(ref) {
   const r = await client.call('mma', 'GET', `/api/mma/match?id=${encodeURIComponent(ref.match)}${d ? `&date=${d}` : ''}`).catch(() => null);
   const f = r && r.fight;
   if (!f) return null;
-  return dosLados(f.a, f.b, ref.out, p => p.photo || null);
+  // La puesta desde la bandeja manda sobre la de ESPN
+  const [pa, pb] = await Promise.all([f.a, f.b].map(p => fotos.fotoDe('mma', p && p.name).catch(() => null)));
+  const foto = p => (p === f.a ? pa : p === f.b ? pb : null) || (p && p.photo) || null;
+  const { cara, faltan } = dosLados(f.a, f.b, ref.out, foto);
+  return { ...(cara || {}), faltan: faltan.map(p => ({ deporte: 'mma', nombre: p.name })) };
 }
 
 async function football(ref) {
@@ -81,13 +99,17 @@ async function football(ref) {
 const POR_DEPORTE = { basket, tennis, mma, football };
 
 // La cara de una apuesta: la de su partido; si no se encuentra, la que traía la recomendación (ref.modelo.cara). Una combinada no
-// lleva cara: son varios partidos
+// lleva cara: son varios partidos. Si la de la recomendación pone la foto que faltaba, ya no falta ninguna
 async function caraDe(bet) {
   if (bet.legs && bet.legs.length > 1) return null;
   const ref = bet.ref;
   const f = ref && POR_DEPORTE[ref.sport];
-  const cara = f ? await f(ref).catch(() => null) : null;
-  return cara || desdeModelo(ref && ref.modelo && ref.modelo.cara);
+  const r = f ? await f(ref).catch(() => null) : null;
+  const faltan = (r && r.faltan) || [];
+  const propia = r && (r.foto || r.escudos) ? r : null;
+  const cara = propia || desdeModelo(ref && ref.modelo && ref.modelo.cara);
+  if (!cara) return faltan.length ? { faltan } : null;
+  return { ...cara, faltan: cara.foto && !propia ? [] : faltan };
 }
 function desdeModelo(c) {
   if (!c) return null;

@@ -143,6 +143,8 @@ export const api: Api = {
       publicar: id => call('POST', `/api/admin/canal/posts/${part(id)}/publicar`, {}),
       descartar: id => call('POST', `/api/admin/canal/posts/${part(id)}/descartar`, {}),
       retirar: id => call('POST', `/api/admin/canal/posts/${part(id)}/retirar`, {}),
+      foto: (id, p) => call('PUT', `/api/admin/canal/posts/${part(id)}/foto`, p),
+      rehacer: id => call('POST', `/api/admin/canal/posts/${part(id)}/rehacer`, {}),
       manual: p => call('POST', '/api/admin/canal/manual', p),
       ajustes: p => call('PUT', '/api/admin/canal/ajustes', p),
       probar: () => call('POST', '/api/admin/canal/probar', {})
@@ -184,7 +186,7 @@ export const api: Api = {
   },
   bets: {
     list: () => get('/api/bets'),
-    save: b => call('POST', '/api/bets', b),
+    save: (b, o) => call('POST', '/api/bets', o?.canal ? { ...b, canal: true } : b),
     delete: id => call('DELETE', `/api/bets/${part(id)}`),
     settle: () => call('POST', '/api/bets/settle', {}),
     recordPredictions: list => call('POST', '/api/bets/predictions', { list }),

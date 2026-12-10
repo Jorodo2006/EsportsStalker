@@ -199,6 +199,18 @@ async function listBets(userId) {
   return rows.map(fromRow);
 }
 
+// Las apuestas con pronóstico en el canal de Telegram (canal/canal.js): sólo las que su dueño, administrador, marcó en el cupón
+// para subirlas. Es la excepción a que un administrador no ve apuestas de otro, y por eso siempre va por bets.canal_posts.
+// states: los del pronóstico; pruebas: true/false para quedarse con lo publicado en ese modo (null, todo); betId: sólo esa.
+// Cada una con su dueño (userId)
+async function canalBets({ states, pruebas = null, betId = null }) {
+  const { rows } = await query(`SELECT b.*, ${LEGS_SQL} FROM bets.bets b
+    JOIN bets.canal_posts p ON p.bet_id = b.id AND p.kind = 'pronostico'
+    WHERE p.state = ANY($1) AND ($2::boolean IS NULL OR p.pruebas = $2) AND ($3::text IS NULL OR b.id = $3)
+    ORDER BY b.seq`, [states, pruebas, betId]);
+  return rows.map(r => ({ ...fromRow(r), userId: String(r.user_id) }));
+}
+
 // ---------- Apuestas comprobadas (ranking.js) ----------
 // Lo que decide una apuesta: si el usuario lo cambia, la apuesta vuelve a empezar (edited_at) y deja de estar comprobada. Las
 // notas, la casa y la fecha no cuentan; de su partido, sólo cuál es (no si ya está resuelta)
@@ -423,4 +435,4 @@ function normalizeCombo(b, legs, money, text, oddsOf) {
   };
 }
 
-module.exports = { USER_KEYS, cleanAmount, cleanFavorites, cleanSavedPicks,getOwnBet, getSettings, setSettings, claimExisting, getBet, listBets, saveBet, deleteBet, importBets, normalizeBet, DEFAULT_SETTINGS, OBSOLETE, SECRET_KEYS, decisive, keepSettled, settledByApp };
+module.exports = { USER_KEYS, cleanAmount, cleanFavorites, cleanSavedPicks,getOwnBet, getSettings, setSettings, claimExisting, getBet, listBets, canalBets, saveBet, deleteBet, importBets, normalizeBet, DEFAULT_SETTINGS, OBSOLETE, SECRET_KEYS, decisive, keepSettled, settledByApp };

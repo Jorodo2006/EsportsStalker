@@ -1,11 +1,12 @@
 // Centro de control del canal de Telegram (Administración → Canal de Telegram). El canal se maneja desde la app:
-// - cada apuesta de la cuenta oficial (canal_ajustes.usuario) deja un borrador de pronóstico en la bandeja, con su texto y
-//   su tarjeta, que un administrador publica con un botón;
+// - un administrador marca «Subir a Telegram» en el cupón al registrar su apuesta, y su pronóstico (texto y tarjeta) queda en la
+//   bandeja, que cualquier administrador publica con un botón o descarta (desde el 10-12-2026; antes subía todo lo de una cuenta
+//   oficial). Si al jugador o luchador le falta la foto, se le pone desde la bandeja;
 // - al resolverse una apuesta publicada sale sola su acertada, fallada o nula;
-// - a su hora salen solos los buenos días y los resúmenes (del día, de la semana los lunes y del mes el día 1);
+// - a su hora salen solos los buenos días y los resúmenes (del día, de la semana los lunes y del mes el día 1), con lo publicado;
 // - todo queda en bets.canal_posts, que es la bandeja y el registro a la vez.
-// Excepción a «el administrador nunca ve apuestas de otro usuario» (AGENTS.md): sólo las de la cuenta oficial, que un
-// administrador designa a propósito para que sus apuestas se publiquen. Siempre filtrando por su user_id.
+// Excepción a «el administrador nunca ve apuestas de otro usuario» (AGENTS.md): sólo las que su dueño, administrador, marcó para
+// el canal. Siempre a través de bets.canal_posts (store.canalBets), nunca por el usuario.
 const fs = require('fs');
 const path = require('path');
 const { query, tx } = require('../../../shared/db');
@@ -16,6 +17,7 @@ const est = require('./estadisticas');
 const tarjetas = require('./tarjetas');
 const telegram = require('./telegram');
 const caras = require('./caras');
+const fotos = require('./fotos');
 const client = require('../../../shared/client');
 
 const FLYERS = path.join(__dirname, 'flyers');
@@ -32,14 +34,11 @@ const MARGEN_MIN = 180;
 
 // ---------- ajustes ----------
 async function ajustes() {
-  const { rows } = await query('SELECT usuario, activo, pruebas, horarios, file_ids FROM bets.canal_ajustes WHERE id = 1');
+  const { rows } = await query('SELECT activo, pruebas, horarios, file_ids FROM bets.canal_ajustes WHERE id = 1');
   const r = rows[0] || {};
-  return {
-    usuario: r.usuario ? String(r.usuario) : null, activo: !!r.activo, pruebas: r.pruebas !== false, horarios: r.horarios || {},
-    fileIds: r.file_ids || {}, telegram: telegram.configurado(),
-  };
+  return { activo: !!r.activo, pruebas: r.pruebas !== false, horarios: r.horarios || {}, fileIds: r.file_ids || {}, telegram: telegram.configurado() };
 }
-const paraUi = a => ({ usuario: a.usuario, activo: a.activo, pruebas: a.pruebas, horarios: a.horarios, telegram: a.telegram });
+const paraUi = a => ({ activo: a.activo, pruebas: a.pruebas, horarios: a.horarios, telegram: a.telegram });
 
 async function actorDe(id) {
   const { rows } = await query('SELECT id, username FROM bets.users WHERE id = $1', [id]);
@@ -56,15 +55,6 @@ async function anotar(actorId, accion, post, detalle = {}) {
 async function guardarAjustes(actorId, patch = {}) {
   const sets = [], vals = [];
   const poner = (col, v) => { vals.push(v); sets.push(`${col} = $${vals.length}`); };
-  if ('usuario' in patch) {
-    if (patch.usuario == null || patch.usuario === '') poner('usuario', null);
-    else {
-      const id = String(patch.usuario);
-      const { rows } = await query('SELECT id FROM bets.users WHERE id = $1', [/^\d+$/.test(id) ? id : 0]);
-      if (!rows[0]) throw fail('No existe esa cuenta', 400);
-      poner('usuario', id);
-    }
-  }
   if (typeof patch.activo === 'boolean') poner('activo', patch.activo);
   if (typeof patch.pruebas === 'boolean') poner('pruebas', patch.pruebas);
   if (patch.horarios && typeof patch.horarios === 'object') {
@@ -78,16 +68,16 @@ async function guardarAjustes(actorId, patch = {}) {
   }
   if (sets.length) {
     await query(`UPDATE bets.canal_ajustes SET ${sets.join(', ')}, updated_at = now() WHERE id = 1`, vals);
-    oficial = { t: 0, id: null };
-    await anotar(actorId, 'canal.ajustes', null, Object.fromEntries(Object.entries(patch).filter(([k]) => ['usuario', 'activo', 'pruebas', 'horarios'].includes(k))));
+    await anotar(actorId, 'canal.ajustes', null, Object.fromEntries(Object.entries(patch).filter(([k]) => ['activo', 'pruebas', 'horarios'].includes(k))));
   }
   return paraUi(await ajustes());
 }
 
 // ---------- de una apuesta a lo que se publica ----------
+// La unidad de una cuenta, como la de su Mis apuestas (useUnit): su «Tamaño de la unidad» o, sin él, el 1 % de su banca inicial
 async function unidadDe(usuario) {
   const s = await store.getSettings(usuario);
-  const u = Number(s.unitSize);
+  const u = Number(s.unitSize) || (Number(s.initialBankroll) || 0) / 100;
   return u > 0 ? u : 1;
 }
 
@@ -122,7 +112,8 @@ function pronosticoDe(b, unidad, cara = undefined, fiab = null) {
       jugador: c.foto ? c.jugador || '' : '', foto: c.foto || null, escudos: c.escudos || null, equipos: c.equipos || null,
     },
   };
-  return { texto, flyer: textos.deporte(b.sport).flyer, tarjeta, betId: b.id };
+  // faltan: los jugadores sin foto, para que la bandeja deje ponérsela (caras.js)
+  return { texto, flyer: textos.deporte(b.sport).flyer, tarjeta, betId: b.id, faltan: c.faltan || [] };
 }
 
 function resultadoDe(b, unidad, mes, mesNombre) {
@@ -146,6 +137,8 @@ function resultadoDe(b, unidad, mes, mesNombre) {
 // ---------- imágenes de las tarjetas ----------
 const cacheImg = new Map();
 async function imagen(url) {
+  // Las que puso un administrador desde la bandeja: de la base de datos (canal/fotos.js)
+  if (fotos.esPropia(url)) return fotos.dataUri(url).catch(() => null);
   if (!url || !imagenPermitida(url)) return null;
   if (cacheImg.has(url)) return cacheImg.get(url);
   try {
@@ -178,11 +171,10 @@ async function fiabDe(ref) {
     WHERE match = $1 AND rel IS NOT NULL AND key !~ '^(player|fprop|wmx)[|]'`, [ref.match]);
   return m.rows[0] && m.rows[0].rel != null ? Number(m.rows[0].rel) : null;
 }
-// La de la apuesta de un borrador: sólo de la cuenta oficial (regla 7: siempre filtrando por su user_id)
+// La de la apuesta de un pronóstico: sólo de las marcadas para el canal (regla 7: siempre a través de bets.canal_posts)
 async function fiabDeApuesta(betId) {
-  const usuario = await cuentaOficial();
-  if (!betId || !usuario) return null;
-  const { rows } = await query('SELECT ref FROM bets.bets WHERE id = $1 AND user_id = $2', [betId, usuario]);
+  if (!betId) return null;
+  const { rows } = await query(`SELECT b.ref FROM bets.bets b JOIN bets.canal_posts p ON p.bet_id = b.id AND p.kind = 'pronostico' WHERE b.id = $1`, [betId]);
   return rows[0] ? fiabDe(rows[0].ref) : null;
 }
 
@@ -200,14 +192,17 @@ async function pintar(tarjeta, betId = null) {
 }
 
 // ---------- bandeja y registro ----------
+// por: quien la publicó, descartó o retiró; autor: de quién es la apuesta de un pronóstico (la subió él desde su cupón)
 const aPost = r => ({
   id: String(r.id), kind: r.kind, betId: r.bet_id, state: r.state, clave: r.clave, texto: r.payload?.texto || '', flyer: r.payload?.flyer || null,
   tarjeta: !!r.payload?.tarjeta, messageIds: (r.message_ids || []).map(String), pruebas: !!r.pruebas, error: r.error, por: r.username || null,
-  createdAt: r.created_at, publishedAt: r.published_at,
+  autor: r.autor || null, faltan: r.payload?.faltan || [], createdAt: r.created_at, publishedAt: r.published_at,
 });
 async function lista(vista) {
   const where = vista === 'bandeja' ? "p.state IN ('borrador', 'error')" : "p.state NOT IN ('borrador')";
-  const { rows } = await query(`SELECT p.*, u.username FROM bets.canal_posts p LEFT JOIN bets.users u ON u.id = p.user_id
+  const { rows } = await query(`SELECT p.*, u.username, o.username AS autor FROM bets.canal_posts p
+    LEFT JOIN bets.users u ON u.id = p.user_id
+    LEFT JOIN bets.bets b ON b.id = p.bet_id AND p.kind = 'pronostico' LEFT JOIN bets.users o ON o.id = b.user_id
     WHERE ${where} ORDER BY coalesce(p.published_at, p.created_at) DESC LIMIT 200`);
   return rows.map(aPost);
 }
@@ -266,6 +261,11 @@ async function publicar(id, actorId = null) {
   try {
     const p = await post(id);
     if (!['borrador', 'error'].includes(p.state)) throw fail('Esa publicación ya no está pendiente', 409);
+    // Un pronóstico de una apuesta ya resuelta no sale: sería anunciar algo que ya ha pasado
+    if (p.kind === 'pronostico' && p.bet_id) {
+      const { rows } = await query('SELECT status FROM bets.bets WHERE id = $1', [p.bet_id]);
+      if (rows[0] && rows[0].status !== 'pending') throw fail('Esa apuesta ya se ha resuelto: su pronóstico no se puede publicar', 409);
+    }
     const a = await ajustes();
     if (!a.telegram) throw fail('Falta configurar el bot en el .env (TELEGRAM_CANAL_TOKEN y el canal)', 400);
     try {
@@ -332,36 +332,73 @@ async function probar() {
 }
 
 // ---------- enganches con las apuestas ----------
-// La cuenta oficial, recordada 30 s: el resolvedor pasa por cientos de apuestas en cada vuelta y casi ninguna es suya
-let oficial = { t: 0, id: null };
-async function cuentaOficial() {
-  if (Date.now() - oficial.t > 30e3) oficial = { t: Date.now(), id: (await ajustes()).usuario };
-  return oficial.id;
+// Cada apuesta con la unidad de su dueño, para las cuentas (unos pocos administradores)
+async function conUnidades(bets) {
+  const u = new Map();
+  for (const id of new Set(bets.map(b => b.userId))) u.set(id, await unidadDe(id));
+  return bets.map(b => ({ ...b, unidad: u.get(b.userId) }));
 }
-// Al guardar una apuesta (la ruta de la app y el resolvedor). Sólo hace algo con las de la cuenta oficial
-async function alGuardar(userId, bet) {
-  if (!bet || String(userId) !== (await cuentaOficial())) return;
-  const a = await ajustes();
-  const unidad = await unidadDe(a.usuario);
+// Lo publicado en el modo de ahora (en pruebas, lo del chat de pruebas; si no, lo del canal), cada uno en sus unidades
+const publicadas = pruebas => store.canalBets({ states: ['publicado'], pruebas }).then(conUnidades);
+
+// Hace (o rehace) el borrador del pronóstico de una apuesta pendiente, con su cara y su fiabilidad
+async function borradorDe(userId, bet) {
+  const [unidad, cara, fiab] = await Promise.all([unidadDe(userId), caras.caraDe(bet).catch(() => null), fiabDe(bet.ref).catch(() => null)]);
+  return guardarBorrador('pronostico', `pronostico:${bet.id}`, pronosticoDe(bet, unidad, cara, fiab), bet.id);
+}
+
+// Al guardar una apuesta (la ruta de la app y el resolvedor). subir: su dueño, administrador, la marcó en el cupón («Subir a
+// Telegram»; lo comprueba la ruta) y su pronóstico va a la bandeja. Sin marcar sólo se toca lo que ya tiene pronóstico: el borrador
+// se rehace si se edita la apuesta o el resolvedor la enlaza a su partido, y al resolverse sale su resultado si llegó a publicarse
+// (si no, el borrador se descarta: ya no tiene sentido)
+async function alGuardar(userId, bet, { subir = false } = {}) {
+  if (!bet) return;
+  const clave = `pronostico:${bet.id}`;
+  const { rows } = await query('SELECT state FROM bets.canal_posts WHERE clave = $1', [clave]);
+  const estado = rows[0] ? rows[0].state : null;
   if (bet.status === 'pending') {
-    const [cara, fiab] = await Promise.all([caras.caraDe(bet).catch(() => null), fiabDe(bet.ref).catch(() => null)]);
-    await guardarBorrador('pronostico', `pronostico:${bet.id}`, pronosticoDe(bet, unidad, cara, fiab), bet.id);
+    if (subir || estado === 'borrador' || estado === 'error') await borradorDe(userId, bet);
     return;
   }
-  // Resuelta: su resultado sale solo, pero sólo si el pronóstico llegó a publicarse
-  const { rows } = await query(`SELECT 1 FROM bets.canal_posts WHERE clave = $1 AND state = 'publicado'`, [`pronostico:${bet.id}`]);
-  if (!rows[0]) return;
+  if (estado === 'borrador' || estado === 'error') {
+    await query(`UPDATE bets.canal_posts SET state = 'descartado' WHERE clave = $1 AND state IN ('borrador', 'error')`, [clave]);
+    return;
+  }
+  if (estado !== 'publicado') return;
+  const a = await ajustes();
+  const unidad = await unidadDe(userId);
   const hoy = est.ymdMadrid();
-  const bets = await store.listBets(a.usuario);
-  const mes = est.resumen(bets, `${hoy.slice(0, 7)}-01`, hoy, unidad);
+  const mes = est.resumen(await publicadas(a.pruebas), `${hoy.slice(0, 7)}-01`, hoy);
   const mesNombre = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', month: 'long' }).format(new Date());
   const r = await guardarBorrador('resultado', `resultado:${bet.id}`, resultadoDe(bet, unidad, mes, mesNombre), bet.id);
   if (r && a.activo) await publicar(r.id).catch(e => console.error('canal: resultado', e.message));
 }
-// Al borrar una apuesta de la cuenta oficial, su borrador se descarta (lo ya publicado se queda en el registro)
+// Al borrar una apuesta, su borrador se descarta (lo ya publicado se queda en el registro). La ruta sólo deja borrar las propias
 async function alBorrar(userId, betId) {
-  if (String(userId) !== (await cuentaOficial())) return;
   await query(`UPDATE bets.canal_posts SET state = 'descartado' WHERE clave = $1 AND state IN ('borrador', 'error')`, [`pronostico:${betId}`]);
+}
+
+// Rehacer el borrador de un pronóstico (después de ponerle la foto que faltaba)
+async function rehacer(id) {
+  const p = await post(id);
+  if (p.kind !== 'pronostico' || !['borrador', 'error'].includes(p.state)) throw fail('Sólo se rehace un pronóstico pendiente', 409);
+  const [bet] = p.bet_id ? await store.canalBets({ states: ['borrador', 'error'], betId: p.bet_id }) : [];
+  if (!bet) throw fail('La apuesta de este pronóstico ya no existe', 404);
+  if (bet.status !== 'pending') throw fail('Esa apuesta ya se ha resuelto', 409);
+  await borradorDe(bet.userId, bet);
+  return aPost(await post(id));
+}
+// La foto que falta en un pronóstico de baloncesto o MMA (canal/fotos.js: subida o de SofaScore por su enlace). La de un tenista
+// se pone por la API de tenis, para que sea también la del ranking, y luego se llama a rehacer
+async function ponerFoto(id, actorId, body = {}) {
+  const p = await post(id);
+  if (p.kind !== 'pronostico' || !['borrador', 'error'].includes(p.state)) throw fail('Sólo a un pronóstico pendiente', 409);
+  const f = (p.payload?.faltan || []).find(x => x.nombre === body.nombre);
+  if (!f) throw fail('A este pronóstico no le falta la foto de ese jugador', 400);
+  const url = String(body.url || '').trim();
+  await fotos.guardar({ deporte: f.deporte, nombre: f.nombre, url, image: body.image }, actorId);
+  await anotar(actorId, 'canal.foto', p, { deporte: f.deporte, nombre: f.nombre, origen: url ? 'sofascore' : 'subida' });
+  return rehacer(id);
 }
 
 // ---------- programador ----------
@@ -373,14 +410,17 @@ const toca = (ahora, hora) => HORA.test(hora || '') && minutos(ahora) >= minutos
 
 async function programar(ahora = new Date()) {
   const a = await ajustes();
-  if (!a.activo || !a.usuario || !a.telegram) return;
+  if (!a.activo || !a.telegram) return;
   const hoy = est.ymdMadrid(ahora), hm = horaMadridAhora(ahora), h = a.horarios;
   const diaSemana = new Date(`${hoy}T12:00:00Z`).getUTCDay();
   const pend = [];
-  const bets = await store.listBets(a.usuario);
-  const unidad = await unidadDe(a.usuario);
+  // Los resúmenes cuentan lo publicado; se lee sólo cuando toca alguno (el programador pasa cada minuto)
+  const resumenes = toca(hm, h.resumenDia) || (diaSemana === 1 && toca(hm, h.resumenSemana)) || (hoy.endsWith('-01') && toca(hm, h.resumenMes));
+  const bets = resumenes ? await publicadas(a.pruebas) : [];
+  const unidad = 1; // cada apuesta lleva la suya (conUnidades)
   if (toca(hm, h.buenosDias)) {
-    const delDia = bets.filter(b => b.status === 'pending' && b.date === hoy);
+    // Los pronósticos de hoy, en la bandeja o ya publicados
+    const delDia = (await store.canalBets({ states: ['borrador', 'error', 'publicado'] })).filter(b => b.status === 'pending' && b.date === hoy);
     const horas = delDia.map(b => textos.horaMadrid(b.ref?.start)).filter(Boolean).sort();
     pend.push(['buenos_dias', `buenos_dias:${hoy}`, { texto: textos.buenosDias({ n: delDia.length, deportes: delDia.map(b => b.sport), primera: horas[0] || null }), flyer: 'buenos-dias' }]);
   }
@@ -436,6 +476,6 @@ async function resumenPanel(vista = 'bandeja') {
 }
 
 module.exports = {
-  ajustes, guardarAjustes, resumenPanel, tarjetaPng, publicar, editar, descartar, retirar, manual, probar, alGuardar, alBorrar, startCanal,
-  programar, pronosticoDe, resultadoDe,
+  ajustes, guardarAjustes, resumenPanel, tarjetaPng, publicar, editar, descartar, retirar, manual, probar, alGuardar, alBorrar, rehacer, ponerFoto,
+  startCanal, programar, pronosticoDe, resultadoDe,
 };

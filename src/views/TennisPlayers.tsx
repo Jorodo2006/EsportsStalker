@@ -14,32 +14,13 @@ import { SOFASCORE_MARCADOR } from '@/lib/sofascore-marcador';
 import { useUser } from '@/components/AuthGate';
 import { TennisPlayerSheet } from '@/components/TennisPlayerSheet';
 import { Button, ErrorBox, Input, Loading, PageHeader, Tabs, td, th } from '@/components/ui';
-import { sized, fallbackTo } from '@/lib/img';
+import { sized, fallbackTo, squareJpeg } from '@/lib/img';
 import { useBackLayer } from '@/lib/history';
 
 const PAGE = 100;
-const SIZE = 400; // las fotos se suben en cuadrado de 400 px (unos 40 KB en JPEG): sobra para la lista y para la tarjeta del canal
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase();
 const shortDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '');
-
-// La foto elegida, recortada en cuadrado (centrada y algo hacia arriba, donde suele estar la cara) y pasada a JPEG
-async function squareJpeg(file: File): Promise<string> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((ok, bad) => {
-      const i = new Image();
-      i.onload = () => ok(i);
-      i.onerror = () => bad(new Error('No se puede leer esa imagen'));
-      i.src = url;
-    });
-    const s = Math.min(img.naturalWidth, img.naturalHeight);
-    const c = document.createElement('canvas');
-    c.width = c.height = Math.min(SIZE, s);
-    c.getContext('2d')!.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) * 0.25, s, s, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.85);
-  } finally { URL.revokeObjectURL(url); }
-}
 
 export default function TennisPlayers() {
   const [tour, setTour] = useState<Tour>('atp');

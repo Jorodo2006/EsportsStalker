@@ -3,9 +3,11 @@
 // se ve lo que se puede ganar y se registran en Mis apuestas. El saldo es el de la cartera común.
 // docked: fijo en la columna derecha de las pantallas anchas (siempre visible, con aviso si está vacío);
 // sin docked: flotante abajo a la derecha (móvil y pantallas medianas), sólo cuando hay algo.
+// Los administradores tienen además «Subir a Telegram»: lo que registren con él encendido deja su pronóstico en la bandeja del
+// canal (Administración → Telegram), donde se publica o se descarta. Se apaga después de cada registro
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, ChevronDown, Pencil, RefreshCw, Ticket, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, Pencil, RefreshCw, Send, Ticket, Trash2, X } from 'lucide-react';
 import { useApp, useCurrency, useWallet } from '@/lib/app-context';
 import { cn, decEs, money, odd } from '@/lib/format';
 import type { AutoJob, BetDraft, MatchOdds, SlipLeg, SlipLive } from '@/lib/types';
@@ -13,7 +15,7 @@ import { ageOf, applyOdds, isStale, matchKeyOf } from '@/lib/slip-live';
 import { jobStage, waitJob } from '@/lib/odds-read';
 import { comboOdds } from './BetForm';
 import { Button, chip, PlayNotice, seg } from './ui';
-import { askLogin, useMember } from './AuthGate';
+import { askLogin, useMember, useUser } from './AuthGate';
 import { useBackLayer } from '@/lib/history';
 
 const QUICK = [5, 10, 25, 50];
@@ -25,6 +27,7 @@ const keyOf = (l: SlipLeg) => `${l.event}|${l.market}|${l.selection}`;
 export function Coupon({ docked }: { docked?: boolean }) {
   const { slip, removeFromSlip, keepInSlip, updateSlip, clearSlip, openBet, betDraft, toast } = useApp();
   const member = useMember();
+  const isAdmin = !!useUser().data?.isAdmin;
   const qc = useQueryClient();
   const cur = useCurrency();
   const w = useWallet();
@@ -34,6 +37,7 @@ export function Coupon({ docked }: { docked?: boolean }) {
   const [stakes, setStakes] = useState<Record<string, string>>({});
   const [comboStake, setComboStake] = useState('');
   const [saving, setSaving] = useState(false);
+  const [toCanal, setToCanal] = useState(false);
   const [reading, setReading] = useState<string | null>(null);
   // Al entrar una selección, se compara con la última lectura guardada (sin lanzar el lector): así la hora es la de esa
   // lectura y no la del clic, y si la cuota ya había cambiado se ve en seguida
@@ -95,13 +99,14 @@ export function Coupon({ docked }: { docked?: boolean }) {
   async function place() {
     if (!member) { askLogin({ mode: 'register', why: 'Para apuntar tus apuestas y llevar tu cartera hace falta una cuenta. El cupón se queda como está.' }); return; }
     setSaving(true);
+    const canal = isAdmin && toCanal;
     try {
       if (m === 'combo') {
         if (!num(comboStake)) throw new Error('Pon cuánto le metes a la combinada');
         await window.api.bets.save({
           date: today(), stake: num(comboStake), status: 'pending', bookmaker: books.length === 1 ? books[0] : '',
           legs: slip.map(({ bookmaker: _, live: __, ...l }) => ({ ...l, status: 'pending' }))
-        } as BetDraft);
+        } as BetDraft, { canal });
       } else {
         const list = slip.filter(l => num(stakes[keyOf(l)] || ''));
         if (!list.length) throw new Error('Pon el stake de al menos una apuesta');
@@ -109,7 +114,7 @@ export function Coupon({ docked }: { docked?: boolean }) {
           await window.api.bets.save({
             date: today(), sport: l.sport, league: l.league, event: l.event, market: l.market, selection: l.selection,
             odds: l.odds, bookmaker: l.bookmaker || '', stake: num(stakes[keyOf(l)]), status: 'pending', ref: l.ref
-          });
+          }, { canal });
         }
         // Las que no tenían stake se quedan en el cupón
         const done = new Set(list.map(keyOf));
@@ -117,8 +122,8 @@ export function Coupon({ docked }: { docked?: boolean }) {
       }
       await qc.invalidateQueries({ queryKey: ['bets'] });
       if (m === 'combo') clearSlip();
-      setStakes({}); setComboStake('');
-      toast(m === 'combo' ? 'Combinada registrada' : 'Apuestas registradas');
+      setStakes({}); setComboStake(''); setToCanal(false);
+      toast(`${m === 'combo' ? 'Combinada registrada' : 'Apuestas registradas'}${canal ? ' · pronóstico en la bandeja de Telegram' : ''}`);
     } catch (e) { toast((e as Error).message); }
     finally { setSaving(false); }
   }
@@ -198,6 +203,18 @@ export function Coupon({ docked }: { docked?: boolean }) {
             <div className="text-right"><div className="label-data text-zinc-500">Retorno posible</div><div className="font-mono text-2xl font-bold text-emerald-400 tnum">{money(win, cur)}</div></div>
           </div>
           {total > w.balance && w.balance > 0 && <div className="text-xs text-rose-300">Es más de lo que te queda en la cartera ({money(w.balance, cur)}).</div>}
+          {isAdmin && (
+            <button type="button" role="switch" aria-checked={toCanal} onClick={() => setToCanal(v => !v)}
+              title="Su pronóstico irá a la bandeja de Administración → Telegram, donde se publica o se descarta"
+              className={cn('flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-left text-[13px] ring-1 ring-inset transition',
+                toCanal ? 'bg-sky-500/10 text-sky-200 ring-sky-500/40' : 'text-zinc-400 ring-zinc-800 hover:text-zinc-200')}>
+              <Send size={14} className={toCanal ? 'text-sky-400' : ''} />
+              <span className="min-w-0 flex-1 truncate">{toCanal ? `Se sube a Telegram${m === 'single' && slip.length > 1 ? ' (cada una)' : ''}` : 'Subir a Telegram'}</span>
+              <span className={cn('relative h-5 w-9 shrink-0 rounded-full transition', toCanal ? 'bg-sky-500' : 'bg-zinc-700')}>
+                <span className={cn('absolute top-0.5 h-4 w-4 rounded-full transition-all', toCanal ? 'left-[18px] bg-zinc-950' : 'left-0.5 bg-zinc-300')} />
+              </span>
+            </button>
+          )}
           <div className="flex gap-1.5">
             <Button className="h-10 flex-1" disabled={saving || !total} onClick={place}>{m === 'combo' ? 'Registrar combinada' : 'Registrar apuestas'}</Button>
             {m === 'combo' && <Button variant="secondary" className="h-10 w-10" size="icon" title="Abrir en el formulario (más opciones)"

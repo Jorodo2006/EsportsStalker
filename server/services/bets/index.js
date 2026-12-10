@@ -96,7 +96,8 @@ const routes = [
   // Cuántas surebets y líneas raras seguían en la casa al comprobarlas (odds/checks.js)
   ['GET', '/api/admin/checks', ({ req }) => { adminOf(req); return client.call('odds', 'GET', '/internal/odds/checks'); }],
   ['GET', '/api/admin/bet365', ({ req }) => { adminOf(req); return client.call('odds', 'GET', '/internal/odds/bet365'); }],
-  // Canal de Telegram (canal/canal.js): bandeja de pronósticos de la cuenta oficial, registro de lo publicado y ajustes.
+  // Canal de Telegram (canal/canal.js): bandeja de los pronósticos que los administradores marcan en el cupón, registro de lo
+  // publicado y ajustes.
   // vista: bandeja | registro | ajustes
   ['GET', '/api/admin/canal', ({ req, query: q }) => { adminOf(req); return canal.resumenPanel(q.vista); }],
   ['GET', '/api/admin/canal/posts/:id/tarjeta', async ({ req, params }) => {
@@ -107,6 +108,10 @@ const routes = [
   ['POST', '/api/admin/canal/posts/:id/publicar', ({ req, params }) => canal.publicar(params.id, adminOf(req).id)],
   ['POST', '/api/admin/canal/posts/:id/descartar', ({ req, params }) => canal.descartar(params.id, adminOf(req).id)],
   ['POST', '/api/admin/canal/posts/:id/retirar', ({ req, params }) => canal.retirar(params.id, adminOf(req).id)],
+  // La foto que le falta a un pronóstico de baloncesto o MMA ({ nombre, url } de SofaScore o { nombre, image }) y rehacerlo; con la
+  // de un tenista, la interfaz la pone por la API de tenis y pide rehacer
+  ['PUT', '/api/admin/canal/posts/:id/foto', ({ req, params, body }) => canal.ponerFoto(params.id, adminOf(req).id, body || {})],
+  ['POST', '/api/admin/canal/posts/:id/rehacer', ({ req, params }) => { adminOf(req); return canal.rehacer(params.id); }],
   ['POST', '/api/admin/canal/manual', ({ req, body }) => canal.manual(adminOf(req).id, body || {})],
   ['PUT', '/api/admin/canal/ajustes', ({ req, body }) => canal.guardarAjustes(adminOf(req).id, body || {})],
   ['POST', '/api/admin/canal/probar', ({ req }) => { adminOf(req); return canal.probar(); }],
@@ -134,11 +139,12 @@ const routes = [
 
   ['GET', '/api/bets', ({ req }) => store.listBets(who(req).id)],
   ['POST', '/api/bets', async ({ req, body }) => {
-    const id = who(req).id;
-    const bet = await store.saveBet(id, body || {});
+    const u = who(req);
+    const bet = await store.saveBet(u.id, body || {});
     soonSettle();
-    // Si es de la cuenta oficial del canal, su borrador (o su resultado); sin esperar, que no frene el guardado
-    canal.alGuardar(id, bet).catch(e => console.error('canal:', e.message));
+    // canal: marcada en el cupón para el canal de Telegram (sólo administradores): su pronóstico va a la bandeja. Si ya tenía
+    // pronóstico, se rehace o sale su resultado. Sin esperar, que no frene el guardado
+    canal.alGuardar(u.id, bet, { subir: u.isAdmin && body?.canal === true }).catch(e => console.error('canal:', e.message));
     return bet;
   }],
   ['DELETE', '/api/bets/:id', async ({ req, params }) => {
