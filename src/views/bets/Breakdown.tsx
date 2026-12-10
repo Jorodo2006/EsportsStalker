@@ -12,7 +12,7 @@ import { ProfitText } from '@/views/bets/Profit';
 // escala en todas las filas.
 
 type By = 'sport' | 'league' | 'odds' | 'market' | 'book' | 'kind';
-const SPORT_NAME: Record<string, string> = { lol: 'LoL', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', mix: 'Combinadas de varios deportes' };
+const SPORT_NAME: Record<string, string> = { lol: 'Esports', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', mix: 'Combinadas de varios deportes' };
 const BY: { value: By; label: string; key: (b: Bet) => string; order?: (a: string, b: string) => number }[] = [
   { value: 'sport', label: 'Deporte', key: b => SPORT_NAME[b.sport || 'lol'] ?? 'Otros' },
   { value: 'league', label: 'Liga', key: b => b.league || 'Sin liga' },

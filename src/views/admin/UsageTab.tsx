@@ -8,7 +8,7 @@ import { pct } from '@/lib/format';
 import { SCREEN_NAME, usageBy, type Screen } from '@/lib/usage';
 
 type Days = '7' | '30' | '90';
-const SPORT_NAME: Record<string, string> = { lol: 'LoL', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', '': 'Común a los deportes' };
+const SPORT_NAME: Record<string, string> = { lol: 'Esports', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', '': 'Común a los deportes' };
 
 function Bars({ list, name }: { list: { key: string; n: number; guest: number }[]; name: (k: string) => string }) {
   const max = Math.max(1, ...list.map(x => x.n));

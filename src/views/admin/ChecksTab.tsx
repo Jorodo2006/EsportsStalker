@@ -5,7 +5,7 @@ import { pct } from '@/lib/format';
 import { Empty, ErrorBox, Loading } from '@/components/ui';
 import { Panel } from '@/components/viz';
 
-const SPORT: Record<string, string> = { basket: 'Baloncesto', football: 'Fútbol', tennis: 'Tenis', mma: 'MMA', lol: 'LoL' };
+const SPORT: Record<string, string> = { basket: 'Baloncesto', football: 'Fútbol', tennis: 'Tenis', mma: 'MMA', lol: 'Esports' };
 const MARKET: Record<string, string> = { player: 'jugador', total: 'total', spread: 'hándicap', moneyline: 'ganador', team_total: 'puntos de equipo', corners: 'córneres', cards: 'tarjetas', dnb: 'empate no válido', btts: 'ambos marcan' };
 const marketName = (n: string) => { const [s, t] = n.split('|'); return `${SPORT[s] ?? s}, ${MARKET[t] ?? t}`; };
 const ENOUGH = 20; // con menos, el porcentaje dice poco

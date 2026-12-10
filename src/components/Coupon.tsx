@@ -19,7 +19,7 @@ import { askLogin, useMember, useUser } from './AuthGate';
 import { useBackLayer } from '@/lib/history';
 
 const QUICK = [5, 10, 25, 50];
-const SPORT_TAG: Record<string, string> = { lol: 'LoL', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
+const SPORT_TAG: Record<string, string> = { lol: 'Esports', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
 const num = (v: string) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) && n > 0 ? n : 0; };
 const today = () => new Date().toISOString().slice(0, 10);
 const keyOf = (l: SlipLeg) => `${l.event}|${l.market}|${l.selection}`;

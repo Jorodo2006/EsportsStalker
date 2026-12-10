@@ -22,7 +22,7 @@ type GroupF = 'league' | 'market' | 'price' | 'ev' | 'lead' | 'book' | 'gap' | '
 // de fútbol sin cuota de la casa (sin casa): ésas son para medir si el modelo acierta lo que dice, y sólo salen en «Todas las líneas»
 const isPick = (r: PredictionRow) => (r.sport !== 'basket' || verdictOf(r.ev, r.rel ?? 0) === 'BET') && !!r.book;
 
-const SPORT_NAME: Record<string, string> = { basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', lol: 'LoL' };
+const SPORT_NAME: Record<string, string> = { basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', lol: 'Esports' };
 const SPORT_ORDER: Sport[] = ['basket', 'tennis', 'football', 'mma', 'lol'];
 // La competición tal como se guarda (en baloncesto, el código de la liga en mayúsculas) y cómo se enseña
 const LEAGUE_NAME: Record<string, string> = { NBA: 'NBA', WNBA: 'WNBA', NBL: 'NBL', EUROLEAGUE: 'Euroliga', EUROCUP: 'EuroCup' };

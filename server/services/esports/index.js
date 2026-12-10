@@ -6,6 +6,7 @@ const client = require('../../shared/client');
 const env = require('../../shared/env');
 const lolesports = require('./lolesports');
 const leaguepedia = require('./leaguepedia');
+const liquipedia = require('./liquipedia');
 const { hits, queryOf } = require('../../shared/search');
 
 // Clave pública que usa la propia web de lolesports (por si bets-svc no responde)
@@ -19,6 +20,14 @@ const key = async () => (await s()).lolesportsKey;
 // Antes de cada consulta a Leaguepedia, por si han cambiado las credenciales en Ajustes
 const lp = fn => async ctx => { leaguepedia.configure(await s()); return fn(ctx); };
 const need = (v, what) => { if (!v) throw fail(`Falta ${what}`); return v; };
+// CS2, Valorant y Dota 2 (Liquipedia); sin `game`, o con lol, es LoL (lolesports). Un juego que no existe es un error
+const gameOf = q => {
+  const g = String(q.game || 'lol').toLowerCase();
+  if (g === 'lol') return null;
+  if (!liquipedia.GAMES[g]) throw fail('Juego desconocido');
+  return g;
+};
+const pedia = async g => { try { return await liquipedia.load(g); } catch (e) { throw fail(e.message); } };
 
 // Buscador: los partidos de la página de calendario de lolesports alrededor de hoy (y la siguiente) y las ligas
 async function search(raw) {
@@ -32,7 +41,9 @@ async function search(raw) {
   const events = [...now.events, ...more.events].filter(e => { const t = +new Date(e.startTime); return t >= from && t <= to && !seen.has(e.id) && seen.add(e.id); });
   const team = e => e.teams.flatMap(t => [t.name, t.code]);
   const st = e => (e.state === 'inProgress' ? 'in' : e.state === 'completed' ? 'post' : 'pre');
-  const matches = events.filter(e => e.teams.length === 2 && (hits(q, team(e)) || hits(q, [e.league]))).map(e => ({
+  // Los otros juegos, sólo con lo que ya se ha leído (buscar no lanza lecturas a Liquipedia)
+  const others = Object.keys(liquipedia.GAMES).flatMap(g => liquipedia.cached(g)).filter(e => { const t = +new Date(e.startTime); return t >= from && t <= to; });
+  const matches = [...events, ...others].filter(e => e.teams.length === 2 && (hits(q, team(e)) || hits(q, [e.league]))).map(e => ({
     sport: 'lol', id: e.id, home: e.teams[0].name, away: e.teams[1].name, league: e.league, stage: e.blockName, date: e.startTime, state: st(e),
     status: '', score: st(e) === 'pre' ? null : `${e.teams[0].wins ?? 0}-${e.teams[1].wins ?? 0}`, team: hits(q, team(e)), event: e
   }));
@@ -45,14 +56,28 @@ async function search(raw) {
 
 const routes = [
   ['GET', '/api/esports/search', ({ query: q }) => search(q.q)],
-  ['GET', '/api/esports/leagues', async () => lolesports.getLeagues(await key())],
-  ['GET', '/api/esports/schedule', async ({ query: q }) => lolesports.getSchedule(await key(), {
-    leagueIds: q.leagueIds ? q.leagueIds.split(',').filter(Boolean) : [], pageToken: q.pageToken || undefined
-  })],
-  ['GET', '/api/esports/live', async () => lolesports.getLive(await key())],
+  ['GET', '/api/esports/leagues', async ({ query: q }) => { const g = gameOf(q); return g ? liquipedia.leaguesOf(await pedia(g)) : lolesports.getLeagues(await key()); }],
+  ['GET', '/api/esports/schedule', async ({ query: q }) => {
+    const ids = q.leagueIds ? q.leagueIds.split(',').filter(Boolean) : [], g = gameOf(q);
+    // Liquipedia da una sola página (los próximos, los que están en juego y los últimos resultados): sin anterior ni siguiente
+    if (g) return { events: (await pedia(g)).filter(e => !ids.length || ids.includes(e.league)), older: null, newer: null };
+    return lolesports.getSchedule(await key(), { leagueIds: ids, pageToken: q.pageToken || undefined });
+  }],
+  ['GET', '/api/esports/live', async ({ query: q }) => { const g = gameOf(q); return g ? (await pedia(g)).filter(e => e.state === 'inProgress') : lolesports.getLive(await key()); }],
   // Fotos de jugadores por su nombre (names=Faker,Gumayusi; 60 como mucho): { nombre: url o null }
   ['GET', '/api/esports/player-photos', async ({ query: q }) => lolesports.playerPhotos(await key(), String(q.names || '').split(',').map(s => s.trim().slice(0, 40)).filter(Boolean).slice(0, 60))],
-  ['GET', '/api/esports/events/:id', async ({ params }) => lolesports.getEventDetails(await key(), params.id)],
+  // El resultado de un partido de CS2, Valorant o Dota 2 (id «cs2-…»): sale de Liquipedia, con la misma forma que el de LoL. Lo resuelve
+  // el resolvedor de apuestas (lolResult de bets/settle.js), que sólo mira los mapas ganados y el formato; sin formato no se resuelve
+  ['GET', '/api/esports/events/:id', async ({ params }) => {
+    const g = String(params.id).split('-')[0];
+    if (!liquipedia.GAMES[g]) return lolesports.getEventDetails(await key(), params.id);
+    const e = (await pedia(g)).find(x => x.id === params.id);
+    if (!e) return null;
+    return {
+      id: e.id, league: e.league, state: e.state, startTime: e.startTime, bestOf: e.bestOf, games: [],
+      teams: e.teams.map(t => ({ id: t.name, name: t.name, code: t.code, image: t.image, wins: t.wins ?? 0 }))
+    };
+  }],
   ['GET', '/api/esports/live-window/:gameId', ({ params }) => lolesports.getLiveWindow(params.gameId)],
 
   ['GET', '/api/stats/players', lp(({ query: q }) => leaguepedia.searchPlayers(q.q))],

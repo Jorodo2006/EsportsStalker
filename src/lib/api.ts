@@ -37,14 +37,14 @@ const get = (path: string, params?: Record<string, unknown>) => {
 };
 const part = encodeURIComponent;
 
-type MatchRef = { a?: TeamRef; b?: TeamRef; start?: string; sport?: string; league?: string; event?: string; doubles?: boolean };
+type MatchRef = { a?: TeamRef; b?: TeamRef; start?: string; sport?: string; league?: string; event?: string; doubles?: boolean; game?: string };
 const team = (t?: TeamRef) => ({ name: t?.name, code: t?.code, ...(t?.alt?.length ? { alt: t.alt } : {}) });
 // sport y league: el lector de Docker busca el partido en la sección de ese deporte
 // event: el cartel de MMA ("UFC 334: …"), con el que el lector encuentra el grupo del evento en Betway
 // doubles: un dobles de tenis, que el lector busca en los torneos de dobles de las casas
 const matchOf = (m?: MatchRef) => ({
   a: team(m?.a), b: team(m?.b), start: m?.start, ...(m?.sport ? { sport: m.sport, league: m.league } : {}), ...(m?.event ? { event: m.event } : {}),
-  ...(m?.doubles ? { doubles: true } : {})
+  ...(m?.doubles ? { doubles: true } : {}), ...(m?.game ? { game: m.game } : {})
 });
 
 function download(name: string, text: string) {
@@ -207,9 +207,9 @@ export const api: Api = {
     }
   },
   esports: {
-    leagues: () => get('/api/esports/leagues'),
-    schedule: o => get('/api/esports/schedule', { leagueIds: (o?.leagueIds || []).join(','), pageToken: o?.pageToken }),
-    live: () => get('/api/esports/live'),
+    leagues: game => get('/api/esports/leagues', { game: game && game !== 'lol' ? game : undefined }),
+    schedule: o => get('/api/esports/schedule', { leagueIds: (o?.leagueIds || []).join(','), pageToken: o?.pageToken, game: o?.game && o.game !== 'lol' ? o.game : undefined }),
+    live: game => get('/api/esports/live', { game: game && game !== 'lol' ? game : undefined }),
     eventDetails: id => get(`/api/esports/events/${part(id)}`),
     liveWindow: id => get(`/api/esports/live-window/${part(id)}`),
     playerPhotos: names => get('/api/esports/player-photos', { names: names.join(',') })

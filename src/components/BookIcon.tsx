@@ -28,6 +28,17 @@ export function BookIcon({ name, size = 18, className }: { name: string; size?: 
   );
 }
 
+// La casa de una cuota: su distintivo de color y el nombre. Sólo el nombre pequeño y gris se confundía entre Winamax y Betway
+// (las dos cuotas se parecen y la casa es lo único que las distingue). Sin casa, el texto de reserva
+export function BookTag({ name, size = 12, className }: { name?: string | null; size?: number; className?: string }) {
+  if (!name) return null;
+  return (
+    <span className={cn('inline-flex max-w-full min-w-0 items-center gap-1', className)}>
+      <BookIcon name={name} size={size} /><span className="min-w-0 truncate">{name}</span>
+    </span>
+  );
+}
+
 // Cabecera de columna: icono + nombre
 export function BookHead({ name, className }: { name: string; className?: string }) {
   return (

@@ -84,7 +84,7 @@ export function hrefOf(r: Route): string {
   return r.match ? `${base}/partido/${enc(r.match)}${dia}` : `${base}${dia}`;
 }
 
-const SPORT_NAME: Record<Sport, string> = { lol: 'LoL', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
+const SPORT_NAME: Record<Sport, string> = { lol: 'Esports', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
 const SECOND_NAME: Record<Sport, string> = { lol: 'Jugadores', basket: 'Jugadores', tennis: 'Jugadores', football: 'Clasificación', mma: 'Luchadores' };
 const LEGAL_NAME: Record<LegalPage, string> = { 'aviso-legal': 'Aviso legal', privacidad: 'Privacidad', cookies: 'Cookies' };
 

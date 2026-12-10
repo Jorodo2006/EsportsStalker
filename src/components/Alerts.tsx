@@ -13,7 +13,7 @@ import type { OddsAlert, OddsWatch, Sport } from '@/lib/types';
 import { useMember } from './AuthGate';
 import { Button, Dialog, Empty } from './ui';
 
-const SPORT_NAME: Record<string, string> = { lol: 'LoL', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
+const SPORT_NAME: Record<string, string> = { lol: 'Esports', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
 const madridDay = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
 const when = (iso: string) => {
   const d = new Date(iso), m = Math.floor((Date.now() - +d) / 60e3);

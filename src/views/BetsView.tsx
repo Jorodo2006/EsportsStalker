@@ -16,7 +16,7 @@ import { Badge, Button, Card, Empty, Loading, PageHeader, Stat, Tabs } from '@/c
 
 
 
-const APP_NAME: Record<string, string> = { lol: 'LoL', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
+const APP_NAME: Record<string, string> = { lol: 'Esports', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
 
 export default function BetsView() {
   const { openBet, toast, app } = useApp();
@@ -84,7 +84,7 @@ export default function BetsView() {
       <div className="mb-5 grid grid-cols-2 gap-3 max-md:[&>:last-child:nth-child(odd)]:col-span-2 md:grid-cols-3 2xl:grid-cols-5">
         <Stat label="Cartera (todas las apps)" icon={<Wallet size={15} />} value={money(w.balance, cur)}
           sub={<>{money(w.inPlay, cur)} en juego · beneficio total <ProfitText value={w.profit} /></>} />
-        <Stat label={everything ? 'Beneficio de todo' : `Beneficio en ${APP_NAME[app].toLowerCase().replace('lol', 'LoL')}`} value={<ProfitText value={s.profit} unitsClass="text-sm" />} valueClass={tone(s.profit)}
+        <Stat label={everything ? 'Beneficio de todo' : `Beneficio en ${APP_NAME[app].toLowerCase()}`} value={<ProfitText value={s.profit} unitsClass="text-sm" />} valueClass={tone(s.profit)}
           sub={`${s.settled} apuestas resueltas`} />
         <Stat label="ROI / Yield" icon={<Percent size={15} />} value={pct(s.roi)} valueClass={tone(s.roi)}
           sub={s.pendingStake ? `${money(s.staked, cur)} en resueltas · ${money(s.pendingStake, cur)} pendientes` : `Apostado ${money(s.staked, cur)}`} />

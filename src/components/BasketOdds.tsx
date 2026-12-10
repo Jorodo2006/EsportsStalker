@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import { cn, decEs, fmtTime, odd, pct } from '@/lib/format';
-import type { AutoJob, BasketGame, MarketLine, PriceHistoryRow, Sport, TeamRef } from '@/lib/types';
+import type { AutoJob, BasketGame, EsportGame, MarketLine, PriceHistoryRow, Sport, TeamRef } from '@/lib/types';
 import { BookHead, BookIcon, bookKey } from './BookIcon';
 import { LEAGUE_NAME } from './BasketAnalyzer';
 import { Button, Empty, ErrorBox, Loading, chip, oddBtn, panelCls } from './ui';
@@ -27,7 +27,7 @@ export const matchOfGame = (g: BasketGame) => ({
 export interface OddsTarget {
   id: string; done: boolean; sport: Sport; event: string; league: string;
   // doubles: un dobles de tenis; el lector lo busca en los torneos de dobles de las casas, y no se lee solo
-  match: { a: TeamRef; b: TeamRef; start?: string; sport: Sport; league?: string; event?: string; doubles?: boolean };
+  match: { a: TeamRef; b: TeamRef; start?: string; sport: Sport; league?: string; event?: string; doubles?: boolean; game?: Exclude<EsportGame, 'lol'> };
 }
 export const targetOfGame = (g: BasketGame): OddsTarget => ({
   id: g.id, done: g.state === 'post', sport: 'basket', event: `${g.away.abbr} @ ${g.home.abbr}`, league: LEAGUE_NAME[g.league], match: matchOfGame(g)

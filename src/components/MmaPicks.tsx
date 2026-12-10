@@ -21,6 +21,7 @@ import { PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
 import { useMember } from './AuthGate';
 import { BookSelect, FromAlert, PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, PickAvatar, type TierDef } from './PickParts';
+import { BookTag } from './BookIcon';
 import { bookQuery, usePickBook } from '@/lib/pick-book';
 import type { PickBook } from '@/lib/basket-picks';
 import { useAlertFocus } from '@/lib/alert-focus';
@@ -124,7 +125,7 @@ function MmaPicksPanelInner({ m, onOdds }: { m: MmaFight; onOdds: () => void }) 
             <RefreshOdds match={mmaMatchOf(m)} focus={top.id.split('#')[0]} />
             <button onClick={() => add(top)} title="Añadir al cupón" className="flex h-[58px] w-[96px] cursor-pointer flex-col items-center justify-center rounded-lg bg-[var(--tv-mark)] text-zinc-950 transition hover:opacity-90">
               <span className="flex items-center gap-1 font-score text-[24px] font-bold leading-none tnum"><Plus size={15} />{odd(top.price)}</span>
-              <span className="text-[11px] font-medium">{top.book}</span>
+              <BookTag name={top.book} size={12} className="text-nota font-medium" />
             </button>
             <SaveStar pick={mmaPlanPick(m, top)} className="h-[58px]" />
           </div>

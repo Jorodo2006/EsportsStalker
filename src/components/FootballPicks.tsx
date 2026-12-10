@@ -21,6 +21,7 @@ import { memberOnly } from './MemberOnly';
 import { targetOfFootball } from '@/lib/odds-targets';
 import { RefreshOdds } from './RefreshOdds';
 import { BookSelect, FromAlert, PickLine, PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, PickAvatar, type TierDef } from './PickParts';
+import { BookTag } from './BookIcon';
 import { bookQuery, usePickBook } from '@/lib/pick-book';
 import { useAlertFocus } from '@/lib/alert-focus';
 import { NewsHint, useTeamNews } from './MatchNews';
@@ -122,7 +123,7 @@ function FootballPicksPanelInner({ m, onOdds }: { m: FootballMatch; onOdds: () =
             <RefreshOdds match={targetOfFootball(m).match} focus={top.id.split('#')[0]} />
             <button onClick={() => add(top)} title="Añadir al cupón" className="flex h-[58px] w-[96px] cursor-pointer flex-col items-center justify-center rounded-lg bg-[var(--tv-mark)] text-zinc-950 transition hover:opacity-90">
               <span className="flex items-center gap-1 font-score text-[24px] font-bold leading-none tnum"><Plus size={15} />{odd(top.price)}</span>
-              <span className="text-[11px] font-medium">{top.book}</span>
+              <BookTag name={top.book} size={12} className="text-nota font-medium" />
             </button>
             <SaveStar pick={footballPlanPick(m, top)} className="h-[58px]" />
           </div>

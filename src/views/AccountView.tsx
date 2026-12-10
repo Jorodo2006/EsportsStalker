@@ -304,7 +304,7 @@ function AlertsCard() {
 }
 
 // Favoritos de los cinco deportes: se añaden con la estrella de la ficha del partido; aquí se ven todos y se quitan
-const SPORT_NAME = { lol: 'LoL', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' } as const;
+const SPORT_NAME = { lol: 'Esports', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' } as const;
 function FavoritesCard() {
   const { list, remove } = useFavorites();
   return (

@@ -23,7 +23,7 @@ const sum = (xs: number[]) => xs.reduce((s, x) => s + (Number(x) || 0), 0);
 
 // Una selección: de una combinada salen todas, también las ya resueltas y las que no saben su partido (sin ref: sólo el texto)
 type Leg = Pick<BetLeg, 'event' | 'market' | 'selection' | 'odds' | 'status' | 'sport'> & { ref?: BetRef };
-const SPORT_NAME: Record<Sport, string> = { lol: 'LoL', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
+const SPORT_NAME: Record<Sport, string> = { lol: 'Esports', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
 type Row = { bet: Bet; legs: Leg[] };
 // El partido de una selección como lo enseña la fila, y lo que necesita el seguimiento
 export type Snap = { live: LiveGame; label: string; status: string };

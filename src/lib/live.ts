@@ -18,7 +18,7 @@ export function useLive() {
 }
 
 // Nombre de cada app en una frase («Ver baloncesto») y cómo se llaman sus partidos
-export const SPORT_NAME: Record<Sport, string> = { lol: 'LoL', basket: 'baloncesto', tennis: 'tenis', football: 'fútbol', mma: 'MMA' };
+export const SPORT_NAME: Record<Sport, string> = { lol: 'esports', basket: 'baloncesto', tennis: 'tenis', football: 'fútbol', mma: 'MMA' };
 export const gamesWord = (s: Sport, n = 2) => (s === 'mma' ? (n === 1 ? 'combate' : 'combates') : n === 1 ? 'partido' : 'partidos');
 
 // La primera visita se abría en LoL, que muchos días está vacío. Ahora se abre en el deporte con más partidos en juego y,

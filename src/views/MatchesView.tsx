@@ -1,4 +1,5 @@
-// LoL · Partidos: misma estructura que el baloncesto y el tenis. Título, tira de días, filtro por estado, cuotas de
+// Esports · Partidos (LoL, CS2, Valorant y Dota 2): misma estructura que el baloncesto y el tenis.
+// LoL viene de lolesports; los otros tres, de Liquipedia (una sola página de partidos por juego, sin días anteriores ni siguientes). Título, tira de días, filtro por estado, cuotas de
 // ganador opcionales, los partidos en juego destacados arriba y el resto en tarjetas agrupadas por liga.
 // Al abrir uno se ve su ficha completa (marcador, cuotas y partida en vivo).
 import { useCardOdd } from '@/lib/card-odds';
@@ -6,10 +7,13 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { sectionId, useApp, useLostMatch, useRefreshMs, useRouteDay, useRouteMatch, useSections } from '@/lib/app-context';
-import { fmtTime } from '@/lib/format';
-import type { MatchEvent } from '@/lib/types';
+import { cn, fmtTime } from '@/lib/format';
+import type { EsportGame, MatchEvent } from '@/lib/types';
+import { GAMES, GAME_NAME, gameOfId, leagueTag } from '@/lib/esports';
+import { PediaCredit } from '@/components/PediaCredit';
+import { useUser } from '@/components/AuthGate';
 import { CompetitionBlock, DayStrip, LiveSection, MatchCard, MatchesTitle, OddsLegend, NoGames, StateFilterBar, Toggle, isoDay, noGamesText, today, type MatchState, type StateFilter } from '@/components/sport';
-import { Button, ErrorBox, Loading, Select } from '@/components/ui';
+import { Button, ErrorBox, Loading, Select, seg, segWrap } from '@/components/ui';
 import MatchDetail from './MatchDetail';
 import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
@@ -33,13 +37,28 @@ export default function MatchesView() {
   const [filter, setFilter] = useState<StateFilter>('all');
   const [showOdds, setShowOdds] = useState(() => loadPref('lol-odds', true));
   const [closed, setClosed] = useState<string[]>(() => loadPref('lol-closed', []));
-  const league = settings?.favoriteLeagues?.[0] || '';
-
-  const leagues = useQuery({ queryKey: ['leagues'], queryFn: () => window.api.esports.leagues(), staleTime: 6 * 3600e3 });
-  const live = useQuery({ queryKey: ['live'], queryFn: () => window.api.esports.live(), refetchInterval: refreshMs });
+  const isAdmin = !!useUser().data?.isAdmin;
+  // El juego elegido (se recuerda); un partido abierto por su dirección manda: su identificador lleva el juego
+  const [picked, setPicked] = useState<EsportGame>(() => { const g = loadPref<string>('esport-game', 'lol'); return (GAMES as string[]).includes(g) ? g as EsportGame : 'lol'; });
+  const game: EsportGame = openId ? gameOfId(openId) : picked;
+  const other = game !== 'lol';
+  // En LoL, la liga favorita es un ajuste de la cuenta; en los otros juegos (los torneos cambian cada semana) se recuerda en el navegador
+  const [otherLeague, setOtherLeague] = useState<string>(() => loadPref(`esport-league-${picked}`, ''));
+  const league = other ? otherLeague : settings?.favoriteLeagues?.[0] || '';
+  const chooseGame = (g: EsportGame) => { setPicked(g); savePref('esport-game', g); setPage(null); setFilter('all'); setOtherLeague(loadPref(`esport-league-${g}`, '')); };
+  const chooseLeague = (id: string) => {
+    setPage(null);
+    if (other) { setOtherLeague(id); savePref(`esport-league-${game}`, id); } else saveSettings({ favoriteLeagues: id ? [id] : [] });
+  };
+  // Las consultas de LoL conservan sus claves de siempre (otras pantallas las comparten)
+  const gk = other ? [game] : [];
+  const leagues = useQuery({ queryKey: ['leagues', ...gk], queryFn: () => window.api.esports.leagues(game), staleTime: other ? 5 * 60e3 : 6 * 3600e3, retry: !other });
+  const live = useQuery({ queryKey: ['live', ...gk], queryFn: () => window.api.esports.live(game), refetchInterval: refreshMs, retry: !other });
   const schedule = useQuery({
-    queryKey: ['schedule', league, page],
-    queryFn: () => window.api.esports.schedule({ leagueIds: league ? [league] : [], pageToken: page })
+    queryKey: ['schedule', ...gk, league, page],
+    queryFn: () => window.api.esports.schedule({ leagueIds: league ? [league] : [], pageToken: page, game }),
+    // Liquipedia se lee como mucho cada 30 s y una lectura nueva puede tardar: lo de antes se enseña mientras llega lo nuevo
+    refetchInterval: other ? 2 * 60e3 : false, retry: !other
   });
 
   // Calendario cargado + los que están en juego (pueden no estar en la página)
@@ -63,7 +82,7 @@ export default function MatchesView() {
     return [...m.entries()];
   }, [shown]);
 
-  const pending = useMemo(() => ofDay.filter(e => e.state !== 'completed').map(e => ({ id: e.id, a: e.teams[0], b: e.teams[1], start: e.startTime })), [ofDay]);
+  const pending = useMemo(() => ofDay.filter(e => e.state !== 'completed').map(e => ({ id: e.id, a: e.teams[0], b: e.teams[1], start: e.startTime, ...(e.game ? { game: e.game } : {}) })), [ofDay]);
   const board = useQuery({
     queryKey: ['board', pending.map(e => e.id).join()], queryFn: () => window.api.odds.board(pending),
     enabled: showOdds && pending.length > 0, refetchInterval: 60_000
@@ -89,7 +108,9 @@ export default function MatchesView() {
   const card = (m: MatchEvent, featured?: boolean) => {
     const [a, b] = m.teams, st = stateOf(m);
     return (
-      <MatchCard key={m.id} state={st} onClick={() => setOpenMatch(m)} onOdd={s => addOdd({ id: m.id, done: false, sport: 'lol', league: m.league, event: `${m.teams[0].code || m.teams[0].name} vs ${m.teams[1].code || m.teams[1].name}`, match: { a: m.teams[0], b: m.teams[1], start: m.startTime, sport: 'lol' } }, s)} odds={showOdds ? board.data?.[m.id] : null} noOdds={showOdds && board.data ? cardNote(m.startTime, { sport: 'lol' }, settings) : null} featured={featured}
+      <MatchCard key={m.id} state={st} onClick={() => setOpenMatch(m)} onOdd={s => addOdd({ id: m.id, done: false, sport: 'lol', league: leagueTag(m), event: `${m.teams[0].code || m.teams[0].name} vs ${m.teams[1].code || m.teams[1].name}`, match: { a: m.teams[0], b: m.teams[1], start: m.startTime, sport: 'lol', ...(m.game ? { game: m.game } : {}) } }, s)} odds={showOdds ? board.data?.[m.id] : null}
+        // Las lecturas programadas son de LoL: en los otros juegos las cuotas salen al abrir el partido y pulsar «Actualizar cuotas»
+        noOdds={showOdds && board.data ? (m.game ? 'Cuotas al abrir el partido' : cardNote(m.startTime, { sport: 'lol' }, settings)) : null} featured={featured}
         competition={featured ? m.league : undefined} status={featured ? m.blockName : undefined}
         time={st === 'pre' ? fmtTime(m.startTime) : st === 'live' ? 'En juego' : 'Final'} tag={m.bestOf ? `Bo${m.bestOf}` : undefined}
         a={{ name: a.name, short: a.code, alt: a.code, logo: a.image, score: st === 'pre' ? null : a.wins ?? 0, win: a.outcome === 'win', lose: a.outcome === 'loss' }}
@@ -100,12 +121,15 @@ export default function MatchesView() {
   return (
     <div className="flex flex-col gap-5">
       <MatchesTitle date={date} />
+      <div className={cn(segWrap, 'self-start')} role="tablist" aria-label="Juego">
+        {GAMES.map(g => <button key={g} role="tab" aria-selected={g === game} onClick={() => chooseGame(g)} className={seg(g === game)}>{GAME_NAME[g]}</button>)}
+      </div>
       <MyBetsLive />
       <FavoritesStrip />
       <StateFilterBar above={<DayStrip value={date} onChange={setDate} counts={counts} />} value={filter} onChange={setFilter} counts={stateCounts}>
         <Toggle on={showOdds} onChange={v => { setShowOdds(v); savePref('lol-odds', v); }} label="Cuotas" />
-        <Select className="h-9 min-w-0 flex-1 sm:w-52 sm:flex-none" value={league} onChange={e => { setPage(null); saveSettings({ favoriteLeagues: e.target.value ? [e.target.value] : [] }); }}>
-          <option value="">Todas las ligas</option>
+        <Select className="h-9 min-w-0 flex-1 sm:w-52 sm:flex-none" value={league} onChange={e => chooseLeague(e.target.value)}>
+          <option value="">{other ? 'Todos los torneos' : 'Todas las ligas'}</option>
           {leagues.data?.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
         </Select>
         <Button variant="secondary" size="icon" title="Actualizar" onClick={() => { live.refetch(); schedule.refetch(); }}>
@@ -114,7 +138,10 @@ export default function MatchesView() {
       </StateFilterBar>
       {showOdds && !!shown.length && <OddsLegend />}
 
-      {schedule.isLoading ? <Loading label="Cargando calendario…" /> : schedule.error ? <ErrorBox error={schedule.error} /> : !shown.length ? (
+      {schedule.isLoading ? <Loading label={other ? `Cargando los partidos de ${GAME_NAME[game]}…` : 'Cargando calendario…'} /> : schedule.error ? (
+        // El motivo técnico (falta el contacto de Liquipedia, nos limitan las lecturas…) sólo para el administrador
+        other && !isAdmin ? <NoGames app="lol" text={`Los partidos de ${GAME_NAME[game]} no están disponibles ahora mismo. Prueba otra vez dentro de unos minutos.`} onDay={setDate} /> : <ErrorBox error={schedule.error} />
+      ) : !shown.length ? (
         filter !== 'all' && ofDay.length
           ? <NoGames app="lol" text="Ningún partido de ese día con este filtro." onDay={setDate}><Button size="sm" variant="secondary" onClick={() => setFilter('all')}>Ver todos</Button></NoGames>
           : <NoGames app="lol" text={noGamesText('lol', date)} next={nextDay} onDay={setDate}>
@@ -134,6 +161,7 @@ export default function MatchesView() {
           );
         })}
       </>}
+      {game !== 'lol' && <PediaCredit game={game} />}
     </div>
   );
 }

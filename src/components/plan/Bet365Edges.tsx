@@ -12,7 +12,7 @@ import { BookIcon } from '@/components/BookIcon';
 import { MatchDuo, useMatchFaces } from '@/components/MatchFaces';
 import { PickAvatar } from '@/components/PickParts';
 
-const SPORT: Record<string, string> = { basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', lol: 'LoL' };
+const SPORT: Record<string, string> = { basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', lol: 'Esports' };
 const SPORTS = ['all', 'football', 'basket', 'tennis'] as const;
 type SportF = (typeof SPORTS)[number];
 const dayTime = (iso: string) => {

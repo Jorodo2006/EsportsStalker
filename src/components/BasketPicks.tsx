@@ -40,6 +40,7 @@ import { memberOnly } from './MemberOnly';
 import { SaveStar } from './SavedPicks';
 import { basketPlanPick } from '@/lib/plan-sources';
 import { PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, signed, type TierDef } from './PickParts';
+import { BookTag } from './BookIcon';
 
 const PREFS = 'basket-picks';
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS) || '{}') || {}; } catch { return {}; } };
@@ -273,7 +274,7 @@ function TopPick({ pick, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; o
         <RefreshOdds match={matchOfGame(pick.game)} focus={playerKeyOf(pick)} />
         <button onClick={() => onAdd(pick)} title="Añadir al cupón" className="flex h-[58px] w-[92px] cursor-pointer flex-col items-center justify-center rounded-sm bg-[var(--tv-mark)] text-black transition hover:opacity-85">
           <span className="flex items-center gap-1 font-score text-2xl font-bold leading-none tnum"><Plus size={15} />{odd(pick.price)}</span>
-          <span className="text-nota font-medium">{pick.book}</span>
+          <BookTag name={pick.book} size={12} className="text-nota font-medium" />
         </button>
         <SaveStar pick={basketPlanPick(pick)} className="h-[58px]" />
       </div>

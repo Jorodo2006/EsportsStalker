@@ -17,6 +17,8 @@ import { oddsMeta } from '@/lib/odds-live';
 import { useUser } from '@/components/AuthGate';
 import { askLogin, useMember } from '@/components/AuthGate';
 import { jobFailed, waitJob } from '@/lib/odds-read';
+import { leagueTag } from '@/lib/esports';
+import { PediaCredit } from '@/components/PediaCredit';
 
 const DRAGONS: Record<string, string> = {
   ocean: 'Océano', infernal: 'Infernal', cloud: 'Nube', mountain: 'Montaña', hextech: 'Hextech', chemtech: 'Quimtec', elder: 'Ancestral'
@@ -25,9 +27,11 @@ const DRAGONS: Record<string, string> = {
 export default function MatchDetail({ match, onClose }: { match: MatchEvent; onClose: () => void }) {
   const { go, openBet } = useApp();
   const done = match.state === 'completed';
-  const [tab, setTab] = useState<'odds' | 'game'>(done ? 'game' : 'odds');
+  // CS2, Valorant y Dota 2 (de Liquipedia): sin partida en vivo ni stats de jugadores (eso es de lolesports y Leaguepedia): sólo cuotas
+  const other = match.game;
+  const [tab, setTab] = useState<'odds' | 'game'>(done && !other ? 'game' : 'odds');
   const { data: ev, error, isLoading } = useQuery({
-    queryKey: ['event', match.id], queryFn: () => window.api.esports.eventDetails(match.id), refetchInterval: 30_000
+    queryKey: ['event', match.id], queryFn: () => window.api.esports.eventDetails(match.id), refetchInterval: 30_000, enabled: !other
   });
   const games = ev?.games.filter(g => g.state !== 'unneeded') ?? [];
   const [gameId, setGameId] = useState<string>();
@@ -47,24 +51,26 @@ export default function MatchDetail({ match, onClose }: { match: MatchEvent; onC
         <ArrowLeft size={16} />Volver a partidos
       </button>
       <div className="mb-5">
-        <Scoreboard competition={match.league} detail={[match.blockName, match.bestOf ? `al mejor de ${match.bestOf}` : ''].filter(Boolean).join(', ')}
+        <Scoreboard competition={other ? leagueTag(match) : match.league} detail={[match.blockName, match.bestOf ? `al mejor de ${match.bestOf}` : ''].filter(Boolean).join(', ')}
           state={match.state === 'inProgress' ? 'live' : match.state === 'completed' ? 'post' : 'pre'}
           a={{ name: a.name, short: a.code, logo: a.image, score: ev?.teams[0]?.wins ?? a.wins ?? 0 }}
           b={{ name: b.name, short: b.code, logo: b.image, score: ev?.teams[1]?.wins ?? b.wins ?? 0 }}
           center={fmtTime(match.startTime)}
           centerSub={match.state === 'unstarted' ? fmtDay(match.startTime) : match.state === 'inProgress' ? 'En juego' : 'Final'}>
-          <SheetTabs value={tab} onChange={setTab} items={[['odds', 'Cuotas'], ['game', 'Partida en vivo']]} right={<>
-            {[a, b].map(t => (
+          <SheetTabs value={tab} onChange={setTab} items={other ? [['odds', 'Cuotas']] : [['odds', 'Cuotas'], ['game', 'Partida en vivo']]} right={<>
+            {!other && [a, b].map(t => (
               <Button key={t.name} variant="ghost" size="sm" onClick={() => go('players', `${t.name}|${t.code}`)}>
                 <BarChart3 size={14} />Stats {t.code}
               </Button>
             ))}
-            <Button size="sm" onClick={() => openBet({ league: match.league, event: eventName })}><Plus size={14} /><span className="max-sm:sr-only">Apuesta</span></Button>
+            <Button size="sm" onClick={() => openBet({ league: other ? leagueTag(match) : match.league, event: eventName })}><Plus size={14} /><span className="max-sm:sr-only">Apuesta</span></Button>
           </>} />
         </Scoreboard>
       </div>
 
+      {other && <div className="mb-4"><PediaCredit game={other} /></div>}
       {tab === 'odds' ? <OddsPanel match={match} eventName={eventName} /> : (
+        // (sólo LoL llega aquí: los otros juegos no tienen la pestaña)
         isLoading ? <Loading /> : error ? <ErrorBox error={error} /> : !ev ? <Empty>Sin detalles para este partido</Empty> : (
           <>
             <div className="mb-5 flex flex-wrap items-center gap-2">
@@ -101,8 +107,8 @@ const SECTION_ORDER: Section[] = ['match', 'map1', 'map2', 'map3', 'map4', 'map5
 type Pick = (market: string, sel: string, bk: string, price: number, add?: boolean, ref?: { key: string; out: string }) => void;
 
 // Barra de las casas: estado de cada una y el botón que trae las cuotas con la extensión de Chrome
-function BooksBar({ a, b, books, sources, updatedAt, fetching, onPaste }: {
-  a: TeamRef; b: TeamRef; books: string[]; sources: Record<string, { ok: boolean; msg: string }>;
+function BooksBar({ a, b, game, books, sources, updatedAt, fetching, onPaste }: {
+  a: TeamRef; b: TeamRef; game?: MatchEvent['game']; books: string[]; sources: Record<string, { ok: boolean; msg: string }>;
   updatedAt: number; fetching: boolean; onPaste: () => void;
 }) {
   const { go, toast } = useApp();
@@ -122,7 +128,7 @@ function BooksBar({ a, b, books, sources, updatedAt, fetching, onPaste }: {
   async function start() {
     if (!member) { askLogin({ why: 'Leer las cuotas al momento lo hace el lector de Sharpex, y es para usuarios registrados. Sin cuenta ves las de la última lectura automática.' }); return; }
     try {
-      const first = await window.api.odds.auto({ a: { name: a.name, code: a.code }, b: { name: b.name, code: b.code } });
+      const first = await window.api.odds.auto({ a: { name: a.name, code: a.code }, b: { name: b.name, code: b.code }, ...(game ? { game } : {}) });
       setJob(first);
       const end = await waitJob(first, setJob);
       qc.invalidateQueries({ queryKey: ['odds'] });
@@ -183,20 +189,20 @@ function OddsPanel({ match, eventName }: { match: MatchEvent; eventName: string 
   const toggle = (id: string) => { const n = new Set(closed); if (n.has(id)) n.delete(id); else n.add(id); saveClosed(n); };
   const { data, error, isLoading, dataUpdatedAt, isFetching, refetch } = useQuery({
     queryKey: ['odds', match.id],
-    queryFn: () => window.api.odds.match({ a: { name: a.name, code: a.code }, b: { name: b.name, code: b.code }, start: match.startTime }),
+    queryFn: () => window.api.odds.match({ a: { name: a.name, code: a.code }, b: { name: b.name, code: b.code }, start: match.startTime, ...(match.game ? { game: match.game } : {}) }),
     // Las lecturas nuevas (lector, marcador o extensión) la recargan con su aviso (src/lib/odds-live.ts)
-    meta: oddsMeta({ a, b }), refetchInterval: match.state === 'inProgress' ? 15_000 : refreshMs
+    meta: oddsMeta({ a, b, game: match.game }), refetchInterval: match.state === 'inProgress' ? 15_000 : refreshMs
   });
   // Cómo se han movido las cuotas (flechas): se vuelve a pedir cuando llegan cuotas nuevas
   const hist = useQuery({
     queryKey: ['odds', 'history', 'lol', match.id, dataUpdatedAt], enabled: !!data?.markets.length,
-    queryFn: () => window.api.odds.history({ a: { name: a.name, code: a.code }, b: { name: b.name, code: b.code }, start: match.startTime }), staleTime: 5 * 60e3, placeholderData: p => p
+    queryFn: () => window.api.odds.history({ a: { name: a.name, code: a.code }, b: { name: b.name, code: b.code }, start: match.startTime, ...(match.game ? { game: match.game } : {}) }), staleTime: 5 * 60e3, placeholderData: p => p
   });
   const moves = useMemo(() => movesOf(hist.data), [hist.data]);
   // Forma de los jugadores (Leaguepedia) para estimar el valor de las líneas de jugador; sólo si hay líneas
   const hasLines = !!data?.markets.some(isPlayerLine);
   const formOf = (t: TeamRef) => ({
-    queryKey: ['teamForm', t.name, t.code], enabled: hasLines, staleTime: 3600e3, retry: false,
+    queryKey: ['teamForm', t.name, t.code], enabled: hasLines && !match.game, staleTime: 3600e3, retry: false,
     queryFn: () => window.api.stats.teamForm ? window.api.stats.teamForm(t.name, t.code) : Promise.reject(new Error('Reinicia la app para cargar la forma de los jugadores'))
   });
   const formA = useQuery(formOf(a)), formB = useQuery(formOf(b));
@@ -237,16 +243,16 @@ function OddsPanel({ match, eventName }: { match: MatchEvent; eventName: string 
   // El ganador y el hándicap del partido entero llevan su ref para que el servidor los resuelva solo; lo de cada mapa, a mano
   const pick: Pick = (market, sel, bk, price, _add, r) =>
     addToSlip({
-      sport: 'lol', league: match.league, event: eventName, market, selection: sel, bookmaker: bk, odds: price, status: 'pending',
+      sport: 'lol', league: match.game ? leagueTag(match) : match.league, event: eventName, market, selection: sel, bookmaker: bk, odds: price, status: 'pending',
       ...(r && /^(moneyline|spread)\|0\|/.test(r.key) ? { ref: { sport: 'lol' as const, match: match.id, key: r.key, out: r.out, start: match.startTime } } : {}),
       // Con la clave del comparador, el cupón puede volver a leer la cuota (la misma consulta que esta pestaña)
-      ...(r ? { live: { match: { a: { name: a.name, code: a.code }, b: { name: b.name, code: b.code }, start: match.startTime }, key: r.key, out: r.out } } : {})
+      ...(r ? { live: { match: { a: { name: a.name, code: a.code }, b: { name: b.name, code: b.code }, start: match.startTime, ...(match.game ? { game: match.game } : {}) }, key: r.key, out: r.out } } : {})
     });
 
   if (match.state === 'completed') return <Empty>El partido ha terminado: ya no hay cuotas</Empty>;
 
   const bar = (
-    <BooksBar a={a} b={b} books={books} sources={data?.sources ?? {}} updatedAt={data ? dataUpdatedAt : 0} fetching={isFetching} onPaste={pasteMarcador} />
+    <BooksBar a={a} b={b} game={match.game} books={books} sources={data?.sources ?? {}} updatedAt={data ? dataUpdatedAt : 0} fetching={isFetching} onPaste={pasteMarcador} />
   );
   if (isLoading) return <div className="space-y-4">{bar}<Loading label="Cargando cuotas…" /></div>;
   if (error) return <div className="space-y-4">{bar}<ErrorBox error={error} /></div>;

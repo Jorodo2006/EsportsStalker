@@ -84,7 +84,7 @@ const APPS: { id: AppId; label: string; long: string; color: string; icon: (p: {
   { id: 'tennis', label: 'Tenis', long: 'Tenis', color: '#67ad53', icon: TennisBall },
   { id: 'football', label: 'Fútbol', long: 'Fútbol', color: '#5f84cc', icon: FootballIcon },
   { id: 'mma', label: 'MMA', long: 'MMA', color: '#bf5a5a', icon: MmaIcon },
-  { id: 'lol', label: 'LoL', long: 'League of Legends', color: '#3aa894', icon: Swords }
+  { id: 'lol', label: 'Esports', long: 'LoL, CS2, Valorant y Dota 2', color: '#3aa894', icon: Swords }
 ];
 
 // Un partido en juego para la lista de la columna derecha

@@ -161,7 +161,7 @@ export function BetFormDialog() {
   const canAdd = !betDraft?.id && !legs && !!f.selection && parseFloat(f.odds) > 1;
   const title = legs ? (betDraft?.id ? 'Editar combinada' : 'Nueva combinada') : betDraft?.id ? 'Editar apuesta' : 'Nueva apuesta';
   const editing = !!betDraft?.id;
-  const SPORT_NAME: Record<string, string> = { lol: 'LoL', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
+  const SPORT_NAME: Record<string, string> = { lol: 'Esports', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
   const mixed = !!legs && new Set(legs.map(l => l.sport || 'lol')).size > 1;
   const sec = 'border-b border-zinc-800 pb-1 text-xs font-medium text-zinc-400';
 
@@ -192,7 +192,7 @@ export function BetFormDialog() {
             </div>
             <div className={segWrap}
               title={legs ? 'Deporte de las selecciones nuevas' : 'Deporte: separa las estadísticas de cada app'}>
-              {[{ v: 'basket', l: 'Baloncesto' }, { v: 'tennis', l: 'Tenis' }, { v: 'football', l: 'Fútbol' }, { v: 'mma', l: 'MMA' }, { v: 'lol', l: 'LoL' }].map(x => (
+              {[{ v: 'basket', l: 'Baloncesto' }, { v: 'tennis', l: 'Tenis' }, { v: 'football', l: 'Fútbol' }, { v: 'mma', l: 'MMA' }, { v: 'lol', l: 'Esports' }].map(x => (
                 <button key={x.v} type="button" onClick={() => setF(p => ({ ...p, sport: x.v, league: x.v === 'basket' ? (p.league || 'NBA') : p.league === 'NBA' ? '' : p.league }))}
                   className={seg((f.sport || 'lol') === x.v)}>{x.l}</button>
               ))}

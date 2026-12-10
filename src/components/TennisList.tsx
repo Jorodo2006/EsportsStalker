@@ -18,6 +18,7 @@ import { useMember } from './AuthGate';
 import { useChallengerTop } from './ChallengerPicks';
 import { useTennisPhotos } from './Faces';
 import { PickAvatar } from './PickParts';
+import { BookTag } from './BookIcon';
 
 type Odds = { a: number; b: number } | null | undefined;
 type St = 'pre' | 'live' | 'post';
@@ -276,7 +277,7 @@ export function TennisSpotlight({ m, odds, date, onOpen }: { m: TennisMatch; odd
           </span>
           <span className="shrink-0 text-right">
             <span className="block font-score text-[17px] font-bold leading-5 text-amber-400 tnum">{pct(top.p)}</span>
-            <span className="block text-[11px] text-zinc-500 tnum">{odd(top.price)} · {top.book}</span>
+            <span className="block text-[11px] text-zinc-500 tnum">{odd(top.price)} · <BookTag name={top.book} size={11} className="align-middle" /></span>
           </span>
           <ChevronRight size={15} className="shrink-0 text-zinc-600" />
         </button>

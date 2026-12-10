@@ -82,13 +82,24 @@ const snapshotOf = () => ({
 // Las funciones que se ejecutan dentro de la página (copiadas de la extensión) están en winamaxfind.js y pagefind.js
 
 // ---------- cada casa ----------
+// CS2, Valorant y Dota 2 (job.match.game) van por el mismo camino que LoL. Winamax: LoL tiene su categoría; de los otros no se
+// conoce, así que se busca el partido en la portada de eSports por los equipos (si no sale, «No encuentro el partido en Winamax»).
+// Betway: la lista de eSports es una para todos los juegos y se busca por los equipos; la palabra del juego sólo ordena las competiciones
+const WINAMAX_LOL = '800000737';
+const GAME_WORDS = {
+  lol: 'league[- ]?of[- ]?legends|\\blol\\b|lck|lec|lpl|lcs|worlds|mundial|msi',
+  cs2: 'counter[- ]?strike|\\bcs2?\\b|csgo|\\biem\\b|\\besl\\b|blast|pgl',
+  valorant: 'valorant|\\bvct\\b|champions tour',
+  dota2: 'dota ?2?|\\bti\\b|international|dreamleague|epl'
+};
 const BOOKS = {
   async winamax(job, ctx, say) {
     say('buscando', 'Buscando el partido…');
     let id = (String(job.urls.winamax || '').match(/match\/(\d+)/) || [])[1];
-    const page = await openTab(ctx, id ? `https://www.winamax.es/apuestas-deportivas/match/${id}` : 'https://www.winamax.es/apuestas-deportivas/sports/9994/800000737');
+    const lol = !job.match.game;
+    const page = await openTab(ctx, id ? `https://www.winamax.es/apuestas-deportivas/match/${id}` : `https://www.winamax.es/apuestas-deportivas/sports/9994${lol ? '/' + WINAMAX_LOL : ''}`);
     if (!id) {
-      id = await until(page, winamaxFind, [[job.match.a, job.match.b], { cat: '800000737' }], 20000);
+      id = await until(page, winamaxFind, [[job.match.a, job.match.b], lol ? { cat: WINAMAX_LOL } : {}], 20000);
       if (!id || id === 'no') throw new Error('No encuentro el partido en Winamax');
       await goTo(page, `https://www.winamax.es/apuestas-deportivas/match/${id}`);
     }
@@ -109,8 +120,8 @@ const BOOKS = {
       if (!ev) {
         const snap = await run(page, snapshotOf);
         if (snap) await post('/snapshot', { ...snap, book: 'betway', nombre: 'lista', motivo: 'lector: no encuentro el partido' });
-        const comps = await run(page, () => {
-          const lol = /league[- ]?of[- ]?legends|\blol\b|lck|lec|lpl|lcs|worlds|mundial|msi/i;
+        const comps = await run(page, words => {
+          const lol = new RegExp(words, 'i');
           const all = [...document.querySelectorAll('a[href]')].filter(a => /\/sports\/(grp|cat)\/e-?sports?\//i.test(a.getAttribute('href')));
           const seen = new Set(), out = [];
           for (const a of all) {
@@ -121,7 +132,7 @@ const BOOKS = {
             out.push({ u, score: lol.test(a.getAttribute('href') + ' ' + a.textContent) ? 2 : lol.test(c.slice(0, 300)) ? 1 : 0 });
           }
           return out.sort((x, y) => y.score - x.score).map(x => x.u);
-        }) || [];
+        }, [GAME_WORDS[job.match.game || 'lol']]) || [];
         for (const u of comps.slice(0, 8)) {
           if (ev) break;
           say('buscando', 'Mirando ' + u.replace(/^https:\/\/betway\.es\/es\/es\/sports\//, '') + '…');

@@ -6,8 +6,10 @@ import type { QueryClient } from '@tanstack/react-query';
 
 export const ODDS_FALLBACK = 10 * 60e3;
 
-export const oddsKey = (m: { a: { name: string }; b: { name: string } }) => `${m.a.name}|${m.b.name}`;
-export const oddsMeta = (m: { a: { name: string }; b: { name: string } }) => ({ oddsKey: oddsKey(m) });
+// CS2, Valorant y Dota 2 llevan el juego al final (keyOf del servidor): comparten equipos con LoL
+type KeyOf = { a: { name: string }; b: { name: string }; game?: string };
+export const oddsKey = (m: KeyOf) => `${m.a.name}|${m.b.name}${m.game ? `|${m.game}` : ''}`;
+export const oddsMeta = (m: KeyOf) => ({ oddsKey: oddsKey(m) });
 
 // Una lectura llega en varias páginas seguidas (una por pestaña de la casa, unos segundos entre ellas): se espera a que paren
 // (QUIET) para recargar una sola vez, pero sin pasar de MAX desde el primer aviso

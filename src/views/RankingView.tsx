@@ -13,7 +13,7 @@ import { Badge, Button, Empty, ErrorBox, Loading, PageHeader, panelCls, Stat, Ta
 
 const PERIODS: { value: RankingPeriod; label: string }[] = [{ value: '30', label: '30 días' }, { value: '90', label: '3 meses' }, { value: 'all', label: 'Siempre' }];
 const PERIOD_TEXT: Record<RankingPeriod, string> = { '30': 'en los últimos 30 días', '90': 'en los últimos 3 meses', all: 'desde siempre' };
-const SPORT: Record<string, string> = { basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', lol: 'LoL', mix: 'Combinadas de varios' };
+const SPORT: Record<string, string> = { basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', lol: 'Esports', mix: 'Combinadas de varios' };
 const PERIOD_KEY = 'ranking-period';
 
 const tone = (v: number) => (v > 0 ? 'text-emerald-400' : v < 0 ? 'text-rose-300' : 'text-zinc-300');

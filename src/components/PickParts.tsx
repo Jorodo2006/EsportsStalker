@@ -9,6 +9,7 @@ import { sized } from '@/lib/img';
 import { cn, odd } from '@/lib/format';
 import { PICK_BOOKS, type PickBook } from '@/lib/basket-picks';
 import { Dialog, Select } from './ui';
+import { BookTag } from './BookIcon';
 
 // La cara de una recomendación, como la del baloncesto (PickFace de BasketPicks.tsx), para el tenis, el fútbol y la MMA: la foto del
 // jugador o luchador con su bandera o su escudo en la esquina (sin foto, sus iniciales); logo: un escudo solo (el equipo de la
@@ -68,9 +69,9 @@ export function PickNums({ p, ev, good }: { p: number; ev: number; good: boolean
 export function PickOdd({ price, book, fair, onAdd }: { price: number; book?: string | null; fair?: number; onAdd: () => void }) {
   return (
     <button onClick={onAdd} title={`Añadir al cupón${book ? `: ${book}` : ''}${fair ? `. Cuota justa ${odd(fair)}` : ''}`} aria-label={`Añadir al cupón: cuota ${odd(price)}${book ? ` en ${book}` : ''}`}
-      className="flex h-10 w-16 shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg bg-zinc-800 text-zinc-50 transition hover:bg-zinc-700 hover:text-[var(--tv-mark)]">
+      className="flex h-10 w-[76px] shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg bg-zinc-800 text-zinc-50 transition hover:bg-zinc-700 hover:text-[var(--tv-mark)]">
       <span className="font-score text-base font-bold leading-none tnum">{odd(price)}</span>
-      <span className="mt-0.5 max-w-full truncate px-1 text-nota leading-tight text-zinc-400">{book || 'cuota'}</span>
+      <span className="mt-0.5 flex max-w-full justify-center px-1 text-nota leading-tight text-zinc-300">{book ? <BookTag name={book} size={11} /> : 'cuota'}</span>
     </button>
   );
 }
@@ -78,9 +79,9 @@ export function PickOdd({ price, book, fair, onAdd }: { price: number; book?: st
 // La cuota en una fila que entera es un botón (las más fiables del día): la cifra y la casa, sin ser otro botón
 export function PickOddText({ price, book }: { price: number; book?: string | null }) {
   return (
-    <span className="w-14 shrink-0 text-right">
+    <span className="w-[68px] shrink-0">
       <span className="block font-score text-cifra font-bold leading-5 text-zinc-50 tnum">{odd(price)}</span>
-      <span className={cn(label, 'truncate')}>{book || 'cuota'}</span>
+      <span className={cn(label, 'flex justify-end text-zinc-300')}>{book ? <BookTag name={book} size={11} /> : 'cuota'}</span>
     </span>
   );
 }

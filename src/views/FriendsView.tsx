@@ -13,7 +13,7 @@ import { STATUS_LABEL, STATUS_TONE, cn, odd } from '@/lib/format';
 import type { Bet, ChatItem, FriendRow, LegStatus, SharedBet, SharedBetData, SharedState } from '@/lib/types';
 import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, Input, Loading, PageHeader, panelCls } from '@/components/ui';
 
-const SPORT_NAME: Record<string, string> = { basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', lol: 'LoL', mix: 'Varios' };
+const SPORT_NAME: Record<string, string> = { basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', lol: 'Esports', mix: 'Varios' };
 const errMsg = (e: unknown) => (e as Error)?.message || 'No se ha podido';
 const useFriends = () => useQuery({ queryKey: ['friends'], queryFn: () => window.api.friends.list(), staleTime: 30e3, refetchInterval: 2 * 60e3 });
 const useInbox = () => useQuery({ queryKey: ['shared'], queryFn: () => window.api.shared.inbox(), staleTime: 30e3, refetchInterval: 2 * 60e3 });

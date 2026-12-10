@@ -26,7 +26,10 @@ const MANUAL_WAIT = 180e3; // si ningún lector coge un trabajo manual en 3 min,
 const AUTO_WAIT_MIN = 15; // los programados esperan en cola hasta 15 min: son 10 y cada lectura tarda casi un minuto
 const CAPTURAS = process.env.CAPTURAS_DIR || null;
 
-const keyOf = m => `${m.a?.name}|${m.b?.name}`;
+// CS2, Valorant y Dota 2 (game) comparten equipos con LoL (G2, Fnatic, Team Liquid…): sin el juego en la clave, un partido de CS2 entre
+// los mismos dos equipos que uno de LoL mezclaría sus cuotas. LoL y el resto de deportes siguen con la clave de siempre
+const ESPORT_GAMES = ['cs2', 'valorant', 'dota2'];
+const keyOf = m => `${m.a?.name}|${m.b?.name}${ESPORT_GAMES.includes(m.game) ? `|${m.game}` : ''}`;
 const ms = d => (d ? new Date(d).getTime() : null);
 
 // ---------- Partidos ----------
@@ -44,7 +47,7 @@ const recent = async () => (await query('SELECT key, a, b FROM odds.matches ORDE
 // ¿A qué partido de la app pertenece? Por el trabajo; si no, por los equipos de la página; si no, el último abierto
 async function assign(p) {
   const job = p.job && await getJob(p.job);
-  if (job) return { key: keyOf(job.match), a: job.match.a, b: job.match.b, sport: job.match.sport };
+  if (job) return { key: keyOf(job.match), a: job.match.a, b: job.match.b, sport: job.match.sport, game: job.match.game };
   const list = await recent();
   if (p.home && p.away) for (const r of list) if (orient(r.a, r.b, p.home, p.away)) return r;
   const parts = String(p.title || '').split(/\s+(?:v|vs|-)\s+/i);
@@ -197,7 +200,7 @@ async function newJob(match, source = 'manual', focus, urgent = false) {
   const team = t => ({ name: t.name, code: t.code || '', ...(Array.isArray(t.alt) && t.alt.length ? { alt: t.alt.map(String).slice(0, 4) } : {}) });
   // sport: 'lol' (por defecto), 'basket', 'tennis', 'football' o 'mma'; el lector busca el partido en esa sección de cada casa.
   // event: el cartel ("UFC 334: Gane vs. Hokit"), con el que el lector encuentra el grupo del evento en Betway
-  const m = { a: team(match.a), b: team(match.b), ...(['basket', 'tennis', 'football', 'mma'].includes(match.sport) ? { sport: match.sport, league: String(match.league || ''), ...(match.sport === 'mma' && match.event ? { event: String(match.event).slice(0, 120) } : {}) } : {}) };
+  const m = { a: team(match.a), b: team(match.b), ...(ESPORT_GAMES.includes(match.game) ? { game: match.game } : {}), ...(['basket', 'tennis', 'football', 'mma'].includes(match.sport) ? { sport: match.sport, league: String(match.league || ''), ...(match.sport === 'mma' && match.event ? { event: String(match.event).slice(0, 120) } : {}) } : {}) };
   if (typeof focus === 'string' && focus.trim()) m.focus = focus.trim().slice(0, 160);
   // Dobles de tenis: el lector busca entonces en los torneos de dobles de las casas (winamaxfind.js, rankTennisGroups en runner.js)
   if (match.sport === 'tennis' && match.doubles === true) m.doubles = true;

@@ -17,7 +17,7 @@ import { PickAvatar } from '@/components/PickParts';
 // se pida con «Volver a leer». El servidor las busca solo tras cada lectura y cada 15 minutos y avisa de las nuevas (campana y
 // notificación); la pantalla se recarga con ese aviso. Va en su pantalla (views/SurebetsView.tsx).
 
-const SPORT: Record<string, string> = { lol: 'LoL', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
+const SPORT: Record<string, string> = { lol: 'Esports', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
 const KEY = 'surebets-total';
 const SPORT_KEY = 'surebets-sport';
 // Las ligas de baloncesto se guardan con su código

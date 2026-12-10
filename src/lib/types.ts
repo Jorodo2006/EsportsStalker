@@ -26,7 +26,7 @@ export interface BetLeg { event: string; league: string; market: string; selecti
 // at: cuándo se leyó la cuota (o se añadió); was: la cuota de antes si al actualizar cambió; gone: la casa ya no ofrece la línea.
 // Sólo vive en el cupón: no se guarda en la apuesta
 export interface SlipLive {
-  match: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string; event?: string };
+  match: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string; event?: string; game?: Exclude<EsportGame, 'lol'> };
   key: string; out: string; at?: number; was?: number; gone?: boolean;
   checked?: boolean; // ya se ha comparado con la última lectura guardada (al entrar en el cupón)
 }
@@ -208,6 +208,8 @@ export interface Settings {
   envFile?: string | null;
 }
 
+// Juegos de la app de esports: LoL (lolesports) y los de Liquipedia
+export type EsportGame = 'lol' | 'cs2' | 'valorant' | 'dota2';
 export interface League { id: string; slug: string; name: string; region: string; image: string; priority: number }
 
 export interface MatchTeam {
@@ -224,6 +226,9 @@ export interface MatchEvent {
   leagueSlug: string;
   bestOf: number | null;
   teams: MatchTeam[];
+  // CS2, Valorant o Dota 2 (de Liquipedia); sin esto es un partido de LoL. leagueImage: el logo del torneo, si lo trae
+  game?: Exclude<EsportGame, 'lol'>;
+  leagueImage?: string;
 }
 
 export interface Schedule { events: MatchEvent[]; older: string | null; newer: string | null }
@@ -838,9 +843,9 @@ export interface Api {
     hide(id: string): Promise<{ ok: boolean }>;
   };
   esports: {
-    leagues(): Promise<League[]>;
-    schedule(o: { leagueIds?: string[]; pageToken?: string | null }): Promise<Schedule>;
-    live(): Promise<MatchEvent[]>;
+    leagues(game?: EsportGame): Promise<League[]>;
+    schedule(o: { leagueIds?: string[]; pageToken?: string | null; game?: EsportGame }): Promise<Schedule>;
+    live(game?: EsportGame): Promise<MatchEvent[]>;
     eventDetails(id: string): Promise<EventDetails | null>;
     liveWindow(gameId: string): Promise<LiveWindow | null>;
     // Fotos de jugadores (las de lolesports) por su nombre: { nombre: url o null }
@@ -857,14 +862,14 @@ export interface Api {
   };
   odds: {
     // quiet: sólo leer, sin apuntarlo como el último partido abierto (el marcador lo usa para repartir sus capturas)
-    match(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string; event?: string }, opts?: { quiet?: boolean }): Promise<MatchOdds>;
-    board(events: { id: string; a: TeamRef; b: TeamRef; start: string }[]): Promise<Record<string, { a: number; b: number; x?: number }>>; // x: empate (fútbol)
+    match(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string; event?: string; game?: Exclude<EsportGame, 'lol'> }, opts?: { quiet?: boolean }): Promise<MatchOdds>;
+    board(events: { id: string; a: TeamRef; b: TeamRef; start: string; game?: Exclude<EsportGame, 'lol'> }[]): Promise<Record<string, { a: number; b: number; x?: number }>>; // x: empate (fútbol)
     // focus: la clave del mercado que interesa; el lector sólo lee sus pestañas de Betway (más rápido). Sin ella, todo el partido
-    auto(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string; event?: string }, focus?: string): Promise<AutoJob>;
+    auto(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string; event?: string; game?: Exclude<EsportGame, 'lol'> }, focus?: string): Promise<AutoJob>;
     job(id: string): Promise<AutoJob>; // cómo va una lectura
     autoStatus(): Promise<AutoStatus>;
     // Histórico de cuotas del partido (odds.price_history): una fila cada vez que cambia una cuota de una casa
-    history(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string }): Promise<PriceHistoryRow[]>;
+    history(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string; game?: Exclude<EsportGame, 'lol'> }): Promise<PriceHistoryRow[]>;
     // Surebets entre Winamax, Betway y Bet365 con las cuotas ya leídas (pide cuenta)
     surebets(force?: boolean): Promise<SurebetScan>; // force: sin la caché de 2 min del servidor
     oddLines(): Promise<OddLineScan>;
