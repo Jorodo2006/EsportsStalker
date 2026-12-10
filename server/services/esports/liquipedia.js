@@ -13,7 +13,10 @@ const GAMES = {
 };
 
 const FRESH = 150e3;       // lo leído hace menos de esto se sirve tal cual
-const STALE = 30 * 60e3;   // y hasta esto, si no se puede renovar (error de la fuente), se sirve lo último que hubo
+// Hasta esto se sirve lo último que hubo al momento y se renueva por detrás. Antes eran 30 min y sólo en memoria: tras cada
+// despliegue o media hora sin visitas la página esperaba a la cola de lecturas (una cada 32 s), más de un minuto el tercer juego.
+// Ahora lo leído se guarda en esports.cache (store) y vale un día; sólo se espera si no hay nada
+const STALE = 24 * 3600e3;
 const GAP = 32e3;          // entre dos lecturas de página, para quedar por encima de los 30 s que piden
 const COOLDOWN = 10 * 60e3; // si responde 429, ni se intenta
 
@@ -124,11 +127,21 @@ async function fetchPage(game) {
   return html;
 }
 
+// Dónde se guarda lo leído para que sobreviva a los reinicios (index.js lo conecta con esports.cache); sin él, sólo en memoria
+let store = null;
+const useStore = s => { store = s; };
+// Lo que había guardado, al arrancar
+function seed(game, t, events) {
+  if (GAMES[game] && Array.isArray(events) && !(state.get(game)?.t >= t)) state.set(game, { t, events, error: null, running: null });
+}
+
 function refresh(game) {
   const s = state.get(game) || {};
   if (s.running) return s.running;
   const running = slot(() => fetchPage(game)).then(html => {
-    state.set(game, { t: Date.now(), events: parseMatches(html, game), error: null, running: null });
+    const t = Date.now(), events = parseMatches(html, game);
+    state.set(game, { t, events, error: null, running: null });
+    if (store) Promise.resolve(store.save(game, t, events)).catch(e => console.error('Caché de Liquipedia:', e.message));
   }).catch(e => {
     const prev = state.get(game) || {};
     state.set(game, { ...prev, error: e.message, running: null });
@@ -154,4 +167,4 @@ async function load(game) {
 // Sólo lo que ya hay en memoria, sin leer nada (para el buscador)
 const cached = game => (state.get(game) && state.get(game).events) || [];
 
-module.exports = { GAMES, parseMatches, leaguesOf, load, cached };
+module.exports = { GAMES, parseMatches, leaguesOf, load, cached, useStore, seed, refresh };

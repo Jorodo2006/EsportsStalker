@@ -89,7 +89,19 @@ const routes = [
   ['GET', '/api/stats/team-roster', lp(({ query: q }) => leaguepedia.teamRoster(need(q.team, 'el equipo')))]
 ];
 
+// Lo último leído de Liquipedia, guardado en esports.cache (pedia:<juego>): al arrancar se sirve eso al momento en vez de esperar
+// a la cola de lecturas, y cada lectura nueva lo sustituye
+async function initPedia() {
+  const { rows } = await query(`SELECT key, value, t FROM esports.cache WHERE key LIKE 'pedia:%'`);
+  for (const r of rows) liquipedia.seed(r.key.slice(6), new Date(r.t).getTime(), r.value);
+  liquipedia.useStore({
+    save: (game, t, events) => query(`INSERT INTO esports.cache (key, value, t) VALUES ($1, $2::jsonb, to_timestamp($3 / 1000.0))
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, t = EXCLUDED.t`, [`pedia:${game}`, JSON.stringify(events), t])
+  });
+}
+
 migrate('esports', path.join(__dirname, 'migrations'))
   .then(() => leaguepedia.init())
+  .then(initPedia)
   .then(() => start({ name: 'esports', port: Number(process.env.PORT) || 4001, routes, health: async () => (await query('SELECT 1'), true) }))
   .catch(e => { console.error(e); process.exit(1); });

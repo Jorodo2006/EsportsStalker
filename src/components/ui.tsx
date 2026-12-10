@@ -166,8 +166,14 @@ export function Loading({ label = 'Cargando…' }: { label?: string }) {
 }
 
 // Escudo del equipo o, si no hay imagen, su código en una placa
+// Si el escudo no carga (ni redimensionado ni el original: Liquipedia responde 403 a las imágenes enlazadas desde otra web),
+// salen las iniciales en vez de un hueco o una imagen rota
 export function TeamLogo({ src, name, size = 32 }: { src?: string; name: string; size?: number }) {
-  if (src) return <img src={sized(src, size)} onError={fallbackTo(src)} alt="" width={size} height={size} loading="lazy" decoding="async" className="shrink-0 object-contain" style={{ width: size, height: size }} />;
+  const [broken, setBroken] = useState<string | null>(null);
+  if (src && broken !== src) {
+    const small = sized(src, size);
+    return <img src={small} onError={e => { if (small !== src && e.currentTarget.src !== src) fallbackTo(src)(e); else setBroken(src); }} alt="" width={size} height={size} loading="lazy" decoding="async" className="shrink-0 object-contain" style={{ width: size, height: size }} />;
+  }
   return (
     <div className="grid shrink-0 place-items-center rounded-md bg-zinc-800 font-semibold text-zinc-300"
       style={{ width: size, height: size, fontSize: Math.max(9, Math.round(size * 0.32)) }}>

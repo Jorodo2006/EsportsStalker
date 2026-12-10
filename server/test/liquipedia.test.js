@@ -74,3 +74,23 @@ test('la clave de cuotas de un partido de CS2 no se mezcla con la de LoL entre l
   // un juego que no existe no cambia la clave
   assert.strictEqual(bridge.keyOf({ a: { name: 'G2 Esports' }, b: { name: 'Fnatic' }, game: 'otro' }), lol);
 });
+
+// Lo guardado en esports.cache (seed al arrancar) se sirve al momento aunque sea de hace horas: antes, tras un despliegue, la
+// página esperaba a la cola de lecturas (una cada 32 s) y el tercer juego tardaba más de un minuto. Sin red: la lectura por
+// detrás falla sin contacto en el .env y no cambia lo servido
+test('lo guardado de hace unas horas se sirve sin esperar a Liquipedia', async () => {
+  const before = process.env.LIQUIPEDIA_CONTACTO;
+  process.env.LIQUIPEDIA_CONTACTO = 'pruebas';
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = () => Promise.reject(new Error('sin red en las pruebas'));
+  try {
+    const ev = [{ id: 'cs2-1-a-b', game: 'cs2', teams: [] }];
+    lp.seed('cs2', Date.now() - 5 * 3600e3, ev);
+    const t0 = Date.now();
+    assert.deepStrictEqual(await lp.load('cs2'), ev);
+    assert.ok(Date.now() - t0 < 1000);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (before == null) delete process.env.LIQUIPEDIA_CONTACTO; else process.env.LIQUIPEDIA_CONTACTO = before;
+  }
+});
