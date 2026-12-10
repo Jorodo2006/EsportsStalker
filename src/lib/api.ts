@@ -264,6 +264,7 @@ export const api: Api = {
     leagues: () => get('/api/mma/leagues'),
     games: date => get('/api/mma/games', { date }),
     days: (from, n) => get('/api/mma/days', { from, n }),
+    cards: (from, n) => get('/api/mma/cards', { from, n }),
     live: () => get('/api/mma/live'),
     match: id => get('/api/mma/match', { id }),
     fighter: id => get('/api/mma/fighter', { id }),

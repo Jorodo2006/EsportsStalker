@@ -549,6 +549,10 @@ export interface MmaFight {
   weightClass: string; title: boolean; rounds: number; cardPos: number; venue: string; city: string; cancelled?: boolean;
   a: MmaFighter; b: MmaFighter; result?: MmaResult;
 }
+// Una cartelera (GET /api/mma/cards): day es el de su combate principal; first y last, la hora del primer y el último combate
+export interface MmaCard {
+  key: string; org: MmaOrg; orgName: string; event: string; day: string; first: string; last: string; count: number; live: number; done: number;
+}
 export interface MmaHistoryRow { id: string; date: string; org: MmaOrg; event: string; opponent: { id: string; name: string }; result: 'G' | 'P' | 'E' | 'N'; method: MmaMethod; round: number | null; time: string }
 // Ficha de un luchador de ESPN (GET /api/mma/profile): medidas en métrico, KO y sumisiones ganados y estilo. null: ESPN no lo da
 export interface MmaProfile {
@@ -905,6 +909,7 @@ export interface Api {
     leagues(): Promise<MmaLeague[]>;
     games(date: string): Promise<MmaFight[]>;
     days(from: string, n: number): Promise<Record<string, { total: number; live: number }>>;
+    cards(from: string, n: number): Promise<MmaCard[]>;
     live(): Promise<MmaFight[]>;
     match(id: string): Promise<{ fight: MmaFight }>;
     fighter(id: string): Promise<MmaFighterCard>;

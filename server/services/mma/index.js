@@ -6,12 +6,13 @@ const { migrate, query } = require('../../shared/db');
 const { cachedJSON, warmEvery } = require('../../shared/cached');
 const { bookParam } = require('../../shared/books');
 const { hits, queryOf } = require('../../shared/search');
-const { dayStart, madridDay, addDays, compact } = require('./dates');
+const { madridDay, addDays, compact, withCardDays } = require('./dates');
 const espn = require('./espn');
 const wow = require('./wow');
 const hist = require('./history');
 const { picksFor, scannable } = require('./picks');
 const { mmaNews } = require('./news');
+const { cardsOf } = require('./cards');
 
 const getJSON = cachedJSON({ table: 'mma.cache', saveEvery: 60e3 });
 
@@ -25,9 +26,8 @@ const LEAGUES = {
 const leagues = () => Object.values(LEAGUES);
 
 // Combates de las organizaciones entre dos días de Madrid. ESPN trae el evento por fecha UTC, así que se pide un día de más
-// por cada lado y se filtra por el día de España de cada combate
+// por cada lado y se filtra por el día de su cartelera (el de su combate principal, withCardDays de dates.js)
 async function between(from, to, opts = {}) {
-  const a = dayStart(from), b = dayStart(addDays(to, 1));
   // WOW no tiene API y puede ir lento: va a la vez que ESPN y con un tope de 4 s (si falla, salen UFC y PFL igualmente)
   const [espnLists, wowList] = await Promise.all([
     Promise.all(Object.keys(espn.ORGS).map(org =>
@@ -37,9 +37,8 @@ async function between(from, to, opts = {}) {
   ]);
   const lists = [...espnLists, wowList];
   const seen = new Set();
-  return lists.flat().filter(f => {
-    const t = new Date(f.date).getTime();
-    if (seen.has(f.id) || !Number.isFinite(t) || t < a || t >= b) return false;
+  return withCardDays(lists.flat()).filter(f => {
+    if (seen.has(f.id) || !f.day || f.day < from || f.day > to) return false;
     seen.add(f.id);
     return true;
   }).sort((x, y) => new Date(x.date) - new Date(y.date) || y.cardPos - x.cardPos);
@@ -47,7 +46,7 @@ async function between(from, to, opts = {}) {
 
 const live = async () => {
   const t = madridDay(Date.now());
-  return (await between(addDays(t, -1), t)).filter(f => f.state === 'in');
+  return (await between(addDays(t, -1), addDays(t, 1))).filter(f => f.state === 'in'); // la cartelera de mañana puede ir ya por los preliminares
 };
 
 // Un combate por id ("ufc:401928118"). Con su día (la apuesta lo sabe) se mira ese día y los dos de al lado; sin él, dos meses a
@@ -87,8 +86,9 @@ async function ctxFor(f) {
   const at = new Date(f.date).getTime();
   return { a: hist.fighterCtx(ratings, f.a, at), b: hist.fighterCtx(ratings, f.b, at) };
 }
+// La interfaz manda el día de la hora del combate, que en una cartelera de madrugada no es el de su cartelera: se mira también al lado
 const fightOf = async (date, id) => {
-  const f = (await between(valid(date), valid(date))).find(x => x.id === id);
+  const f = (await between(addDays(valid(date), -1), addDays(date, 1))).find(x => x.id === id);
   if (!f) throw fail('Combate no encontrado', 404);
   return f;
 };
@@ -103,8 +103,13 @@ const routes = [
     const list = await between(from, addDays(from, n - 1));
     const out = {};
     for (let i = 0; i < n; i++) out[addDays(from, i)] = { total: 0, live: 0 };
-    for (const f of list) { const d = out[madridDay(new Date(f.date).getTime())]; if (d) { d.total++; if (f.state === 'in') d.live++; } }
+    for (const f of list) { const d = out[f.day]; if (d) { d.total++; if (f.state === 'in') d.live++; } }
     return out;
+  }],
+  // Carteleras de n días desde from (por el día de su combate principal), para la tira de arriba. Sin resultados: sólo cuenta
+  ['GET', '/api/mma/cards', async ({ query: q }) => {
+    const from = valid(q.from), n = Math.min(70, Math.max(1, Number(q.n) || 42));
+    return cardsOf(await between(from, addDays(from, n - 1), { results: false, ttl: 5 * 60e3 }));
   }],
   ['GET', '/api/mma/live', () => live()],
   ['GET', '/api/mma/match', ({ query: q }) => detail(q.id, q.date)],

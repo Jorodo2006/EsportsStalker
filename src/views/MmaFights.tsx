@@ -1,14 +1,17 @@
-// MMA · Combates: como las demás apps. Tira de días (hora de España), filtro por estado y organización (UFC, PFL, WOW), combates
+// MMA · Combates: como las demás apps, pero con una tira de carteleras en vez de la de días (las de la UFC en América cogen dos
+// días en España: MmaCardStrip, lib/mma-cards.ts). Filtro por estado y organización (UFC, PFL, WOW), combates
 // agrupados por evento con el principal arriba y, al pulsar uno, su ficha: comparativa de los luchadores con lo que dice el
 // modelo, recomendaciones, cuotas de Winamax, Betway y Bet365 y noticias. Como fútbol y baloncesto, con Partidos / Recomendaciones / Noticias.
 import { useCardOdd } from '@/lib/card-odds';
-import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { sectionId, useApp, useLostMatch, useRouteDay, useRouteMatch, useSections } from '@/lib/app-context';
 import { useBackLayer } from '@/lib/history';
 import { cn } from '@/lib/format';
-import type { MmaFight, MmaFighter, MmaOrg } from '@/lib/types';
+import type { MmaCard, MmaFight, MmaFighter, MmaOrg } from '@/lib/types';
+import { cardDays, cardDaysText, cardKeyOf, defaultCard } from '@/lib/mma-cards';
+import { MmaCardStrip } from '@/components/MmaCardStrip';
 import { SportOdds } from '@/components/BasketOdds';
 import { MmaDayPicks, MmaPicksPage, MmaPicksPanel, PredBlock, usePicks } from '@/components/MmaPicks';
 import { MatchNews, NewsDay } from '@/components/MatchNews';
@@ -17,7 +20,7 @@ import { MmaFighterSheet } from '@/components/MmaFighterSheet';
 import { MmaSpotlight } from '@/components/MmaSpotlight';
 import { fightTime, METHOD_ES, resultShort, surname, targetOfFight, winnerText } from '@/components/mma';
 import { mmaPhoto } from '@/components/Faces';
-import { SheetScroll, CompetitionBlock, DayStrip, LiveSection, MatchCard, MatchesTitle, ModeSwitch, OddsLegend, NoGames, Scoreboard, SheetTabs, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
+import { SheetScroll, CompetitionBlock, LiveSection, addDays, MatchCard, MatchesTitle, ModeSwitch, OddsLegend, NoGames, Scoreboard, SheetTabs, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
 import { Badge, Button, ErrorBox, Loading } from '@/components/ui';
 import { Panel, TvFrame, TvHeader, panel } from '@/components/viz';
 import { FavoritesStrip } from '@/components/Favorites';
@@ -26,7 +29,6 @@ import { SavedPicksPanel } from '@/components/SavedPicks';
 import { cardNote } from '@/lib/odds-window';
 
 const stateOf = (f: MmaFight): MatchState => (f.state === 'in' ? 'live' : f.state);
-const addWeekStart = (d: string) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 3); return x.toISOString().slice(0, 10); };
 const ORGS: { id: MmaOrg; label: string }[] = [{ id: 'ufc', label: 'UFC' }, { id: 'pfl', label: 'PFL' }, { id: 'wow', label: 'WOW' }];
 
 function loadPref<T>(key: string, def: T): T { try { const v = localStorage.getItem(key); return v == null ? def : JSON.parse(v); } catch { return def; } }
@@ -52,12 +54,32 @@ export default function MmaFights() {
   const [orgs, setOrgs] = useState<Record<MmaOrg, boolean>>(() => ({ ufc: true, pfl: true, wow: true, ...loadPref<Partial<Record<MmaOrg, boolean>>>('mma-orgs', {}) }));
   const ok = !!window.api.mma;
 
-  const days = useQuery({ queryKey: ['mma', 'days', date], queryFn: () => window.api.mma.days(addWeekStart(date), 7), staleTime: 5 * 60e3, enabled: ok });
+  // Carteleras de 4 semanas antes a 6 después del día elegido; el día es el de su combate principal (server/services/mma/dates.js)
+  const cardsFrom = addDays(date, -28);
+  const cardsQ = useQuery({
+    queryKey: ['mma', 'cards', cardsFrom], queryFn: () => window.api.mma.cards(cardsFrom, 70), enabled: ok,
+    staleTime: 60e3, refetchInterval: 120_000, placeholderData: keepPreviousData
+  });
+  const cards = (cardsQ.data ?? []).filter(c => orgs[c.org]);
+  const [cardKey, setCardKey] = useState<string | null>(null);
+  const dayCards = cards.filter(c => c.day === date);
+  // Dos carteleras el mismo día (UFC y PFL): la elegida; si no, la primera
+  const sel = dayCards.find(c => c.key === cardKey) ?? dayCards[0] ?? null;
+  const pickCard = (c: MmaCard) => { setCardKey(c.key); setDate(c.day); };
+  // Al entrar en un día sin cartelera (hoy, casi siempre), a la que está en juego o la próxima. Una vez, y nunca con un combate abierto
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (jumped.current || !cardsQ.isSuccess || cardsQ.isPlaceholderData) return;
+    jumped.current = true;
+    if (openId || cards.some(c => c.day === date)) return;
+    const c = defaultCard(cards);
+    if (c) { setCardKey(c.key); setDate(c.day); }
+  }, [cardsQ.isSuccess, cardsQ.isPlaceholderData, cards, date, openId, setDate]);
   const games = useQuery({
     queryKey: ['mma', 'games', date], queryFn: () => window.api.mma.games(date), enabled: ok,
     refetchInterval: q => (q.state.data?.some(g => g.state === 'in') ? 15_000 : 120_000)
   });
-  const all = (games.data ?? []).filter(f => orgs[f.org]);
+  const all = (games.data ?? []).filter(f => orgs[f.org] && (!sel || cardKeyOf(f) === sel.key));
   const counts = useMemo(() => ({
     all: all.length, live: all.filter(g => g.state === 'in').length, pre: all.filter(g => g.state === 'pre').length, post: all.filter(g => g.state === 'post').length
   }), [all]);
@@ -88,14 +110,18 @@ export default function MmaFights() {
   if (open) return <FightDetail key={open.id} f={open} onClose={closeMatch} />;
 
   const modes = <ModeSwitch value={mode} onChange={pickMode} news />;
+  const strip = <MmaCardStrip cards={cards} value={sel?.key ?? null} onChange={pickCard} loading={cardsQ.isLoading} />;
+  // En una cartelera de dos días, cada combate con el suyo delante de la hora («sáb 23:00»)
+  const twoDays = !!sel && cardDays(sel).length > 1;
+  const whenOf = (g: MmaFight) => (twoDays && g.org !== 'wow' ? `${new Date(g.date).toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' })} ${fightTime(g)}` : fightTime(g));
   // Noticias del día: las de los dos luchadores de cada combate (por si uno se lesiona o se cae del cartel), por evento
   if (mode === 'news') {
     return (
       <div className="flex min-w-0 flex-col gap-5">{modes}
-        <DayStrip value={date} onChange={setDate} counts={days.data} />
+        {strip}
         {games.isLoading ? <Loading label="Cargando combates…" /> : games.error ? <ErrorBox error={games.error} />
           : <NewsDay sport="mma" games={[...liveNow, ...byEvent.flatMap(([, list]) => list)].map(g => ({
-            id: g.id, title: `${g.a.name} vs ${g.b.name}`, when: `${g.event} · ${g.cancelled ? 'Cancelado' : fightTime(g)}`, teams: [newsSide(g.a), newsSide(g.b)]
+            id: g.id, title: `${g.a.name} vs ${g.b.name}`, when: `${g.event} · ${g.cancelled ? 'Cancelado' : whenOf(g)}`, teams: [newsSide(g.a), newsSide(g.b)]
           }))} />}
       </div>
     );
@@ -103,7 +129,7 @@ export default function MmaFights() {
   if (mode === 'picks') {
     return (
       <div className="flex min-w-0 flex-col gap-5">{modes}
-        <DayStrip value={date} onChange={setDate} counts={days.data} />
+        {strip}
         <MmaPicksPage date={date} onOpen={openFight} />
       </div>
     );
@@ -117,19 +143,24 @@ export default function MmaFights() {
     return (
       <MatchCard key={g.id} state={st} onClick={() => openFight(g.id)} onOdd={s => addOdd(targetOfFight(g), s)} odds={showOdds && !g.cancelled ? board.data?.[g.id] : null} noOdds={showOdds && board.data && !g.cancelled ? cardNote(g.date, { sport: 'mma' }, settings) : null} featured={featured}
         competition={featured ? g.event : undefined} tag={g.cardPos === 1 ? 'Principal' : g.cardPos === 2 ? 'Co-principal' : undefined}
-        time={g.cancelled ? 'Cancelado' : st === 'pre' ? fightTime(g) : st === 'live' ? 'En juego' : 'Final'}
+        time={g.cancelled ? 'Cancelado' : st === 'pre' ? whenOf(g) : st === 'live' ? 'En juego' : 'Final'}
         status={st === 'post' ? [resultShort(g), g.weightClass].filter(Boolean).join(' · ') : st === 'live' ? g.status : [g.weightClass, g.rounds >= 5 ? '5 asaltos' : ''].filter(Boolean).join(' · ')}
         a={side(g.a, 'a')} b={side(g.b, 'b')} />
     );
   };
   return (
     <div className="flex flex-col gap-5">
-      <MatchesTitle date={date} title="Combates" />
+      {sel ? (
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Combates</h1>
+          <p className="mt-1 text-sm text-zinc-400">{sel.event} · <span className="first-letter:uppercase">{cardDaysText(sel)}</span></p>
+        </div>
+      ) : <MatchesTitle date={date} title="Combates" />}
       {modes}
       <MyBetsLive />
       <SavedPicksPanel />
       <FavoritesStrip />
-      <StateFilterBar above={<DayStrip value={date} onChange={setDate} counts={days.data} />} value={filter} onChange={setFilter} counts={counts}>
+      <StateFilterBar above={strip} value={filter} onChange={setFilter} counts={counts}>
         {ORGS.map(o => <Toggle key={o.id} on={orgs[o.id]} onChange={v => setOrg(o.id, v)} label={o.label} />)}
         <Toggle on={showOdds} onChange={v => { setShowOdds(v); savePref('mma-odds', v); }} label="Cuotas" />
       </StateFilterBar>

@@ -23,8 +23,8 @@ Diseño y plan: `docs/superpowers/specs/2026-11-13-mma-design.md` y `docs/superp
 ## Rutas (`/api/mma/…`)
 
 `leagues`, `games?date=`, `days?from=&n=`, `live`, `match?id=[&date=]`, `fighter?id=`, `profile?id=` (sólo ESPN: edad, altura, alcance, peso,
-guardia, KO y sumisiones ganados, golpes por minuto y derribos), `ranking`, `picks?date=&id=`, `picks/day?date=`, `search?q=`. Los días son de hora de España (`dates.js`): un combate de madrugada pertenece a su día de
-Madrid. Un combate se identifica con `<org>:<id de ESPN>` o `wow:<slug>:<luchador A>-vs-<luchador B>` (**no** por su posición en la página: si WOW
+guardia, KO y sumisiones ganados, golpes por minuto y derribos), `ranking`, `picks?date=&id=`, `picks/day?date=`, `search?q=`. Los días son de hora de España (`dates.js`): la cartelera entera va al día de Madrid de su combate principal (`withCardDays`, campo `day`), aunque los preliminares empiecen la víspera a las 23:00:
+si no, la de UFC 335 salía partida en dos días (4 y 9 combates). Un combate se identifica con `<org>:<id de ESPN>` o `wow:<slug>:<luchador A>-vs-<luchador B>` (**no** por su posición en la página: si WOW
 añade o quita un combate, los demás conservan el id). `match` acepta el día (`date`) para mirar sólo ese día y los dos de al lado; sin él, dos
 meses a cada lado.
 
