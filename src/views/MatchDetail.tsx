@@ -7,7 +7,7 @@ import type { AutoJob, EventDetails, LiveSide, MarketLine, MatchEvent, TeamForm,
 import { MIN_GAMES, analyzeLine, estimate, findPlayer, mapWinA, parseStat } from '@/lib/edge';
 import { BET_EV, SIDE_LABEL, VERDICT_LABEL, type SideValue, type ValueData } from '@/lib/value';
 import { ReliabilityMeter, ValuePanel, VerdictBadge } from '@/components/ValuePanel';
-import { Badge, Button, Empty, ErrorBox, Loading, chip, oddBtn, panelCls, td, th } from '@/components/ui';
+import { Badge, Button, Empty, ErrorBox, Loading, chip, oddBtn, panelCls, ScrollRow, td, th } from '@/components/ui';
 import { BookHead, BookIcon, bookKey } from '@/components/BookIcon';
 import { ago, movesOf, type Move } from '@/components/BasketOdds';
 import { SheetScroll, Scoreboard, SheetTabs } from '@/components/sport';
@@ -269,7 +269,7 @@ function OddsPanel({ match, eventName }: { match: MatchEvent; eventName: string 
       ) : (
         <>
           <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-950 px-3 py-2 shadow-lg shadow-black/40">
-            <div className="flex w-full gap-1 overflow-x-auto sm:w-auto sm:flex-wrap">
+            <div className="w-full min-w-0 sm:w-auto"><ScrollRow className="gap-1 sm:flex-wrap">
               {(['all', ...sections] as Section[]).map(s => (
                 <button key={s} onClick={() => setSection(s)} aria-pressed={section === s}
                   className={chip(section === s)}>
@@ -279,7 +279,7 @@ function OddsPanel({ match, eventName }: { match: MatchEvent; eventName: string 
                   </span>
                 </button>
               ))}
-            </div>
+            </ScrollRow></div>
             <button onClick={() => saveClosed(allClosed ? new Set([...closed].filter(x => !groups.includes(x))) : new Set([...closed, ...groups]))}
               className="ml-auto flex cursor-pointer items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200">
               {allClosed ? <ChevronsUpDown size={14} /> : <ChevronsDownUp size={14} />}{allClosed ? 'Desplegar todo' : 'Plegar todo'}

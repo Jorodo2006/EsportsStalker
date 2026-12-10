@@ -6,8 +6,8 @@
 //   - cuotas: ficha rellena con la cifra tabular, la mejor teñida del acento (oddBtn)
 // Esquinas: paneles a 10 px, cajas internas a 8 px y controles a 6 px (radios en index.css).
 // Las etiquetas van en minúsculas normales y gris; nada de letra de máquina ni mayúsculas espaciadas.
-import { useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
-import { AlertTriangle, ChevronDown, Loader2, SlidersHorizontal, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type RefObject, type SelectHTMLAttributes } from 'react';
+import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Loader2, SlidersHorizontal, X } from 'lucide-react';
 import { cn } from '@/lib/format';
 import { sized, fallbackTo } from '@/lib/img';
 import { useBackLayer } from '@/lib/history';
@@ -219,6 +219,45 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
           {it.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+// Fila de botones que se desliza de lado sin barra de scroll: la barra del navegador tapaba los botones y costaba pulsarlos.
+// Con ratón salen flechas a los lados mientras quede algo por ver y la rueda la mueve de lado; en el móvil se desliza con el
+// dedo, como siempre. stripRef: la fila de dentro, para centrar la opción elegida
+export function ScrollRow({ children, className, stripRef, ...rest }: { children: ReactNode; className?: string; stripRef?: RefObject<HTMLDivElement | null> } & Omit<HTMLAttributes<HTMLDivElement>, 'className' | 'children'>) {
+  const own = useRef<HTMLDivElement>(null);
+  const ref = stripRef ?? own;
+  const [edge, setEdge] = useState({ l: false, r: false });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const look = () => setEdge({ l: el.scrollLeft > 2, r: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 });
+    // La rueda vertical mueve la fila mientras pueda; en los extremos sigue la página
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const max = el.scrollWidth - el.clientWidth;
+      if (max <= 0 || (e.deltaY < 0 && el.scrollLeft <= 0) || (e.deltaY > 0 && el.scrollLeft >= max)) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    look();
+    const ro = new ResizeObserver(look);
+    ro.observe(el);
+    for (const c of Array.from(el.children)) ro.observe(c);
+    el.addEventListener('scroll', look, { passive: true });
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => { ro.disconnect(); el.removeEventListener('scroll', look); el.removeEventListener('wheel', wheel); };
+  }, [ref, children]);
+  const go = (dir: number) => { const el = ref.current; if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: 'smooth' }); };
+  const arrow = 'h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-md text-zinc-400 ring-1 ring-inset ring-zinc-800 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:invisible';
+  const some = edge.l || edge.r;
+  return (
+    <div className="flex min-w-0 items-center gap-1.5">
+      <button type="button" className={cn(arrow, some ? 'hidden pointer-fine:grid' : 'hidden')} disabled={!edge.l} onClick={() => go(-1)} aria-label="Ver los anteriores" tabIndex={-1}><ChevronLeft size={15} /></button>
+      <div ref={ref} className={cn('flex min-w-0 flex-1 overflow-x-auto no-scrollbar', edge.l && edge.r ? 'fade-x' : edge.r ? 'fade-r' : edge.l && 'fade-l', className)} {...rest}>{children}</div>
+      <button type="button" className={cn(arrow, some ? 'hidden pointer-fine:grid' : 'hidden')} disabled={!edge.r} onClick={() => go(1)} aria-label="Ver los siguientes" tabIndex={-1}><ChevronRight size={15} /></button>
     </div>
   );
 }
