@@ -17,7 +17,7 @@ import { FootballProps } from '@/components/FootballProps';
 import { useMember } from '@/components/AuthGate';
 import { AdSlot } from '@/components/AdSlot';
 import { useMedia } from '@/lib/use-media';
-import { SheetScroll, CompetitionBlock, DayStrip, LiveSection, MatchCard, MatchesTitle, ModeSwitch, OddsLegend, NoGames, SheetTabs, StateFilterBar, Toggle, addDays, dayName, noGamesText, today, useNextDay, type StateFilter } from '@/components/sport';
+import { SheetScroll, CompetitionBlock, DayStrip, LiveSection, MatchCard, ModeSwitch, longDay, OddsLegend, NoGames, SheetTabs, StateFilterBar, Toggle, addDays, dayName, noGamesText, today, useNextDay, type StateFilter } from '@/components/sport';
 import { esTime } from '@/components/football';
 import { Button, ErrorBox, Loading } from '@/components/ui';
 import { FavoritesStrip } from '@/components/Favorites';
@@ -105,7 +105,7 @@ export default function FootballMatches() {
   // La ficha se carga por su id: también abre los partidos que llegan desde la columna de directo aunque sean de otro día
   if (openId && known) return <MatchDetail key={openId} id={openId} preview={open} initialTab={openTab?.id === openId ? openTab.tab : undefined} onClose={closeMatch} />;
 
-  const modes = <ModeSwitch value={mode} onChange={pickMode} news />;
+  const modes = <ModeSwitch value={mode} onChange={pickMode} news sub={longDay(date)} />;
   // Noticias del día: las de los dos equipos de cada partido (ESPN, Mundo Deportivo, BBC y The Guardian)
   if (mode === 'news') {
     return (
@@ -140,7 +140,6 @@ export default function FootballMatches() {
   };
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <MatchesTitle date={date} />
       {modes}
       <MyBetsLive />
       <SavedPicksPanel />

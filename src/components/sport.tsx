@@ -85,14 +85,20 @@ export function NoGames({ app, text, next, onDay, children }: {
   );
 }
 
-// ---------- Partidos / Recomendaciones ----------
-// El selector de arriba de baloncesto, tenis y fútbol. Antes eran dos botones pequeños con aspecto de filtro y la gente no
-// veía que había recomendaciones (lo que más valor da de la app): ahora es un selector grande, con icono, y Recomendaciones va
-// teñida del color del deporte. Mientras alguien no la haya abierto nunca en este navegador, da un pequeño salto al cargar
-// (tres veces y se para: AGENTS.md no quiere cosas que laten sin fin; nada si el sistema pide menos movimiento)
+// ---------- Partidos / Recomendaciones / Noticias ----------
+// La cabecera de baloncesto, tenis, fútbol y MMA: el deporte de título, debajo lo que se ve (el día, o qué son las
+// recomendaciones) y al lado el selector. Es la misma en las tres pestañas: antes el título sólo salía en Partidos y la
+// pantalla saltaba al cambiar. Antes eran dos botones pequeños con aspecto de filtro y la gente no veía que había
+// recomendaciones (lo que más valor da de la app): el selector es grande, con icono, y Recomendaciones lleva el color del
+// deporte en el texto y el icono (con fondo y borde de color dentro de la caja gris se veía raro). Mientras alguien no la haya
+// abierto nunca en este navegador, da un pequeño salto al cargar (tres veces y se para: AGENTS.md no quiere cosas que laten
+// sin fin; nada si el sistema pide menos movimiento)
 const PICKS_SEEN = 'picks-seen';
-// news: el tercer apartado, Noticias y bajas (baloncesto y fútbol), fuera de las recomendaciones
-export function ModeSwitch<T extends 'games' | 'picks' | 'news'>({ value, onChange, news }: { value: T; onChange: (v: T) => void; news?: boolean }) {
+export const longDay = (date: string) => new Date(date + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+const PICKS_SUB = 'Las apuestas en las que el modelo ve valor, con su probabilidad';
+// news: el tercer apartado, Noticias y bajas, fuera de las recomendaciones. sub: lo que va bajo el título en Partidos y
+// Noticias (el día largo, o la cartelera en MMA); en Recomendaciones, qué son
+export function ModeSwitch<T extends 'games' | 'picks' | 'news'>({ value, onChange, news, sub }: { value: T; onChange: (v: T) => void; news?: boolean; sub?: ReactNode }) {
   const [seen, setSeen] = useState(() => { try { return localStorage.getItem(PICKS_SEEN) === '1'; } catch { return true; } });
   const { app } = useApp();
   const go = (v: T) => {
@@ -102,35 +108,38 @@ export function ModeSwitch<T extends 'games' | 'picks' | 'news'>({ value, onChan
     onChange(v);
   };
   // Con tres botones, en el móvil el icono va encima del texto y Recomendaciones lleva más ancho: en fila, a 375 px se cortaba
-  const base = cn('flex min-w-0 cursor-pointer items-center justify-center rounded-lg font-semibold transition',
-    news ? 'h-14 flex-col gap-0.5 whitespace-nowrap px-1 text-xs leading-4 sm:h-11 sm:flex-row sm:gap-2 sm:px-6 sm:text-sm' : 'h-11 gap-2 px-4 text-sm sm:px-6');
+  const base = cn('flex min-w-0 cursor-pointer items-center justify-center rounded-md font-medium transition',
+    news ? 'h-12 flex-col gap-0.5 whitespace-nowrap px-1 text-xs leading-4 sm:h-9 sm:flex-row sm:gap-2 sm:px-4 sm:text-sm' : 'h-10 gap-2 px-4 text-sm sm:h-9');
+  const tab = (on: boolean) => (on ? 'bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100');
   const picks = value === 'picks';
+  const title = app === 'lol' ? 'Esports' : cap(SPORT_NAME[app]);
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <div role="tablist" aria-label="Sección" className={cn('grid w-full gap-1 rounded-xl bg-zinc-900 p-1 ring-1 ring-inset ring-zinc-800 sm:inline-grid sm:w-auto', news ? 'grid-cols-[1fr_1.35fr_1fr] sm:grid-cols-3' : 'grid-cols-2')}>
-        <button type="button" role="tab" aria-selected={value === 'games'} onClick={() => go('games' as T)}
-          className={cn(base, value === 'games' ? 'bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:text-zinc-100')}>
-          <CalendarDays size={16} />Partidos
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <p className="mt-1 truncate text-sm text-zinc-400 first-letter:uppercase">{picks ? PICKS_SUB : sub}</p>
+      </div>
+      <div role="tablist" aria-label="Sección" className={cn('grid w-full shrink-0 gap-0.5 rounded-lg bg-zinc-900 p-0.5 ring-1 ring-inset ring-zinc-800 sm:inline-grid sm:w-auto', news ? 'grid-cols-[1fr_1.35fr_1fr] sm:grid-cols-[auto_auto_auto]' : 'grid-cols-2 sm:grid-cols-[auto_auto]')}>
+        <button type="button" role="tab" aria-selected={value === 'games'} onClick={() => go('games' as T)} className={cn(base, tab(value === 'games'))}>
+          <CalendarDays size={16} />{app === 'mma' ? 'Combates' : 'Partidos'}
         </button>
         <button type="button" role="tab" aria-selected={picks} onClick={() => go('picks' as T)}
-          className={cn(base, picks ? 'bg-zinc-700 text-zinc-50' : 'bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-500/45 hover:bg-amber-500/25', !picks && !seen && 'attn')}>
-          <Lightbulb size={16} className={picks ? 'text-amber-400' : ''} />Recomendaciones
+          className={cn(base, picks ? tab(true) : 'text-amber-300 hover:bg-amber-500/10 hover:text-amber-200', !picks && !seen && 'attn')}>
+          <Lightbulb size={16} className="text-amber-400" />Recomendaciones
         </button>
         {news && (
-          <button type="button" role="tab" aria-selected={value === 'news'} onClick={() => go('news' as T)}
-            className={cn(base, value === 'news' ? 'bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:text-zinc-100')}>
+          <button type="button" role="tab" aria-selected={value === 'news'} onClick={() => go('news' as T)} className={cn(base, tab(value === 'news'))}>
             <Newspaper size={16} />Noticias
           </button>
         )}
       </div>
-      {!picks && <span className="hidden text-fila text-zinc-400 sm:inline">Las apuestas en las que el modelo ve valor, con su probabilidad</span>}
     </div>
   );
 }
 
 // Título de la lista de partidos con el día elegido en largo
 export function MatchesTitle({ date, title = 'Partidos' }: { date: string; title?: string }) {
-  const long = new Date(date + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  const long = longDay(date);
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>

@@ -12,6 +12,21 @@ export const fightTime = (f: MmaFight) => (f.org === 'wow' ? 'Hora por confirmar
 // El día del combate en España: con él busca el servicio el combate
 export const madridDay = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
 
+// La categoría de peso en español. ESPN y WOW la dan en inglés y así la lee el modelo (server/services/mma/model.js): sólo se
+// traduce al pintarla. "W Bantamweight" / "Women's Bantamweight" es la femenina; lo que no se reconoce sale tal cual
+const WEIGHTS: [RegExp, string][] = [
+  [/^light\s*heavyweight$/, 'Peso semipesado'], [/^heavyweight$/, 'Peso pesado'], [/^middleweight$/, 'Peso medio'],
+  [/^welterweight$/, 'Peso wélter'], [/^lightweight$/, 'Peso ligero'], [/^featherweight$/, 'Peso pluma'],
+  [/^bantamweight$/, 'Peso gallo'], [/^flyweight$/, 'Peso mosca'], [/^strawweight$/, 'Peso paja'], [/^catch\s*weight$/, 'Peso pactado']
+];
+export function weightEs(w: string): string {
+  const raw = String(w || '').trim();
+  const women = /^(w|women'?s)\s+/i.test(raw);
+  const base = raw.replace(/^(w|women'?s)\s+/i, '').toLowerCase();
+  const hit = WEIGHTS.find(([rx]) => rx.test(base));
+  return hit ? `${hit[1]}${women ? ' femenino' : ''}` : raw;
+}
+
 export const METHOD_ES: Record<MmaMethod, string> = { ko: 'KO/TKO', sub: 'Sumisión', dec: 'Decisión', other: 'Otro', '': '' };
 export const surname = (name: string) => name.split(' ').slice(1).join(' ') || name;
 

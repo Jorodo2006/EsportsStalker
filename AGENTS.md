@@ -150,8 +150,8 @@ Más detalle en [`docs/specs/01-arquitectura.md`](docs/specs/01-arquitectura.md)
   La primera visita (sin deporte guardado) se abre en el que tiene más partidos en juego o, si no hay, más partidos hoy (`busiestSport` en `src/lib/live.ts`; `useLive` junta los partidos en juego de los cinco). Una lista vacía usa `NoGames` (`sport.tsx`): lo dice en palabras del usuario y ofrece el próximo día con partidos (`useNextDay`) y los deportes con algo en juego. Nada de «Prueba otro día» a secas ni mensajes técnicos.
   La portada *Hoy* (`TodayView`) se quitó en la rama `hugodev` porque repetía lo de *Partidos* y confundía. Si vuelve, está en el
   historial de git. Las recomendaciones de cada deporte van en su pantalla *Recomendaciones* (selector *Partidos / Recomendaciones*)
-  y, en pantallas anchas, al lado de la lista: primero los partidos. El selector es `ModeSwitch` (`sport.tsx`), justo bajo el título:
-  grande y con Recomendaciones teñida del acento, porque con dos botones pequeños nadie las encontraba. Hasta que se abren una vez
+  y, en pantallas anchas, al lado de la lista: primero los partidos. El selector es `ModeSwitch` (`sport.tsx`), que es también la cabecera:
+  el deporte de título y debajo el día (en MMA, la cartelera) o qué son las recomendaciones, igual en las tres pestañas para que la pantalla no salte, y al lado los botones, con Recomendaciones en el color del acento (texto e icono, sin fondo ni borde de color), porque con dos botones pequeños nadie las encontraba. Hasta que se abren una vez
   (`picks-seen` en `localStorage`) da un salto corto al cargar (`.attn` en `index.css`, tres veces y para): es la única animación
   para llamar la atención que se admite, y no la conviertas en algo que lata sin fin. Baloncesto, fútbol y MMA
   tienen un tercer botón, *Noticias* (`NewsDay` de `MatchNews.tsx`); con tres, en el móvil el icono va encima del texto para que

@@ -18,9 +18,9 @@ import { MatchNews, NewsDay } from '@/components/MatchNews';
 import { useMedia } from '@/lib/use-media';
 import { MmaFighterSheet } from '@/components/MmaFighterSheet';
 import { MmaSpotlight } from '@/components/MmaSpotlight';
-import { fightTime, METHOD_ES, resultShort, surname, targetOfFight, winnerText } from '@/components/mma';
+import { fightTime, weightEs, METHOD_ES, resultShort, surname, targetOfFight, winnerText } from '@/components/mma';
 import { mmaPhoto } from '@/components/Faces';
-import { SheetScroll, CompetitionBlock, LiveSection, addDays, MatchCard, MatchesTitle, ModeSwitch, OddsLegend, NoGames, Scoreboard, SheetTabs, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
+import { SheetScroll, CompetitionBlock, LiveSection, addDays, MatchCard, ModeSwitch, longDay, OddsLegend, NoGames, Scoreboard, SheetTabs, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
 import { Badge, Button, ErrorBox, Loading } from '@/components/ui';
 import { Panel, TvFrame, TvHeader, panel } from '@/components/viz';
 import { FavoritesStrip } from '@/components/Favorites';
@@ -109,7 +109,7 @@ export default function MmaFights() {
   if (!ok) return <ErrorBox error="Falta reiniciar la app">Para MMA hay que parar <code>npm run dev</code> y volver a lanzarlo.</ErrorBox>;
   if (open) return <FightDetail key={open.id} f={open} onClose={closeMatch} />;
 
-  const modes = <ModeSwitch value={mode} onChange={pickMode} news />;
+  const modes = <ModeSwitch value={mode} onChange={pickMode} news sub={sel ? `${sel.event} · ${cardDaysText(sel)}` : longDay(date)} />;
   const strip = <MmaCardStrip cards={cards} value={sel?.key ?? null} onChange={pickCard} loading={cardsQ.isLoading} />;
   // En una cartelera de dos días, cada combate con el suyo delante de la hora («sáb 23:00»)
   const twoDays = !!sel && cardDays(sel).length > 1;
@@ -144,18 +144,12 @@ export default function MmaFights() {
       <MatchCard key={g.id} state={st} onClick={() => openFight(g.id)} onOdd={s => addOdd(targetOfFight(g), s)} odds={showOdds && !g.cancelled ? board.data?.[g.id] : null} noOdds={showOdds && board.data && !g.cancelled ? cardNote(g.date, { sport: 'mma' }, settings) : null} featured={featured}
         competition={featured ? g.event : undefined} tag={g.cardPos === 1 ? 'Principal' : g.cardPos === 2 ? 'Co-principal' : undefined}
         time={g.cancelled ? 'Cancelado' : st === 'pre' ? whenOf(g) : st === 'live' ? 'En juego' : 'Final'}
-        status={st === 'post' ? [resultShort(g), g.weightClass].filter(Boolean).join(' · ') : st === 'live' ? g.status : [g.weightClass, g.rounds >= 5 ? '5 asaltos' : ''].filter(Boolean).join(' · ')}
+        status={st === 'post' ? [resultShort(g), weightEs(g.weightClass)].filter(Boolean).join(' · ') : st === 'live' ? g.status : [weightEs(g.weightClass), g.rounds >= 5 ? '5 asaltos' : ''].filter(Boolean).join(' · ')}
         a={side(g.a, 'a')} b={side(g.b, 'b')} />
     );
   };
   return (
     <div className="flex flex-col gap-5">
-      {sel ? (
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Combates</h1>
-          <p className="mt-1 text-sm text-zinc-400">{sel.event} · <span className="first-letter:uppercase">{cardDaysText(sel)}</span></p>
-        </div>
-      ) : <MatchesTitle date={date} title="Combates" />}
       {modes}
       <MyBetsLive />
       <SavedPicksPanel />
@@ -210,7 +204,7 @@ function FightDetail({ f, onClose }: { f: MmaFight; onClose: () => void }) {
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-3">
       <SheetScroll />
       <button onClick={onClose} className="flex w-fit cursor-pointer items-center gap-1.5 text-sm text-zinc-400 transition hover:text-zinc-100"><ArrowLeft size={16} />Volver a combates</button>
-      <Scoreboard competition={f.event} detail={[f.orgName, f.weightClass, `${f.rounds} asaltos`, f.city].filter(Boolean).join(' · ')} state="pre"
+      <Scoreboard competition={f.event} detail={[f.orgName, weightEs(f.weightClass), `${f.rounds} asaltos`, f.city].filter(Boolean).join(' · ')} state="pre"
         a={side(f.a)} b={side(f.b)}
         center={f.cancelled ? 'Cancelado' : st === 'pre' ? fightTime(f) : st === 'live' ? 'En juego' : f.result?.method ? METHOD_ES[f.result.method] : 'Final'}
         centerSub={st === 'pre' && !f.cancelled ? new Date(f.date).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) : st === 'live' ? f.status : [winnerText(f), resultShort(f)].filter(Boolean).join(' · ')}>

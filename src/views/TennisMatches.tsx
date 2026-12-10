@@ -21,7 +21,7 @@ import { useTennisPhotos } from '@/components/Faces';
 import { ChallengerPicksPanel } from '@/components/ChallengerPicks';
 import { TennisCompare } from '@/components/TennisStats';
 import { TennisRecent } from '@/components/TennisRecent';
-import { SheetScroll, DayStrip, MatchesTitle, ModeSwitch, OddsLegend, NoGames, Scoreboard, SheetTabs, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
+import { SheetScroll, DayStrip, ModeSwitch, longDay, OddsLegend, NoGames, Scoreboard, SheetTabs, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
 import { Button, Empty, ErrorBox, Loading, td, th } from '@/components/ui';
 import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
@@ -124,7 +124,7 @@ export default function TennisMatches() {
   const openChallenger = (id: string, day: string) => { setFromPick(null); openMatch(id, 'picks', day); };
   if (open) return <MatchDetail key={open.id} m={open} date={date} initialTab={openTab?.id === open.id ? openTab.tab : undefined} onClose={closeMatch} />;
 
-  const modes = <ModeSwitch value={mode} onChange={pickMode} />;
+  const modes = <ModeSwitch value={mode} onChange={pickMode} sub={longDay(date)} />;
   if (mode === 'picks') return <div className="flex min-w-0 flex-col gap-5">{modes}<TennisPicksPage onOpen={openPick} onOpenChallenger={openChallenger} /></div>;
 
   const toggle = (k: string) => { const n = closed.includes(k) ? closed.filter(x => x !== k) : [...closed, k]; setClosed(n); savePref('tennis-closed', n); };
@@ -134,7 +134,6 @@ export default function TennisMatches() {
   const dayPicks = <TennisDayPicks date={date} onOpen={openPick} onAll={() => pickMode('picks')} onOpenChallenger={openChallenger} />;
   return (
     <div className="flex flex-col gap-5">
-      <MatchesTitle date={date} />
       {modes}
       <MyBetsLive />
       <SavedPicksPanel />

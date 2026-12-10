@@ -14,7 +14,7 @@ import { BasketAnalyzer, LEAGUE_NAME, badInjury, esTime, type Picked } from '@/c
 import { BASKET_MARKETS, type BasketMarket } from '@/lib/basket-model';
 import { basketPlayerLine, useAlertFocus } from '@/lib/alert-focus';
 import type { BasketSide } from '@/lib/types';
-import { SheetScroll, CompetitionBlock, DayStrip, LiveSection, MatchCard, MatchesTitle, ModeSwitch, OddsLegend, NoGames, Scoreboard, SheetTabs, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
+import { SheetScroll, CompetitionBlock, DayStrip, LiveSection, MatchCard, ModeSwitch, longDay, OddsLegend, NoGames, Scoreboard, SheetTabs, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
 import { MatchNews, NewsDay, type NewsDayGame } from '@/components/MatchNews';
 import { BasketOdds, matchOfGame, targetOfGame, useBasketOdds } from '@/components/BasketOdds';
 import { BasketLineScanner } from '@/components/BasketLineScanner';
@@ -108,7 +108,7 @@ export default function BasketMatches() {
 
   if (open) return <GameDetail key={open.id} game={open} injuries={injuries.data ?? []} from={fromPick?.game.id === open.id ? fromPick : null} onClose={closeMatch} />;
 
-  const modes = <ModeSwitch value={mode} onChange={pickMode} news />;
+  const modes = <ModeSwitch value={mode} onChange={pickMode} news sub={longDay(date)} />;
   // Noticias y bajas del día: las bajas de la NBA con la foto del jugador (ESPN) y las noticias de cada equipo
   const headshotNba = (id: string | null) => (id ? `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png` : null);
   if (mode === 'news') {
@@ -137,7 +137,6 @@ export default function BasketMatches() {
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <MatchesTitle date={date} />
       {modes}
       <MyBetsLive />
       <SavedPicksPanel />

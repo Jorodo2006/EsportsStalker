@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/format';
 import { countryEs } from '@/lib/countries';
 import type { MmaFight, MmaFighter, MmaFighterCard, MmaProfile } from '@/lib/types';
-import { parseRecord } from './mma';
+import { parseRecord, weightEs } from './mma';
 import { sized } from '@/lib/img';
 
 type Better = 'high' | 'low' | null;
@@ -78,7 +78,7 @@ export function MmaSpotlight({ f, eloA, eloB, cardA, cardB, onFighter }: {
     <div className="overflow-hidden rounded-xl border border-zinc-800 bg-[var(--tv-bg)]">
       <div className="flex flex-wrap items-center gap-x-2 border-b border-zinc-800 px-4 py-2 text-[13px]">
         <span className="font-semibold text-zinc-100">Cara a cara</span>
-        <span className="text-xs text-zinc-500">{[f.weightClass, `${f.rounds} asaltos`, f.title ? 'por el título' : ''].filter(Boolean).join(' · ')}</span>
+        <span className="text-xs text-zinc-500">{[weightEs(f.weightClass), `${f.rounds} asaltos`, f.title ? 'por el título' : ''].filter(Boolean).join(' · ')}</span>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)] sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)]">
         <Face f={f.a} side="a" />
