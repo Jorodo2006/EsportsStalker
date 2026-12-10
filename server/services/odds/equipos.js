@@ -2,7 +2,8 @@
 // Lo usan el normalizador (odds.js) y el puente (bridge.js) para saber a qué partido van las cuotas.
 const STOP = /\b(esports?|e-sports|gaming|team|club|academy|challengers)\b/g;
 const ACCENTS = /[\u0300-\u036f]/g; // "Uroš Medić" y "Uros Medic" son el mismo luchador
-const bare = s => String(s || '').normalize('NFD').replace(ACCENTS, '');
+// ø, æ, ł, đ y ß no se descomponen con NFD: "Lillestrøm" de Winamax no casaba con "Lillestrom" de ESPN
+const bare = s => String(s || '').replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[łŁ]/g, 'l').replace(/[đĐ]/g, 'd').replace(/ß/g, 'ss').normalize('NFD').replace(ACCENTS, '');
 const norm = s => bare(s).toLowerCase().replace(/\(.*?\)/g, '').replace(STOP, '').replace(/[^a-z0-9]/g, '');
 
 // Distancia de edición de 1 como mucho (una letra de más, de menos o cambiada): "Radtke" / "Radke"

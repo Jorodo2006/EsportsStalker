@@ -57,3 +57,13 @@ test('dobles: apellidos compuestos y segundos nombres, como los escribe Winamax 
   // Una partícula sola no empareja ("van" de otro jugador)
   assert.equal(teamScore({ name: 'Botic van de Zandschulp / Tim Puetz' }, 'J.Van Lottum / T.Puetz'), 0);
 });
+
+// Europa League del 10-12-2026: ESPN "Marseille" y "Lillestrom", Winamax "Marsella" y "Lillestrøm". Marsella llega por los nombres
+// en español que añade el servicio de fútbol (CLUBS en football/index.js); la ø se lee como o
+test('clubes con su nombre en español y letras como la ø', () => {
+  const marseille = { name: 'Marseille', alt: ['Marsella', 'Olympique de Marsella'] }, celta = { name: 'Celta Vigo', alt: ['Celta de Vigo'] };
+  assert.ok(orient(marseille, celta, 'Marsella', 'Celta Vigo'));
+  assert.ok(orient(marseille, celta, 'Olympique de Marsella', 'Celta de Vigo'));
+  assert.ok(teamScore({ name: 'Lillestrom' }, 'Lillestrøm') >= 0.9);
+  assert.ok(teamScore({ name: 'Jagiellonia Bialystok' }, 'Jagiellonia Białystok') >= 0.9);
+});

@@ -1,7 +1,8 @@
 // Busca en una lista de la casa el partido de dos equipos y devuelve la dirección de su evento. Se ejecuta DENTRO de la página
 // (el lector la pasa con toString), así que no puede usar nada de fuera: ni imports ni funciones del módulo.
 function pageFind(teams, opts) {
-  const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  // ø, æ, ł, đ y ß no se descomponen con NFD ("Lillestrøm" / "Lillestrom")
+  const norm = s => String(s || '').replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[łŁ]/g, 'l').replace(/[đĐ]/g, 'd').replace(/ß/g, 'ss').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const strip = s => norm(s).replace(/\b(e ?sports?|gaming|team|club|academy)\b/g, ' ').replace(/\s+/g, ' ').trim();
   const al = t => [...new Set([t.name, t.code, ...(t.alt || [])].flatMap(x => [norm(x), strip(x)]).filter(x => x && x.length >= 2))];
   const A = al(teams[0]), B = al(teams[1]);

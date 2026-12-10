@@ -36,3 +36,11 @@ test('dobles: con segundos nombres y apellidos compuestos (los de Drummondville 
   const teams = [pair('Miguel Angel Reyes / Reese Stalder'), pair('James Kent Trotter / Justin Boulais')];
   assert.equal(find(teams, { sport: 5, doubles: true }, { 7: m(7, 'M.A.Reyes-Varela / R.Stalder', 'J.Boulais / J.Trotter') }), '7');
 });
+
+test('fútbol: Marsella - Celta Vigo y Levski Sofía - Lillestrøm (Europa League, 10-12-2026)', () => {
+  const futbol = { 7: m(7, 'Marsella', 'Celta Vigo', 1), 8: m(8, 'Levski Sofía', 'Lillestrøm', 1) };
+  const cfg = { sport: 1, tours: '^europa league$' };
+  // Con los nombres en español que añade el servicio de fútbol (CLUBS en football/index.js)
+  assert.equal(find([pair('Marseille', ['Marsella', 'Olympique de Marsella']), pair('Celta Vigo', ['Celta de Vigo'])], cfg, futbol), '7');
+  assert.equal(find([pair('Levski Sofia'), pair('Lillestrom')], cfg, futbol), '8');
+});

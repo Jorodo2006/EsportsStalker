@@ -7,7 +7,8 @@
 function winamaxFind(teams, cfg) {
   const s = window.PRELOADED_STATE;
   if (!s) return null;
-  const norm = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  // ø, æ, ł, đ y ß no se descomponen con NFD: "Lillestrøm" de Winamax no casaba con "Lillestrom" de ESPN
+  const norm = x => String(x || '').replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[łŁ]/g, 'l').replace(/[đĐ]/g, 'd').replace(/ß/g, 'ss').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const strip = x => norm(x).replace(/\b(e ?sports?|gaming|team|club|academy|bc|bk|kk|fc|basket(ball)?)\b/g, ' ').replace(/\s+/g, ' ').trim();
   const al = t => [...new Set([t.name, t.code, ...(t.alt || [])].flatMap(x => [norm(x), strip(x)]).filter(x => x && x.length >= 2))];
   // Errata de una letra en el apellido con la misma inicial ("Charlie Radke" por "Charles Radtke"): las casas no escriben igual

@@ -55,6 +55,21 @@ const NATIONAL = {
   Turquía: ['Turquía', 'Türkiye'], Irán: ['Irán', 'RI de Irán'], 'República Democrática del Congo': ['República Democrática del Congo', 'RD Congo'],
   'Islas Feroe': ['Islas Feroe', 'Feroe'], 'Costa de Marfil': ['Costa de Marfil'], Kosovo: ['Kosovo']
 };
+// Clubes que ESPN da en inglés o en su idioma y las casas en español ("Marseille" / "Marsella"): sin esto el lector no encuentra el
+// partido en Winamax ni Betway y sus cuotas no se emparejan. Se busca por cualquiera de los nombres de ESPN y sólo se añade a alts:
+// el nombre que se enseña no cambia. Los de diciembre de 2026 salen de la lista de la Europa League y la Conference de Winamax
+const CLUBS = {
+  Marseille: ['Marsella', 'Olympique de Marsella'], 'Celta Vigo': ['Celta de Vigo'], 'F.C. København': ['Copenhague', 'FC Copenhague'],
+  'Red Star Belgrade': ['Estrella Roja', 'Estrella Roja Belgrado'], 'SC Freiburg': ['Friburgo'], 'Sint-Truidense': ['Saint-Trond', 'Sint-Truiden'],
+  "Hapoel Be'er": ['Hapoel Beer Sheva', "Hapoel Be'er Sheva"], "Inter D'Escaldes": ['Inter Club de Escaldes', "Inter Club d'Escaldes"],
+  'Union St.-Gilloise': ['Union Saint-Gilloise'], 'RB Salzburg': ['Red Bull Salzburgo', 'Salzburgo'], 'Sparta Prague': ['Sparta Praga'],
+  'Slavia Prague': ['Slavia Praga'], 'Bayern Munich': ['Bayern Múnich', 'Bayern de Múnich'], Internazionale: ['Inter de Milán', 'Inter Milán'],
+  Napoli: ['Nápoles'], 'Sporting CP': ['Sporting de Lisboa', 'Sporting Lisboa'], 'FC Porto': ['Oporto'], Porto: ['Oporto'],
+  'Club Brugge': ['Brujas', 'Club Brujas'], 'FC Basel': ['Basilea'], Nice: ['Niza'], Strasbourg: ['Estrasburgo'], 'FC Cologne': ['Colonia'],
+  'Hamburg SV': ['Hamburgo'], 'Dynamo Kyiv': ['Dinamo Kiev'], 'Paris Saint-Germain': ['París Saint-Germain', 'Paris SG'],
+  'Borussia Mönchengladbach': ["Borussia M'gladbach", 'Mönchengladbach'], 'OFI Crete': ['OFI Creta'], 'Atalanta': ['Atalanta Bérgamo']
+};
+const clubAlts = t => [t.displayName, t.shortDisplayName, t.name].flatMap(n => CLUBS[n] || []);
 const BY_ID = Object.fromEntries(LEAGUES.map(l => [l.id, l]));
 const ORDER = Object.fromEntries(LEAGUES.map((l, i) => [l.id, i]));
 const site = espn => `https://site.api.espn.com/apis/site/v2/sports/soccer/${espn}`;
@@ -94,7 +109,7 @@ function teamOf(x, state, national = false) {
     form: String(x.form || '').replace(/W/g, 'G').replace(/D/g, 'E').replace(/L/g, 'P'),
     record: (x.records || []).find(r => r.type === 'total')?.summary || '',
     // Cómo lo pueden llamar las casas ("Atlético Madrid", "Atlético", "ATM")
-    alts: [...new Set([...(nat || []), t.displayName, t.shortDisplayName, t.name, t.location, t.abbreviation].filter(Boolean))]
+    alts: [...new Set([...(nat || []), t.displayName, t.shortDisplayName, t.name, t.location, t.abbreviation, ...(national ? [] : clubAlts(t))].filter(Boolean))]
   };
 }
 
