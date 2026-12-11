@@ -10,7 +10,10 @@
 // gasta. Una petición trae hasta 5 competiciones enteras de una casa (/v4/odds-by-tournaments), con todos sus mercados.
 const crypto = require('crypto');
 const BASE = 'https://api.oddspapi.io/v4';
-const SPORT_ENV = { football: 'FOOTBALL', basket: 'BASKET', tennis: 'TENNIS', mma: 'MMA' };
+const SPORT_ENV = { football: 'FOOTBALL', basket: 'BASKET', tennis: 'TENNIS', mma: 'MMA', esports: 'ESPORTS' };
+// Deportes que sólo leen con su propia clave, nunca con la general: los esports se añadieron el 10-12-2026 y no deben gastar el cupo
+// de los demás
+const OWN_ONLY = ['esports'];
 // Peticiones que se guardan siempre del mes (para «Actualizar cuotas» a final de mes y para no llegar a 0)
 const RESERVE = 20;
 // Su documentación pide al menos 1 s entre dos llamadas de la misma clave
@@ -19,7 +22,7 @@ const GAP_MS = 1100;
 // La clave de un deporte: la suya si existe; si no, la general
 function keyFor(sport, env = process.env) {
   const own = SPORT_ENV[sport] && env[`ODDSPAPI_KEY_${SPORT_ENV[sport]}`];
-  return (own || env.ODDSPAPI_KEY || '').trim() || null;
+  return (own || (OWN_ONLY.includes(sport) ? '' : env.ODDSPAPI_KEY) || '').trim() || null;
 }
 
 // Las claves distintas que hay y qué deportes usa cada una (para el estado en Administración: nunca la clave entera)
@@ -107,7 +110,7 @@ async function budget(sport, now = Date.now()) {
 // final de mes
 async function call(sport, path, params) {
   const key = keyFor(sport);
-  if (!key) throw Object.assign(new Error(`Falta la clave de OddsPapi para ${sport} (ODDSPAPI_KEY en el .env)`), { status: 503 });
+  if (!key) throw Object.assign(new Error(`Falta la clave de OddsPapi para ${sport} (${OWN_ONLY.includes(sport) ? `ODDSPAPI_KEY_${SPORT_ENV[sport]}` : 'ODDSPAPI_KEY'} en el .env)`), { status: 503 });
   const b = await budget(sport);
   if (b.leftToday <= 0) throw Object.assign(new Error(`OddsPapi: el cupo de hoy para ${sport} ya está gastado (${b.usedToday} de ${b.today})`), { status: 429 });
   const s = state.get(key);

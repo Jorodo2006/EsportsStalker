@@ -7,6 +7,7 @@ const env = require('../../shared/env');
 const lolesports = require('./lolesports');
 const leaguepedia = require('./leaguepedia');
 const liquipedia = require('./liquipedia');
+const logos = require('./logos');
 const { hits, queryOf } = require('../../shared/search');
 
 // Clave pública que usa la propia web de lolesports (por si bets-svc no responde)
@@ -27,7 +28,8 @@ const gameOf = q => {
   if (!liquipedia.GAMES[g]) throw fail('Juego desconocido');
   return g;
 };
-const pedia = async g => { try { return await liquipedia.load(g); } catch (e) { throw fail(e.message); } };
+// Con los escudos de Dota 2 y Valorant de OpenDota y vlr.gg cambiados (logos.js): los de Liquipedia no se dejan enseñar desde nuestra web
+const pedia = async g => { try { return logos.apply(g, await liquipedia.load(g)); } catch (e) { throw fail(e.message); } };
 
 // Buscador: los partidos de la página de calendario de lolesports alrededor de hoy (y la siguiente) y las ligas
 async function search(raw) {
@@ -94,6 +96,15 @@ const routes = [
 async function initPedia() {
   const { rows } = await query(`SELECT key, value, t FROM esports.cache WHERE key LIKE 'pedia:%'`);
   for (const r of rows) liquipedia.seed(r.key.slice(6), new Date(r.t).getTime(), r.value);
+  // Los escudos de Dota 2 y Valorant (logos:<juego>), igual
+  const { rows: lg } = await query(`SELECT key, value, t FROM esports.cache WHERE key LIKE 'logos:%'`);
+  for (const r of lg) logos.seed(r.key.slice(6), new Date(r.t).getTime(), r.value);
+  const contact = String(process.env.LIQUIPEDIA_CONTACTO || process.env.PUBLIC_URL || '').trim();
+  logos.configure({
+    userAgent: () => `Sharpex/1.0${contact ? ` (${contact})` : ''}`,
+    save: (game, t, teams) => query(`INSERT INTO esports.cache (key, value, t) VALUES ($1, $2::jsonb, to_timestamp($3 / 1000.0))
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, t = EXCLUDED.t`, [`logos:${game}`, JSON.stringify(teams), t])
+  });
   liquipedia.useStore({
     save: (game, t, events) => query(`INSERT INTO esports.cache (key, value, t) VALUES ($1, $2::jsonb, to_timestamp($3 / 1000.0))
       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, t = EXCLUDED.t`, [`pedia:${game}`, JSON.stringify(events), t])

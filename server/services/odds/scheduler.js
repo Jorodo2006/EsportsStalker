@@ -15,6 +15,15 @@ const CROWDED = ['tennis', 'football', 'mma'];
 const MAX_QUEUE = 10; // unos 10 min de trabajo (cada lectura tarda casi un minuto) y caducan a los 15: así no se pierden y uno cercano entra enseguida
 const clamp = (v, lo, hi, def) => Math.min(hi, Math.max(lo, Number(v) || def));
 const TBD = /^(tbd|tba|por determinar)$/i;
+// CS2, Valorant y Dota 2 (Liquipedia, servicio esports). Desde el 10-12-2026 se leen solos, pero sólo los partidos de los torneos
+// principales (MAIN): la página de Liquipedia trae decenas al día y las casas pueden bloquear. El resto, a mano («Actualizar cuotas»)
+const PEDIA_GAMES = ['cs2', 'valorant', 'dota2'];
+const MAIN = {
+  cs2: /\bmajor\b|\bblast\b|\biem\b|intel extreme|esl pro league|\bpgl\b|esports world cup|\bewc\b|starladder|fissure|thunderpick world|betboom dacha|perfect world/i,
+  valorant: /\bvct\b|champions tour|\bmasters\b|\bchampions\b|esports world cup|\bewc\b/i,
+  dota2: /the international|dreamleague|esports world cup|\bewc\b|riyadh|esl one|\bpgl\b|blast slam|fissure|betboom dacha/i
+};
+const isMain = (game, league) => !!MAIN[game] && MAIN[game].test(String(league || ''));
 
 let last = { at: null, matches: [], far: 0, error: null };
 
@@ -30,15 +39,17 @@ function byTurns(list) {
 }
 
 const hoursLeft = m => (new Date(m.start).getTime() - Date.now()) / 3600e3;
-const isNear = (m, hours) => hoursLeft(m) <= (CROWDED.includes(m.sport) ? Math.min(hours, TENNIS_NEAR_HOURS) : hours);
+// CS2, Valorant y Dota 2 también son decenas de partidos al día: se leen como el tenis, el fútbol y la MMA
+const crowded = m => CROWDED.includes(m.sport) || PEDIA_GAMES.includes(m.game);
+const isNear = (m, hours) => hoursLeft(m) <= (crowded(m) ? Math.min(hours, TENNIS_NEAR_HOURS) : hours);
 
 // Cada cuántos minutos se lee un partido: lo cercano cada X min (ajuste), lo lejano cada hora o cada 3 horas.
 // El tenis, el fútbol y la MMA lejanos, cada 3 horas en el último día y cada 8 a más de un día: con una hora, sus partidos solos
 // llenarían las ~60 lecturas por hora del lector (una tarda casi un minuto), y leer mucho lo de pasado mañana no aporta
 function everyMinutes(m, minutes, hours) {
   if (isNear(m, hours)) return minutes;
-  if (CROWDED.includes(m.sport) && hoursLeft(m) > 24) return Math.max(minutes, CROWDED_DAY_AFTER_MINUTES);
-  return Math.max(minutes, hoursLeft(m) <= 24 && !CROWDED.includes(m.sport) ? 60 : 180);
+  if (crowded(m) && hoursLeft(m) > 24) return Math.max(minutes, CROWDED_DAY_AFTER_MINUTES);
+  return Math.max(minutes, hoursLeft(m) <= 24 && !crowded(m) ? 60 : 180);
 }
 
 // Días de España entre ahora y `until`, los dos incluidos
@@ -70,6 +81,29 @@ async function upcoming(hours) {
     seen.add(e.id);
     return true;
   }).map(e => ({ id: e.id, league: e.league, start: e.startTime, a: { name: e.teams[0].name, code: e.teams[0].code }, b: { name: e.teams[1].name, code: e.teams[1].code } }));
+}
+
+// CS2, Valorant y Dota 2: los partidos sin empezar de los torneos principales (all: todos, para emparejar los de Bet365 por OddsPapi,
+// que no cuesta lecturas del lector). Llevan el juego (game), que va en la clave del partido (bridge.keyOf)
+async function upcomingPedia(hours, all = false) {
+  const until = Date.now() + hours * 3600e3;
+  const lists = await Promise.all(PEDIA_GAMES.map(g => client.call('esports', 'GET', `/api/esports/schedule?game=${g}`)
+    .then(r => r.events || []).catch(e => { console.error(`Programador (${g}):`, e.message); return []; })));
+  const seen = new Set();
+  return lists.flat().filter(e => {
+    const t = new Date(e.startTime).getTime();
+    const [a, b] = e.teams || [];
+    if (e.state !== 'unstarted' || !(t >= Date.now() && t <= until) || !a?.name || !b?.name) return false;
+    if (TBD.test(a.name) || TBD.test(b.name) || seen.has(e.id) || !(all || isMain(e.game, e.league))) return false;
+    seen.add(e.id);
+    return true;
+  }).map(e => ({ id: e.id, league: e.league, start: e.startTime, game: e.game, turn: e.game, a: { name: e.teams[0].name, code: e.teams[0].code }, b: { name: e.teams[1].name, code: e.teams[1].code } }));
+}
+
+// Los cuatro juegos de esports juntos, para Bet365 por OddsPapi (oddspapi-sync.js): LoL lleva game 'lol', que no va en la clave
+async function upcomingEsports(hours) {
+  const [lol, pedia] = await Promise.all([upcoming(hours).catch(() => []), upcomingPedia(hours, true).catch(() => [])]);
+  return [...lol.map(m => ({ ...m, game: 'lol' })), ...pedia];
 }
 
 // Baloncesto: partidos sin empezar que empiezan antes de `hours` horas.
@@ -187,15 +221,16 @@ async function tick() {
     const far = s.oddsFarEnabled !== false;
     // Si una de las fuentes falla, las otras siguen
     const crowdedHours = far ? TENNIS_FAR_HOURS : Math.min(hours, TENNIS_NEAR_HOURS);
-    const [lol, basket, tennis, football, mma, chall] = await Promise.all([
+    const [lol, basket, tennis, football, mma, chall, pedia] = await Promise.all([
       upcoming(far ? FAR_HOURS : hours).catch(e => { console.error('Programador (LoL):', e.message); return []; }),
       upcomingBasket(far ? FAR_HOURS : hours).catch(e => { console.error('Programador (baloncesto):', e.message); return []; }),
       upcomingTennis(crowdedHours).catch(e => { console.error('Programador (tenis):', e.message); return []; }),
       upcomingFootball(crowdedHours).catch(e => { console.error('Programador (fútbol):', e.message); return []; }),
       upcomingMma(crowdedHours).catch(e => { console.error('Programador (MMA):', e.message); return []; }),
-      s.challengerOddsEnabled === false ? [] : upcomingChallenger().catch(e => { console.error('Programador (Challenger):', e.message); return []; })
+      s.challengerOddsEnabled === false ? [] : upcomingChallenger().catch(e => { console.error('Programador (Challenger):', e.message); return []; }),
+      upcomingPedia(crowdedHours).catch(e => { console.error('Programador (CS2, Valorant y Dota 2):', e.message); return []; })
     ]);
-    const matches = [...lol, ...basket, ...tennis, ...football, ...mma].sort((x, y) => new Date(x.start) - new Date(y.start));
+    const matches = [...lol, ...basket, ...tennis, ...football, ...mma, ...pedia].sort((x, y) => new Date(x.start) - new Date(y.start));
     const chClose = chall.filter(challengerClose), chEarly = chall.filter(m => !challengerClose(m));
     const { rows } = await query(`SELECT count(*)::int AS n FROM odds.jobs WHERE done_at IS NULL AND picked_at IS NULL AND source = 'auto'`);
     let queued = rows[0].n;
@@ -255,4 +290,4 @@ async function status() {
 }
 
 // Los partidos próximos de cada deporte también los usa Bet365 por OddsPapi (oddspapi-sync.js)
-module.exports = { start, status, tick, upcoming: { basket: upcomingBasket, football: upcomingFootball, tennis: upcomingTennisAll } };
+module.exports = { start, status, tick, isMain, everyMinutes, upcoming: { basket: upcomingBasket, football: upcomingFootball, tennis: upcomingTennisAll, esports: upcomingEsports } };

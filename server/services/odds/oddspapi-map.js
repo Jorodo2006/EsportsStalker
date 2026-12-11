@@ -25,8 +25,14 @@ const LEAGUES = {
 const PERIOD = {
   football: { fulltime: 0, p1: 1, p2: 2 },
   basket: { result: 0, 'p1+p2': 1 },
-  tennis: { result: 0, fulltime: 0 }
+  tennis: { result: 0, fulltime: 0 },
+  // Esports: el partido entero (ganador, hándicap y total de mapas) y el ganador de cada mapa (p1, p2…, «First Map Winner», visto en
+  // una lectura de CS2 del 11-12-2026). De cada mapa, nada más: en la app el total de un mapa es de kills y Bet365 da rondas
+  esports: { result: 0, fulltime: 0, p1: 1, p2: 2, p3: 3, p4: 4, p5: 5 }
 };
+
+// Los juegos de esports de la app → sportId de OddsPapi
+const ESPORT_ID = { lol: 18, cs2: 17, dota2: 16, valorant: 61 };
 
 // Mercados de jugador de fútbol → el título de Winamax de «N o más» (el mismo que lee football/props.js y resuelve settle.js). El
 // orden importa: «shots on target» antes que «shots» y «fouls won» antes que «fouls»
@@ -151,12 +157,16 @@ function convert(markets, dict, sport, swapped = false) {
       add('dnb', { [A]: out['1'], [B]: out['2'] });
     } else if (type === 'bothteamsscore') {
       add('btts', { yes: out.Yes, no: out.No });
+    } else if (sport === 'esports' && (period > 0 || !((type === 'spreads' && Math.abs(line) < 4) || (type === 'totals' && line > 0 && line < 6)))) {
+      // En esports, el hándicap y el total son de mapas (±1,5, 2,5…). Uno de rondas o kills (26,5) no tiene fila en la app, ni nada de un
+      // mapa que no sea su ganador (que ya ha entrado arriba)
+      continue;
     } else if (type === 'spreads') {
       // El hándicap va referido al primer equipo de OddsPapi; en la app, al a
       add('spread', swapped ? { a: out['2'], b: out['1'] } : { a: out['1'], b: out['2'] }, swapped ? -line : line);
     } else if (type === 'totals') {
       add('total', ou(), line);
-    } else if (type === 'teamtotals-team1' || type === 'teamtotals-team2') {
+    } else if (sport !== 'esports' && (type === 'teamtotals-team1' || type === 'teamtotals-team2')) {
       add('team_total', ou(), line, type.endsWith('1') ? A : B);
     } else if (type === 'totals-corners' && sport === 'football') {
       add('corners', ou(), line);
@@ -188,4 +198,35 @@ function tennisTournaments(list, { wta = true, lastRead = new Map() } = {}) {
       || (y.upcomingFixtures || 0) - (x.upcomingFixtures || 0));
 }
 
-module.exports = { BOOKMAKER, LEAGUES, PERIOD, convert, playerName, tennisCircuit, tennisTournaments };
+// Los torneos de esports que leer: los de OddsPapi con partidos próximos cuyo nombre se parece al de alguna competición con partidos
+// en la app (wanted: [{ game, league, main }]; main, los torneos principales del programador). Primero los que se parecen a uno
+// principal, luego al resto y, a igualdad, los que llevan más sin leerse y los de más partidos. Lo que no se parece a nada no se lee:
+// serían torneos que la app no enseña. lists: { juego: [torneo de OddsPapi] }
+const NOISE = new Set(['the', 'of', 'and', 'season', 'stage', 'split', 'group', 'groups', 'playoffs', 'playoff', 'regular', 'league', 'cup', 'series',
+  'open', 'closed', 'qualifier', 'qualifiers', 'main', 'event', 'phase', 'round', 'final', 'finals', 'esports', 'world', 'tour', 'championship']);
+const tokens = s => new Set(String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/)
+  .filter(w => w.length >= 2 && !NOISE.has(w) && !/^\d+$/.test(w)));
+function likeness(a, b) {
+  const ta = tokens(a), tb = tokens(b);
+  let n = 0;
+  for (const w of ta) if (tb.has(w)) n++;
+  return n;
+}
+function esportsTournaments(lists, wanted, lastRead = new Map()) {
+  const out = [];
+  for (const [game, list] of Object.entries(lists || {})) {
+    const ours = (wanted || []).filter(w => w.game === game);
+    if (!ours.length) continue;
+    for (const t of list || []) {
+      if (!(t?.upcomingFixtures || t?.futureFixtures)) continue;
+      const name = `${t.categoryName || ''} ${t.tournamentName || ''}`;
+      let best = 0;
+      for (const w of ours) { const l = likeness(name, w.league); if (l) best = Math.max(best, l + (w.main ? 10 : 0)); }
+      if (best) out.push({ ...t, game, score: best });
+    }
+  }
+  return out.sort((x, y) => y.score - x.score || (lastRead.get(x.tournamentId) || 0) - (lastRead.get(y.tournamentId) || 0)
+    || (y.upcomingFixtures || 0) - (x.upcomingFixtures || 0));
+}
+
+module.exports = { BOOKMAKER, LEAGUES, PERIOD, ESPORT_ID, convert, playerName, tennisCircuit, tennisTournaments, esportsTournaments, likeness };

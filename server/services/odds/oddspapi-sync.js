@@ -9,11 +9,15 @@
 // que no se lo lleve antes el fútbol.
 // El tenis, con su propia clave (ODDSPAPI_KEY_TENNIS), cuatro veces al día (TENNIS_SLOTS: ATP y Challenger en todas, WTA en la
 // primera) y sin lecturas antes de los partidos.
+// Los esports (LoL, CS2, Valorant y Dota 2), desde el 10-12-2026, sólo con su propia clave (ODDSPAPI_KEY_ESPORTS, nunca la general), dos
+// veces al día (ESPORTS_SLOTS) y sólo los torneos que se parecen a una competición con partidos en la app (esportsTournaments).
 const { query } = require('../../shared/db');
 const bridge = require('./bridge');
 const api = require('./oddspapi');
-const { BOOKMAKER, LEAGUES, convert, tennisTournaments } = require('./oddspapi-map');
+const { BOOKMAKER, LEAGUES, ESPORT_ID, convert, tennisTournaments, esportsTournaments } = require('./oddspapi-map');
 const { orient } = require('./equipos');
+// Los torneos principales de CS2, Valorant y Dota 2: los mismos que lee solos el lector (scheduler.js)
+const isMain = (...a) => require('./scheduler').isMain(...a);
 
 const SPORT_ID = { football: 10, basket: 11, tennis: 12 };
 // Deportes que se planifican juntos y su prioridad: la NBA delante
@@ -47,6 +51,12 @@ const DICT_DAYS = 30;
 // llega, coge primero los torneos que llevan más sin leerse. Si una franja se pasa (servicio parado), no se recupera
 const TENNIS_SLOTS = [[9, 'morning'], [13, 'midday'], [17, 'afternoon'], [21, 'night']];
 const tennisSlot = hour => TENNIS_SLOTS.filter(([h]) => hour >= h).pop()?.[1] ?? null;
+// Esports, a las 11 y a las 18 de España: lo de Asia y Europa de la tarde con la primera; lo de Europa de la noche y América con la
+// segunda. La lista de torneos de cada juego cuesta 1 petición y vale 2 días (ESPORTS_LIST_HOURS): unas 2 al día de las ~7 que da el cupo
+const ESPORTS_SLOTS = [[11, 'morning'], [18, 'evening']];
+const esportsSlot = hour => ESPORTS_SLOTS.filter(([h]) => hour >= h).pop()?.[1] ?? null;
+const ESPORTS_LIST_HOURS = 48;
+const gameOfSport = Object.fromEntries(Object.entries(ESPORT_ID).map(([g, id]) => [id, g]));
 // El cupo es de la clave, no del servidor: si el backend de un ordenador y el de producción usan las mismas claves, gastan el doble.
 // ODDSPAPI_SYNC=off en el .env de los ordenadores: no lee Bet365 por su cuenta (ni a mano)
 const enabled = () => !/^(off|0|no|false)$/i.test(String(process.env.ODDSPAPI_SYNC || '').trim());
@@ -154,23 +164,25 @@ api.setDayStore({ get: key => cached(key, 2 * 864e5), set: store });
 
 // Diccionario de mercados (marketId → tipo, periodo, línea, selecciones). Pesa 20 MB entero: se guarda sólo lo de los deportes
 // que se leen y se vuelve a pedir cada mes (1 petición)
-let dict = null;
-async function dictionary() {
-  if (dict) return dict;
-  let value = await cached('markets', DICT_DAYS * 864e5);
+// Los esports llevan el suyo, pedido con su clave, para no gastar el cupo de los demás
+const dicts = new Map();
+async function dictionary(group = 'main') {
+  if (dicts.has(group)) return dicts.get(group);
+  const esports = group === 'esports';
+  let value = await cached(esports ? 'markets:esports' : 'markets', DICT_DAYS * 864e5);
   if (!value) {
-    const all = await api.call('football', 'markets', { language: 'en' });
-    const keep = new Set(Object.values(SPORT_ID));
+    const all = await api.call(esports ? 'esports' : 'football', 'markets', { language: 'en' });
+    const keep = new Set(Object.values(esports ? ESPORT_ID : SPORT_ID));
     value = {};
     for (const m of all) {
       if (!keep.has(m.sportId)) continue;
       value[m.marketId] = { marketType: m.marketType, marketName: m.marketName, period: m.period, handicap: m.handicap, playerProp: !!m.playerProp,
         outcomes: (m.outcomes || []).map(o => ({ outcomeId: o.outcomeId, outcomeName: o.outcomeName })) };
     }
-    await store('markets', value);
+    await store(esports ? 'markets:esports' : 'markets', value);
   }
-  dict = value;
-  return dict;
+  dicts.set(group, value);
+  return value;
 }
 
 // Última lectura buena de cada competición (de la base de datos: sobrevive a un reinicio). Una fallida cuenta media hora: sin eso se
@@ -190,12 +202,12 @@ const setAfterImport = fn => { afterImport = fn; };
 // sports: los de las competiciones pedidas, todos con la misma clave. Deja una fila por deporte en odds.api_reads, aunque sea una petición
 async function read(sports, tournaments, reason) {
   const ids = tournaments.slice(0, MAX_PER_CALL);
-  const by = new Map(sports.map(s => [s, { ids: s === 'tennis' ? ids : ids.filter(t => Object.values(LEAGUES[s]).includes(t)), fixtures: 0, withOdds: 0, matched: 0, missed: [], unknown: new Set() }]));
+  const by = new Map(sports.map(s => [s, { ids: s === 'tennis' || s === 'esports' ? ids : ids.filter(t => Object.values(LEAGUES[s]).includes(t)), fixtures: 0, withOdds: 0, matched: 0, missed: [], unknown: new Set() }]));
   let error = null;
   try {
     // verbosity=3: con el detalle de los mercados, como en sus ejemplos (sin él la respuesta puede venir sin las cuotas)
     const data = await api.call(sports[0], 'odds-by-tournaments', { tournamentIds: ids.join(','), bookmaker: BOOKMAKER, language: 'en', verbosity: 3 });
-    const d = await dictionary();
+    const d = await dictionary(sports[0] === 'esports' ? 'esports' : 'main');
     const games = new Map(await Promise.all(sports.map(async s => [s, await upcomingOf(s, 50)])));
     for (const f of Array.isArray(data) ? data : []) {
       const sport = sports.length === 1 ? sports[0] : sports.find(s => by.get(s).ids.includes(f.tournamentId));
@@ -209,7 +221,9 @@ async function read(sports, tournaments, reason) {
       const markets = bk?.markets;
       if (!markets || !Object.keys(markets).length) continue;
       r.withOdds++;
-      const hit = matchFor(f, games.get(sport));
+      // En esports, sólo los partidos del mismo juego (G2 o Fnatic juegan a varios)
+      const game = sport === 'esports' ? gameOfSport[f.sportId] || tidGame.get(f.tournamentId) : null;
+      const hit = matchFor(f, sport === 'esports' ? games.get(sport).filter(m => m.game === game) : games.get(sport));
       if (!hit) { r.missed.push(`${f.participant1Name} - ${f.participant2Name} (${f.tournamentId}, ${f.startTime})`); continue; }
       const { std, props, wmx, unknown } = convert(markets, d, sport, hit.swapped);
       for (const u of unknown) r.unknown.add(u);
@@ -218,13 +232,13 @@ async function read(sports, tournaments, reason) {
         if (!r.matched) await store('debug:empty', { ...f, bookmakerOdds: { [BOOKMAKER]: { ...f.bookmakerOdds[BOOKMAKER], markets: Object.fromEntries(Object.entries(markets).slice(0, 5)) } } }).catch(() => {});
         continue;
       }
-      const entry = await bridge.addApi(hit.match, { type: 'API', source: 'oddspapi', book: 'bet365', sport, fixtureId: f.fixtureId, std, props, wmx });
+      const entry = await bridge.addApi(hit.match, { type: 'API', source: 'oddspapi', book: 'bet365', sport: sport === 'esports' ? 'lol' : sport, fixtureId: f.fixtureId, std, props, wmx });
       if (afterImport) afterImport(hit.match, entry).catch(e => console.warn('Bet365 tras importar:', api.redact(e.message)));
       r.matched++;
     }
     // Para saber por qué no se empareja: lo que trae OddsPapi frente a lo que tiene la app
     for (const [sport, r] of by) if (r.missed.length) {
-      const ours = games.get(sport).filter(m => r.ids.includes(tournamentOf(m)) || sport === 'tennis').slice(0, 6).map(m => `${m.a.name} - ${m.b.name} (${m.league}, ${m.start})`);
+      const ours = games.get(sport).filter(m => r.ids.includes(tournamentOf(m)) || sport === 'tennis' || sport === 'esports').slice(0, 6).map(m => `${m.a.name} - ${m.b.name} (${m.league}, ${m.start})`);
       console.log(`Bet365 (${sport}): ${r.missed.length} de ${r.withOdds} sin emparejar. OddsPapi: ${r.missed.slice(0, 4).join(' · ')} | App: ${ours.join(' · ') || 'ninguno'}`);
     }
   } catch (e) {
@@ -250,6 +264,44 @@ async function tennisToday(day) {
     await store(key, list);
   }
   return list;
+}
+
+// Esports: la lista de torneos de cada juego (1 petición por juego con la clave de esports, guardada 2 días). De paso se apunta de
+// qué juego es cada torneo, por si un partido de OddsPapi no trae su sportId
+const tidGame = new Map();
+async function esportsLists(games) {
+  const out = {};
+  for (const g of games) {
+    const key = `esports-tournaments:${g}`;
+    let list = await cached(key, ESPORTS_LIST_HOURS * 3600e3);
+    if (!list) {
+      list = await api.call('esports', 'tournaments', { sportId: ESPORT_ID[g] }).catch(e => { console.warn(`Bet365 (torneos de ${g}):`, api.redact(e.message)); return null; });
+      if (Array.isArray(list)) await store(key, list);
+    }
+    out[g] = Array.isArray(list) ? list : [];
+    for (const t of out[g]) tidGame.set(t.tournamentId, g);
+  }
+  return out;
+}
+
+// Una franja de esports: los torneos de los juegos con partidos en las próximas 24 h, con lo que queda del cupo de hoy repartido
+// entre las franjas que faltan
+async function esportsTick(hour) {
+  if (!api.keyFor('esports')) return;
+  const slot = esportsSlot(hour);
+  if (!slot || (await slotsDone(['esports'])).has(slot)) return;
+  const b = await api.budget('esports').catch(() => null);
+  if (!b || b.leftToday <= 0) return;
+  const now = Date.now();
+  const soon = (await upcomingOf('esports', 24)).filter(m => Date.parse(m.start) > now);
+  const games = [...new Set(soon.map(m => m.game))].filter(g => ESPORT_ID[g]);
+  const wanted = soon.map(m => ({ game: m.game, league: m.league, main: m.game === 'lol' || isMain(m.game, m.league) }));
+  const tids = games.length ? esportsTournaments(await esportsLists(games), wanted, await lastReads('esports')).map(t => t.tournamentId) : [];
+  const left = (await api.budget('esports').catch(() => null))?.leftToday ?? 0;
+  const slotsLeft = ESPORTS_SLOTS.length - ESPORTS_SLOTS.findIndex(([, r]) => r === slot);
+  const groups = chunks(tids).slice(0, Math.ceil(Math.max(0, left) / slotsLeft));
+  for (const g of groups) await read(['esports'], g, slot);
+  if (!groups.length) await query('INSERT INTO odds.api_reads (sport, tournaments, reason) VALUES ($1, $2, $3)', ['esports', [], slot]);
 }
 
 // Las franjas de tenis que ya se han hecho hoy (con lectura o, si no había torneos, apuntadas sin ella)
@@ -286,6 +338,7 @@ async function tick(now = Date.now()) {
   running = true;
   try {
     const { day, hour } = madrid(now);
+    await esportsTick(hour).catch(e => console.warn('Bet365 (esports):', api.redact(e.message)));
     for (const sports of teamGroups()) {
       const b = await api.budget(sports[0]).catch(() => null);
       if (!b || b.leftToday <= 0) continue;
@@ -337,12 +390,15 @@ function start() {
   setInterval(() => tick(), 5 * 60e3);
 }
 
-// Para Administración: el cupo de cada clave y las últimas lecturas
+// Para Administración: el cupo de cada clave y las últimas lecturas, 15 de cada deporte (con 20 de todos juntos, las dos de esports al
+// día quedaban tapadas por las de fútbol y tenis). Sin la clave de esports, se dice: sin ella no se lee nada de esos juegos
 async function status() {
-  const [keys, { rows }, unk] = await Promise.all([api.status(), query(`SELECT sport, tournaments, reason, fixtures, matched, error, missed, at FROM odds.api_reads
-    WHERE tournaments <> '{}' ORDER BY at DESC LIMIT 20`),
+  const [keys, { rows }, unk] = await Promise.all([api.status(), query(`SELECT sport, tournaments, reason, fixtures, matched, error, missed, at FROM (
+      SELECT *, row_number() OVER (PARTITION BY sport ORDER BY at DESC) AS n FROM odds.api_reads WHERE tournaments <> '{}') r
+    WHERE n <= 15 ORDER BY at DESC`),
   // Mercados de jugador de fútbol que no se supo convertir en la última semana (sus nombres en OddsPapi no se conocían)
   query(`SELECT DISTINCT unnest(unknown) AS name FROM odds.api_reads WHERE at > now() - interval '7 days' ORDER BY 1 LIMIT 40`)]);
+  if (!api.keyFor('esports')) keys.push({ sports: ['esports'], missing: 'ODDSPAPI_KEY_ESPORTS' });
   return { keys, reads: rows, unknown: unk.rows.map(r => r.name) };
 }
 

@@ -1,18 +1,25 @@
 // Bet365 por OddsPapi (server/services/odds/oddspapi-sync.js): cuánto queda del cupo de cada clave este mes y hoy, y las últimas
 // lecturas, con cuántos partidos ha emparejado cada una. Sin las claves: sólo los deportes que usa cada una
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { Bet365Key, Bet365Read } from '@/lib/types';
 import { projectMonth } from '@/lib/bet365-quota';
-import { Badge, Empty, ErrorBox, Loading } from '@/components/ui';
+import { Badge, Empty, ErrorBox, Loading, chip } from '@/components/ui';
 import { Panel, panel } from '@/components/viz';
 import { cn } from '@/lib/format';
 import { fmtWhen } from '@/views/admin/shared';
 
-const SPORT: Record<string, string> = { basket: 'Baloncesto', football: 'Fútbol', tennis: 'Tenis', mma: 'MMA' };
-const REASON: Record<string, string> = { morning: 'Mañana', midday: 'Mediodía', afternoon: 'Tarde', night: 'Noche', prematch: 'Antes del partido', manual: 'A mano' };
+const SPORT: Record<string, string> = { basket: 'Baloncesto', football: 'Fútbol', tennis: 'Tenis', mma: 'MMA', esports: 'Esports' };
+const REASON: Record<string, string> = { morning: 'Mañana', midday: 'Mediodía', afternoon: 'Tarde', evening: 'Tarde-noche', night: 'Noche', prematch: 'Antes del partido', manual: 'A mano' };
 
 function KeyCard({ k }: { k: Bet365Key }) {
   const name = k.sports.map(s => SPORT[s] ?? s).join(', ');
+  if (k.missing) return (
+    <div className={cn(panel, 'flex flex-col gap-1 p-4')}>
+      <div className="text-sm font-semibold text-zinc-100">{name}</div>
+      <p className="text-[13px] text-amber-300">Sin clave: falta {k.missing} en el .env del servidor. Hasta que se ponga, no se lee nada.</p>
+    </div>
+  );
   if (k.error) return (
     <div className={cn(panel, 'flex flex-col gap-1 p-4')}>
       <div className="text-sm font-semibold text-zinc-100">{name}</div>
@@ -43,9 +50,13 @@ function KeyCard({ k }: { k: Bet365Key }) {
 
 export default function Bet365Tab() {
   const q = useQuery({ queryKey: ['admin', 'bet365'], queryFn: () => window.api.admin.bet365(), staleTime: 60e3 });
+  // Las lecturas de un deporte (null: todas). El servidor manda las 15 últimas de cada uno
+  const [only, setOnly] = useState<string | null>(null);
   if (q.isLoading) return <Loading label="Consultando el cupo de OddsPapi…" />;
   if (q.error) return <ErrorBox error={q.error} />;
-  const { keys, reads, unknown = [] } = q.data!;
+  const { keys, reads: all, unknown = [] } = q.data!;
+  const sports = [...new Set(all.map(r => r.sport))];
+  const reads = only ? all.filter(r => r.sport === only) : all.slice(0, 20);
   const missed = reads.filter(r => r.missed?.length);
   return (
     <div className="flex flex-col gap-4">
@@ -54,12 +65,20 @@ export default function Bet365Tab() {
         las 16:00 (lo que se juega en 24 h, la NBA primero), 20-60 min antes de los partidos y con «Actualizar cuotas» (si no se ha leído
         en 2 h). Van juntos en la misma petición, que sale en dos filas, y se guarda cupo para la NBA de la noche.
         El tenis, a las 9, 13, 17 y 21: el ATP y los Challenger en todas y el WTA sólo en la primera, con lo que queda del cupo de hoy
-        repartido entre las que faltan. Cada petición trae hasta 5 competiciones enteras.
+        repartido entre las que faltan. Los esports (LoL, CS2, Valorant y Dota 2), con su propia clave, a las 11 y a las 18: los torneos
+        que se parecen a una competición con partidos en la app, con el ganador, el hándicap y el total de mapas y el ganador de cada
+        mapa. Cada petición trae hasta 5 competiciones enteras.
       </p>
-      {!keys.length ? <Empty>No hay ninguna clave de OddsPapi en el .env del servidor (ODDSPAPI_KEY).</Empty> : (
+      {!keys.length ? <Empty>No hay ninguna clave de OddsPapi en el .env del servidor (ODDSPAPI_KEY, o ODDSPAPI_KEY_ESPORTS para los esports).</Empty> : (
         <div className="grid gap-3 sm:grid-cols-2">{keys.map(k => <KeyCard key={k.sports.join()} k={k} />)}</div>
       )}
       <Panel title="Últimas lecturas" aside={`${reads.length}`}>
+        {sports.length > 1 && (
+          <div className="flex flex-wrap gap-1.5 border-b border-zinc-800/60 px-4 py-2.5">
+            <button type="button" className={chip(!only)} onClick={() => setOnly(null)}>Todas</button>
+            {sports.map(s => <button key={s} type="button" className={chip(only === s)} onClick={() => setOnly(s)}>{SPORT[s] ?? s}</button>)}
+          </div>
+        )}
         {!reads.length ? <p className="px-4 py-5 text-[13px] text-zinc-400">Todavía no se ha leído nada.</p> : (
           <ul className="divide-y divide-zinc-800/60">
             {reads.map((r, i) => (

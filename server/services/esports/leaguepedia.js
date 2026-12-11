@@ -12,9 +12,9 @@ const GAP = 3000; // ms mínimos entre peticiones: Fandom limita mucho a los an�
 // En memoria se tiene una copia para no ir a la base de datos en cada búsqueda.
 let cache = {};
 async function init() {
-  // Las filas pedia:<juego> son de Liquipedia (liquipedia.js): ni se borran a las 6 h ni van a esta caché
-  await query(`DELETE FROM esports.cache WHERE t < now() - interval '6 hours' AND key NOT LIKE 'pedia:%'`);
-  const { rows } = await query(`SELECT key, value, t FROM esports.cache WHERE key NOT LIKE 'pedia:%'`);
+  // Las filas pedia:<juego> son de Liquipedia (liquipedia.js) y las logos:<juego>, los escudos (logos.js): ni se borran a las 6 h ni van a esta caché
+  await query(`DELETE FROM esports.cache WHERE t < now() - interval '6 hours' AND key NOT LIKE 'pedia:%' AND key NOT LIKE 'logos:%'`);
+  const { rows } = await query(`SELECT key, value, t FROM esports.cache WHERE key NOT LIKE 'pedia:%' AND key NOT LIKE 'logos:%'`);
   cache = Object.fromEntries(rows.map(r => [r.key, { t: new Date(r.t).getTime(), v: r.value }]));
 }
 function persist(key) {
