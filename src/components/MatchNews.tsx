@@ -7,7 +7,7 @@ import { ExternalLink, Newspaper, UserCheck } from 'lucide-react';
 import { cn } from '@/lib/format';
 import { KEY_TAGS, NEWS_PENALTY, NEWS_TAG, PLAYER_STATUS, backsFromNews, newsRisk, outsFromNews, type KeyNews } from '@/lib/news';
 import { ageOf } from '@/lib/slip-live';
-import type { NewsBasis, NewsItem, PlayerNewsStatus } from '@/lib/types';
+import type { NewsItem } from '@/lib/types';
 import { Badge, Empty, ErrorBox, Loading, TeamLogo, chip } from './ui';
 import { PickAvatar } from './PickParts';
 import { Panel } from './viz';
@@ -109,31 +109,6 @@ export function NewsHint({ k, className }: { k: KeyNews | null; className?: stri
     </a>
   );
 }
-
-// Las noticias en las que se basan las recomendaciones de un partido o un día: quién no juega (y qué se ha hecho con eso) y quién
-// está en duda. items: [{ name, status, did, news }]
-export interface BasisItem { name: string; status: PlayerNewsStatus; did: string; news: NewsBasis }
-export function NewsBasisList({ items, className }: { items: BasisItem[]; className?: string }) {
-  if (!items.length) return null;
-  return (
-    <div className={cn('flex flex-col gap-1 border-t border-white/10 px-3 py-2', className)}>
-      <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-300"><Newspaper size={13} />Basadas en estas noticias</div>
-      {items.map(b => (
-        <a key={`${b.name}|${b.news.url}`} href={b.news.url} target="_blank" rel="noopener noreferrer nofollow"
-          className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-xs hover:underline">
-          <Badge tone={PLAYER_STATUS[b.status].tone}>{b.name}: {PLAYER_STATUS[b.status].label}</Badge>
-          <span className="text-zinc-300">{b.did}</span>
-          <span className="min-w-0 text-zinc-500">{b.news.title} · {b.news.source}, {ageOf(+new Date(b.news.published))}{seenFirst(b.news)}</span>
-        </a>
-      ))}
-    </div>
-  );
-}
-// Cuánto después de publicarse la vio Sharpex (si fue a los pocos minutos, se dice)
-const seenFirst = (n: NewsBasis) => {
-  const m = Math.round((+new Date(n.seen_at) - +new Date(n.published)) / 60e3);
-  return n.seen_at && m >= 0 && m <= 10 ? ` · vista ${m <= 1 ? 'al momento' : `a los ${m} min`}` : '';
-};
 
 // El apartado Noticias y bajas de cada deporte (tercer botón junto a Partidos y Recomendaciones). Arriba, «Vuelven»: quién vuelve hoy
 // de una lesión o sanción, de todos los partidos del día (antes sólo salía dentro de las recomendaciones de baloncesto, y sólo si

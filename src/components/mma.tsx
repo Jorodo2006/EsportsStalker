@@ -1,5 +1,5 @@
 // Piezas comunes de la app de MMA: el icono del selector (el octógono), la hora en España, cómo se cuenta un resultado y el
-// combate para el lector, el comparador y el cupón. Las usan la lista de combates, la ficha y la portada Hoy.
+// combate para el lector, el comparador y el cupón. Las usan la lista de combates y la ficha.
 import { Octagon } from 'lucide-react';
 import type { MmaFight, MmaMethod } from '@/lib/types';
 import type { OddsTarget } from './BasketOdds';

@@ -73,7 +73,6 @@ const PLAYER_PERIOD = 98;
 const plainName = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
 // El id de un jugador de Bet365 en un mercado wmx: corto y de letras (como piden las recomendaciones guardadas)
 const b365Id = name => `b365-${plainName(name).replace(/ /g, '').slice(0, 14)}`;
-const STAT_RE = /(kill|assist|death|asistenc|muerte)/i;
 function propLabel(name) {
   const n = String(name || '');
   const stat = /assist|asistenc/i.test(n) ? 'Asistencias' : /death|muerte/i.test(n) ? 'Muertes' : /kill/i.test(n) ? 'Kills' : n.trim() || 'Jugador';

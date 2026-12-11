@@ -250,8 +250,7 @@ export type PlanMode = 'combo' | 'single' | 'mixed';
 export interface PlanOptions { mode?: PlanMode; sports?: PlanSport[]; odds?: number; hours?: number; skipLeagues?: string[] }
 const hoursText = (h: number) => (h >= 24 && h % 24 === 0 ? (h === 24 ? 'las próximas 24 horas' : `los próximos ${h / 24} días`) : `las próximas ${h} horas`);
 
-// Cuotas objetivo de la pantalla: el beneficio buscado es el dinero × (cuota − 1)
-export const TARGET_ODDS = [1.5, 1.75, 2] as const;
+// El beneficio buscado: el dinero × (cuota − 1)
 export const targetOf = (budget: number, odds: number) => Math.round(budget * (odds - 1) * 100) / 100;
 
 // «1,5», «1.75» o «2». Una cuota de verdad: más de 1 y como mucho 50

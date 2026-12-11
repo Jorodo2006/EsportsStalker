@@ -441,8 +441,7 @@ const routes = [
     if (!TOURS[params.tour] || !/^\d+$/.test(params.id)) throw fail('Jugador desconocido');
     return profile(params.tour, params.id);
   }],
-  // Recomendaciones de un partido; las de todos los partidos de un día que tienen cuotas leídas (board), y la más fiable y la
-  // más complicada de cada uno, de la más probable a la menos (day: la portada Hoy)
+  // Recomendaciones de un partido, y las de todos los partidos de un día que tienen cuotas leídas (board)
   ['GET', '/api/tennis/picks', async ({ query: q }) => {
     const m = (await between(valid(q.date), valid(q.date))).find(x => x.id === q.id);
     if (!m) throw fail('Partido no encontrado');
@@ -450,9 +449,6 @@ const routes = [
   }],
   // tour=challenger: los Challenger, sólo sets, total de juegos y hándicap (challengerBoardOf)
   ['GET', '/api/tennis/picks/board', ({ query: q }) => (q.tour === 'challenger' ? challengerBoardOf : boardOf)(valid(q.date), bookParam(q.book))],
-  ['GET', '/api/tennis/picks/day', async ({ query: q }) => (await boardOf(valid(q.date))).matches.filter(x => x.top)
-    .map(({ m, top, hard }) => ({ id: m.id, tour: m.tour, tournament: m.tournament, round: m.round, date: m.date, a: m.a, b: m.b, top, hard: hard[0] ?? null }))
-    .sort((x, y) => y.top.p - x.top.p)],
   ['GET', '/api/tennis/games', async ({ query: q }) => withPoints(await withChallengers(await withQualifying(await between(valid(q.date), valid(q.date)), q.date, q.date), q.date, q.date))],
   // Los dobles del día (doubles.js): sólo para la lista, la ficha, las cuotas a mano y la resolución de sus apuestas
   ['GET', '/api/tennis/doubles', ({ query: q }) => doublesOn(valid(q.date))],
@@ -501,14 +497,7 @@ const routes = [
     return sofascore.importar(body?.texto, rankings, por);
   }],
   ['GET', '/api/tennis/fotos/sofascore', ({ req }) => { adminOf(req); return sofascore.estadoImportacion(); }],
-  ['PUT', '/api/tennis/foto/sofascore', ({ req, body }) => sofascore.porEnlace(body || {}, adminOf(req))],
-  // Partidos de un jugador en los torneos en juego (su camino en el torneo y lo último que ha jugado)
-  ['GET', '/api/tennis/player/:tour/:id', async ({ params }) => {
-    if (!TOURS[params.tour]) throw fail('Circuito desconocido');
-    const t = madridDay(Date.now());
-    const list = await between(addDays(t, -10), addDays(t, 3));
-    return list.filter(m => m.tour === params.tour && (m.a.id === params.id || m.b.id === params.id)).reverse();
-  }]
+  ['PUT', '/api/tennis/foto/sofascore', ({ req, body }) => sofascore.porEnlace(body || {}, adminOf(req))]
 ];
 
 // Partidos de ayer a mañana (con los Challenger) y los puntos de los que están en juego, siempre preparados (shared/cached.js)

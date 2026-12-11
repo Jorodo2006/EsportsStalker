@@ -96,7 +96,6 @@ const dayPicks = new Map(), dayLines = new Map();
 
 const routes = [
   ['GET', '/api/mma/search', ({ query: q }) => search(q.q)],
-  ['GET', '/api/mma/leagues', () => leagues()],
   ['GET', '/api/mma/games', ({ query: q }) => between(valid(q.date), valid(q.date))],
   ['GET', '/api/mma/days', async ({ query: q }) => {
     const from = valid(q.from), n = Math.min(21, Math.max(1, Number(q.n) || 7));

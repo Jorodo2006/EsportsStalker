@@ -2,8 +2,8 @@
 // Se publica en window.api para que las vistas no tengan que saber cómo se habla con el backend.
 import marcador from '../../chrome/bookmarklet/marcador.js?raw';
 import { fromCsv, toCsv } from './csv';
-import { footballPredictions, logPredictions, mmaPredictions, tennisPredictions } from './predictions';
-import type { Api, AutoJob, FootballDayPick, MmaDayPick, TeamRef, TennisDayPick } from './types';
+import { footballPredictions, logPredictions, mmaPredictions } from './predictions';
+import type { Api, AutoJob, FootballDayPick, MmaDayPick, TeamRef } from './types';
 
 const DOWN = 'El servidor no responde. Arranca el backend con «npm run backend» (hace falta Docker Desktop encendido).';
 const TIMEOUT = 180e3; // las stats esperan en la cola de Leaguepedia
@@ -261,17 +261,15 @@ export const api: Api = {
     })
   },
   mma: {
-    leagues: () => get('/api/mma/leagues'),
     games: date => get('/api/mma/games', { date }),
     days: (from, n) => get('/api/mma/days', { from, n }),
     cards: (from, n) => get('/api/mma/cards', { from, n }),
     live: () => get('/api/mma/live'),
-    match: id => get('/api/mma/match', { id }),
     fighter: id => get('/api/mma/fighter', { id }),
     ranking: () => get('/api/mma/ranking'),
     profile: id => get('/api/mma/profile', { id }),
     picks: (date, id) => get('/api/mma/picks', { date, id, all: '1' }),
-    // Las del día se registran para medir si el modelo acierta (las ven la lista de MMA y la portada Hoy)
+    // Las del día se registran para medir si el modelo acierta (las ve la lista de MMA)
     // book: sólo con las cuotas de esa casa (filtro «Casa»); ésas no se registran
     picksLines: (date, book) => get('/api/mma/picks/lines', { date, book }),
     news: teams => get('/api/mma/news', { teams: teams.join(',') }),
@@ -293,7 +291,6 @@ export const api: Api = {
     sofascorePhoto: (tour, name, url) => call('PUT', '/api/tennis/foto/sofascore', { tour, name, url }),
     sofascoreImport: texto => call('POST', '/api/tennis/fotos/sofascore', { texto }),
     sofascoreStatus: () => get('/api/tennis/fotos/sofascore'),
-    player: (tour, id) => get(`/api/tennis/player/${part(tour)}/${part(id)}`),
     profile: (tour, id) => get(`/api/tennis/profile/${part(tour)}/${part(id)}`),
     h2h: (tour, a, b) => get(`/api/tennis/h2h/${part(tour)}`, { a, b }),
     stats: (tour, id) => get(`/api/tennis/stats/${part(tour)}/${part(id)}`),
@@ -301,11 +298,6 @@ export const api: Api = {
     playerLines: (tour, id) => get(`/api/tennis/picks/player/${part(tour)}/${part(id)}`),
     surface: (tour, name, city) => get(`/api/tennis/surface/${part(tour)}`, { name, city }),
     picks: (date, id) => get('/api/tennis/picks', { date, id }),
-    // Las del día se registran para medir si el modelo acierta (las ve la portada Hoy; la lista de tenis usa el tablero)
-    picksDay: date => get('/api/tennis/picks/day', { date }).then((list: TennisDayPick[]) => {
-      logPredictions(list.flatMap(d => tennisPredictions(d, [d.top, d.hard])));
-      return list;
-    }),
     picksBoard: (date, book, tour) => get('/api/tennis/picks/board', { date, book, tour }) // book: sólo con las cuotas de esa casa (filtro «Casa»)
   },
   challenger: {

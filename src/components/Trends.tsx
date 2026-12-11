@@ -131,29 +131,6 @@ export function footballTrendData(m: FootballMatch, gamesA: FootballTeamGame[] =
   return { h2h, lastA: last(gamesA, 'a'), lastB: last(gamesB, 'b') };
 }
 
-// ---------- rachas destacadas ----------
-// Las que se alejan de verdad de lo que dice la casa: 20 puntos o más por encima, con al menos 3 cara a cara o 6 de los
-// últimos de un equipo. score ordena (más diferencia y más partidos, primero)
-export interface Highlight { id: string; text: string; detail: string; prob: number; rate: number; score: number }
-export function highlights(markets: TrendMarket[], d: TrendData, A: string, B: string): Highlight[] {
-  const out: Highlight[] = [];
-  const sets: [TrendGame[], string, number][] = [[d.h2h, 'cara a cara', 3], [d.lastA, `últimos de ${A}`, 6], [d.lastB, `últimos de ${B}`, 6]];
-  for (const m of markets) {
-    if (m.prob == null) continue;
-    for (const [list, where, min] of sets) {
-      const res = list.map(m.test).filter((v): v is boolean => v != null);
-      if (res.length < min) continue;
-      const hit = res.filter(Boolean).length, rate = hit / res.length, diff = rate - m.prob;
-      if (diff < 0.2) continue;
-      out.push({ id: `${m.id}:${where}`, text: m.label, detail: `${hit} de ${res.length} en los ${where}`, prob: m.prob, rate, score: diff * Math.sqrt(res.length) });
-    }
-  }
-  // Del mismo mercado, sólo la más fuerte
-  const best = new Map<string, Highlight>();
-  for (const h of out.sort((x, y) => y.score - x.score)) { const k = h.id.split(':')[0]; if (!best.has(k)) best.set(k, h); }
-  return [...best.values()];
-}
-
 // ---------- la tabla ----------
 function Cell({ list, m }: { list: TrendGame[]; m: TrendMarket }) {
   const res = list.map(m.test).filter((v): v is boolean => v != null);

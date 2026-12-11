@@ -135,8 +135,8 @@ ahí cada liga nueva). Ninguna de las dos se ha podido comprobar con la casa: si
   `server/test/noticias.test.js`.
 - **Las recomendaciones se basan en ellas**: `picksFor` recibe cómo están los jugadores según las noticias de las últimas 48 h
   (`news.statusOfPlayers`) y quita las líneas de jugador de quien no juega o está sancionado (`samePlayer`: «R. Lewandowski» es
-  «Robert Lewandowski»). Devuelve `basis` (quién, cómo, si se quitaron sus líneas y la noticia), que la ficha enseña en «Basadas en
-  estas noticias» (`NewsBasisList`), con cuánto tardó Sharpex en verla.
+  «Robert Lewandowski»). Devuelve `basis` (quién, cómo, si se quitaron sus líneas y la noticia). La ficha lo enseñaba en «Basadas en estas
+  noticias» hasta el 27-11-2026, cuando las noticias pasaron a su propia pantalla; ya no sale en la interfaz.
 - **Avisos al momento**: una noticia nueva (de menos de 12 h) que dice cómo está un jugador se manda a `bets`
   (`/internal/alerts/news`, `fromNews` de `alerts.js`), que avisa con la campana y una notificación a quien tiene una apuesta
   pendiente con ese jugador o lo sigue (o sigue a su equipo, si no juega o está sancionado). Preferencia «Noticias de bajas» en

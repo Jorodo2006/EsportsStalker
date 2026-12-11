@@ -468,7 +468,4 @@ function startSettler() {
   setInterval(run, TICK);
 }
 
-// El resultado de un partido tal y como lo usa evaluate (para probar sin guardar nada)
-const resultFor = ref => (FETCH[ref.sport] ? FETCH[ref.sport](ref) : Promise.resolve(null));
-
-module.exports = { startSettler, run, evaluate, guessBasket, resultFor, fightMatches };
+module.exports = { startSettler, run, evaluate, guessBasket, fightMatches };

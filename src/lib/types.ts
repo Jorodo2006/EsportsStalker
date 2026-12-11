@@ -536,7 +536,6 @@ export interface FootballPicks {
 
 // ---------- MMA (servicio mma: UFC y PFL de ESPN, WOW de wowmma.com) ----------
 export type MmaOrg = 'ufc' | 'pfl' | 'wow';
-export interface MmaLeague { id: MmaOrg; name: string; logo: string; source: 'espn' | 'wow' }
 // a: esquina roja (el primero del cartel); b: esquina azul. age, weightKg y heightM sólo los da WOW
 export interface MmaFighter {
   id: string; name: string; short: string; country: string; flag: string; record: string; photo: string; alt: string[];
@@ -589,7 +588,6 @@ export interface SearchResults { matches: SearchMatch[]; competitions: SearchCom
 export interface FootballDayPick { id: string; league: FootballLeagueId; leagueName: string; date: string; home: FootballTeam; away: FootballTeam; top: FootballPick; hard: FootballPick | null }
 // Una línea del escáner: el partido y lo que el modelo calcula de ella
 export interface FootballLineRow { id: string; league: FootballLeagueId; leagueName: string; date: string; home: FootballTeam; away: FootballTeam; pick: FootballPick }
-export interface TennisDayPick { id: string; tour: Tour; tournament: string; round: string; date: string; a: TennisPlayer; b: TennisPlayer; top: TennisPick; hard: TennisPick | null }
 export type TennisPicks = ({ ready: true } & TennisMatchPicks) | { ready: false; reason: 'started' | 'finished' | 'noodds' };
 // Las recomendaciones de los partidos de un día (day, en hora de España) y los que todavía no tienen cuotas
 export interface TennisBoardMatch extends TennisMatchPicks { m: TennisMatch; day: string }
@@ -906,12 +904,10 @@ export interface Api {
     picksCombos(date: string, book?: string): Promise<FootballComboLeg[]>; // las líneas de jugador del día, para las combinadas (pide cuenta)
   };
   mma: {
-    leagues(): Promise<MmaLeague[]>;
     games(date: string): Promise<MmaFight[]>;
     days(from: string, n: number): Promise<Record<string, { total: number; live: number }>>;
     cards(from: string, n: number): Promise<MmaCard[]>;
     live(): Promise<MmaFight[]>;
-    match(id: string): Promise<{ fight: MmaFight }>;
     fighter(id: string): Promise<MmaFighterCard>;
     ranking(): Promise<MmaRank[]>;
     profile(id: string): Promise<MmaProfile>;
@@ -938,7 +934,6 @@ export interface Api {
     sofascorePhoto(tour: Tour, name: string, url: string): Promise<TennisPhotoResult>;
     sofascoreImport(texto: string): Promise<SofascoreImport>;
     sofascoreStatus(): Promise<SofascoreStatus>;
-    player(tour: Tour, id: string): Promise<TennisMatch[]>;
     profile(tour: SheetTour, id: string): Promise<TennisProfile>;
     // Cara a cara de los últimos tres años (TennisMyLife, desde el año since), por los nombres y desde a; found: false si no encuentra a alguno
     h2h(tour: SheetTour, a: string, b: string): Promise<{ found: boolean; since: string; matches: TennisResult[] }>;
@@ -947,7 +942,6 @@ export interface Api {
     playerLines(tour: Tour, id: string): Promise<TennisPlayerLines>; // su próximo partido y sus líneas (pide cuenta)
     surface(tour: SheetTour, name: string, city: string): Promise<TennisSurface | null>;
     picks(date: string, id: string): Promise<TennisPicks>;
-    picksDay(date: string): Promise<TennisDayPick[]>;
     picksBoard(date: string, book?: string, tour?: 'challenger'): Promise<TennisBoard>; // tour: los Challenger, sólo sets, juegos y hándicap
   };
   // Motor de los Challenger (servicio challenger): las recomendaciones de los Challenger de un día
