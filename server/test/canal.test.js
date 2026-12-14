@@ -174,9 +174,13 @@ test('canal: marcas de los textos a HTML de Telegram', () => {
 test('canal: stake elegido para el canal', () => {
   assert.equal(stakeCanal(3), 3);
   assert.equal(stakeCanal('2,5'), 2.5);
-  assert.equal(stakeCanal(2.7), 2.5); // de medio en medio
+  assert.equal(stakeCanal(2.7), 2.7);
+  assert.equal(stakeCanal('0,25'), 0.25);
+  assert.equal(stakeCanal('1,234'), 1.23); // dos decimales como mucho
+  assert.equal(stakeCanal(5), 5);
   assert.equal(stakeCanal(0), null);
-  assert.equal(stakeCanal(11), null);
+  assert.equal(stakeCanal(5.5), null); // hasta 5
+  assert.equal(stakeCanal(''), null);
   assert.equal(stakeCanal('nada'), null);
   const b = { ...modelo, stake: 14, odds: 2 };
   assert.equal(unidadCanal({ ...b, stakeCanal: null }, 5), 5);

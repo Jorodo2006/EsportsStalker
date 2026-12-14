@@ -40,7 +40,8 @@ const el = (type, props) => ({ type, props });
 
 const coma = (v, d = 2) => Number(v).toFixed(d).replace('.', ',');
 const signo = (v, d = 2) => (v > 0 ? '+' : v < 0 ? '−' : '') + coma(Math.abs(v), d);
-const stakeTxt = v => coma(v, Number(v) % 1 ? 1 : 0);
+// Con los decimales que lleve, hasta dos: el stake se escribe a mano (2,25 no puede salir 2,3)
+const stakeTxt = v => { const c = Math.round(Number(v) * 100); return coma(v, c % 100 === 0 ? 0 : c % 10 === 0 ? 1 : 2); };
 
 const marca = (alto = 46) => h('div', { alignItems: 'center', gap: 14 },
   svg({ width: alto * 0.925, height: alto, viewBox: '0 0 1325.6 1433.84' }, el('path', { fill: C.teal, d: MARCA })),

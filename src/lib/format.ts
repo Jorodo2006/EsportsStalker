@@ -32,6 +32,14 @@ export function units(v: number) {
   return `${r > 0 ? '+' : ''}${decimal(r, 2)} u`;
 }
 
+// El stake del canal de Telegram, escrito a mano en el cupón o en la bandeja: más de 0 y hasta 5, con dos decimales como mucho (el
+// servidor lo comprueba igual, stakeCanal de canal.js); null si no vale
+export function stakeCanalDe(v: string): number | null {
+  const t = v.trim().replace(',', '.');
+  const n = t && /^\d*\.?\d*$/.test(t) ? Math.round(Number(t) * 100) / 100 : NaN;
+  return Number.isFinite(n) && n > 0 && n <= 5 ? n : null;
+}
+
 export const STATUS_LABEL: Record<BetStatus, string> = {
   pending: 'Pendiente', won: 'Ganada', lost: 'Perdida', void: 'Nula',
   cashout: 'Cash out', halfwon: 'Medio ganada', halflost: 'Medio perdida'

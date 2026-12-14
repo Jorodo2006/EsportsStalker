@@ -11,7 +11,7 @@ import { useApp } from '@/lib/app-context';
 import { Badge, Button, Empty, ErrorBox, Field, Loading, PageHeader, Select, Tabs, inputCls } from '@/components/ui';
 import { Toggle } from '@/components/sport';
 import { KpiStrip, panel } from '@/components/viz';
-import { cn, decimal, units } from '@/lib/format';
+import { cn, decimal, stakeCanalDe, units } from '@/lib/format';
 import { fmtWhen } from '@/views/admin/shared';
 import { squareJpeg } from '@/lib/img';
 
@@ -118,25 +118,29 @@ function FaltaFoto({ p, f }: { p: CanalPost; f: CanalFalta }) {
   );
 }
 
-// El stake con el que sale un pronóstico, en unidades: lo eligió quien lo subió en el cupón y aquí se cambia antes de publicar. Al
-// cambiarlo se rehacen el texto y la tarjeta, y su resultado y los resúmenes lo cuentan con ese stake
-const STAKES = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5];
+// El stake con el que sale un pronóstico, en unidades: lo escribió quien lo subió en el cupón y aquí se cambia antes de publicar (más
+// de 0 y hasta 5, a mano). Al cambiarlo se rehacen el texto y la tarjeta, y su resultado y los resúmenes lo cuentan con ese stake
 const fmtStake = (v: number) => String(v).replace('.', ',');
 function StakeCanal({ p }: { p: CanalPost }) {
   const { busy, err, run } = useRun();
+  const [txt, setTxt] = useState(p.stake != null && p.stakeElegido ? fmtStake(p.stake) : '');
+  useEffect(() => setTxt(p.stake != null && p.stakeElegido ? fmtStake(p.stake) : ''), [p.stake, p.stakeElegido]);
+  const s = stakeCanalDe(txt);
+  const cambia = s != null && (s !== p.stake || !p.stakeElegido);
+  const poner = () => { if (cambia && !busy) void run('stk', () => api().editar(p.id, { stake: s! }), `Stake ${fmtStake(s!)} puesto`); };
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-[13px] text-zinc-400">Stake</span>
-        {STAKES.map(s => (
-          <button key={s} type="button" disabled={!!busy} onClick={() => s !== p.stake && run('stk', () => api().editar(p.id, { stake: s }), `Stake ${fmtStake(s)} puesto`)}
-            className={cn('h-8 min-w-9 rounded-md px-2 font-mono text-[13px] tnum ring-1 ring-inset transition',
-              p.stake === s ? 'bg-zinc-200 text-zinc-950 ring-zinc-200' : 'text-zinc-300 ring-zinc-700 hover:text-zinc-100')}>{fmtStake(s)}</button>
-        ))}
-        {busy && <span className="text-xs text-zinc-500">Rehaciendo…</span>}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[13px] text-zinc-400">Stake</span>
+        <input inputMode="decimal" value={txt} onChange={e => setTxt(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') poner(); }}
+          placeholder="0 a 5" aria-label="Stake en unidades" disabled={!!busy}
+          className={cn(inputCls, 'h-8 w-24 font-mono text-[13px] tnum', txt && s == null && 'ring-1 ring-inset ring-rose-500/60')} />
+        <span className="text-xs text-zinc-500">u</span>
+        <Button size="sm" variant="secondary" disabled={!!busy || !cambia} onClick={poner}>{busy ? 'Rehaciendo…' : 'Cambiar'}</Button>
       </div>
+      {txt && s == null && <p className="text-xs text-rose-300">Tiene que ser más de 0 y hasta 5.</p>}
       {!p.stakeElegido && p.stake != null && (
-        <p className="text-xs text-amber-300/90">Nadie lo eligió: sale del importe entre la unidad ({fmtStake(p.stake)} u). Elige uno antes de publicar.</p>
+        <p className="text-xs text-amber-300/90">Nadie lo eligió: sale del importe entre la unidad ({fmtStake(p.stake)} u). Escribe uno antes de publicar.</p>
       )}
       {err && <p className="text-xs text-rose-300">{err}</p>}
     </div>

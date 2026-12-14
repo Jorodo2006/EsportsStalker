@@ -53,7 +53,8 @@ const mayus = t => t.charAt(0).toUpperCase() + t.slice(1);
 const coma = (v, d = 2) => Number(v).toFixed(d).replace('.', ',');
 const cuota = v => coma(v, 2);
 const unidades = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${coma(Math.abs(v), 2)} u`;
-const stake = v => coma(v, Number(v) % 1 ? 1 : 0);
+// Con los decimales que lleve, hasta dos: el stake se escribe a mano (2,25 no puede salir 2,3)
+const stake = v => { const c = Math.round(Number(v) * 100); return coma(v, c % 100 === 0 ? 0 : c % 10 === 0 ? 1 : 2); };
 const pct = (v, d = 1) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${coma(Math.abs(v), d)} %`;
 
 // La hora del partido en Madrid (HH:MM), o null

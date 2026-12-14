@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ChevronDown, Pencil, RefreshCw, Send, Ticket, Trash2, X } from 'lucide-react';
 import { useApp, useCurrency, useWallet } from '@/lib/app-context';
-import { cn, decEs, decimal, money, odd } from '@/lib/format';
+import { cn, decEs, money, odd, stakeCanalDe } from '@/lib/format';
 import type { AutoJob, BetDraft, MatchOdds, SlipLeg, SlipLive } from '@/lib/types';
 import { ageOf, applyOdds, isStale, matchKeyOf } from '@/lib/slip-live';
 import { jobStage, waitJob } from '@/lib/odds-read';
@@ -19,8 +19,6 @@ import { askLogin, useMember, useUser } from './AuthGate';
 import { useBackLayer } from '@/lib/history';
 
 const QUICK = [5, 10, 25, 50];
-// El stake que se publica en Telegram, en unidades: lo elige el administrador, porque el importe entre su unidad no sale redondo
-const STAKES_CANAL = [0.5, 1, 2, 3, 4, 5];
 const SPORT_TAG: Record<string, string> = { lol: 'Esports', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
 const num = (v: string) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) && n > 0 ? n : 0; };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -40,7 +38,8 @@ export function Coupon({ docked }: { docked?: boolean }) {
   const [comboStake, setComboStake] = useState('');
   const [saving, setSaving] = useState(false);
   const [toCanal, setToCanal] = useState(false);
-  const [stakeCanal, setStakeCanal] = useState<number | null>(null);
+  const [stakeCanalTxt, setStakeCanalTxt] = useState('');
+  const stakeCanal = stakeCanalDe(stakeCanalTxt);
   const [reading, setReading] = useState<string | null>(null);
   // Al entrar una selección, se compara con la última lectura guardada (sin lanzar el lector): así la hora es la de esa
   // lectura y no la del clic, y si la cuota ya había cambiado se ve en seguida
@@ -104,7 +103,7 @@ export function Coupon({ docked }: { docked?: boolean }) {
     setSaving(true);
     const canal = isAdmin && toCanal;
     try {
-      if (canal && !stakeCanal) throw new Error('Elige el stake con el que sale en Telegram');
+      if (canal && !stakeCanal) throw new Error('Escribe el stake con el que sale en Telegram: más de 0 y hasta 5');
       if (m === 'combo') {
         if (!num(comboStake)) throw new Error('Pon cuánto le metes a la combinada');
         await window.api.bets.save({
@@ -126,7 +125,7 @@ export function Coupon({ docked }: { docked?: boolean }) {
       }
       await qc.invalidateQueries({ queryKey: ['bets'] });
       if (m === 'combo') clearSlip();
-      setStakes({}); setComboStake(''); setToCanal(false); setStakeCanal(null);
+      setStakes({}); setComboStake(''); setToCanal(false); setStakeCanalTxt('');
       toast(`${m === 'combo' ? 'Combinada registrada' : 'Apuestas registradas'}${canal ? ' · pronóstico en la bandeja de Telegram' : ''}`);
       // El borrador lo hace el servidor después de guardar (caras y tarjeta): el número del menú Telegram se pone al día a los 4 s
       if (canal) setTimeout(() => qc.invalidateQueries({ queryKey: ['admin', 'canal'] }), 4000);
@@ -224,10 +223,14 @@ export function Coupon({ docked }: { docked?: boolean }) {
           {isAdmin && toCanal && (
             <div className="flex flex-col gap-1.5">
               <div className="label-data text-zinc-500">Stake en Telegram{m === 'single' && slip.length > 1 ? ' (cada una)' : ''}</div>
-              <div className="grid grid-cols-6 gap-1">
-                {STAKES_CANAL.map(s => <button key={s} type="button" onClick={() => setStakeCanal(s)} className={quick(stakeCanal === s)}>{decimal(s, s % 1 ? 1 : 0)}</button>)}
-              </div>
-              <div className="text-[11px] text-zinc-500">{stakeCanal ? `Sale «Stake ${decimal(stakeCanal, stakeCanal % 1 ? 1 : 0)}», metas lo que metas. Se puede cambiar en la bandeja de Telegram.` : 'Elige con cuántas unidades sale, sea cual sea el importe.'}</div>
+              <label className={cn('flex h-9 items-center gap-2 rounded-md bg-zinc-900 px-2.5 ring-1 ring-inset', stakeCanalTxt && !stakeCanal ? 'ring-rose-500/60' : 'ring-zinc-700 focus-within:ring-zinc-500')}>
+                <input inputMode="decimal" placeholder="De 0 a 5, por ejemplo 2,5" value={stakeCanalTxt} onChange={e => setStakeCanalTxt(e.target.value)} aria-label="Stake en Telegram"
+                  className="min-w-0 flex-1 bg-transparent font-mono text-sm tnum outline-none placeholder:font-sans placeholder:text-zinc-600" />
+                <span className="text-xs text-zinc-500">u</span>
+              </label>
+              <div className={cn('text-[11px]', stakeCanalTxt && !stakeCanal ? 'text-rose-300' : 'text-zinc-500')}>{stakeCanal
+                ? `Sale «Stake ${String(stakeCanal).replace('.', ',')}», metas lo que metas. Se puede cambiar en la bandeja de Telegram.`
+                : stakeCanalTxt ? 'Tiene que ser más de 0 y hasta 5.' : 'Escribe con cuántas unidades sale, sea cual sea el importe.'}</div>
             </div>
           )}
           <div className="flex gap-1.5">

@@ -375,9 +375,13 @@ async function probar() {
 // Cada apuesta con la unidad de su dueño, para las cuentas (unos pocos administradores)
 // El stake del canal, en unidades, lo elige el administrador al subir la apuesta (cupón) o en la bandeja: el importe entre su unidad
 // no sale redondo (14 € con unidades de 5 € eran 2,8 u). Entre 0,5 y 10, de medio en medio; null si no vale
+// El stake del canal lo escribe el administrador (desde el 15-12-2026; antes, botones de medio en medio): más de 0 y hasta 5, con
+// dos decimales como mucho
+const STAKE_MAX = 5;
 function stakeCanal(v) {
-  const n = Math.round(Number(String(v ?? '').replace(',', '.')) * 2) / 2;
-  return Number.isFinite(n) && n >= 0.5 && n <= 10 ? n : null;
+  const t = String(v ?? '').trim().replace(',', '.');
+  const n = t ? Math.round(Number(t) * 100) / 100 : NaN;
+  return Number.isFinite(n) && n > 0 && n <= STAKE_MAX ? n : null;
 }
 // La unidad con la que se cuenta una apuesta en el canal: con stake elegido, la que convierte su importe en esas unidades (así el
 // pronóstico, su resultado y los resúmenes dicen lo mismo); sin él, la del usuario
