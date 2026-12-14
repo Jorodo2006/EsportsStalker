@@ -6,6 +6,12 @@
 //   TELEGRAM_PRUEBAS_ID   un canal o chat privado de pruebas: con el modo pruebas encendido, todo va aquí
 const API = 'https://api.telegram.org';
 const TIMEOUT = 30e3;
+// Subir un flyer o una tarjeta tarda más que un texto: con 30 s, Telegram a veces publicaba después de que diéramos el envío por
+// fallido, y el reintento lo repetía
+const TIMEOUT_SUBIDA = 90e3;
+// Sin respuesta no se sabe si salió: Telegram no tiene una clave para no repetir un envío. Este principio del error es el que
+// canal.js mira para no reintentarlo solo
+const SIN_RESPUESTA = 'Telegram no contestó';
 
 const configurado = () => !!process.env.TELEGRAM_CANAL_TOKEN && !!(process.env.TELEGRAM_CANAL_ID || process.env.TELEGRAM_PRUEBAS_ID);
 // A qué chat va: el de pruebas mientras esté el modo pruebas (si no hay chat de pruebas, nada sale)
@@ -19,7 +25,8 @@ async function llamar(metodo, cuerpo) {
   const token = process.env.TELEGRAM_CANAL_TOKEN;
   if (!token) throw new Error('Falta TELEGRAM_CANAL_TOKEN en el .env');
   const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), TIMEOUT);
+  const espera = cuerpo instanceof FormData ? TIMEOUT_SUBIDA : TIMEOUT;
+  const t = setTimeout(() => ctrl.abort(), espera);
   try {
     const opts = cuerpo instanceof FormData ? { method: 'POST', body: cuerpo } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo || {}) };
     const r = await fetch(`${API}/bot${token}/${metodo}`, { ...opts, signal: ctrl.signal });
@@ -28,7 +35,7 @@ async function llamar(metodo, cuerpo) {
     if (!j.ok) throw new Error(`Telegram: ${j.description || `HTTP ${r.status}`}`);
     return j.result;
   } catch (e) {
-    if (e.name === 'AbortError') throw new Error('Telegram no contestó en 30 s');
+    if (e.name === 'AbortError') throw new Error(`${SIN_RESPUESTA} en ${espera / 1000} s: puede que sí se publicara; mira el canal antes de volver a publicarlo`);
     throw e;
   } finally {
     clearTimeout(t);
@@ -77,4 +84,4 @@ async function comprobar(pruebas) {
   return { bot: yo.username, chat: chat.title || chat.username || String(chat.id) };
 }
 
-module.exports = { configurado, animacion, foto, texto, borrar, comprobar };
+module.exports = { SIN_RESPUESTA, configurado, animacion, foto, texto, borrar, comprobar };

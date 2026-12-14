@@ -7,6 +7,7 @@
 // - todo queda en bets.canal_posts, que es la bandeja y el registro a la vez.
 // Excepción a «el administrador nunca ve apuestas de otro usuario» (AGENTS.md): sólo las que su dueño, administrador, marcó para
 // el canal. Siempre a través de bets.canal_posts (store.canalBets), nunca por el usuario.
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { query, tx } = require('../../../shared/db');
@@ -231,10 +232,21 @@ async function guardarBorrador(kind, clave, payload, betId = null) {
 
 // ---------- publicar ----------
 const enCurso = new Set();
+// El file_id de Telegram se guarda con la huella del MP4 y no sólo con su nombre: guardado por el nombre, al cambiar un flyer
+// (buenos días sin la frase de debajo, 14-12-2026) seguía saliendo el viejo, porque el canal reenviaba el que ya tenía subido
+const huellas = new Map();
+function claveFlyer(nombre) {
+  if (!huellas.has(nombre)) {
+    const sha = crypto.createHash('sha1').update(fs.readFileSync(path.join(FLYERS, `${nombre}.mp4`))).digest('hex');
+    huellas.set(nombre, `${nombre}:${sha.slice(0, 12)}`);
+  }
+  return huellas.get(nombre);
+}
 async function flyerArchivo(nombre, a) {
   if (!FLYER_NOMBRES.includes(nombre)) return null;
-  if (a.fileIds[nombre]) return { file_id: a.fileIds[nombre] };
-  return { buffer: fs.readFileSync(path.join(FLYERS, `${nombre}.mp4`)), nombre: `sharpex-${nombre}.mp4` };
+  const clave = claveFlyer(nombre);
+  if (a.fileIds[clave]) return { file_id: a.fileIds[clave], clave };
+  return { buffer: fs.readFileSync(path.join(FLYERS, `${nombre}.mp4`)), nombre: `sharpex-${nombre}.mp4`, clave };
 }
 async function enviar(p, a) {
   const ids = [];
@@ -245,7 +257,7 @@ async function enviar(p, a) {
       const r = await telegram.animacion(a.pruebas, archivo, pl.tarjeta ? '' : textos.conPie(pl.texto));
       ids.push(r.id);
       // el file_id vale para cualquier chat del mismo bot: el flyer ya no se vuelve a subir
-      if (r.fileId && !archivo.file_id) await query("UPDATE bets.canal_ajustes SET file_ids = file_ids || jsonb_build_object($1::text, $2::text) WHERE id = 1", [pl.flyer, r.fileId]);
+      if (r.fileId && !archivo.file_id) await query("UPDATE bets.canal_ajustes SET file_ids = file_ids || jsonb_build_object($1::text, $2::text) WHERE id = 1", [archivo.clave, r.fileId]);
       if (!pl.tarjeta) return ids;
     }
   }
@@ -448,15 +460,18 @@ async function programar(ahora = new Date()) {
   for (const [kind, clave, payload] of pend) {
     // La clave del día hace que, publicada una vez, no se repita aunque el programador vuelva a pasar. Si falló (Telegram no
     // respondía, faltaba algo en el .env), se reintenta cada REINTENTO_MIN mientras siga en su margen, con el texto que tenía (por
-    // si se editó en la bandeja). Lo descartado a mano no vuelve a salir
+    // si se editó en la bandeja). Lo descartado a mano no vuelve a salir, ni lo que quedó sin respuesta de Telegram (reintentable)
     if (Date.now() - (reintentos.get(clave) || 0) < REINTENTO_MIN * 60e3) continue;
     const { rows } = await query(`INSERT INTO bets.canal_posts (kind, clave, payload) VALUES ($1, $2, $3::jsonb)
-      ON CONFLICT (clave) DO UPDATE SET state = bets.canal_posts.state WHERE bets.canal_posts.state = 'error' RETURNING id`, [kind, clave, JSON.stringify(payload)]);
-    if (!rows[0]) continue;
+      ON CONFLICT (clave) DO UPDATE SET state = bets.canal_posts.state WHERE bets.canal_posts.state = 'error' RETURNING id, error`, [kind, clave, JSON.stringify(payload)]);
+    if (!rows[0] || !reintentable(rows[0].error)) continue;
     reintentos.set(clave, Date.now());
     await publicar(rows[0].id).catch(e => console.error(`canal: ${kind}`, e.message));
   }
 }
+// Un fallo claro de Telegram (sin permiso, chat que no existe…) o del .env se reintenta solo. Si Telegram no contestó, no: puede que
+// sí publicara, y el reintento salía repetido en el canal. Se queda en error en la bandeja y lo decide un administrador
+const reintentable = error => !String(error || '').startsWith(telegram.SIN_RESPUESTA);
 // Cuándo se intentó por última vez cada publicación automática (en memoria: tras un reinicio se intenta al momento)
 const REINTENTO_MIN = 5;
 const reintentos = new Map();
@@ -477,5 +492,5 @@ async function resumenPanel(vista = 'bandeja') {
 
 module.exports = {
   ajustes, guardarAjustes, resumenPanel, tarjetaPng, publicar, editar, descartar, retirar, manual, probar, alGuardar, alBorrar, rehacer, ponerFoto,
-  startCanal, programar, pronosticoDe, resultadoDe,
+  startCanal, programar, pronosticoDe, resultadoDe, reintentable,
 };

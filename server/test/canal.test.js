@@ -7,7 +7,8 @@ const assert = require('node:assert/strict');
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://nadie@localhost/nada'; // el pool no conecta hasta usarse
 const textos = require('../services/bets/canal/textos');
 const est = require('../services/bets/canal/estadisticas');
-const { pronosticoDe, resultadoDe } = require('../services/bets/canal/canal');
+const { pronosticoDe, resultadoDe, reintentable } = require('../services/bets/canal/canal');
+const telegram = require('../services/bets/canal/telegram');
 
 const modelo = {
   id: 'b1', sport: 'basket', date: '2026-12-03', league: 'NBA', event: 'Lakers @ Magic', market: 'Pts + Reb · Anthony Black', selection: 'Más de 19.5',
@@ -150,4 +151,12 @@ test('fotos de la bandeja: enlaces de SofaScore y subidas', () => {
   assert.throws(() => fotos.leerImagen(`data:image/png;base64,${Buffer.from('hola').toString('base64')}`), /no es una imagen/);
   assert.throws(() => fotos.leerImagen('data:image/gif;base64,R0lGODlh'), /JPEG, PNG o WebP/);
   assert.ok(fotos.esPropia('canal-foto:basket|anthony black?v=1') && !fotos.esPropia('https://a.espncdn.com/x.png'));
+});
+
+// Sin respuesta de Telegram puede que el mensaje sí saliera: el programador no lo reintenta solo (salía dos veces en el canal)
+test('canal: lo que quedó sin respuesta de Telegram no se reintenta solo', () => {
+  assert.equal(reintentable(null), true);
+  assert.equal(reintentable('Telegram: Bad Request: chat not found'), true);
+  assert.equal(reintentable('Falta TELEGRAM_CANAL_ID en el .env'), true);
+  assert.equal(reintentable(`${telegram.SIN_RESPUESTA} en 90 s: puede que sí se publicara; mira el canal antes de volver a publicarlo`), false);
 });
