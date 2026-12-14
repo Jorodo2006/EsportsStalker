@@ -100,7 +100,40 @@ function retrato(src, col) {
 }
 
 // Pronóstico. d: { sport, liga, seleccion, cuota, stake, fiab?, jugador, partido, cuando, foto?, escudos?: [a, b], equipos?: [a, b] }
+// La cara pequeña de una selección de combinada: la foto en un círculo, los dos escudos o, sin imagen, el punto de su deporte
+function caraPequena(p, col) {
+  const caja = { width: 150, height: 124, alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
+  if (p.foto) {
+    return h('div', caja, h('div', { width: 124, height: 124, borderRadius: 62, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', border: `3px solid ${col}99`, background: `radial-gradient(circle at 50% 40%, ${col}55, ${col}10 75%)` },
+      img(p.foto, { width: 132, height: 132, objectFit: 'cover', objectPosition: 'top' })));
+  }
+  if (p.escudos && p.escudos.length === 2) {
+    return h('div', { ...caja, gap: 10 }, img(p.escudos[0], { width: 66, height: 66, objectFit: 'contain' }), img(p.escudos[1], { width: 66, height: 66, objectFit: 'contain' }));
+  }
+  return h('div', caja, h('div', { width: 34, height: 34, borderRadius: 17, background: col }));
+}
+// Combinada: una fila por selección con su cara, su partido y su cuota, y debajo la cuota total y el stake (desde el 14-12-2026;
+// antes salía sin ninguna imagen)
+function combinada(d) {
+  const filas = d.piernas.map(p => {
+    const col = C.deporte[p.sport] || C.teal;
+    return h('div', { alignItems: 'center', gap: 24, padding: '22px 30px 22px 16px', borderRadius: 26, border: `2px solid ${C.borde}`, backgroundColor: C.panel, marginTop: 18 },
+      caraPequena(p, col),
+      h('div', { flex: 1, flexDirection: 'column' },
+        p.partido ? h('span', { fontSize: 26, fontWeight: 600, color: C.gris }, p.partido) : null,
+        h('span', { fontSize: 40, fontWeight: 800, letterSpacing: -1, lineHeight: 1.1, marginTop: 6 }, p.seleccion)),
+      h('span', { fontSize: 44, fontWeight: 800, color: col, flexShrink: 0 }, `@${coma(p.cuota)}`));
+  });
+  return marco(
+    cabecera(),
+    banda('mix', ['Pronóstico gratuito', `Combinada de ${d.piernas.length}`, d.liga].filter(Boolean).join(' · ')),
+    h('div', { flexDirection: 'column', marginTop: 22 }, ...filas),
+    h('div', { gap: 20, marginTop: 30 }, dato(coma(d.cuota), 'Cuota total'), dato(`${stakeTxt(d.stake)} u`, 'Stake')),
+    pie());
+}
+
 function pronostico(d) {
+  if (d.piernas && d.piernas.length > 1) return combinada(d);
   const col = C.deporte[d.sport] || C.teal;
   let heroe;
   if (d.foto) {

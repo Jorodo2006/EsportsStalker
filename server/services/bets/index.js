@@ -100,6 +100,7 @@ const routes = [
   // publicado y ajustes.
   // vista: bandeja | registro | ajustes
   ['GET', '/api/admin/canal', ({ req, query: q }) => { adminOf(req); return canal.resumenPanel(q.vista); }],
+  ['GET', '/api/admin/canal/resumen', ({ req }) => { adminOf(req); return canal.resumenCanal(); }],
   ['GET', '/api/admin/canal/posts/:id/tarjeta', async ({ req, params }) => {
     adminOf(req);
     return { png: `data:image/png;base64,${(await canal.tarjetaPng(params.id)).toString('base64')}` };
@@ -144,7 +145,8 @@ const routes = [
     soonSettle();
     // canal: marcada en el cupón para el canal de Telegram (sólo administradores): su pronóstico va a la bandeja. Si ya tenía
     // pronóstico, se rehace o sale su resultado. Sin esperar, que no frene el guardado
-    canal.alGuardar(u.id, bet, { subir: u.isAdmin && body?.canal === true }).catch(e => console.error('canal:', e.message));
+    // canalStake: el stake en unidades que se publica, elegido en el cupón (no sale del importe)
+    canal.alGuardar(u.id, bet, { subir: u.isAdmin && body?.canal === true, stake: body?.canalStake }).catch(e => console.error('canal:', e.message));
     return bet;
   }],
   ['DELETE', '/api/bets/:id', async ({ req, params }) => {

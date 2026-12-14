@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://nadie@localhost/nada'; // el pool no conecta hasta usarse
 const textos = require('../services/bets/canal/textos');
 const est = require('../services/bets/canal/estadisticas');
-const { pronosticoDe, resultadoDe, reintentable } = require('../services/bets/canal/canal');
+const { pronosticoDe, resultadoDe, reintentable, stakeCanal, unidadCanal } = require('../services/bets/canal/canal');
 const telegram = require('../services/bets/canal/telegram');
 
 const modelo = {
@@ -22,8 +22,8 @@ const equipo = { ...modelo, id: 'b2', notes: 'Viene de 24 de media en los últim
 
 test('pronóstico: formato único, sin sello, casa, probabilidad ni argumento; con stake y el pie', () => {
   const p = pronosticoDe(modelo, 10);
-  assert.match(p.texto, /^🆓 Pronóstico gratuito · #NBA\n🏀 Lakers @ Magic · 01:30\n/);
-  assert.match(p.texto, /Black: más de 19,5 pts \+ reb @2,70\nSTAKE 1\n/);
+  assert.match(p.texto, /^🔥 \*PRONÓSTICO GRATIS\* · #NBA\n🏀 Lakers @ Magic · ⏰ 01:30\n/);
+  assert.match(p.texto, /> 🎯 \*Black: más de 19,5 pts \+ reb\*\n> 📈 \*@2,70\* · Stake 1\n/);
   assert.ok(!/MODELO|EQUIPO|Probabilidad del modelo|Winamax|ARGUMENTO|FEJAR/.test(p.texto));
   assert.ok(p.texto.endsWith(textos.PIE));
   assert.match(p.texto, /https:\/\/sharpex\.codeviaesp\.com/);
@@ -39,7 +39,7 @@ test('pronóstico apuntado a mano: sin sus notas, con coma decimal y la cara de 
   const a = { ...equipo, market: 'Pts + Reb + Ast · Josh Giddey', selection: 'Menos de 29.5' };
   const cara = { foto: 'https://a.espncdn.com/giddey.png', jugador: 'Josh Giddey', escudos: ['https://a.espncdn.com/cle.png', 'https://a.espncdn.com/chi.png'] };
   const p = pronosticoDe(a, 10, cara);
-  assert.match(p.texto, /Pts \+ Reb \+ Ast · Josh Giddey: Menos de 29,5 @2,70/);
+  assert.match(p.texto, /Pts \+ Reb \+ Ast · Josh Giddey: Menos de 29,5\*\n> 📈 \*@2,70\*/);
   assert.ok(!p.texto.includes('Viene de 24 de media'));
   assert.equal(p.tarjeta.datos.porque, undefined);
   assert.equal(p.tarjeta.datos.jugador, 'Josh Giddey');
@@ -57,15 +57,15 @@ test('etiquetas de la liga y pie de los textos a mano', () => {
 test('resultado: sin «stake» con número, con las unidades y el mes', () => {
   const won = { ...modelo, status: 'won' };
   const r = resultadoDe(won, 10, { picks: 3, u: 2.4, yield: 18.5 }, 'diciembre');
-  assert.match(r.texto, /^✅ ACERTADA/);
+  assert.match(r.texto, /^✅✅✅ \*¡ACERTADA!\*\n🏀 /);
   assert.match(r.texto, /\+1,70 u/);
-  assert.match(r.texto, /Diciembre: \+2,40 u · yield \+18,5 %/);
+  assert.match(r.texto, /📅 Diciembre: \+2,40 u · yield \+18,5 %/);
   assert.ok(!textos.llevaStake(r.texto));
   assert.equal(r.flyer, 'acertada');
   const lost = resultadoDe({ ...modelo, status: 'lost' }, 10, null, 'diciembre');
-  assert.match(lost.texto, /^❌ FALLADA/);
+  assert.match(lost.texto, /^❌ \*FALLADA\*/);
   assert.match(lost.texto, /−1,00 u/);
-  assert.match(lost.texto, /el stake no se sube para recuperar/);
+  assert.match(lost.texto, /Seguimos con la misma gestión/);
   assert.ok(!textos.llevaStake(lost.texto));
   assert.equal(resultadoDe({ ...modelo, status: 'void' }, 10, null, 'diciembre').flyer, 'nula');
 });
@@ -108,12 +108,12 @@ test('fechas: semana anterior de lunes a domingo y mes anterior', () => {
 test('resúmenes y buenos días: +18 y sin stake con número', () => {
   const r = est.resumen([{ ...modelo, status: 'won' }], '2026-12-03', '2026-12-03', 10);
   const dia = textos.resumenDia(r, r, '2026-12-03');
-  assert.match(dia, /RESUMEN DEL DÍA · jueves 3/);
+  assert.match(dia, /RESUMEN DEL DÍA\* · jueves 3/);
   assert.ok(dia.endsWith(textos.PIE));
   assert.ok(textos.resultado({ status: 'won', seleccion: 'x', cuota: 2, stake: 1, u: 1 }).endsWith(textos.PIE));
   assert.ok(textos.buenosDias({ n: 0 }).endsWith(textos.PIE));
   assert.ok(!textos.llevaStake(dia));
-  assert.match(textos.buenosDias({ n: 2, deportes: ['basket', 'tennis'], primera: '18:00' }), /Hoy hay 2 pronósticos gratuitos: baloncesto y tenis\./);
+  assert.match(textos.buenosDias({ n: 2, deportes: ['basket', 'tennis'], primera: '18:00' }), /Hoy hay \*2 pronósticos\* 🏀🎾\n⏰ El primer partido, a las 18:00/);
 });
 
 // Desde el 10-12-2026 suben pronósticos los administradores que lo marcan en el cupón: cada uno en las unidades de su cuenta
@@ -159,4 +159,33 @@ test('canal: lo que quedó sin respuesta de Telegram no se reintenta solo', () =
   assert.equal(reintentable('Telegram: Bad Request: chat not found'), true);
   assert.equal(reintentable('Falta TELEGRAM_CANAL_ID en el .env'), true);
   assert.equal(reintentable(`${telegram.SIN_RESPUESTA} en 90 s: puede que sí se publicara; mira el canal antes de volver a publicarlo`), false);
+});
+
+// Las marcas de los textos pasan al HTML de Telegram; lo escrito a mano se escapa para que un «<» no rompa el envío
+test('canal: marcas de los textos a HTML de Telegram', () => {
+  assert.equal(textos.aHtml('*Hola* & <b>'), '<b>Hola</b> &amp; &lt;b&gt;');
+  assert.equal(textos.aHtml('> 🎯 *A*\n> 📈 B\n\nfin'), '<blockquote>🎯 <b>A</b>\n📈 B</blockquote>\n\nfin');
+  assert.equal(textos.aHtml('[Entra](https://sharpex.codeviaesp.com/?a=1&b=2)'), '<a href="https://sharpex.codeviaesp.com/?a=1&amp;b=2">Entra</a>');
+  assert.match(textos.aHtml(textos.PIE), /<a href="https:\/\/sharpex\.codeviaesp\.com">Entra en Sharpex<\/a> · 🔞 \+18 · <a href="https:\/\/www\.juegoseguro\.es">juegoseguro\.es<\/a>/);
+});
+
+// El stake del canal lo elige el administrador: 14 € con unidades de 5 € no son 2,8 u, son las que él diga, y el resultado y los
+// resúmenes cuentan con ese mismo stake
+test('canal: stake elegido para el canal', () => {
+  assert.equal(stakeCanal(3), 3);
+  assert.equal(stakeCanal('2,5'), 2.5);
+  assert.equal(stakeCanal(2.7), 2.5); // de medio en medio
+  assert.equal(stakeCanal(0), null);
+  assert.equal(stakeCanal(11), null);
+  assert.equal(stakeCanal('nada'), null);
+  const b = { ...modelo, stake: 14, odds: 2 };
+  assert.equal(unidadCanal({ ...b, stakeCanal: null }, 5), 5);
+  const u = unidadCanal({ ...b, stakeCanal: 3 }, 5);
+  const p = pronosticoDe(b, u);
+  assert.match(p.texto, /Stake 3\n/);
+  assert.equal(p.tarjeta.datos.stake, 3);
+  const r = resultadoDe({ ...b, status: 'won' }, u, null, 'diciembre');
+  assert.match(r.texto, /· 3 u\n💚 \*\+3,00 u\*/);
+  const resumen = est.resumen([{ ...b, status: 'lost', unidad: u }], '2026-12-01', '2026-12-31');
+  assert.equal(resumen.u, -3);
 });

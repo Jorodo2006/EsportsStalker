@@ -98,10 +98,10 @@ async function football(ref) {
 
 const POR_DEPORTE = { basket, tennis, mma, football };
 
-// La cara de una apuesta: la de su partido; si no se encuentra, la que traía la recomendación (ref.modelo.cara). Una combinada no
-// lleva cara: son varios partidos. Si la de la recomendación pone la foto que faltaba, ya no falta ninguna
+// La cara de una apuesta: la de su partido; si no se encuentra, la que traía la recomendación (ref.modelo.cara). Si la de la
+// recomendación pone la foto que faltaba, ya no falta ninguna. Una combinada lleva la de cada selección (carasCombinada)
 async function caraDe(bet) {
-  if (bet.legs && bet.legs.length > 1) return null;
+  if (bet.legs && bet.legs.length > 1) return carasCombinada(bet);
   const ref = bet.ref;
   const f = ref && POR_DEPORTE[ref.sport];
   const r = f ? await f(ref).catch(() => null) : null;
@@ -116,6 +116,18 @@ function desdeModelo(c) {
   if (c.photo) return { foto: c.photo, jugador: c.name || '', escudos: c.pair && c.pair.length === 2 ? c.pair : null };
   if (c.pair && c.pair.length === 2) return { escudos: c.pair };
   return null;
+}
+
+// Una combinada: la cara de cada selección, buscada como la de una apuesta suelta (su partido o, si no, su recomendación). Hasta
+// el 14-12-2026 salía sin ninguna imagen. faltan: los jugadores sin foto de todas las selecciones, sin repetir
+async function carasCombinada(bet) {
+  const res = await Promise.all(bet.legs.map(l => caraDe({ ref: l.ref ? { ...l.ref, sport: l.ref.sport || l.sport } : null }).catch(() => null)));
+  const vistos = new Set();
+  const faltan = res.flatMap(r => (r && r.faltan) || []).filter(f => {
+    const k = `${f.deporte}|${norm(f.nombre)}`;
+    return vistos.has(k) ? false : vistos.add(k);
+  });
+  return { piernas: res.map(r => (r && (r.foto || r.escudos) ? { foto: r.foto || null, escudos: r.escudos || null } : null)), faltan };
 }
 
 module.exports = { caraDe, desdeModelo };

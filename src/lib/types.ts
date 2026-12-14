@@ -736,12 +736,22 @@ export interface CanalFalta { deporte: 'tennis' | 'basket' | 'mma'; nombre: stri
 // por: quien la publicó, descartó o retiró; autor: de quién es la apuesta de un pronóstico
 export interface CanalPost {
   id: string; kind: CanalKind; betId: string | null; state: CanalState; clave: string | null; texto: string; flyer: string | null; tarjeta: boolean;
+  // stake: el de un pronóstico en unidades; stakeElegido: si lo eligió un administrador (si no, sale del importe entre su unidad)
+  stake: number | null; stakeElegido: boolean;
   messageIds: string[]; pruebas: boolean; error: string | null; por: string | null; autor: string | null; faltan: CanalFalta[]; createdAt: string; publishedAt: string | null;
 }
 export interface CanalHorarios { buenosDias: string; resumenDia: string; resumenSemana: string; resumenMes: string }
 // telegram: si están el token y el canal en el .env (nunca llegan aquí)
 export interface CanalAjustes { activo: boolean; pruebas: boolean; horarios: CanalHorarios; telegram: boolean }
 export interface CanalPanel { ajustes: CanalAjustes; flyers: string[]; posts?: CanalPost[] }
+// Cabecera de la pantalla Telegram: por publicar, publicadas en juego, el mes de lo publicado y las automáticas de hoy (pasada: ya es
+// su hora; sin estado y pasada es que no salió)
+export interface CanalAgenda { kind: CanalKind; hora: string; state: CanalState | null; pasada: boolean }
+export interface CanalResumen {
+  ajustes: CanalAjustes; pendientes: number; enJuego: number;
+  mes: { picks: number; ganadas: number; perdidas: number; nulas: number; u: number; yield: number; acierto: number };
+  agenda: CanalAgenda[];
+}
 
 export interface AuthUser { id: string; username: string; isAdmin: boolean; google?: boolean; googleEmail?: string | null; hasPassword?: boolean }
 
@@ -772,8 +782,9 @@ export interface Api {
     bet365(): Promise<Bet365Status>;
     canal: {
       panel(vista: 'bandeja' | 'registro' | 'ajustes'): Promise<CanalPanel>;
+      resumen(): Promise<CanalResumen>;
       tarjeta(id: string): Promise<{ png: string }>;
-      editar(id: string, patch: { texto?: string }): Promise<CanalPost>;
+      editar(id: string, patch: { texto?: string; stake?: number }): Promise<CanalPost>;
       publicar(id: string): Promise<CanalPost>;
       descartar(id: string): Promise<CanalPost>;
       retirar(id: string): Promise<CanalPost>;
@@ -798,8 +809,9 @@ export interface Api {
   // Anuncios (cuenta de AdSense) y responsable de la web (aviso legal), del .env del servidor
   publicConfig(): Promise<PublicConfig>;
   bets: {
-    // canal: subir su pronóstico a la bandeja del canal de Telegram (sólo cuenta si quien la guarda es administrador)
-    list(): Promise<Bet[]>; save(b: BetDraft, o?: { canal?: boolean }): Promise<Bet>; delete(id: string): Promise<void>;
+    // canal: subir su pronóstico a la bandeja del canal de Telegram (sólo cuenta si quien la guarda es administrador), con el stake
+    // en unidades que se publica (stake), que no sale del importe
+    list(): Promise<Bet[]>; save(b: BetDraft, o?: { canal?: boolean; stake?: number }): Promise<Bet>; delete(id: string): Promise<void>;
     // Mira ya los resultados de las pendientes (el servidor también lo hace solo cada 5 minutos)
     settle(): Promise<{ changed: number }>;
     export(): Promise<string | null>; import(): Promise<number>;

@@ -19,7 +19,8 @@
     "db:restore": "node scripts/restore.js",
     "test": "node --test \"server/test/**/*.test.js\" \"server/sharpex-tenis/test/*.test.js\" && vitest run",
     "extension": "node scripts/extension.js",
-    "test:ui": "vitest"
+    "test:ui": "vitest",
+    "canal:muestras": "node server/services/bets/canal/muestras.js"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",

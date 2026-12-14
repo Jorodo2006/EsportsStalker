@@ -138,6 +138,7 @@ export const api: Api = {
     bet365: () => get('/api/admin/bet365'),
     canal: {
       panel: vista => get('/api/admin/canal', { vista }),
+      resumen: () => get('/api/admin/canal/resumen'),
       tarjeta: id => get(`/api/admin/canal/posts/${part(id)}/tarjeta`),
       editar: (id, patch) => call('PATCH', `/api/admin/canal/posts/${part(id)}`, patch),
       publicar: id => call('POST', `/api/admin/canal/posts/${part(id)}/publicar`, {}),
@@ -186,7 +187,7 @@ export const api: Api = {
   },
   bets: {
     list: () => get('/api/bets'),
-    save: (b, o) => call('POST', '/api/bets', o?.canal ? { ...b, canal: true } : b),
+    save: (b, o) => call('POST', '/api/bets', o?.canal ? { ...b, canal: true, canalStake: o.stake } : b),
     delete: id => call('DELETE', `/api/bets/${part(id)}`),
     settle: () => call('POST', '/api/bets/settle', {}),
     recordPredictions: list => call('POST', '/api/bets/predictions', { list }),

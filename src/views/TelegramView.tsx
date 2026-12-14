@@ -1,20 +1,21 @@
-// Canal de Telegram (server/services/bets/canal): el centro de control. Lo que un administrador registra en el cupón con «Subir a
-// Telegram» deja aquí su pronóstico listo (texto y tarjeta), y sólo sale al canal al pulsar «Publicar». Si al jugador o luchador le
-// falta la foto, se le pone aquí mismo. Los resultados, los buenos días y los resúmenes (de lo publicado) salen solos cuando el canal
-// está activo. Todo lo publicado queda en el registro
+// Telegram (/telegram, sólo administradores; server/services/bets/canal): el centro de control del canal, en su propia pantalla del
+// menú desde el 15-12-2026 (antes era una pestaña de Administración y costaba encontrarla). Lo que un administrador registra en el
+// cupón con «Subir a Telegram» deja aquí su pronóstico listo (texto y tarjeta), y sólo sale al canal al pulsar «Publicar». Si al
+// jugador o luchador le falta la foto, se le pone aquí mismo. Los resultados, los buenos días y los resúmenes (de lo publicado) salen
+// solos cuando el automático está encendido; arriba se ve qué toca hoy y cómo va el mes. Todo lo publicado queda en el registro
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ImageOff, Link2, Upload } from 'lucide-react';
-import type { CanalAjustes, CanalFalta, CanalHorarios, CanalKind, CanalPost, CanalState } from '@/lib/types';
+import type { CanalAgenda, CanalAjustes, CanalFalta, CanalHorarios, CanalKind, CanalPost, CanalState } from '@/lib/types';
 import { useApp } from '@/lib/app-context';
-import { Badge, Button, Empty, ErrorBox, Field, Loading, Select, Tabs, inputCls } from '@/components/ui';
+import { Badge, Button, Empty, ErrorBox, Field, Loading, PageHeader, Select, Tabs, inputCls } from '@/components/ui';
 import { Toggle } from '@/components/sport';
-import { panel } from '@/components/viz';
-import { cn } from '@/lib/format';
+import { KpiStrip, panel } from '@/components/viz';
+import { cn, decimal, units } from '@/lib/format';
 import { fmtWhen } from '@/views/admin/shared';
 import { squareJpeg } from '@/lib/img';
 
-type Vista = 'bandeja' | 'registro' | 'ajustes';
+type Vista = 'bandeja' | 'a-mano' | 'registro' | 'ajustes';
 const KIND: Record<CanalKind, string> = {
   buenos_dias: 'Buenos días', pronostico: 'Pronóstico', resultado: 'Resultado', resumen_dia: 'Resumen del día',
   resumen_semana: 'Resumen semanal', resumen_mes: 'Resumen del mes', manual: 'A mano'
@@ -32,7 +33,9 @@ const HORAS: { k: keyof CanalHorarios; label: string; hint: string }[] = [
 const RETIRABLE = 47 * 3600e3;
 
 const api = () => window.api.admin.canal;
-const usePanel = (vista: Vista) => useQuery({ queryKey: ['admin', 'canal', vista], queryFn: () => api().panel(vista), refetchInterval: 30e3 });
+// La cabecera y el número del menú: cada minuto, y al momento tras publicar, descartar o cambiar algo (useRun recarga ['admin', 'canal'])
+export const useCanalResumen = (on = true) => useQuery({ queryKey: ['admin', 'canal', 'resumen'], queryFn: () => api().resumen(), enabled: on, refetchInterval: 60e3 });
+const usePanel = (vista: Exclude<Vista, 'a-mano'>) => useQuery({ queryKey: ['admin', 'canal', vista], queryFn: () => api().panel(vista), refetchInterval: 30e3 });
 
 // Ejecuta una acción, avisa y recarga el canal; el error se queda a la vista en vez de en un aviso que se va
 function useRun() {
@@ -115,6 +118,31 @@ function FaltaFoto({ p, f }: { p: CanalPost; f: CanalFalta }) {
   );
 }
 
+// El stake con el que sale un pronóstico, en unidades: lo eligió quien lo subió en el cupón y aquí se cambia antes de publicar. Al
+// cambiarlo se rehacen el texto y la tarjeta, y su resultado y los resúmenes lo cuentan con ese stake
+const STAKES = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5];
+const fmtStake = (v: number) => String(v).replace('.', ',');
+function StakeCanal({ p }: { p: CanalPost }) {
+  const { busy, err, run } = useRun();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-[13px] text-zinc-400">Stake</span>
+        {STAKES.map(s => (
+          <button key={s} type="button" disabled={!!busy} onClick={() => s !== p.stake && run('stk', () => api().editar(p.id, { stake: s }), `Stake ${fmtStake(s)} puesto`)}
+            className={cn('h-8 min-w-9 rounded-md px-2 font-mono text-[13px] tnum ring-1 ring-inset transition',
+              p.stake === s ? 'bg-zinc-200 text-zinc-950 ring-zinc-200' : 'text-zinc-300 ring-zinc-700 hover:text-zinc-100')}>{fmtStake(s)}</button>
+        ))}
+        {busy && <span className="text-xs text-zinc-500">Rehaciendo…</span>}
+      </div>
+      {!p.stakeElegido && p.stake != null && (
+        <p className="text-xs text-amber-300/90">Nadie lo eligió: sale del importe entre la unidad ({fmtStake(p.stake)} u). Elige uno antes de publicar.</p>
+      )}
+      {err && <p className="text-xs text-rose-300">{err}</p>}
+    </div>
+  );
+}
+
 function Borrador({ p }: { p: CanalPost }) {
   const [texto, setTexto] = useState(p.texto);
   useEffect(() => setTexto(p.texto), [p.texto]);
@@ -133,6 +161,7 @@ function Borrador({ p }: { p: CanalPost }) {
           <span>{fmtWhen(p.createdAt)}</span>
         </div>
         {p.error && <p className="text-[13px] text-rose-300">No salió: {p.error}</p>}
+        {p.kind === 'pronostico' && <StakeCanal p={p} />}
         {p.kind === 'pronostico' && p.faltan.map(f => <FaltaFoto key={`${f.deporte}|${f.nombre}`} p={p} f={f} />)}
         <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={9} maxLength={1024}
           className={cn(inputCls, 'h-auto min-h-[180px] resize-y py-2 font-mono text-[13px] leading-5')} />
@@ -182,16 +211,9 @@ function Bandeja() {
   const q = usePanel('bandeja');
   if (q.isLoading) return <Loading label="Cargando la bandeja…" />;
   if (q.error) return <ErrorBox error={q.error} />;
-  const { ajustes, posts = [], flyers } = q.data!;
-  return (
-    <div className="flex flex-col gap-4">
-      <Estado a={ajustes} />
-      {!posts.length
-        ? <Empty>No hay nada pendiente. Al registrar una apuesta en el cupón con «Subir a Telegram», su pronóstico aparece aquí listo para publicar.</Empty>
-        : posts.map(p => <Borrador key={p.id} p={p} />)}
-      <AMano flyers={flyers} />
-    </div>
-  );
+  const posts = q.data!.posts ?? [];
+  if (!posts.length) return <Empty>No hay nada por publicar. Al registrar una apuesta en el cupón con «Subir a Telegram», su pronóstico aparece aquí listo para publicar.</Empty>;
+  return <div className="flex flex-col gap-4">{posts.map(p => <Borrador key={p.id} p={p} />)}</div>;
 }
 
 function Registro() {
@@ -242,7 +264,6 @@ function Ajustes() {
   const guardar = (p: Partial<Omit<CanalAjustes, 'telegram'>>, ok: string) => run('aj', () => api().ajustes(p), ok);
   return (
     <div className="flex flex-col gap-4">
-      <Estado a={a} />
       <div className={cn(panel, 'flex flex-col gap-4 p-4')}>
         <p className="text-xs text-zinc-500">
           Los pronósticos llegan a la bandeja cuando un administrador registra su apuesta en el cupón con «Subir a Telegram», cada uno en las
@@ -286,14 +307,81 @@ function Ajustes() {
   );
 }
 
-export default function CanalTab() {
-  const [vista, setVista] = useState<Vista>('bandeja');
+// Publicar a mano, en su pestaña: necesita la lista de flyers
+function AManoTab() {
+  const q = usePanel('ajustes');
+  if (q.isLoading) return <Loading />;
+  if (q.error) return <ErrorBox error={q.error} />;
+  return <AMano flyers={q.data!.flyers} />;
+}
+
+// Lo automático de hoy: a su hora, publicado, fallado o que no salió (apagado, o un resumen sin pronósticos resueltos, que no se publica)
+function estadoAgenda(x: CanalAgenda, activo: boolean): [string, 'neutral' | 'success' | 'danger' | 'warning' | 'info'] {
+  if (x.state === 'error') return ['Falló: mira la bandeja', 'danger'];
+  if (x.state) return STATE[x.state];
+  if (!activo) return ['Automático apagado', 'neutral'];
+  if (!x.pasada) return [`A las ${x.hora}`, 'info'];
+  return [x.kind === 'buenos_dias' ? 'No salió' : 'No sale: nada resuelto', 'neutral'];
+}
+
+// Arriba de la pantalla: cómo está el canal, cuánto falta por publicar, cómo va el mes de lo publicado y qué sale solo hoy
+function Cabecera() {
+  const q = useCanalResumen();
+  if (q.isLoading) return <Loading label="Mirando el canal…" />;
+  if (q.error) return <ErrorBox error={q.error} />;
+  const r = q.data!;
+  const m = r.mes;
   return (
-    <div className="flex flex-col gap-4">
-      <Tabs value={vista} onChange={setVista} items={[{ value: 'bandeja', label: 'Bandeja' }, { value: 'registro', label: 'Registro' }, { value: 'ajustes', label: 'Ajustes' }]} />
-      {vista === 'bandeja' && <Bandeja />}
-      {vista === 'registro' && <Registro />}
-      {vista === 'ajustes' && <Ajustes />}
+    <div className={cn(panel, 'flex flex-col gap-3 p-4')}>
+      <Estado a={r.ajustes} />
+      <KpiStrip className="rounded-lg ring-1 ring-inset ring-zinc-800" items={[
+        { label: 'Por publicar', value: r.pendientes, sub: r.pendientes ? 'en la bandeja' : 'nada pendiente' },
+        { label: 'En juego', value: r.enJuego, sub: 'publicados sin resultado' },
+        { label: r.ajustes.pruebas ? 'Mes (pruebas)' : 'Este mes', value: m.picks ? units(m.u) : '—', sub: `${m.picks} resuelto${m.picks === 1 ? '' : 's'}` },
+        { label: 'Yield', value: m.picks ? `${m.yield > 0 ? '+' : ''}${decimal(m.yield, 1)} %` : '—', sub: m.picks ? `${m.ganadas}-${m.perdidas}${m.nulas ? `-${m.nulas}` : ''}` : '' },
+        { label: 'Acierto', value: m.ganadas + m.perdidas ? `${decimal(m.acierto, 0)} %` : '—' }
+      ]} />
+      <div className="flex flex-col gap-1.5">
+        <div className="text-xs text-zinc-500">Hoy sale solo</div>
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          {r.agenda.map(x => {
+            const [txt, tone] = estadoAgenda(x, r.ajustes.activo);
+            return (
+              <div key={x.kind} className="flex items-center gap-2 text-[13px]">
+                <span className="text-zinc-200">{KIND[x.kind]}</span>
+                <span className="font-mono text-zinc-500 tnum">{x.hora}</span>
+                <Badge tone={tone}>{txt}</Badge>
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
+  );
+}
+
+const VISTAS: Vista[] = ['bandeja', 'a-mano', 'registro', 'ajustes'];
+
+export default function TelegramView() {
+  const { viewParam, go } = useApp();
+  const vista: Vista = VISTAS.includes(viewParam as Vista) ? (viewParam as Vista) : 'bandeja';
+  const n = useCanalResumen().data?.pendientes ?? 0;
+  return (
+    <>
+      <PageHeader title="Telegram" subtitle="El canal de Sharpex: los pronósticos por publicar, lo que sale solo, lo publicado y sus ajustes" />
+      <div className="flex flex-col gap-4">
+        <Cabecera />
+        <Tabs value={vista} onChange={v => go('telegram', v === 'bandeja' ? undefined : v)} items={[
+          { value: 'bandeja', label: <>Bandeja{n > 0 && <span className="ml-1.5 rounded bg-amber-500/20 px-1.5 text-[11px] font-semibold text-amber-300 tnum">{n}</span>}</> },
+          { value: 'a-mano', label: 'Publicar a mano' },
+          { value: 'registro', label: 'Registro' },
+          { value: 'ajustes', label: 'Ajustes' }
+        ]} />
+        {vista === 'bandeja' && <Bandeja />}
+        {vista === 'a-mano' && <AManoTab />}
+        {vista === 'registro' && <Registro />}
+        {vista === 'ajustes' && <Ajustes />}
+      </div>
+    </>
   );
 }

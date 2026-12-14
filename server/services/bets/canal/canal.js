@@ -1,4 +1,4 @@
-// Centro de control del canal de Telegram (Administración → Canal de Telegram). El canal se maneja desde la app:
+// Centro de control del canal de Telegram (pantalla Telegram, /telegram, sólo de administradores). El canal se maneja desde la app:
 // - un administrador marca «Subir a Telegram» en el cupón al registrar su apuesta, y su pronóstico (texto y tarjeta) queda en la
 //   bandeja, que cualquier administrador publica con un botón o descarta (desde el 10-12-2026; antes subía todo lo de una cuenta
 //   oficial). Si al jugador o luchador le falta la foto, se le pone desde la bandeja;
@@ -99,17 +99,22 @@ function cuandoDe(iso) {
 // se descargan al pintarla). cara: la de su partido (caras.js); sin ella, la que traía la recomendación
 function pronosticoDe(b, unidad, cara = undefined, fiab = null) {
   const m = b.ref?.modelo || null;
-  const legs = b.legs && b.legs.length > 1 ? b.legs.map(l => ({ seleccion: lineaDe(l), cuota: l.odds })) : null;
+  const legs = b.legs && b.legs.length > 1 ? b.legs.map(l => ({ seleccion: lineaDe(l), cuota: l.odds, sport: l.sport || l.ref?.sport || null })) : null;
   const stakeU = Math.round(((Number(b.stake) || 0) / unidad) * 100) / 100;
   // Sin argumento (decisión del 4-12-2026): las notas de la apuesta no salen en el canal
   const comun = { sport: b.sport, liga: b.league, seleccion: lineaDe(b), cuota: b.odds, stake: stakeU };
   const partido = m?.partido || b.event;
   const texto = textos.pronostico({ ...comun, partido, inicio: b.ref?.start, legs });
   const c = (cara === undefined ? caras.desdeModelo(m?.cara) : cara) || {};
+  // Una combinada lleva en la tarjeta una fila por selección con su cara (caras.js); sin buscarla, la de su recomendación
+  const piernas = legs ? b.legs.map((l, i) => {
+    const pc = (c.piernas ? c.piernas[i] : caras.desdeModelo(l.ref?.modelo?.cara)) || {};
+    return { ...legs[i], sport: legs[i].sport || b.sport, partido: l.ref?.modelo?.partido || l.event || '', foto: pc.foto || null, escudos: pc.escudos || null };
+  }) : null;
   const tarjeta = {
     tipo: 'pronostico',
     datos: {
-      ...comun, partido, cuando: cuandoDe(b.ref?.start), fiab: m?.fiab ?? fiab,
+      ...comun, partido, cuando: cuandoDe(b.ref?.start), fiab: m?.fiab ?? fiab, piernas,
       jugador: c.foto ? c.jugador || '' : '', foto: c.foto || null, escudos: c.escudos || null, equipos: c.equipos || null,
     },
   };
@@ -123,7 +128,7 @@ function resultadoDe(b, unidad, mes, mesNombre) {
   const u = Math.round((g / unidad) * 100) / 100;
   const e = textos.estadoDe(b.status);
   const legs = b.legs && b.legs.length > 1 ? b.legs.map(l => ({ seleccion: lineaDe(l), cuota: l.odds })) : null;
-  const texto = textos.resultado({ status: b.status, seleccion: lineaDe(b), cuota: b.odds, stake: stakeU, u, legs, mes: mes && mes.picks ? { nombre: mesNombre, u: mes.u, yield: mes.yield } : null });
+  const texto = textos.resultado({ status: b.status, sport: b.sport, seleccion: lineaDe(b), cuota: b.odds, stake: stakeU, u, legs, mes: mes && mes.picks ? { nombre: mesNombre, u: mes.u, yield: mes.yield } : null });
   const flyer = e[1] === 'acertada' ? 'acertada' : e[1] === 'fallada' ? 'fallada' : 'nula';
   const tarjeta = {
     tipo: 'resultado',
@@ -189,6 +194,12 @@ async function pintar(tarjeta, betId = null) {
     const e = await Promise.all(d.escudos.map(imagen));
     d.escudos = e.every(Boolean) ? e : null;
   }
+  if (d.piernas) {
+    d.piernas = await Promise.all(d.piernas.map(async p => {
+      const e = p.escudos ? await Promise.all(p.escudos.map(imagen)) : null;
+      return { ...p, foto: p.foto ? await imagen(p.foto) : null, escudos: e && e.every(Boolean) ? e : null };
+    }));
+  }
   return tarjetas.render(tarjeta.tipo, d);
 }
 
@@ -196,7 +207,8 @@ async function pintar(tarjeta, betId = null) {
 // por: quien la publicó, descartó o retiró; autor: de quién es la apuesta de un pronóstico (la subió él desde su cupón)
 const aPost = r => ({
   id: String(r.id), kind: r.kind, betId: r.bet_id, state: r.state, clave: r.clave, texto: r.payload?.texto || '', flyer: r.payload?.flyer || null,
-  tarjeta: !!r.payload?.tarjeta, messageIds: (r.message_ids || []).map(String), pruebas: !!r.pruebas, error: r.error, por: r.username || null,
+  tarjeta: !!r.payload?.tarjeta, stake: r.payload?.stakeCanal ?? r.payload?.tarjeta?.datos?.stake ?? null, stakeElegido: !!r.payload?.stakeCanal,
+  messageIds: (r.message_ids || []).map(String), pruebas: !!r.pruebas, error: r.error, por: r.username || null,
   autor: r.autor || null, faltan: r.payload?.faltan || [], createdAt: r.created_at, publishedAt: r.published_at,
 });
 async function lista(vista) {
@@ -299,7 +311,23 @@ async function publicar(id, actorId = null) {
 async function editar(id, actorId, patch = {}) {
   const p = await post(id);
   if (!['borrador', 'error'].includes(p.state)) throw fail('Sólo se puede editar lo que no se ha publicado', 409);
-  const pl = { ...p.payload };
+  if (patch.stake !== undefined) {
+    const s = stakeCanal(patch.stake);
+    if (p.kind !== 'pronostico' || !p.bet_id) throw fail('Sólo los pronósticos llevan stake', 400);
+    if (!s) throw fail('El stake tiene que estar entre 0,5 y 10 unidades, de medio en medio', 400);
+    const [b] = await store.canalBets({ states: ['borrador', 'error'], betId: p.bet_id });
+    if (!b) throw fail('No encuentro la apuesta de ese pronóstico', 404);
+    await borradorDe(b.userId, b, s);
+    // Un texto retocado a mano se queda como estaba, pero con el stake nuevo
+    const nuevo = await post(id);
+    if (nuevo.payload?.editado && typeof nuevo.payload.texto === 'string') {
+      const texto = nuevo.payload.texto.replace(/\bStake \d+(?:,\d+)?/i, `Stake ${String(s).replace('.', ',')}`);
+      await query('UPDATE bets.canal_posts SET payload = payload || jsonb_build_object($2::text, $3::text) WHERE id = $1', [p.id, 'texto', texto]);
+    }
+    await anotar(actorId, 'canal.editar', p, { stake: s });
+    if (typeof patch.texto !== 'string') return aPost(await post(id));
+  }
+  const pl = { ...(await post(id)).payload };
   if (typeof patch.texto === 'string') {
     const t = patch.texto.trim();
     if (!t || t.length > 1024) throw fail('El texto tiene que tener entre 1 y 1024 caracteres', 400);
@@ -345,31 +373,49 @@ async function probar() {
 
 // ---------- enganches con las apuestas ----------
 // Cada apuesta con la unidad de su dueño, para las cuentas (unos pocos administradores)
+// El stake del canal, en unidades, lo elige el administrador al subir la apuesta (cupón) o en la bandeja: el importe entre su unidad
+// no sale redondo (14 € con unidades de 5 € eran 2,8 u). Entre 0,5 y 10, de medio en medio; null si no vale
+function stakeCanal(v) {
+  const n = Math.round(Number(String(v ?? '').replace(',', '.')) * 2) / 2;
+  return Number.isFinite(n) && n >= 0.5 && n <= 10 ? n : null;
+}
+// La unidad con la que se cuenta una apuesta en el canal: con stake elegido, la que convierte su importe en esas unidades (así el
+// pronóstico, su resultado y los resúmenes dicen lo mismo); sin él, la del usuario
+const unidadCanal = (b, unidadUsuario) => (b.stakeCanal > 0 && Number(b.stake) > 0 ? Number(b.stake) / b.stakeCanal : unidadUsuario);
+// El stake elegido para el pronóstico de una apuesta, guardado en su borrador o publicación
+async function stakeGuardado(betId) {
+  const { rows } = await query("SELECT payload->>'stakeCanal' AS s FROM bets.canal_posts WHERE clave = $1", [`pronostico:${betId}`]);
+  return stakeCanal(rows[0] && rows[0].s);
+}
+
 async function conUnidades(bets) {
   const u = new Map();
   for (const id of new Set(bets.map(b => b.userId))) u.set(id, await unidadDe(id));
-  return bets.map(b => ({ ...b, unidad: u.get(b.userId) }));
+  return bets.map(b => ({ ...b, unidad: unidadCanal(b, u.get(b.userId)) }));
 }
 // Lo publicado en el modo de ahora (en pruebas, lo del chat de pruebas; si no, lo del canal), cada uno en sus unidades
 const publicadas = pruebas => store.canalBets({ states: ['publicado'], pruebas }).then(conUnidades);
 
-// Hace (o rehace) el borrador del pronóstico de una apuesta pendiente, con su cara y su fiabilidad
-async function borradorDe(userId, bet) {
+// Hace (o rehace) el borrador del pronóstico de una apuesta pendiente, con su cara y su fiabilidad. stake: el elegido en el cupón o
+// en la bandeja; sin él, el que ya tenía el borrador (se conserva al rehacerlo: al editar la apuesta, al enlazarla, al poner una foto)
+async function borradorDe(userId, bet, stake = null) {
+  const s = stake || (await stakeGuardado(bet.id));
   const [unidad, cara, fiab] = await Promise.all([unidadDe(userId), caras.caraDe(bet).catch(() => null), fiabDe(bet.ref).catch(() => null)]);
-  return guardarBorrador('pronostico', `pronostico:${bet.id}`, pronosticoDe(bet, unidad, cara, fiab), bet.id);
+  const payload = pronosticoDe(bet, unidadCanal({ ...bet, stakeCanal: s }, unidad), cara, fiab);
+  return guardarBorrador('pronostico', `pronostico:${bet.id}`, s ? { ...payload, stakeCanal: s } : payload, bet.id);
 }
 
 // Al guardar una apuesta (la ruta de la app y el resolvedor). subir: su dueño, administrador, la marcó en el cupón («Subir a
 // Telegram»; lo comprueba la ruta) y su pronóstico va a la bandeja. Sin marcar sólo se toca lo que ya tiene pronóstico: el borrador
 // se rehace si se edita la apuesta o el resolvedor la enlaza a su partido, y al resolverse sale su resultado si llegó a publicarse
 // (si no, el borrador se descarta: ya no tiene sentido)
-async function alGuardar(userId, bet, { subir = false } = {}) {
+async function alGuardar(userId, bet, { subir = false, stake = null } = {}) {
   if (!bet) return;
   const clave = `pronostico:${bet.id}`;
   const { rows } = await query('SELECT state FROM bets.canal_posts WHERE clave = $1', [clave]);
   const estado = rows[0] ? rows[0].state : null;
   if (bet.status === 'pending') {
-    if (subir || estado === 'borrador' || estado === 'error') await borradorDe(userId, bet);
+    if (subir || estado === 'borrador' || estado === 'error') await borradorDe(userId, bet, subir ? stakeCanal(stake) : null);
     return;
   }
   if (estado === 'borrador' || estado === 'error') {
@@ -378,7 +424,8 @@ async function alGuardar(userId, bet, { subir = false } = {}) {
   }
   if (estado !== 'publicado') return;
   const a = await ajustes();
-  const unidad = await unidadDe(userId);
+  // El resultado, en el stake con el que se publicó el pronóstico
+  const unidad = unidadCanal({ ...bet, stakeCanal: await stakeGuardado(bet.id) }, await unidadDe(userId));
   const hoy = est.ymdMadrid();
   const mes = est.resumen(await publicadas(a.pruebas), `${hoy.slice(0, 7)}-01`, hoy);
   const mesNombre = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', month: 'long' }).format(new Date());
@@ -436,24 +483,25 @@ async function programar(ahora = new Date()) {
     const horas = delDia.map(b => textos.horaMadrid(b.ref?.start)).filter(Boolean).sort();
     pend.push(['buenos_dias', `buenos_dias:${hoy}`, { texto: textos.buenosDias({ n: delDia.length, deportes: delDia.map(b => b.sport), primera: horas[0] || null }), flyer: 'buenos-dias' }]);
   }
+  // Los resúmenes sin ningún pronóstico resuelto no salen: cada noche un «hoy no se ha resuelto ninguno» deja el canal pobre
   if (toca(hm, h.resumenDia)) {
     const r = est.resumen(bets, hoy, hoy, unidad), mes = est.resumen(bets, `${hoy.slice(0, 7)}-01`, hoy, unidad);
-    pend.push(['resumen_dia', `resumen_dia:${hoy}`, { texto: textos.resumenDia(r, mes, hoy), flyer: 'resumen-dia' }]);
+    if (r.picks) pend.push(['resumen_dia', `resumen_dia:${hoy}`, { texto: textos.resumenDia(r, mes, hoy), flyer: 'resumen-dia' }]);
   }
   if (diaSemana === 1 && toca(hm, h.resumenSemana)) {
     const [desde, hasta] = est.semanaAnterior(hoy);
     const r = est.resumen(bets, desde, hasta, unidad);
     const titulo = textos.tituloSemana(desde, hasta);
-    pend.push(['resumen_semana', `resumen_semana:${desde}`, {
-      texto: textos.resumenPeriodo(`RESUMEN DE LA SEMANA · ${titulo}`, r), flyer: 'resumen-semanal',
+    if (r.picks) pend.push(['resumen_semana', `resumen_semana:${desde}`, {
+      texto: textos.resumenPeriodo(`📊 *RESUMEN DE LA SEMANA* · ${titulo}`, r), flyer: 'resumen-semanal',
       tarjeta: r.picks ? { tipo: 'resumen', datos: { periodo: titulo, titulo: 'Resumen de la semana', r } } : null,
     }]);
   }
   if (hoy.endsWith('-01') && toca(hm, h.resumenMes)) {
     const [desde, hasta, ym] = est.mesAnterior(hoy);
     const r = est.resumen(bets, desde, hasta, unidad);
-    pend.push(['resumen_mes', `resumen_mes:${ym}`, {
-      texto: textos.resumenPeriodo(`${textos.tituloMes(ym).toUpperCase()} EN SHARPEX`, r), flyer: 'resumen-semanal',
+    if (r.picks) pend.push(['resumen_mes', `resumen_mes:${ym}`, {
+      texto: textos.resumenPeriodo(`🗓️ *${textos.tituloMes(ym).toUpperCase()}* · resumen del mes`, r), flyer: 'resumen-semanal',
       tarjeta: r.picks ? { tipo: 'resumen', datos: { periodo: textos.tituloMes(ym), titulo: 'Resumen del mes', r } } : null,
     }]);
   }
@@ -482,7 +530,30 @@ function startCanal() {
   setInterval(pasar, 60e3);
 }
 
-// Lo que ve la pestaña: ajustes, bandeja, registro y las próximas automáticas
+// La cabecera de la pantalla Telegram y el número del menú: cuántas faltan por publicar, cuántas publicadas siguen en juego, el mes
+// de lo publicado (en el modo de ahora, como los resúmenes) y las automáticas de hoy con su estado. pasada: ya es su hora; sin
+// estado y pasada es que no salió (apagado, o un resumen sin ningún pronóstico resuelto, que no se publica)
+async function resumenCanal() {
+  const a = await ajustes();
+  const hoy = est.ymdMadrid(), h = a.horarios, hm = horaMadridAhora();
+  const agenda = [['buenos_dias', `buenos_dias:${hoy}`, h.buenosDias], ['resumen_dia', `resumen_dia:${hoy}`, h.resumenDia]];
+  if (new Date(`${hoy}T12:00:00Z`).getUTCDay() === 1) agenda.push(['resumen_semana', `resumen_semana:${est.semanaAnterior(hoy)[0]}`, h.resumenSemana]);
+  if (hoy.endsWith('-01')) agenda.push(['resumen_mes', `resumen_mes:${est.mesAnterior(hoy)[2]}`, h.resumenMes]);
+  const [bets, estados, pend] = await Promise.all([
+    publicadas(a.pruebas),
+    query('SELECT clave, state FROM bets.canal_posts WHERE clave = ANY($1)', [agenda.map(x => x[1])]),
+    query("SELECT count(*)::int AS n FROM bets.canal_posts WHERE state IN ('borrador', 'error')"),
+  ]);
+  const estadoDe = new Map(estados.rows.map(r => [r.clave, r.state]));
+  const { picks, ganadas, perdidas, nulas, u, yield: y, acierto } = est.resumen(bets, `${hoy.slice(0, 7)}-01`, hoy);
+  return {
+    ajustes: paraUi(a), pendientes: pend.rows[0].n, enJuego: bets.filter(b => b.status === 'pending').length,
+    mes: { picks, ganadas, perdidas, nulas, u, yield: y, acierto },
+    agenda: agenda.map(([kind, clave, hora]) => ({ kind, hora, state: estadoDe.get(clave) || null, pasada: HORA.test(hora || '') && minutos(hm) >= minutos(hora) })),
+  };
+}
+
+// Lo que ve cada pestaña: ajustes, bandeja y registro
 async function resumenPanel(vista = 'bandeja') {
   const a = await ajustes();
   const flyers = FLYER_NOMBRES;
@@ -491,6 +562,6 @@ async function resumenPanel(vista = 'bandeja') {
 }
 
 module.exports = {
-  ajustes, guardarAjustes, resumenPanel, tarjetaPng, publicar, editar, descartar, retirar, manual, probar, alGuardar, alBorrar, rehacer, ponerFoto,
-  startCanal, programar, pronosticoDe, resultadoDe, reintentable,
+  ajustes, guardarAjustes, resumenPanel, resumenCanal, tarjetaPng, publicar, editar, descartar, retirar, manual, probar, alGuardar, alBorrar, rehacer, ponerFoto,
+  startCanal, programar, pronosticoDe, resultadoDe, reintentable, pintar, stakeCanal, unidadCanal,
 };

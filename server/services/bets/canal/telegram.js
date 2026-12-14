@@ -5,6 +5,8 @@
 //   TELEGRAM_CANAL_ID     el canal de verdad (@usuario o -100…); el bot tiene que ser administrador con permiso para publicar
 //   TELEGRAM_PRUEBAS_ID   un canal o chat privado de pruebas: con el modo pruebas encendido, todo va aquí
 const API = 'https://api.telegram.org';
+const { aHtml } = require('./textos');
+
 const TIMEOUT = 30e3;
 // Subir un flyer o una tarjeta tarda más que un texto: con 30 s, Telegram a veces publicaba después de que diéramos el envío por
 // fallido, y el reintento lo repetía
@@ -42,18 +44,22 @@ async function llamar(metodo, cuerpo) {
   }
 }
 
+// Los textos van con las marcas de textos.js y salen en HTML. El pie de una foto o un GIF admite 1024 caracteres: se corta antes
+// de pasarlo a HTML, para no partir una etiqueta
+const pieDeFoto = t => aHtml(String(t).slice(0, 1000));
+
 // Animación (los flyers MP4 sin audio, que Telegram reproduce como GIF). archivo: { file_id } ya subido, o { buffer, nombre }.
 // Devuelve { id, fileId }: el file_id se guarda para no volver a subir el mismo flyer
 async function animacion(pruebas, archivo, texto) {
   const chat = chatDe(pruebas);
   let res;
   if (archivo.file_id) {
-    res = await llamar('sendAnimation', { chat_id: chat, animation: archivo.file_id, ...(texto ? { caption: texto } : {}) });
+    res = await llamar('sendAnimation', { chat_id: chat, animation: archivo.file_id, ...(texto ? { caption: pieDeFoto(texto), parse_mode: 'HTML' } : {}) });
   } else {
     const fd = new FormData();
     fd.append('chat_id', chat);
     fd.append('animation', new Blob([archivo.buffer], { type: 'video/mp4' }), archivo.nombre || 'flyer.mp4');
-    if (texto) fd.append('caption', texto);
+    if (texto) { fd.append('caption', pieDeFoto(texto)); fd.append('parse_mode', 'HTML'); }
     res = await llamar('sendAnimation', fd);
   }
   return { id: res.message_id, fileId: res.animation?.file_id || res.document?.file_id || null };
@@ -64,13 +70,13 @@ async function foto(pruebas, png, texto) {
   const fd = new FormData();
   fd.append('chat_id', chatDe(pruebas));
   fd.append('photo', new Blob([png], { type: 'image/png' }), 'sharpex.png');
-  if (texto) fd.append('caption', texto.slice(0, 1024));
+  if (texto) { fd.append('caption', pieDeFoto(texto)); fd.append('parse_mode', 'HTML'); }
   const res = await llamar('sendPhoto', fd);
   return { id: res.message_id };
 }
 
 async function texto(pruebas, t) {
-  const res = await llamar('sendMessage', { chat_id: chatDe(pruebas), text: t, link_preview_options: { is_disabled: true } });
+  const res = await llamar('sendMessage', { chat_id: chatDe(pruebas), text: aHtml(t), parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
   return { id: res.message_id };
 }
 

@@ -115,7 +115,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => { try { localStorage.setItem('app', route.app); } catch { /* sin almacenamiento */ } }, [route.app]);
   useEffect(() => { document.title = titleOf(route); }, [route]);
   // Los ajustes de la app son sólo del administrador: quien escriba /ajustes sin serlo vuelve a los partidos
-  useEffect(() => { if ((route.view === 'settings' || route.view === 'admin') && !me?.isAdmin) navigate(r => ({ app: r.app, view: 'matches' }), { replace: true }); }, [route.view, me]);
+  useEffect(() => { if ((route.view === 'settings' || route.view === 'admin' || route.view === 'telegram') && !me?.isAdmin) navigate(r => ({ app: r.app, view: 'matches' }), { replace: true }); }, [route.view, me]);
 
   // El servidor ha resuelto apuestas solas: se recargan. El aviso llega a todos los conectados (no dice de quién son, para
   // no repartir datos de nadie), así que no se saca mensaje: cada uno ve en su lista lo suyo
@@ -160,12 +160,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     app: route.app,
     // Cambiar de deporte conserva la sección (salvo ajustes y cuenta, que no son de un deporte) y cierra el partido
     switchApp(a) {
-      navigate(r => ({ app: a, view: r.view === 'settings' || r.view === 'admin' || r.view === 'account' ? 'matches' : r.view, ...(r.view === 'legal' ? { param: r.param } : {}) }));
+      navigate(r => ({ app: a, view: r.view === 'settings' || r.view === 'admin' || r.view === 'telegram' || r.view === 'account' ? 'matches' : r.view, ...(r.view === 'legal' ? { param: r.param } : {}) }));
     },
     view: route.view,
     go(v, param) {
       // Los ajustes de la app son sólo del administrador (el servidor tampoco deja guardarlos a los demás)
-      if ((v === 'settings' || v === 'admin') && !qc.getQueryData<{ isAdmin?: boolean } | null>(['me'])?.isAdmin) return;
+      if ((v === 'settings' || v === 'admin' || v === 'telegram') && !qc.getQueryData<{ isAdmin?: boolean } | null>(['me'])?.isAdmin) return;
       // Pulsar "Partidos" estando en un partido es lo mismo que «Volver a partidos»; en la lista no cambia nada, y desde otra
       // sección se va a la de hoy
       const now = currentRoute();

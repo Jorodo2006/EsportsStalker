@@ -17,7 +17,7 @@ export function screenOf(r: Pick<Route, 'view' | 'param' | 'match'>): Screen {
     case 'friends': return 'amigos';
     case 'account': return 'cuenta';
     case 'settings': return 'ajustes';
-    case 'admin': return 'admin';
+    case 'admin': case 'telegram': return 'admin';
     default: return 'legal';
   }
 }

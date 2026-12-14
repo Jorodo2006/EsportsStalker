@@ -28,7 +28,7 @@ const ACTIONS: Record<string, (d: Record<string, unknown>) => string> = {
   'user.password': () => 'Puso una contraseña temporal y cerró sus sesiones',
   'user.sessions': d => `Cerró sus sesiones (${Number(d.closed ?? 0)})`,
   'user.delete': () => 'Borró la cuenta',
-  // Canal de Telegram (CanalTab); targetName es el tipo de publicación
+  // Canal de Telegram (TelegramView); targetName es el tipo de publicación
   'canal.publicar': d => (d.pruebas ? 'Publicó en el chat de pruebas de Telegram' : 'Publicó en el canal de Telegram'),
   'canal.editar': () => 'Cambió el texto de una publicación del canal',
   'canal.descartar': () => 'Descartó una publicación del canal',

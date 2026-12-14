@@ -204,11 +204,12 @@ async function listBets(userId) {
 // states: los del pronóstico; pruebas: true/false para quedarse con lo publicado en ese modo (null, todo); betId: sólo esa.
 // Cada una con su dueño (userId)
 async function canalBets({ states, pruebas = null, betId = null }) {
-  const { rows } = await query(`SELECT b.*, ${LEGS_SQL} FROM bets.bets b
+  const { rows } = await query(`SELECT b.*, ${LEGS_SQL}, p.payload->>'stakeCanal' AS stake_canal FROM bets.bets b
     JOIN bets.canal_posts p ON p.bet_id = b.id AND p.kind = 'pronostico'
     WHERE p.state = ANY($1) AND ($2::boolean IS NULL OR p.pruebas = $2) AND ($3::text IS NULL OR b.id = $3)
     ORDER BY b.seq`, [states, pruebas, betId]);
-  return rows.map(r => ({ ...fromRow(r), userId: String(r.user_id) }));
+  // stakeCanal: el stake en unidades elegido para el canal (canal.js), que manda sobre el importe entre la unidad
+  return rows.map(r => ({ ...fromRow(r), userId: String(r.user_id), stakeCanal: r.stake_canal ? Number(r.stake_canal) : null }));
 }
 
 // ---------- Apuestas comprobadas (ranking.js) ----------

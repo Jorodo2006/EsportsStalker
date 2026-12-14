@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { CalendarDays, CircleUser, Dribbble, Scale, Target, Search, ServerCrash, Settings as Cog, Shield, Swords, Trophy, UserPlus, Users, Wallet } from 'lucide-react';
+import { CalendarDays, CircleUser, Dribbble, Scale, Target, Search, Send, ServerCrash, Settings as Cog, Shield, Swords, Trophy, UserPlus, Users, Wallet } from 'lucide-react';
 import { useApp, useCurrency, useWallet, type AppId, type View } from '@/lib/app-context';
 import { madridDay } from '@/lib/route';
 import { useLive } from '@/lib/live';
@@ -31,6 +31,7 @@ import MmaFighters from '@/views/MmaFighters';
 import { MmaIcon } from '@/components/mma';
 import BetsView from '@/views/BetsView';
 import SettingsView from '@/views/SettingsView';
+import TelegramView, { useCanalResumen } from '@/views/TelegramView';
 import AdminView from '@/views/AdminView';
 import PlanView from '@/views/PlanView';
 import SurebetsView from '@/views/SurebetsView';
@@ -196,9 +197,9 @@ export default function App() {
               <Search size={16} />
             </button>
             <AlertsBell />
-            <button onClick={() => go('account')} title="Tu cuenta" aria-label="Tu cuenta" aria-current={view === 'account' || view === 'settings' || view === 'admin'}
+            <button onClick={() => go('account')} title="Tu cuenta" aria-label="Tu cuenta" aria-current={view === 'account' || view === 'settings' || view === 'admin' || view === 'telegram'}
               className={cn('grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-md transition',
-                view === 'account' || view === 'settings' || view === 'admin' ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400 ring-1 ring-inset ring-zinc-800 hover:bg-zinc-900 hover:text-zinc-100')}>
+                view === 'account' || view === 'settings' || view === 'admin' || view === 'telegram' ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400 ring-1 ring-inset ring-zinc-800 hover:bg-zinc-900 hover:text-zinc-100')}>
               <CircleUser size={16} />
             </button>
           </div>
@@ -219,6 +220,7 @@ export default function App() {
               {view === 'friends' && (member ? <FriendsView /> : <GuestScreen title="Amigos" what="tus amigos y vuestro chat" />)}
               {view === 'settings' && isAdmin && <SettingsView />}
               {view === 'admin' && isAdmin && <AdminView />}
+              {view === 'telegram' && isAdmin && <TelegramView />}
               {view === 'account' && (member ? <AccountView /> : <GuestScreen title="Tu cuenta" what="tu cuenta" />)}
               {view === 'legal' && <LegalView />}
               </ScreenGuard>
@@ -263,6 +265,12 @@ function Logo({ big }: { big?: boolean }) {
   return <img src="/logo.png" alt="Sharpex" className={cn('block w-auto shrink-0', big ? 'h-7' : 'h-6')} />;
 }
 
+// Cuántos pronósticos esperan en la bandeja de Telegram (sólo se pinta a un administrador)
+function TelegramBadge() {
+  const n = useCanalResumen().data?.pendientes ?? 0;
+  return n ? <span className="ml-auto rounded bg-amber-500/20 px-1.5 text-[11px] font-semibold text-amber-300 tnum" title="Por publicar">{n}</span> : null;
+}
+
 // Menú lateral de escritorio: deportes, navegación, competiciones de la lista de partidos y la cartera abajo
 function Sidebar({ live, onSearch }: { live: Record<AppId, number>; onSearch: () => void }) {
   // Los ajustes de la app sólo los ve el administrador; «Tu cuenta», todos
@@ -305,6 +313,11 @@ function Sidebar({ live, onSearch }: { live: Record<AppId, number>; onSearch: ()
                 <Icon size={16} className={view === v ? 'text-zinc-50' : ''} />{v === 'bets' ? 'Mis apuestas' : navLabel(app, v, l)}{v === 'friends' && me && <FriendsBadge />}
               </button>
             ))}
+            {isAdmin && (
+              <button onClick={() => go('telegram')} aria-current={view === 'telegram'} className={navRow(view === 'telegram')} title="El canal de Telegram: bandeja, publicar, registro y ajustes">
+                <Send size={16} className={view === 'telegram' ? 'text-zinc-50' : ''} />Telegram<TelegramBadge />
+              </button>
+            )}
             <button onClick={() => go('account')} aria-current={view === 'account'} className={navRow(view === 'account')}>
               <CircleUser size={16} className={view === 'account' ? 'text-zinc-50' : ''} />Tu cuenta
             </button>
