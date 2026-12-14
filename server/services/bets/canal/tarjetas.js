@@ -59,14 +59,53 @@ h('span', { fontSize: 62, fontWeight: 800, letterSpacing: -2, color, lineHeight:
 sub ? h('span', { fontSize: 24, fontWeight: 600, color: C.gris2, marginTop: 4 }, sub) : null);
 const marco = (...hijos) => h('div', { width: W, flexDirection: 'column', padding: '64px 64px 46px', background: C.fondo, color: C.tinta, fontFamily: 'Inter' }, ...hijos);
 
+// Ancho y alto de una imagen en data: URI, leídos de su cabecera (PNG, JPEG o WebP); null si no se entiende
+function medidas(uri) {
+  const m = /^data:image\/[a-z]+;base64,(.+)$/.exec(String(uri || ''));
+  if (!m) return null;
+  const b = Buffer.from(m[1].slice(0, 90000), 'base64');
+  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+  if (b.length > 30 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') {
+    const t = b.toString('latin1', 12, 16);
+    if (t === 'VP8X') return { w: 1 + b.readUIntLE(24, 3), h: 1 + b.readUIntLE(27, 3) };
+    if (t === 'VP8L') { const v = b.readUInt32LE(21); return { w: 1 + (v & 0x3fff), h: 1 + ((v >> 14) & 0x3fff) }; }
+    if (t === 'VP8 ') return { w: b.readUInt16LE(26) & 0x3fff, h: b.readUInt16LE(28) & 0x3fff };
+    return null;
+  }
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    for (let i = 2; i + 9 < b.length;) {
+      if (b[i] !== 0xff) return null;
+      const t = b[i + 1];
+      if (t >= 0xc0 && t <= 0xcf && t !== 0xc4 && t !== 0xc8 && t !== 0xcc) return { w: b.readUInt16BE(i + 7), h: b.readUInt16BE(i + 5) };
+      i += 2 + b.readUInt16BE(i + 2);
+    }
+  }
+  return null;
+}
+
+// La foto del jugador según su forma. Las de ESPN son recortes apaisados (350 x 254, fondo transparente): de pie sobre el
+// degradado. Las cuadradas o verticales (SofaScore da 150 x 150, ya en círculo y con un aro gris; las subidas) se ampliaban a
+// 420 de ancho y se cortaban por arriba: la cara salía enorme y descuadrada. Esas van enteras en un círculo, un 6 % más grandes
+// que él para que no asome el aro de SofaScore
+function retrato(src, col) {
+  const caja = { width: 380, height: 330, borderRadius: 28, overflow: 'hidden', justifyContent: 'center', border: `2px solid ${C.borde}`, backgroundColor: C.panel };
+  const md = medidas(src);
+  if (!md || md.w > md.h * 1.15) {
+    return h('div', { ...caja, alignItems: 'flex-end', background: `radial-gradient(circle at 50% 70%, ${col}66, ${col}10 70%)` },
+      img(src, { width: 420, height: 305, objectFit: 'cover', objectPosition: 'top' }));
+  }
+  return h('div', { ...caja, alignItems: 'center', background: `radial-gradient(circle at 50% 50%, ${col}55, ${col}0d 70%)` },
+    h('div', { width: 280, height: 280, borderRadius: 140, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', border: `3px solid ${col}99` },
+      img(src, { width: 298, height: 298, objectFit: 'cover', objectPosition: 'top' })));
+}
+
 // Pronóstico. d: { sport, liga, seleccion, cuota, stake, fiab?, jugador, partido, cuando, foto?, escudos?: [a, b], equipos?: [a, b] }
 function pronostico(d) {
   const col = C.deporte[d.sport] || C.teal;
   let heroe;
   if (d.foto) {
     heroe = h('div', { gap: 40, alignItems: 'flex-end', marginTop: 30 },
-      h('div', { width: 380, height: 330, borderRadius: 28, overflow: 'hidden', alignItems: 'flex-end', justifyContent: 'center', border: `2px solid ${C.borde}`, background: `radial-gradient(circle at 50% 70%, ${col}66, ${col}10 70%)`, backgroundColor: C.panel },
-        img(d.foto, { width: 420, height: 305, objectFit: 'cover', objectPosition: 'top' })),
+      retrato(d.foto, col),
       h('div', { flexDirection: 'column', flex: 1, paddingBottom: 10 },
         h('span', { fontSize: 58, fontWeight: 800, letterSpacing: -2, lineHeight: 1.05 }, d.jugador || ''),
         // los dos escudos juntos delante del partido: con uno a cada lado, un nombre largo que se parte deja el segundo suelto
