@@ -124,6 +124,25 @@ Lo que se pide: «si pido una cuota 2, que el modelo me dé la mejor cuota 2 pos
 - **Varias opciones** (`optionsOf`, hasta `MAX_OPTIONS` = 5): la mejor, y luego la mejor con los partidos que quedan, y así; van de más
   a menos probable y no comparten partido (opciones distintas de verdad, y se pueden juntar sin que una dependa de otra). Son
   alternativas, cada una con todo el dinero: la pantalla lo dice («elige una, no las juegues todas»). El riesgo de arriba es el de la 1.
+- **Ver más opciones** (diciembre de 2026): cada pulsación pide `MORE_STEP` = 5 más, hasta `MAX_OPTIONS_ALL` = 25; al cambiar algo de lo
+  elegido se vuelve a 5. Primero siguen las que no comparten partido (como mucho `MAX_DISJOINT` = 10: cada una es una mochila entera,
+  hasta medio segundo con un día lleno y cuota alta). Después, una opción de antes con una selección cambiada por la más probable que, en
+  la misma casa, siga llegando a la cuota; de más a menos probable. Buscar otra mochila por cada una tardaba hasta 10 s; cambiar una pata,
+  milisegundos. `distinct` dice cuántas no comparten partido; las de detrás llevan la etiqueta «Repite partido con la N» y no entran en
+  `join`.
+- **Personalizada** (tercer tipo, diciembre de 2026; el paso *Cómo* va ahora el segundo y el siguiente cambia según el tipo): cuántas
+  selecciones (de 2 a `MAX_LEGS`), la cuota de cada una (botones `LEG_ODDS` que dan esa cuota ± 4 %, `legRange`, o «Otra» con desde y
+  hasta) y la fiabilidad mínima de cada una (45, 60 o 70, `minRel`). Con las patas independientes, la combinada más probable es la mejor
+  línea del rango de cada partido y los n partidos con la mejor (`bestOfN`, casa a casa); las opciones siguen como en la combinada
+  (las que no comparten partido y luego una pata cambiada). El objetivo del riesgo es lo que paga la primera. Si no sale, dice cuántos
+  partidos tiene la casa con más en el rango.
+- **Valorar una combinada** (sólo administradores, debajo del resultado; `ComboCheck.tsx`, `src/lib/combo-check.ts`): la captura se lee
+  con el OCR de *Subir ticket* (`/api/bets/scan`; no se guarda ni se apunta nada) y cada selección enlazada se busca entre las líneas
+  del modelo de esos deportes (`usePlanPool`) por partido, clave de mercado (sin mayúsculas, acentos ni ceros de más, `normKey`) y
+  selección; si la tienen varias casas, la de mejor cuota. Con todas: probabilidad de que salga entera (el producto), cuota justa y valor
+  esperado con la cuota del ticket; «Buena según el modelo» desde +2 % con fiabilidad de 55 o más en todas, «Ajustada» hasta −5 %, «No
+  compensa» por debajo (cifras decididas, no medidas). Sin alguna no hay veredicto. Con varias del mismo partido o «Crear apuesta» avisa
+  de que van ligadas y la probabilidad es aproximada. Sólo vale para lo que está por jugar en las próximas 48 h.
 - **Muy fiable** (petición de Jordi: avisar si alguna lo es, por si el usuario quiere juntarlas): todas sus selecciones con fiabilidad
   de `VERY_RELIABLE` = 75 o más (la escala del cálculo, en la que «Alta» es 70; la cifra es una decisión). Con dos o más, un recuadro
   dice qué cuota y qué probabilidad tendría juntarlas (`join`), y que fiable no quiere decir que vaya a salir.

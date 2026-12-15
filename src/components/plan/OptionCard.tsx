@@ -127,13 +127,13 @@ export function BestCard({ plan, ticket, tag }: { plan: Plan; ticket: Ticket; ta
   );
 }
 
-export function OptionCard({ ticket, index, tag }: { ticket: Ticket; index: number; tag?: string }) {
+export function OptionCard({ ticket, index, tag, tagTone = 'success' }: { ticket: Ticket; index: number; tag?: string; tagTone?: 'success' | 'warning' }) {
   const toCoupon = useToCoupon();
   const combo = ticket.legs.length > 1;
   return (
     <article className={cn(panelCls, 'flex flex-col gap-3 p-4')}>
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-zinc-100">Opción {index + 1} <span className="font-normal text-zinc-500">· {combo ? `combinada de ${ticket.legs.length}` : 'sencilla'}{ticket.legs[0]?.book ? ` en ${ticket.legs[0].book}` : ''}</span>{tag && <Badge tone="success">{tag}</Badge>}</h3>
+        <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-zinc-100">Opción {index + 1} <span className="font-normal text-zinc-500">· {combo ? `combinada de ${ticket.legs.length}` : 'sencilla'}{ticket.legs[0]?.book ? ` en ${ticket.legs[0].book}` : ''}</span>{tag && <Badge tone={tagTone}>{tag}</Badge>}</h3>
         <Button size="sm" variant="secondary" onClick={() => toCoupon(ticket)}><Plus size={14} />Al cupón</Button>
       </header>
       <Figures ticket={ticket} />

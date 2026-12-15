@@ -14,7 +14,7 @@ const KIND = { single: 'Simple', combo: 'Combinada', builder: 'Crear apuesta' } 
 
 // La captura, ampliada al doble si mide menos de 2000 px de ancho (hasta 3200 px; las de bet365 en el ordenador miden ~1400 y
 // sin ampliar el OCR leía «Real Madrid» como "real vacia"), en PNG; si pesa demasiado, en JPEG
-async function prepare(file: File): Promise<string> {
+export async function prepareTicketImage(file: File): Promise<string> {
   const bmp = await createImageBitmap(file);
   const k = Math.min(bmp.width < 2000 ? 2 : 1, 3200 / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
@@ -53,7 +53,7 @@ function TicketDialog({ onClose }: { onClose: () => void }) {
     if (!file) return;
     if (!file.type.startsWith('image/')) { setState({ step: 'error', msg: 'Eso no es una imagen: sube una captura (PNG o JPG).' }); return; }
     setState({ step: 'reading' });
-    try { setState({ step: 'done', r: await window.api.bets.scan(await prepare(file)) }); }
+    try { setState({ step: 'done', r: await window.api.bets.scan(await prepareTicketImage(file)) }); }
     catch (e) { setState({ step: 'error', msg: (e as Error).message }); }
   }
 

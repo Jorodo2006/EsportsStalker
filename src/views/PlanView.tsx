@@ -1,17 +1,19 @@
-import { useMemo, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronDown, Plus } from 'lucide-react';
 import { useCurrency, useWallet } from '@/lib/app-context';
-import { buildPlan, leagueKey, leaguesOf, parseEuros, parseOdds, poolStats, targetOf, veryReliable, VERY_RELIABLE, WINDOWS, type Join, type PlanMode, type PlanSport } from '@/lib/plan';
+import { buildPlan, leagueKey, MAX_LEGS, leaguesOf, MAX_OPTIONS, MORE_STEP, parseEuros, parseOdds, poolStats, targetOf, veryReliable, VERY_RELIABLE, WINDOWS, type Ticket, type Join, type PlanMode, type PlanSport } from '@/lib/plan';
 import { money, odd, pct } from '@/lib/format';
-import { Empty, Loading, PageHeader, panelCls, PlayNotice } from '@/components/ui';
+import { Button, Empty, Loading, PageHeader, panelCls, PlayNotice } from '@/components/ui';
 import { usePlanPool } from '@/components/plan/usePlanPool';
-import { PlanSetup, PLAN_SPORTS, QUICK_ODDS, type PlanInputs } from '@/components/plan/PlanSetup';
+import { legRange, MIN_RELS, PlanSetup, PLAN_SPORTS, QUICK_ODDS, type PlanInputs } from '@/components/plan/PlanSetup';
 import { BestCard, OptionCard } from '@/components/plan/OptionCard';
 import { PICK_BOOKS } from '@/lib/basket-picks';
+import { useUser } from '@/components/AuthGate';
+import { ComboCheck } from '@/components/plan/ComboCheck';
 
 const KEY = 'plan-inputs';
-const MODES: PlanMode[] = ['combo', 'single'];
-const DEFAULTS: PlanInputs = { budget: '', odds: '2', mode: 'combo', sports: PLAN_SPORTS.map(s => s.id), hours: 48, skipLeagues: [], book: 'all' };
+const MODES: PlanMode[] = ['combo', 'single', 'custom'];
+const DEFAULTS: PlanInputs = { budget: '', odds: '2', mode: 'combo', sports: PLAN_SPORTS.map(s => s.id), hours: 48, skipLeagues: [], book: 'all', legs: 3, ...legRange(1.2), minRel: 45 };
 
 // Las muy fiables juntas: cuánto sube la cuota y cuánto baja la probabilidad, para que el usuario lo vea antes de probarlo
 function JoinCard({ join }: { join: Join }) {
@@ -42,7 +44,11 @@ function saved(): PlanInputs {
       sports: sports.length ? sports : DEFAULTS.sports,
       hours: (WINDOWS as readonly number[]).includes(o.hours) ? o.hours : DEFAULTS.hours,
       skipLeagues: Array.isArray(o.skipLeagues) ? o.skipLeagues.filter((x: unknown) => typeof x === 'string').slice(0, 60) : [],
-      book: PICK_BOOKS.some(b => b.value === o.book) ? o.book : 'all'
+      book: PICK_BOOKS.some(b => b.value === o.book) ? o.book : 'all',
+      legs: Number.isInteger(o.legs) && o.legs >= 2 && o.legs <= MAX_LEGS ? o.legs : DEFAULTS.legs,
+      legMin: typeof o.legMin === 'string' ? o.legMin : DEFAULTS.legMin,
+      legMax: typeof o.legMax === 'string' ? o.legMax : DEFAULTS.legMax,
+      minRel: MIN_RELS.some(r => r.value === o.minRel) ? o.minRel : DEFAULTS.minRel
     };
   } catch { return DEFAULTS; }
 }
@@ -65,14 +71,29 @@ export default function PlanView() {
   });
   const budget = parseEuros(inp.budget);
   const odds = parseOdds(inp.odds);
-  const target = budget && odds ? targetOf(budget, odds) : null;
+  // En la personalizada, el objetivo es la cuota de cada una elevada al número de selecciones (la más baja del rango)
+  const legLo = parseOdds(inp.legMin), legHi = parseOdds(inp.legMax);
+  const customOk = inp.mode === 'custom' && !!legLo && !!legHi && legLo <= legHi;
+  const target = !budget ? null : inp.mode === 'custom' ? (customOk ? targetOf(budget, legLo! ** inp.legs) : null) : odds ? targetOf(budget, odds) : null;
   // Recuentos y competiciones de la ventana elegida, sin las competiciones quitadas (para los números de cada deporte)
   const kept = useMemo(() => pool.filter(p => !inp.skipLeagues.includes(leagueKey(p))), [pool, inp.skipLeagues]);
   const counts = useMemo(() => poolStats(kept, now, inp.hours), [kept, now, inp.hours]);
   const leagues = useMemo(() => leaguesOf(pool, now, inp.hours), [pool, now, inp.hours]);
+  // «Ver más opciones» busca 5 más; al cambiar lo elegido se vuelve a las 5 de entrada
+  const [max, setMax] = useState(MAX_OPTIONS);
+  useEffect(() => { setMax(MAX_OPTIONS); }, [budget, odds, inp.mode, inp.sports, inp.hours, inp.skipLeagues, inp.book, inp.legs, inp.legMin, inp.legMax, inp.minRel]);
   const plan = useMemo(() => (budget && target ? buildPlan(pool, budget, target, Date.now(), {
-    mode: inp.mode, sports: inp.sports, odds: odds ?? undefined, hours: inp.hours, skipLeagues: inp.skipLeagues
-  }) : null), [pool, budget, target, odds, inp.mode, inp.sports, inp.hours, inp.skipLeagues]);
+    mode: inp.mode, sports: inp.sports, odds: odds ?? undefined, hours: inp.hours, skipLeagues: inp.skipLeagues, max,
+    ...(inp.mode === 'custom' ? { legs: inp.legs, legMin: legLo!, legMax: legHi!, minRel: inp.minRel } : {})
+  }) : null), [pool, budget, target, odds, inp.mode, inp.sports, inp.hours, inp.skipLeagues, max, inp.legs, legLo, legHi, inp.minRel]);
+  const isAdmin = !!useUser().data?.isAdmin;
+  // Las que vienen detrás de las que no comparten partido repiten alguno de una opción de antes: se dice cuál
+  const sharesWith = (t: Ticket, i: number) => {
+    if (!plan || i < plan.distinct) return undefined;
+    const mine = new Set(t.legs.map(l => l.match));
+    const j = plan.options.slice(0, i).findIndex(o => o.legs.some(l => mine.has(l.match)));
+    return j < 0 ? undefined : j === 0 ? 'Repite partido con la mejor' : `Repite partido con la ${j + 1}`;
+  };
   const loading = Object.fromEntries(PLAN_SPORTS.map(s => [s.id, inp.sports.includes(s.id) && sports[s.id].loading])) as Record<PlanSport, boolean>;
   const anyLoading = Object.values(loading).some(Boolean);
   const mins = updatedAt ? Math.max(0, Math.round((now - updatedAt) / 60_000)) : null;
@@ -80,7 +101,7 @@ export default function PlanView() {
   const errors = PLAN_SPORTS.filter(s => inp.sports.includes(s.id) && sports[s.id].error).map(s => s.label);
 
   const result = !plan ? (
-    <Empty>Pon cuánto quieres apostar y verás aquí la apuesta más probable para llegar a la cuota.</Empty>
+    <Empty>{inp.mode === 'custom' && budget ? 'Pon la cuota de cada selección (desde y hasta) para ver las combinadas.' : 'Pon cuánto quieres apostar y verás aquí la apuesta más probable para llegar a la cuota.'}</Empty>
   ) : anyLoading && !pool.length ? (
     <Loading label="Buscando apuestas…" />
   ) : plan.options.length ? (
@@ -90,13 +111,16 @@ export default function PlanView() {
         <div className="flex flex-col gap-3">
           <div>
             <h2 className="text-sm font-semibold text-zinc-100">Otras opciones</h2>
-            <p className="text-xs text-zinc-500">Alternativas a la de arriba, de más a menos probable y sin partidos en común: elige una, no las juegues todas.</p>
+            <p className="text-xs text-zinc-500">Alternativas a la de arriba, de más a menos probable: elige una, no las juegues todas.{plan.options.length > plan.distinct ? ` Las ${plan.distinct} primeras no tienen partidos en común; las demás repiten alguno, y si sale mal ese partido fallan las dos.` : ' No tienen partidos en común.'}</p>
           </div>
           <div className="grid gap-3">
-            {plan.options.slice(1).map((t, i) => <OptionCard key={t.legs.map(l => l.id).join('+')} ticket={t} index={i + 1} tag={veryReliable(t) ? 'Muy fiable' : undefined} />)}
+            {plan.options.slice(1).map((t, i) => <OptionCard key={t.legs.map(l => l.id).join('+')} ticket={t} index={i + 1} tag={sharesWith(t, i + 1) ?? (veryReliable(t) ? 'Muy fiable' : undefined)} tagTone={sharesWith(t, i + 1) ? 'warning' : 'success'} />)}
           </div>
         </div>
       )}
+      {plan.more ? (
+        <Button variant="secondary" className="self-center" onClick={() => setMax(m => m + MORE_STEP)}><Plus size={15} />Ver más opciones</Button>
+      ) : max > MAX_OPTIONS && <p className="text-center text-xs text-zinc-500">No hay más opciones que lleguen a esa cuota con lo elegido.</p>}
       {plan.join && <JoinCard join={plan.join} />}
     </>
   ) : (
@@ -132,6 +156,7 @@ export default function PlanView() {
         <div id="plan-resultado" className="flex min-w-0 scroll-mt-24 flex-col gap-4">
           {result}
           <PlayNotice />
+          {isAdmin && <ComboCheck />}
         </div>
       </div>
     </div>

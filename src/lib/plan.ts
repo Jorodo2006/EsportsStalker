@@ -27,8 +27,10 @@ export type RiskLevel = 'bajo' | 'medio' | 'alto' | 'muy alto';
 export interface Risk { pReach: number; pProfit: number; pLoseAll: number; expectedReturn: number; level: RiskLevel; message: string }
 // options: alternativas para la misma cuota (combinada o sencilla), cada una con todo el dinero, de más a menos probable y sin
 // compartir partido. join: las muy fiables juntas en una combinada, por si el usuario quiere probarlo (sólo si hay dos o más)
+// distinct: cuántas de las primeras no comparten partido (las que vienen detrás, al pedir más, repiten alguno). more: puede haber
+// más si se piden
 export interface Join { of: number[]; ticket: Ticket }
-export interface Plan { budget: number; target: number; tickets: Ticket[]; risk: Risk; warnings: string[]; eligible: number; options: Ticket[]; join: Join | null }
+export interface Plan { budget: number; target: number; tickets: Ticket[]; risk: Risk; warnings: string[]; eligible: number; options: Ticket[]; join: Join | null; distinct: number; more: boolean }
 
 // Las cuotas sólo se leen para lo que empieza pronto: es la ventana más larga del plan. El usuario puede acortarla
 // (sólo lo que empieza en las próximas 2, 5, 10 o 24 h)
@@ -239,15 +241,21 @@ function structures(L: PlanPick[]): PlanPick[][][] {
 
 function emptyPlan(budget: number, target: number, eligible: number, why = `No hay apuestas disponibles en las próximas ${WINDOW_HOURS} horas para armar un plan.`): Plan {
   const risk = riskOf([], budget, target);
-  return { budget, target, tickets: [], risk, eligible, warnings: [why], options: [], join: null };
+  return { budget, target, tickets: [], risk, eligible, warnings: [why], options: [], join: null, distinct: 0, more: false };
 }
 
 // Lo que elige el usuario: qué deportes entran y qué tipo de apuesta. combo: una combinada; single: una sencilla. mixed es el
 // reparto de la primera versión (sencillas y combinadas a la vez), que ya no sale en la pantalla
-export type PlanMode = 'combo' | 'single' | 'mixed';
+export type PlanMode = 'combo' | 'single' | 'custom' | 'mixed';
 // odds: la cuota pedida; si no se da, la que sale del beneficio (que va redondeado a céntimos y puede quedar un pelo por encima).
 // hours: sólo lo que empieza en las próximas N horas (como mucho WINDOW_HOURS). skipLeagues: competiciones que no entran (leagueKey)
-export interface PlanOptions { mode?: PlanMode; sports?: PlanSport[]; odds?: number; hours?: number; skipLeagues?: string[] }
+// max: cuántas opciones buscar (MAX_OPTIONS de entrada; «Ver más opciones» sube de MORE_STEP en MORE_STEP hasta MAX_OPTIONS_ALL)
+// custom: tantas selecciones (legs) como pida el usuario, cada una con cuota entre legMin y legMax. minRel: fiabilidad mínima de cada
+// selección (de entrada, la de isEligible)
+export interface PlanOptions {
+  mode?: PlanMode; sports?: PlanSport[]; odds?: number; hours?: number; skipLeagues?: string[]; max?: number;
+  legs?: number; legMin?: number; legMax?: number; minRel?: number;
+}
 const hoursText = (h: number) => (h >= 24 && h % 24 === 0 ? (h === 24 ? 'las próximas 24 horas' : `los próximos ${h / 24} días`) : `las próximas ${h} horas`);
 
 // El beneficio buscado: el dinero × (cuota − 1)
@@ -334,6 +342,8 @@ const oddText = (v: number) => v.toFixed(2).replace('.', ',');
 // Cuántas alternativas se enseñan y desde qué fiabilidad (la del cálculo, de 0 a 100; «Alta» es 70) una es «muy fiable»: todas sus
 // selecciones con 75 o más. Las dos cifras son una decisión, no una medida
 export const MAX_OPTIONS = 5;
+export const MORE_STEP = 5;
+export const MAX_OPTIONS_ALL = 25;
 export const VERY_RELIABLE = 75;
 export const veryReliable = (t: Ticket) => t.legs.every(l => l.rel >= VERY_RELIABLE);
 
@@ -350,19 +360,92 @@ export function bestComboOneBook(elig: PlanPick[], need: number): PlanPick[] | n
   return best;
 }
 
+// Personalizada: la combinada más probable de exactamente n partidos con las líneas que ya están en el rango de cuota. Con las patas
+// independientes, la más probable es la mejor línea de cada partido y los n partidos con la mejor: no hace falta mochila. Casa a casa,
+// porque una combinada se juega entera en una
+export function bestOfN(elig: PlanPick[], n: number): PlanPick[] | null {
+  let best: PlanPick[] | null = null, bestP = -1;
+  for (const book of [...new Set(elig.map(p => p.book))].sort()) {
+    const top = new Map<string, PlanPick>();
+    for (const p of elig) {
+      if (p.book !== book) continue;
+      const cur = top.get(p.match);
+      if (!cur || p.p > cur.p + 1e-12 || (Math.abs(p.p - cur.p) <= 1e-12 && (p.price > cur.price || (p.price === cur.price && p.id < cur.id)))) top.set(p.match, p);
+    }
+    if (top.size < n) continue;
+    const legs = [...top.values()].sort((a, b) => b.p - a.p || (a.id < b.id ? -1 : 1)).slice(0, n);
+    const pr = legs.reduce((a, l) => a * l.p, 1);
+    if (pr > bestP + 1e-12) { best = legs; bestP = pr; }
+  }
+  return best;
+}
+// Cuántos partidos distintos tiene la casa que más tiene en el rango: para decir por qué no sale
+const maxMatchesOneBook = (elig: PlanPick[]) => Math.max(0, ...[...new Set(elig.map(p => p.book))].map(b => new Set(elig.filter(p => p.book === b).map(p => p.match)).size));
+
 // Las mejores para la cuota, una tras otra, quitando cada vez los partidos ya usados: así son opciones distintas de verdad y,
-// como no comparten partido, se pueden juntar sin que una dependa de otra
-function optionsOf(elig: PlanPick[], need: number, mode: 'combo' | 'single'): PlanPick[][] {
+// como no comparten partido, se pueden juntar sin que una dependa de otra. Si se piden más de las que salen así, las siguientes
+// repiten partidos de las de antes (se dice en la tarjeta): en la combinada, una opción ya elegida con una de sus selecciones
+// cambiada por la más probable que, en la misma casa y en otro partido (o con otra línea del mismo), siga llegando a la cuota;
+// en la sencilla, las demás líneas que pagan la cuota. Cambiar una pata cuesta poco; buscar otra mochila entera por cada opción
+// tardaba hasta 10 s con un día lleno y cuota 5
+const legsKey = (legs: PlanPick[]) => legs.map(l => l.id).sort().join('+');
+const prodP = (legs: PlanPick[]) => legs.reduce((a, l) => a * l.p, 1);
+// Cada opción sin partidos en común es una mochila entera (hasta medio segundo con un día lleno y cuota alta): como mucho 10
+const MAX_DISJOINT = 10;
+// En la personalizada (n patas en el rango) el cambio de una pata vale con cualquier línea del rango: ya están filtradas
+function optionsOf(elig: PlanPick[], need: number, mode: 'combo' | 'single' | 'custom', max: number = MAX_OPTIONS, n = 2): { list: PlanPick[][]; distinct: number } {
+  const solve = (pool: PlanPick[]) => (mode === 'combo' ? bestComboOneBook(pool, need) : mode === 'custom' ? bestOfN(pool, n) : (p => (p ? [p] : null))(bestSingle(pool, need)));
   const out: PlanPick[][] = [];
   let rest = elig;
-  while (out.length < MAX_OPTIONS && rest.length) {
-    const legs = mode === 'combo' ? bestComboOneBook(rest, need) : (p => (p ? [p] : null))(bestSingle(rest, need));
+  while (out.length < Math.min(max, MAX_DISJOINT) && rest.length) {
+    const legs = solve(rest);
     if (!legs) break;
     out.push(legs);
     const used = new Set(legs.map(l => l.match));
     rest = rest.filter(p => !used.has(p.match));
   }
-  return out;
+  const distinct = out.length;
+  if (out.length >= max || !out.length) return { list: out, distinct };
+  const seen = new Set(out.map(legsKey));
+  const extra: PlanPick[][] = [];
+  if (mode === 'single') {
+    const order = (a: PlanPick, b: PlanPick) => b.p - a.p || b.ev - a.ev || (a.id < b.id ? -1 : 1);
+    for (const p of elig.filter(x => x.price >= need - 1e-9).sort(order)) {
+      if (out.length + extra.length >= max) break;
+      if (!seen.has(p.id)) { seen.add(p.id); extra.push([p]); }
+    }
+    return { list: [...out, ...extra], distinct };
+  }
+  const better = (x: PlanPick, y: PlanPick | null) => !y || x.p > y.p + 1e-12 || (Math.abs(x.p - y.p) <= 1e-12 && (x.ev > y.ev || (x.ev === y.ev && x.id < y.id)));
+  const cands: PlanPick[][] = [];
+  const swaps = (legs: PlanPick[]) => {
+    for (let i = 0; i < legs.length; i++) {
+      const others = legs.filter((_, j) => j !== i);
+      const need2 = mode === 'custom' ? 0 : need / others.reduce((a, l) => a * l.price, 1);
+      const taken = new Set(others.map(l => l.match));
+      let best: PlanPick | null = null;
+      for (const p of elig) {
+        if (p.book !== legs[0].book || taken.has(p.match) || p.id === legs[i].id || p.price < need2 - 1e-9) continue;
+        if (better(p, best)) best = p;
+      }
+      if (best) {
+        const next = [...others, best];
+        if (!seen.has(legsKey(next))) cands.push(next);
+      }
+    }
+  };
+  for (const legs of out) swaps(legs);
+  while (out.length + extra.length < max && cands.length) {
+    cands.sort((x, y) => prodP(y) - prodP(x));
+    const c = cands.shift()!;
+    const k = legsKey(c);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    extra.push(c);
+    swaps(c);
+  }
+  extra.sort((a, b) => prodP(b) - prodP(a));
+  return { list: [...out, ...extra], distinct };
 }
 
 // Las muy fiables juntas, en orden, mientras quepan en una combinada y sean de la misma casa que la primera
@@ -376,13 +459,14 @@ function joinOf(options: Ticket[], budget: number): Join | null {
 }
 
 // Plan de combinada o de sencilla: el riesgo es el de la primera opción (la más probable); las demás son alternativas
-function optionsPlan(list: PlanPick[][], budget: number, target: number, eligible: number): Plan {
+function optionsPlan({ list, distinct }: { list: PlanPick[][]; distinct: number }, budget: number, target: number, eligible: number, max: number): Plan {
   const options = list.map(legs => ticketOf(legs, budget));
   const tickets = [options[0]];
   const risk = riskOf(tickets, budget, target);
   const warnings = planWarnings(risk, budget, target);
   if (list.some(legs => legs.some(l => l.sport === 'basket'))) warnings.splice(warnings.length - 1, 0, 'Las de baloncesto son una estimación: no hay cuotas antiguas con las que comprobar si su modelo acierta.');
-  return { budget, target, tickets, risk, warnings, eligible, options, join: joinOf(options, budget) };
+  // Sólo se juntan las que no comparten partido
+  return { budget, target, tickets, risk, warnings, eligible, options, join: joinOf(options.slice(0, distinct), budget), distinct, more: list.length >= max && max < MAX_OPTIONS_ALL };
 }
 
 export function buildPlan(pool: PlanPick[], budget: number, target: number, now: number = Date.now(), opts: PlanOptions = {}): Plan {
@@ -390,7 +474,8 @@ export function buildPlan(pool: PlanPick[], budget: number, target: number, now:
   const sports = opts.sports?.length ? new Set(opts.sports) : null;
   const hours = Math.min(opts.hours ?? WINDOW_HOURS, WINDOW_HOURS);
   const skip = new Set(opts.skipLeagues ?? []);
-  const elig = pool.filter(p => (!sports || sports.has(p.sport)) && !skip.has(leagueKey(p)) && isEligible(p, now, hours));
+  const minRel = opts.minRel ?? 0;
+  const elig = pool.filter(p => (!sports || sports.has(p.sport)) && !skip.has(leagueKey(p)) && isEligible(p, now, hours) && p.rel >= minRel);
   const L = onePerMatch(elig).slice(0, 14);
   if (!L.length || !(budget > 0)) {
     const which = sports ? [...sports].map(s => SPORT_TEXT[s]).join(', ') : '';
@@ -399,18 +484,32 @@ export function buildPlan(pool: PlanPick[], budget: number, target: number, now:
       : undefined);
   }
   const need = opts.odds ?? 1 + target / budget;
+  const max = Math.max(1, Math.min(opts.max ?? MAX_OPTIONS, MAX_OPTIONS_ALL));
 
+  if (mode === 'custom') {
+    const n = Math.max(1, Math.min(Math.round(opts.legs ?? 3), MAX_LEGS));
+    const lo = opts.legMin ?? 1, hi = opts.legMax ?? 15;
+    const inRange = elig.filter(p => p.price >= lo - 1e-9 && p.price <= hi + 1e-9);
+    const found = optionsOf(inRange, 0, 'custom', max, n);
+    // Lo que se busca es que salga entera: el objetivo es lo que paga la mejor
+    if (found.list.length) return optionsPlan(found, budget, budget * (found.list[0].reduce((a, l) => a * l.price, 1) - 1) - 1e-6, elig.length, max);
+    const have = maxMatchesOneBook(inRange);
+    const range = `${oddText(lo)} y ${oddText(hi)}`;
+    return emptyPlan(budget, target, elig.length, have
+      ? `Sólo hay ${have} ${have === 1 ? 'partido' : 'partidos'} con alguna apuesta entre ${range} en una misma casa, y pides ${n}. Pide menos selecciones, amplía el rango de cuota o baja la fiabilidad mínima.`
+      : `No hay ninguna apuesta con cuota entre ${range}${minRel > 45 ? ` y fiabilidad de ${minRel} o más` : ''}. Amplía el rango de cuota${minRel > 45 ? ' o baja la fiabilidad mínima' : ''}.`);
+  }
   if (mode === 'combo') {
-    const list = optionsOf(elig, need, 'combo');
-    if (list.length) return optionsPlan(list, budget, target, elig.length);
+    const found = optionsOf(elig, need, 'combo', max);
+    if (found.list.length) return optionsPlan(found, budget, target, elig.length, max);
     const top = Math.max(0, ...[...new Set(elig.map(p => p.book))].map(b => maxCombo(elig.filter(p => p.book === b))));
     return emptyPlan(budget, target, elig.length, top
       ? `Con las apuestas que hay ahora ninguna combinada llega a cuota ${oddText(need)}: la más alta posible en una misma casa es ${oddText(top)}. Prueba con una cuota más baja u otro deporte.`
       : 'Para una combinada hacen falta al menos dos partidos con apuestas en la misma casa; ahora no los hay.');
   }
   if (mode === 'single') {
-    const list = optionsOf(elig, need, 'single');
-    if (list.length) return optionsPlan(list, budget, target, elig.length);
+    const found = optionsOf(elig, need, 'single', max);
+    if (found.list.length) return optionsPlan(found, budget, target, elig.length, max);
     const top = Math.max(...elig.map(p => p.price));
     return emptyPlan(budget, target, elig.length, `Ninguna apuesta sencilla de las que hay ahora paga ${oddText(need)} o más: la más alta es ${oddText(top)}. Prueba con una combinada o una cuota más baja.`);
   }
@@ -438,5 +537,5 @@ export function buildPlan(pool: PlanPick[], budget: number, target: number, now:
   const tickets = [...best.tickets].sort((a, b) => b.stake - a.stake);
   const risk = riskOf(tickets, budget, target);
   const warnings = planWarnings(risk, budget, target);
-  return { budget, target, tickets, risk, warnings, eligible: elig.length, options: [], join: null };
+  return { budget, target, tickets, risk, warnings, eligible: elig.length, options: [], join: null, distinct: 0, more: false };
 }
