@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestCombo, bestOfN, bestSingle, buildPlan, isEligible, leagueKey, leaguesOf, levelOf, MAX_LEGS, MAX_OPTIONS, MAX_OPTIONS_ALL, VERY_RELIABLE, parseEuros, parseOdds, planWarnings, poolStats, riskOf, targetOf, ticketOf, type PlanPick, type Risk, type Ticket } from './plan';
+import { bestCombo, bestOfN, bestSingle, buildPlan, isEligible, leagueKey, leaguesOf, levelOf, MAX_LEGS, MAX_OPTIONS, MAX_OPTIONS_ALL, MAX_MIX, mixBooks, mixToggle, VERY_RELIABLE, parseEuros, parseOdds, planWarnings, poolStats, riskOf, targetOf, ticketOf, type PlanPick, type Risk, type Ticket } from './plan';
 
 const NOW = Date.parse('2026-11-18T10:00:00Z');
 const H = 3600_000;
@@ -441,5 +441,28 @@ describe('combinada en una sola casa', () => {
     const plan = buildPlan(pool, 10, 10, NOW, { mode: 'combo', odds: 2 });
     expect(plan.options.length).toBe(2);
     expect(plan.join).toBeNull();
+  });
+});
+
+describe('tu combinada (mixToggle, mixBooks)', () => {
+  const mk = (id: string, match: string, book = 'Winamax'): PlanPick => ({ id, sport: 'basket', match, event: match, league: 'NBA', title: id, start: '2026-12-15T20:00:00Z', book, price: 1.5, p: 0.6, ev: 0, rel: 70 });
+  it('añade, quita al pulsar otra vez y cambia la del mismo partido', () => {
+    let r = mixToggle([], mk('a', 'm1'));
+    r = mixToggle(r.mix, mk('b', 'm2'));
+    expect(r.mix.map(l => l.id)).toEqual(['a', 'b']);
+    r = mixToggle(r.mix, mk('c', 'm1'));
+    expect(r.mix.map(l => l.id)).toEqual(['c', 'b']);
+    expect(r.replaced?.id).toBe('a');
+    r = mixToggle(r.mix, mk('b', 'm2'));
+    expect(r.mix.map(l => l.id)).toEqual(['c']);
+  });
+  it('no pasa del máximo', () => {
+    const full = Array.from({ length: MAX_MIX }, (_, i) => mk(`x${i}`, `m${i}`));
+    const r = mixToggle(full, mk('y', 'otro'));
+    expect(r.full).toBe(true);
+    expect(r.mix).toHaveLength(MAX_MIX);
+  });
+  it('dice las casas, sin las de cuota justa', () => {
+    expect(mixBooks([mk('a', 'm1'), mk('b', 'm2', 'Betway'), mk('c', 'm3', ''), mk('d', 'm4')])).toEqual(['Winamax', 'Betway']);
   });
 });

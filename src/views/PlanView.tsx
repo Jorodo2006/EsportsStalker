@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
-import { useCurrency, useWallet } from '@/lib/app-context';
-import { buildPlan, leagueKey, MAX_LEGS, leaguesOf, MAX_OPTIONS, MORE_STEP, parseEuros, parseOdds, poolStats, targetOf, veryReliable, VERY_RELIABLE, WINDOWS, type Ticket, type Join, type PlanMode, type PlanSport } from '@/lib/plan';
+import { useApp, useCurrency, useWallet } from '@/lib/app-context';
+import { buildPlan, leagueKey, MAX_LEGS, leaguesOf, MAX_OPTIONS, MORE_STEP, mixToggle, MAX_MIX, parseEuros, parseOdds, poolStats, targetOf, veryReliable, VERY_RELIABLE, WINDOWS, type Ticket, type Join, type PlanMode, type PlanPick, type PlanSport } from '@/lib/plan';
 import { money, odd, pct } from '@/lib/format';
 import { Button, Empty, Loading, PageHeader, panelCls, PlayNotice } from '@/components/ui';
 import { usePlanPool } from '@/components/plan/usePlanPool';
 import { legRange, MIN_RELS, PlanSetup, PLAN_SPORTS, QUICK_ODDS, type PlanInputs } from '@/components/plan/PlanSetup';
-import { BestCard, OptionCard } from '@/components/plan/OptionCard';
+import { BestCard, MixCard, MixContext, OptionCard, type Mix } from '@/components/plan/OptionCard';
 import { PICK_BOOKS } from '@/lib/basket-picks';
 import { useUser } from '@/components/AuthGate';
 import { ComboCheck } from '@/components/plan/ComboCheck';
@@ -87,6 +87,19 @@ export default function PlanView() {
     ...(inp.mode === 'custom' ? { legs: inp.legs, legMin: legLo!, legMax: legHi!, minRel: inp.minRel } : {})
   }) : null), [pool, budget, target, odds, inp.mode, inp.sports, inp.hours, inp.skipLeagues, max, inp.legs, legLo, legHi, inp.minRel]);
   const isAdmin = !!useUser().data?.isAdmin;
+  // Tu combinada: selecciones juntadas a mano de opciones distintas. Sólo en esta pantalla: no se guarda (las cuotas cambian)
+  const { toast } = useApp();
+  const [mixed, setMixed] = useState<PlanPick[]>([]);
+  const mix = useMemo<Mix>(() => ({
+    has: id => mixed.some(l => l.id === id),
+    toggle: pick => {
+      const r = mixToggle(mixed, pick);
+      if (r.full) { toast(`Tu combinada ya tiene ${MAX_MIX} selecciones`); return; }
+      setMixed(r.mix);
+      if (r.replaced) toast(`Cambiada «${r.replaced.title}» por esta: es del mismo partido`);
+      else if (r.mix.length > mixed.length) toast(`En tu combinada (${r.mix.length}), arriba del resultado`);
+    }
+  }), [mixed, toast]);
   // Las que vienen detrás de las que no comparten partido repiten alguno de una opción de antes: se dice cuál
   const sharesWith = (t: Ticket, i: number) => {
     if (!plan || i < plan.distinct) return undefined;
@@ -113,7 +126,7 @@ export default function PlanView() {
             <h2 className="text-sm font-semibold text-zinc-100">Otras opciones</h2>
             <p className="text-xs text-zinc-500">Alternativas a la de arriba, de más a menos probable: elige una, no las juegues todas.{plan.options.length > plan.distinct ? ` Las ${plan.distinct} primeras no tienen partidos en común; las demás repiten alguno, y si sale mal ese partido fallan las dos.` : ' No tienen partidos en común.'}</p>
           </div>
-          <div className="grid gap-3">
+          <div className="grid grid-cols-1 gap-3">
             {plan.options.slice(1).map((t, i) => <OptionCard key={t.legs.map(l => l.id).join('+')} ticket={t} index={i + 1} tag={sharesWith(t, i + 1) ?? (veryReliable(t) ? 'Muy fiable' : undefined)} tagTone={sharesWith(t, i + 1) ? 'warning' : 'success'} />)}
           </div>
         </div>
@@ -154,7 +167,8 @@ export default function PlanView() {
           </p>
         </div>
         <div id="plan-resultado" className="flex min-w-0 scroll-mt-24 flex-col gap-4">
-          {result}
+          {mixed.length > 0 && <MixContext.Provider value={mix}><MixCard legs={mixed} budget={budget ?? 0} onClear={() => setMixed([])} /></MixContext.Provider>}
+          <MixContext.Provider value={mix}>{result}</MixContext.Provider>
           <PlayNotice />
           {isAdmin && <ComboCheck />}
         </div>

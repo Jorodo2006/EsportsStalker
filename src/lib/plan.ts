@@ -539,3 +539,20 @@ export function buildPlan(pool: PlanPick[], budget: number, target: number, now:
   const warnings = planWarnings(risk, budget, target);
   return { budget, target, tickets, risk, warnings, eligible: elig.length, options: [], join: null, distinct: 0, more: false };
 }
+
+// ---------- Tu combinada: selecciones elegidas a mano de varias opciones ----------
+// El usuario marca selecciones de opciones distintas y se juntan en una. Una por partido, como en el resto del plan: marcar otra del
+// mismo partido cambia la que había (dos del mismo partido van ligadas y la probabilidad multiplicada sería falsa). Pulsar una que ya
+// está la quita
+export const MAX_MIX = 12;
+export function mixToggle(mix: PlanPick[], pick: PlanPick): { mix: PlanPick[]; replaced: PlanPick | null; full: boolean } {
+  if (mix.some(l => l.id === pick.id)) return { mix: mix.filter(l => l.id !== pick.id), replaced: null, full: false };
+  const replaced = mix.find(l => l.match === pick.match) ?? null;
+  if (!replaced && mix.length >= MAX_MIX) return { mix, replaced: null, full: true };
+  return { mix: replaced ? mix.map(l => (l === replaced ? pick : l)) : [...mix, pick], replaced, full: false };
+}
+
+// Las casas de las selecciones: una combinada se juega entera en una sola. Las de cuota justa (sin casa) no cuentan
+export function mixBooks(mix: PlanPick[]): string[] {
+  return [...new Set(mix.map(l => l.book).filter(Boolean))];
+}

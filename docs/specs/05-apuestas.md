@@ -223,6 +223,15 @@ solas con el resultado del partido.
   - bet365 pone cada selección en una línea y debajo, más pequeño, de qué es (`sub`); si esa línea repite el título con otras
     palabras, se reconoce porque empieza igual. El importe de bet365 sale dos veces (arriba y en «Imp:»): si coinciden, o hay un
     «aumento de ganancias», no se corrige con las ganancias. Un ticket sin fecha busca su partido desde 4 días antes.
+  - El **cupón de bet365 antes de apostar** (la captura de «Selecciones», con «Mostrar opciones», «Doble 2.63» y «Apostar
+    0,00€»; `SLIP`, `fromSlip`) también se lee, y es lo que suele llegar a *Valorar una combinada*. Se limpia antes: la ✕ de quitar
+    cada selección (que el OCR lee «Xx», «»x» o «x»), el círculo de las de «Crear apuesta» («x o»), «Cantidad», la @ entre equipos
+    (leída «(0)» o «(1») y la estadística que baja a la línea de abajo («Scoot Henderson - 3+ 1.86» + «asistencias»). La cuota total
+    sale de «Doble», «Triple»…; el importe, de su casilla o, si no, de las ganancias entre la cuota. Una «Crear apuesta» va en un
+    bloque con su partido y su cuota arriba («DEN Nuggets @ POR Trail Blazers 3.50»): sus selecciones van con ese partido y sin cuota
+    propia, también dentro de una doble con otra selección (Nuggets + Ajax). Tesseract se come líneas junto a la casilla
+    «Cantidad», unas veces leyendo por bloque (psm 6) y otras por columnas (psm 4): con el cupón se lee de las dos maneras
+    (`ocr.read(imagen, psm)`, `scan.js`) y se queda la que más saca (`ticketScore`).
 - La «Crear apuesta» (varias selecciones del mismo partido con una cuota) se guarda como combinada con la cuota en la primera
   selección y 1,00 en las demás, para que el producto sea la de la casa, y una nota que lo dice.
 - No guarda nada: la ventana enseña lo leído, lo enlazado y lo que no, y se guarda tal cual o se abre en el formulario. Avisa si

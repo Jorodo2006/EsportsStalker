@@ -5,7 +5,7 @@
 const client = require('../../shared/client');
 const { fail } = require('../../shared/service');
 const ocr = require('./ocr');
-const { parseTicket, linkTicket, gameOf } = require('./ticket');
+const { parseTicket, linkTicket, gameOf, SLIP, ticketScore } = require('./ticket');
 const { limiter } = require('./auth');
 
 // Cada lectura cuesta ~1 s de CPU: 30 por hora y usuario
@@ -29,7 +29,12 @@ async function scan(userId, image) {
   if (perUser.blocked(userId)) throw fail('Has subido muchos tickets seguidos: espera un rato', 429);
   perUser.add(userId);
   const text = await ocr.read(image);
-  const t = parseTicket(text);
+  let t = parseTicket(text);
+  // El cupón de bet365: ninguna manera de leerlo saca siempre todo, así que se lee también por columnas y se queda la mejor
+  if (SLIP.test(text)) {
+    const other = parseTicket(await ocr.read(image, '4').catch(() => ''), { slip: true });
+    if (ticketScore(other) > ticketScore(t)) t = other;
+  }
   if (!t.legs.length) throw fail('No encuentro ninguna apuesta en la imagen. Sube la captura del ticket entero, sin recortar, con el importe y las selecciones.', 422);
   const games = await gamesAround(t.placedAt ?? Date.now(), t.placedAt != null);
   return linkTicket(t, games);

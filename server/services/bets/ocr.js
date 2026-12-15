@@ -31,10 +31,16 @@ function imageOf(dataUrl) {
   return buf;
 }
 
-// → el texto de la imagen. De una en una: las que lleguen a la vez esperan su turno
-function read(dataUrl) {
+// → el texto de la imagen. De una en una: las que lleguen a la vez esperan su turno. psm es cómo parte Tesseract la página:
+// 6 (un bloque) va bien con los tickets; el cupón de bet365 se lee además con 4 (columnas), que no se come las líneas junto
+// a la casilla «Cantidad» (scan.js)
+function read(dataUrl, psm = '6') {
   const buf = imageOf(dataUrl);
-  const job = chain.then(async () => (await (await getWorker()).recognize(buf)).data.text);
+  const job = chain.then(async () => {
+    const w = await getWorker();
+    await w.setParameters({ tessedit_pageseg_mode: String(psm) });
+    return (await w.recognize(buf)).data.text;
+  });
   chain = job.catch(() => {});
   return job;
 }

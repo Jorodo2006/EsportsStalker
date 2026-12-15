@@ -183,3 +183,17 @@ Cada entrega termina con `npm run typecheck` y `npm test` sin errores y probando
 
 El algoritmo exacto de búsqueda (siempre que cumpla las reglas y el tiempo de arriba), los nombres de ficheros dentro de `src/components/plan/`, el diseño
 visual dentro del estilo del proyecto, y cuántas combinaciones de patas y patrones de reparto se prueban.
+
+## Tu combinada (diciembre de 2026)
+
+Al lado de la cuota de cada selección del plan (la mejor, las otras opciones y la personalizada) hay un botón «Juntar». Las
+selecciones marcadas, de la opción que sea, se suman en el panel «Tu combinada», arriba del resultado: probabilidad (el producto),
+cuota total y lo que se cobra con el dinero del plan, y «Al cupón» (a partir de dos). Reglas (`mixToggle`, `mixBooks` de
+`src/lib/plan.ts`, con pruebas):
+
+- Una por partido, como el resto del plan: marcar otra del mismo partido cambia la que había, y se avisa. Dos del mismo partido van
+  ligadas y la probabilidad multiplicada sería falsa.
+- Pulsar una que ya está la quita. Como mucho 12.
+- Si las selecciones son de casas distintas, se avisa en rojo: una combinada se juega entera en una casa.
+- No se guarda: las cuotas cambian, y vive mientras se está en la pantalla.
+

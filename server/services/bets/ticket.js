@@ -284,12 +284,52 @@ function linesOf(text) {
     .filter(l => l && (l.match(/\p{L}/gu) || []).length >= 3);
 }
 
+// ---------- Cupón de bet365 antes de apostar ----------
+// La captura del cupón («Selecciones», «Mostrar opciones», «Doble 2.63», «Apostar 0,00€») y no la de la apuesta hecha. Cada
+// selección es «Jugador - 3+ asistencias 1.86» (la estadística baja a veces a la línea de abajo), debajo el mercado y el partido
+// («DEN Nuggets @ POR Trail Blazers», con la @ leída como «(0)»), y al final «Doble», «Triple»… con la cuota total y el importe.
+// Delante de cada selección va la ✕ de quitarla («x», «Xx», «»x») y, en las de «Crear apuesta», un círculo («x o»); la de «Crear
+// apuesta» va en un bloque con el partido y su cuota arriba, y puede ir en una doble con otra selección (Nuggets + Ajax)
+const SLIP = /mostrar opciones|m[aá]s combinadas|\bselecciones\b[^\n]*\bsaldo\b|^\W{0,2}\S?\s*selecciones\b[\s\S]*crear apuesta/im;
+const MULTI = /^(doble|triple|cu[aá]druple|qu[ií]ntuple|s[eé]xtuple|s[eé]ptuple|[oó]ctuple|combinada(?:\s*\(\d+\))?)\s+(\d{1,3}[.,]\d{2})(?:\s+(\d[\d.,]*))?/i;
+const SLIP_NOISE = /^(?:\S{1,3}\s+)?selecciones\b|mostrar opciones|m[aá]s combinadas|^sencillas\b|puntos de ventaja|^\S{0,2}\s*saldo\b|^(doble|triple|cu[aá]druple|qu[ií]ntuple)$/i;
+const RING = '◦';
+function fromSlip(text) {
+  const src = String(text || '').split(/\r?\n/)
+    .map(l => l.replace(/\bcantidad\b/gi, ' ').replace(/\s*(?:[\u2013\u2014]+|_{2,}).*$/, '').replace(/[|[\]]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const lines = [];
+  let total = null, stake = null, payout = null, builder = null, inBuilder = false, m;
+  for (let i = 0; i < src.length; i++) {
+    let l = src[i];
+    if (SLIP_NOISE.test(l)) continue;
+    if ((m = MULTI.exec(l))) { total = num(m[2]); if (m[3] && money(m[3]) > 0) stake = money(m[3]); continue; }
+    if ((m = /^apostar\s+(\d[\d.,]*)\s*€/i.exec(l))) { if (money(m[1]) > 0) stake = stake ?? money(m[1]); continue; }
+    if (/^ganancias pot/i.test(l)) { const v = /(\d[\d.,]*)\s*€/.exec(l) || /^(\d[\d.,]*)\s*€/.exec(src[i + 1] || ''); if (v) { payout = money(v[1]); if (!/€/.test(l)) i++; } continue; }
+    if (/^crear apuesta$/i.test(l)) { inBuilder = true; lines.push('CREAR APUESTA'); continue; }
+    const pre = /^(?:[»«xX×%*]{1,3}\s+)?([oO0°]\s+)?(?=[\p{Lu}\d])/u.exec(l);
+    const ring = !!pre?.[1];
+    l = l.slice(pre ? pre[0].length : 0).replace(/\s\(\s?\d\)?\s(?=\p{Lu})/u, ' @ ');
+    // El partido de «Crear apuesta», con la cuota de todo el bloque
+    if (inBuilder && !builder && / @ /.test(l) && (m = /\s(\d{1,3}[.,]\d{2})$/.exec(l))) { builder = { odds: num(m[1]), line: l.slice(0, m.index).trim() }; lines.push(builder.line); continue; }
+    const next = src[i + 1];
+    if (/\s-\s*\d+\s*\+/.test(l) && next && /^\p{Ll}[\p{Ll}\s]*$/u.test(next)) {
+      const o = /\s(\d{1,3}[.,]\d{2})$/.exec(l);
+      l = o ? `${l.slice(0, o.index)} ${next} ${o[1]}` : `${l} ${next}`;
+      i++;
+    }
+    lines.push(ring ? `${RING} ${l}` : l);
+  }
+  return { text: lines.join('\n'), total, stake, payout, builder };
+}
+
 // Texto del OCR → lo que dice el ticket (sin enlazar). legs: { text, odds, at } con la línea donde empieza cada selección
-function parseTicket(text) {
+// slip: es el cupón de bet365 aunque este texto no lo diga (scan.js lo lee dos veces y en una puede faltar la cabecera)
+function parseTicket(text, { slip: isSlip = false } = {}) {
+  const slip = isSlip || SLIP.test(String(text || '')) ? fromSlip(text) : null;
   // «Menosde5», «Másde0.5»: el OCR a veces se come los espacios
-  const raw = String(text || '').replace(/(?<!\p{L})(m[aá]s|menos)\s*de\s*(?=\d)/giu, '$1 de ');
+  const raw = (slip ? slip.text : String(text || '')).replace(/(?<!\p{L})(m[aá]s|menos)\s*de\s*(?=\d)/giu, '$1 de ');
   const lines = linesOf(raw);
-  const book = bookOf(raw);
+  const book = slip ? 'bet365' : bookOf(raw);
   const out = { book, kind: 'single', stake: null, payout: null, odds: null, placedAt: placedOf(raw), cashout: null, legs: [], lines };
   const flat = raw.replace(/\s+/g, ' ');
   let m;
@@ -315,7 +355,7 @@ function parseTicket(text) {
   // «Equipo visitante - Total de goles - 3 opciones» es el subtítulo de «Más de 0», no otra selección
   const isLeg365 = l => !/^(?:\S\s+)?jugador\b/i.test(l) && !/^(?:\S\s+)?equipo (local|visitante)\b/i.test(l) && (
     /\s-\s*\d+\s*\+\s*\p{L}/u.test(l) || /\s-\s*h[aá]ndicap\s*-|\s-\s*total[^-]*-|\s-\s*ganador[^-]*-/i.test(l) ||
-    /\s-\s*(m[aá]s|menos) de \d/i.test(l) || /^(?:\S\s+)?ambos equipos (anotar|marcar|recibir)/i.test(l) ||
+    /\s-\s*(m[aá]s|menos) de \d/i.test(l) || /^(?:\S\s+)?ambos equipos (anotar|marcar|recibir)/i.test(l) || /^(?:\S\s+)?encuentro\s*-\s*resultado\s*-/i.test(l) ||
     /^(?:\S\s+)?(m[aá]s|menos) de \d+(?:[.,]\d+)? (tarjetas|c[oó]rners|goles|puntos|juegos)/i.test(l) || /\sser[aá] amonestad/i.test(l));
   const isMarket = l => !FOOTER.test(l) && !/crear apuesta|reutilizar|simple|combinada/i.test(l) &&
     /total|h[aá]ndicap|ganador|resultado|jugador|n[uú]mero|ambos|doble oportunidad|1x2/i.test(l);
@@ -357,6 +397,19 @@ function parseTicket(text) {
   // Una «selección» sin cuota ni «Más/Menos de» es ruido del OCR («Cuota total» mal leído sale como "Gtatotal E")
   if (book !== 'bet365') out.legs = out.legs.filter(l => l.odds || OU.test(l.text));
   if (out.legs.length > 1 && out.kind === 'single') out.kind = 'combo';
+  if (slip) {
+    // Las de «Crear apuesta» (con el círculo) van con su partido de arriba y sin cuota propia: la del bloque
+    if (slip.builder) {
+      out.builderAt = lines.indexOf(slip.builder.line);
+      for (const l of out.legs) if (lines[l.at]?.startsWith(RING)) { l.builder = true; l.odds = null; }
+    }
+    const own = out.legs.filter(l => !l.builder);
+    out.slipTotal = slip.total != null;
+    out.kind = slip.builder && !own.length ? 'builder' : out.legs.length > 1 ? 'combo' : 'single';
+    out.odds = slip.total ?? (slip.builder ? (own.every(l => l.odds) ? round2(own.reduce((p, l) => p * l.odds, slip.builder.odds)) : null) : out.odds);
+    // Sin el importe escrito, de lo que dice que se gana
+    out.stake = slip.stake || (slip.payout && out.odds ? round2(slip.payout / out.odds) : out.stake);
+  }
   if (out.odds == null) out.odds = out.legs.length === 1 ? out.legs[0].odds : out.legs.every(l => l.odds) && out.legs.length ? round2(out.legs.reduce((p, l) => p * l.odds, 1)) : null;
   // El importe se comprueba con las ganancias: importe × cuota = ganancias (el OCR confunde 8 y 6)
   out.warnings = [];
@@ -386,7 +439,8 @@ function linkTicket(t, games, now = Date.now()) {
     const next = t.legs[n + 1]?.at ?? Infinity;
     const own = found.find(f => f.at > l.at && f.at < next);
     const perLeg = t.book === 'bet365' && t.kind !== 'builder' && t.legs.length > 1 && found.some(f => f.at > t.legs[0].at);
-    const f = perLeg ? own || null : above || below || (found.length === 1 ? found[0] : null);
+    const block = l.builder && t.builderAt >= 0 ? found.find(x => x.at === t.builderAt) : null;
+    const f = block || (perLeg ? own || null : above || below || (found.length === 1 ? found[0] : null));
     // «Crear apuesta»: una cuota para todas, la de la apuesta (las selecciones, sin cuota: 0). Una que no se ha leído, también 0
     const odds = t.kind === 'builder' ? 0 : l.odds || (t.legs.length === 1 ? t.odds : null) || 0;
     if (!f) return { leg: { event: '', league: '', market: l.text, selection: '', odds, status: 'pending' }, linked: false, text: l.text, why: 'No encuentro el partido entre los de esos días' };
@@ -454,4 +508,7 @@ function understands(sport, item, aliases) {
   return { known: !!mk, market: mk ? mk.market : null };
 }
 
-module.exports = { understands, aliasKey, playerMarketOf, guessRef, parseTicket, linkTicket, marketOf, gameOf, findGames, aliasesOf, mentions, periodOf };
+// Cuánto se ha sacado de una lectura: con el cupón de bet365 se lee la captura de dos maneras (scan.js) y se queda la mejor
+const ticketScore = t => t.legs.length * 10 + t.legs.filter(l => l.odds || l.builder).length * 2 + (t.odds ? 3 : 0) + (t.slipTotal ? 1 : 0) + (t.stake ? 1 : 0);
+
+module.exports = { SLIP, ticketScore, understands, aliasKey, playerMarketOf, guessRef, parseTicket, linkTicket, marketOf, gameOf, findGames, aliasesOf, mentions, periodOf };
