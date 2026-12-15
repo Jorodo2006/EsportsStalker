@@ -197,3 +197,10 @@ cuota total y lo que se cobra con el dinero del plan, y «Al cupón» (a partir 
 - Si las selecciones son de casas distintas, se avisa en rojo: una combinada se juega entera en una casa.
 - No se guarda: las cuotas cambian, y vive mientras se está en la pantalla.
 
+## Valorar una combinada: todas las líneas (diciembre de 2026)
+
+La valoración pide las líneas con `all=1` (`/api/football/picks/lines`, `/api/mma/picks/lines` y `/api/tennis/picks/board`;
+`usePlanPool(deportes, 'all', true)`): todas las que calcula el modelo, también las que el plan y el escáner quitan (cuota menor de
+1,15, muy lejos de la casa, fiabilidad baja). Sin eso, una selección normal de un ticket como «Gana Barcelona» a 1,11 salía como
+«El modelo no calcula esta línea». El plan, el escáner y los avisos (`alerts.js`) siguen pidiéndolas sin `all`.
+

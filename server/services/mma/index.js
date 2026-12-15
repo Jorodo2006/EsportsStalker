@@ -145,15 +145,17 @@ const routes = [
     return out;
   }],
   // Escáner de líneas: todas las líneas calculadas de los combates del día con cuotas, de más a menos valor
+  // all=1: todas las calculadas, también las que el escáner deja fuera (cuota muy baja, lejos de la casa…): las pide Valorar una
+  // combinada, que tiene que encontrar cualquier selección de un ticket. El plan y el escáner siguen sin ellas
   ['GET', '/api/mma/picks/lines', async ({ query: q }) => {
-    const date = valid(q.date), book = bookParam(q.book), ck = `${date}|${book}`;
+    const date = valid(q.date), book = bookParam(q.book), every = q.all === '1', ck = `${date}|${book}|${every}`;
     const hit = dayLines.get(ck);
     if (hit && Date.now() - hit.t < 60e3) return hit.v;
     const list = (await between(date, date)).filter(f => f.state === 'pre' && !f.cancelled);
     const out = [];
     for (const f of list) {
       const r = await picksFor(f, await ctxFor(f), { all: true, book }).catch(e => { console.error('[mma] líneas:', f.id, e.message); return null; });
-      for (const pick of r?.ready ? r.all.filter(scannable) : []) out.push({ id: f.id, org: f.org, orgName: f.orgName, date: f.date, a: f.a, b: f.b, pick });
+      for (const pick of r?.ready ? r.all.filter(x => every || scannable(x)) : []) out.push({ id: f.id, org: f.org, orgName: f.orgName, date: f.date, a: f.a, b: f.b, pick });
     }
     out.sort((x, y) => y.pick.ev - x.pick.ev);
     if (dayLines.size > 30) dayLines.clear();

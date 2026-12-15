@@ -346,8 +346,8 @@ function challengerBoardOf(date, book = '') {
   return v;
 }
 
-function boardOf(date, book = '') {
-  const ck = `${date}|${book}`;
+function boardOf(date, book = '', every = false) {
+  const ck = `${date}|${book}|${every}`;
   const hit = boards.get(ck);
   if (hit && Date.now() - hit.t < 60e3) return hit.v;
   const v = (async () => {
@@ -356,7 +356,7 @@ function boardOf(date, book = '') {
     const list = (await between(date, date)).filter(m => m.state === 'pre' && !/^previa/i.test(m.round) && known(m.a) && known(m.b));
     const matches = [], noOdds = [];
     for (const m of list) {
-      const r = await picksFor(m, { book }).catch(e => { console.error('[tennis] recomendaciones:', m.id, e.message); return null; });
+      const r = await picksFor(m, { book, every }).catch(e => { console.error('[tennis] recomendaciones:', m.id, e.message); return null; });
       if (r?.ready) matches.push({ m, day: date, ...r });
       else if (r?.reason === 'noodds') noOdds.push({ id: m.id, date: m.date, a: m.a.name, b: m.b.name });
     }
@@ -448,7 +448,7 @@ const routes = [
     return picksFor(m);
   }],
   // tour=challenger: los Challenger, sólo sets, total de juegos y hándicap (challengerBoardOf)
-  ['GET', '/api/tennis/picks/board', ({ query: q }) => (q.tour === 'challenger' ? challengerBoardOf : boardOf)(valid(q.date), bookParam(q.book))],
+  ['GET', '/api/tennis/picks/board', ({ query: q }) => (q.tour === 'challenger' ? challengerBoardOf(valid(q.date), bookParam(q.book)) : boardOf(valid(q.date), bookParam(q.book), q.all === '1'))],
   ['GET', '/api/tennis/games', async ({ query: q }) => withPoints(await withChallengers(await withQualifying(await between(valid(q.date), valid(q.date)), q.date, q.date), q.date, q.date))],
   // Los dobles del día (doubles.js): sólo para la lista, la ficha, las cuotas a mano y la resolución de sus apuestas
   ['GET', '/api/tennis/doubles', ({ query: q }) => doublesOn(valid(q.date))],

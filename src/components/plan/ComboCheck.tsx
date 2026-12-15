@@ -63,7 +63,7 @@ export function ComboCheck() {
 function Result({ r, onAgain }: { r: TicketScan; onAgain: () => void }) {
   // Sólo se calculan los deportes de la combinada
   const sports = useMemo(() => PLAN.filter(s => (r.draft.legs ?? [r.draft]).some(l => l.ref?.sport === s)), [r]);
-  const { pool, sports: st } = usePlanPool(sports, 'all');
+  const { pool, sports: st } = usePlanPool(sports, 'all', true);
   const loading = sports.some(s => st[s].loading);
   const c = useMemo(() => checkCombo(r, pool), [r, pool]);
   return (

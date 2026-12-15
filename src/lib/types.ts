@@ -912,7 +912,7 @@ export interface Api {
     // «Jugadores: remates y faltas» del partido (server/services/football/props.js)
     players(date: string, id: string): Promise<FootballProps>;
     picksDay(date: string, book?: string): Promise<FootballDayPick[]>;
-    picksLines(date: string, book?: string): Promise<FootballLineRow[]>;
+    picksLines(date: string, book?: string, all?: boolean): Promise<FootballLineRow[]>; // all: también las que el escáner deja fuera
     picksCombos(date: string, book?: string): Promise<FootballComboLeg[]>; // las líneas de jugador del día, para las combinadas (pide cuenta)
   };
   mma: {
@@ -925,7 +925,7 @@ export interface Api {
     profile(id: string): Promise<MmaProfile>;
     picks(date: string, id: string): Promise<MmaPicks>;
     picksDay(date: string, book?: string): Promise<MmaDayPick[]>;
-    picksLines(date: string, book?: string): Promise<MmaLineRow[]>;
+    picksLines(date: string, book?: string, all?: boolean): Promise<MmaLineRow[]>;
     news(teams: string[]): Promise<NewsItem[]>;
   };
   tennis: {
@@ -954,7 +954,7 @@ export interface Api {
     playerLines(tour: Tour, id: string): Promise<TennisPlayerLines>; // su próximo partido y sus líneas (pide cuenta)
     surface(tour: SheetTour, name: string, city: string): Promise<TennisSurface | null>;
     picks(date: string, id: string): Promise<TennisPicks>;
-    picksBoard(date: string, book?: string, tour?: 'challenger'): Promise<TennisBoard>; // tour: los Challenger, sólo sets, juegos y hándicap
+    picksBoard(date: string, book?: string, tour?: 'challenger', all?: boolean): Promise<TennisBoard>; // tour: los Challenger, sólo sets, juegos y hándicap
   };
   // Motor de los Challenger (servicio challenger): las recomendaciones de los Challenger de un día
   challenger: {

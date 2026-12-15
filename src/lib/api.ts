@@ -254,7 +254,7 @@ export const api: Api = {
     players: (date, id) => get('/api/football/picks/players', { date, id }),
     // Las del día se registran para medir si el modelo acierta (las ve la lista de fútbol). book: sólo con las cuotas de esa casa
     // (filtro «Casa»); ésas no se registran, que el registro es con la mejor cuota de todas
-    picksLines: (date, book) => get('/api/football/picks/lines', { date, book }),
+    picksLines: (date, book, all) => get('/api/football/picks/lines', { date, book, all: all ? '1' : undefined }),
     picksCombos: (date, book) => get('/api/football/picks/combos', { date, book }),
     picksDay: (date, book) => get('/api/football/picks/day', { date, book }).then((list: FootballDayPick[]) => {
       if (!book) logPredictions(list.flatMap(d => footballPredictions(d, [d.top, d.hard])));
@@ -272,7 +272,7 @@ export const api: Api = {
     picks: (date, id) => get('/api/mma/picks', { date, id, all: '1' }),
     // Las del día se registran para medir si el modelo acierta (las ve la lista de MMA)
     // book: sólo con las cuotas de esa casa (filtro «Casa»); ésas no se registran
-    picksLines: (date, book) => get('/api/mma/picks/lines', { date, book }),
+    picksLines: (date, book, all) => get('/api/mma/picks/lines', { date, book, all: all ? '1' : undefined }),
     news: teams => get('/api/mma/news', { teams: teams.join(',') }),
     picksDay: (date, book) => get('/api/mma/picks/day', { date, book }).then((list: MmaDayPick[]) => {
       if (!book) logPredictions(list.flatMap(d => mmaPredictions(d, [d.top, d.hard])));
@@ -299,7 +299,7 @@ export const api: Api = {
     playerLines: (tour, id) => get(`/api/tennis/picks/player/${part(tour)}/${part(id)}`),
     surface: (tour, name, city) => get(`/api/tennis/surface/${part(tour)}`, { name, city }),
     picks: (date, id) => get('/api/tennis/picks', { date, id }),
-    picksBoard: (date, book, tour) => get('/api/tennis/picks/board', { date, book, tour }) // book: sólo con las cuotas de esa casa (filtro «Casa»)
+    picksBoard: (date, book, tour, all) => get('/api/tennis/picks/board', { date, book, tour, all: all ? '1' : undefined }) // book: sólo con las cuotas de esa casa (filtro «Casa»)
   },
   challenger: {
     picks: date => get('/api/challenger/recomendaciones', { fecha: date })
