@@ -298,7 +298,7 @@ function fromSlip(text) {
   const src = String(text || '').split(/\r?\n/)
     .map(l => l.replace(/\bcantidad\b/gi, ' ').replace(/\s*(?:[\u2013\u2014]+|_{2,}).*$/, '').replace(/[|[\]]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
   const lines = [];
-  let total = null, stake = null, payout = null, builder = null, inBuilder = false, m;
+  let total = null, stake = null, boxStake = null, payout = null, builder = null, inBuilder = false, m;
   for (let i = 0; i < src.length; i++) {
     let l = src[i];
     if (SLIP_NOISE.test(l)) continue;
@@ -306,7 +306,9 @@ function fromSlip(text) {
     if ((m = /^apostar\s+(\d[\d.,]*)\s*€/i.exec(l))) { if (money(m[1]) > 0) stake = stake ?? money(m[1]); continue; }
     if (/^ganancias pot/i.test(l)) { const v = /(\d[\d.,]*)\s*€/.exec(l) || /^(\d[\d.,]*)\s*€/.exec(src[i + 1] || ''); if (v) { payout = money(v[1]); if (!/€/.test(l)) i++; } continue; }
     if (/^crear apuesta$/i.test(l)) { inBuilder = true; lines.push('CREAR APUESTA'); continue; }
-    const pre = /^(?:[»«xX×%*]{1,3}\s+)?([oO0°]\s+)?(?=[\p{Lu}\d])/u.exec(l);
+    // Una cuota con el importe escrito detrás («9.75 | 5,00 |», la casilla «Cantidad» rellena): el importe aparte
+    if ((m = /\s(\d{1,3}[.,]\d{2})\s+(\d{1,4},\d{2})$/.exec(l))) { if (money(m[2]) > 0) boxStake = boxStake ?? money(m[2]); l = l.slice(0, m.index + 1 + m[1].length); }
+    const pre = /^(?:[»«>xX×%*]{1,3}\s+)?([oO0°]\s+)?(?=[\p{Lu}\d])/u.exec(l);
     const ring = !!pre?.[1];
     l = l.slice(pre ? pre[0].length : 0).replace(/\s\(\s?\d\)?\s(?=\p{Lu})/u, ' @ ');
     // El partido de «Crear apuesta», con la cuota de todo el bloque
@@ -319,7 +321,7 @@ function fromSlip(text) {
     }
     lines.push(ring ? `${RING} ${l}` : l);
   }
-  return { text: lines.join('\n'), total, stake, payout, builder };
+  return { text: lines.join('\n'), total, stake: stake ?? boxStake, payout, builder };
 }
 
 // Texto del OCR → lo que dice el ticket (sin enlazar). legs: { text, odds, at } con la línea donde empieza cada selección
@@ -405,6 +407,8 @@ function parseTicket(text, { slip: isSlip = false } = {}) {
     }
     const own = out.legs.filter(l => !l.builder);
     out.slipTotal = slip.total != null;
+    out.builderOdds = slip.builder?.odds ?? null;
+    out.stakeSeen = !!slip.stake;
     out.kind = slip.builder && !own.length ? 'builder' : out.legs.length > 1 ? 'combo' : 'single';
     out.odds = slip.total ?? (slip.builder ? (own.every(l => l.odds) ? round2(own.reduce((p, l) => p * l.odds, slip.builder.odds)) : null) : out.odds);
     // Sin el importe escrito, de lo que dice que se gana
@@ -508,7 +512,19 @@ function understands(sport, item, aliases) {
   return { known: !!mk, market: mk ? mk.market : null };
 }
 
-// Cuánto se ha sacado de una lectura: con el cupón de bet365 se lee la captura de dos maneras (scan.js) y se queda la mejor
-const ticketScore = t => t.legs.length * 10 + t.legs.filter(l => l.odds || l.builder).length * 2 + (t.odds ? 3 : 0) + (t.slipTotal ? 1 : 0) + (t.stake ? 1 : 0);
+// ¿Cuadra la lectura del cupón? Las cuotas leídas (y la del bloque de «Crear apuesta») multiplicadas dan la total de «Doble»,
+// «Triple»… (bet365 redondea: 3 % de margen). Sin total (una «Crear apuesta» sola), que tenga su cuota, dos selecciones o más y
+// el importe escrito (no sacado de las ganancias, que con una selección comida sale cualquier cosa). Y ninguna línea de jugador sin
+// su estadística («Scoot Henderson - 3+» a secas no se puede reconocer). Es lo que dice que no se ha comido ninguna línea
+function slipOk(t) {
+  const own = t.legs.filter(l => !l.builder);
+  if (t.legs.some(l => /\d\s*\+$/.test(l.text))) return false;
+  if (!t.slipTotal) return t.kind === 'builder' && !!t.builderOdds && t.legs.length > 1 && !!t.stakeSeen;
+  if (own.some(l => !l.odds) || t.legs.length < 2) return false;
+  const prod = own.reduce((p, l) => p * l.odds, t.builderOdds || 1);
+  return Math.abs(prod - t.odds) / t.odds < 0.03;
+}
+// Cuánto se ha sacado de una lectura: el cupón de bet365 se lee de varias maneras (scan.js) y se queda la mejor
+const ticketScore = t => (slipOk(t) ? 100 : 0) + t.legs.length * 10 + t.legs.filter(l => l.odds || l.builder).length * 2 + (t.odds ? 3 : 0) + (t.slipTotal ? 1 : 0) + (t.stake ? 1 : 0);
 
-module.exports = { SLIP, ticketScore, understands, aliasKey, playerMarketOf, guessRef, parseTicket, linkTicket, marketOf, gameOf, findGames, aliasesOf, mentions, periodOf };
+module.exports = { SLIP, slipOk, ticketScore, understands, aliasKey, playerMarketOf, guessRef, parseTicket, linkTicket, marketOf, gameOf, findGames, aliasesOf, mentions, periodOf };
