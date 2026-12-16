@@ -82,10 +82,10 @@ const snapshotOf = () => ({
 // Las funciones que se ejecutan dentro de la página (copiadas de la extensión) están en winamaxfind.js y pagefind.js
 
 // ---------- cada casa ----------
-// CS2, Valorant y Dota 2 (job.match.game) van por el mismo camino que LoL. Winamax: LoL tiene su categoría; de los otros no se
-// conoce, así que se busca el partido en la portada de eSports por los equipos (si no sale, «No encuentro el partido en Winamax»).
+// CS2, Valorant y Dota 2 (job.match.game) van por el mismo camino que LoL. Winamax: una categoría por juego dentro de eSports (sports/9994),
+// leídas de su PRELOADED_STATE en diciembre de 2026 (si cambian, el lector dice «No encuentro el partido en Winamax»).
 // Betway: la lista de eSports es una para todos los juegos y se busca por los equipos; la palabra del juego sólo ordena las competiciones
-const WINAMAX_LOL = '800000737';
+const WINAMAX_CATS = { lol: '800000737', cs2: '800000736', valorant: '800000749', dota2: '800000738' };
 const GAME_WORDS = {
   lol: 'league[- ]?of[- ]?legends|\\blol\\b|lck|lec|lpl|lcs|worlds|mundial|msi',
   cs2: 'counter[- ]?strike|\\bcs2?\\b|csgo|\\biem\\b|\\besl\\b|blast|pgl',
@@ -96,10 +96,10 @@ const BOOKS = {
   async winamax(job, ctx, say) {
     say('buscando', 'Buscando el partido…');
     let id = (String(job.urls.winamax || '').match(/match\/(\d+)/) || [])[1];
-    const lol = !job.match.game;
-    const page = await openTab(ctx, id ? `https://www.winamax.es/apuestas-deportivas/match/${id}` : `https://www.winamax.es/apuestas-deportivas/sports/9994${lol ? '/' + WINAMAX_LOL : ''}`);
+    const cat = WINAMAX_CATS[job.match.game || 'lol'];
+    const page = await openTab(ctx, id ? `https://www.winamax.es/apuestas-deportivas/match/${id}` : `https://www.winamax.es/apuestas-deportivas/sports/9994/${cat}`);
     if (!id) {
-      id = await until(page, winamaxFind, [[job.match.a, job.match.b], lol ? { cat: WINAMAX_LOL } : {}], 20000);
+      id = await until(page, winamaxFind, [[job.match.a, job.match.b], { cat }], 20000);
       if (!id || id === 'no') throw new Error('No encuentro el partido en Winamax');
       await goTo(page, `https://www.winamax.es/apuestas-deportivas/match/${id}`);
     }

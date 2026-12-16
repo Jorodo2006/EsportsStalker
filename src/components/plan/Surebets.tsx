@@ -11,6 +11,7 @@ import { CheckButtons } from '@/components/plan/CheckButtons';
 import { filterSurebets, SUREBET_SPORTS, type SurebetSport } from '@/lib/surebets';
 import { MatchDuo, useMatchFaces } from '@/components/MatchFaces';
 import { PickAvatar } from '@/components/PickParts';
+import { BookTag } from '../BookIcon';
 
 // Surebets entre Winamax, Betway y Bet365 (server/services/odds/surebets.js): apostar a cada selección en la casa que mejor la paga y
 // ganar salga lo que salga. Con las cuotas ya leídas: no lanza lecturas solas (las casas pueden bloquear), sólo la del partido que
@@ -150,7 +151,7 @@ function SurebetCard({ m, a, amount, cur, faces }: { m: SurebetMatch; a: Surebet
               {withFaces && (legFace(l.id) ? <PickAvatar {...legFace(l.id)!} /> : <span className="w-10 shrink-0" />)}
               <div className="min-w-0">
                 <div className="truncate text-[13px] font-medium text-zinc-100">{decEs(l.label)}</div>
-                <div className="text-xs text-zinc-500">en {l.book}</div>
+                <div className="flex items-center gap-1 text-xs text-zinc-500">en <BookTag name={l.book} size={12} /></div>
               </div>
             </div>
             <div className="text-right text-[13px] font-semibold tnum">{odd(l.price)}</div>

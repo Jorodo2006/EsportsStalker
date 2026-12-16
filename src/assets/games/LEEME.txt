@@ -1,0 +1,2 @@
+Iconos de los juegos del selector de Esports (src/components/GameIcon.tsx): de Simple Icons (CC0, simpleicons.org).
+Las marcas son de sus dueños (Riot Games, Valve) y se usan sólo para nombrar cada juego.

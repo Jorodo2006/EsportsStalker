@@ -9,6 +9,7 @@ import { mixBooks, ticketOf, type Plan, type PlanPick, type PlanSport, type Risk
 import { Badge, Button, panelCls } from '@/components/ui';
 import { PickAvatar } from '@/components/PickParts';
 import { SaveStar } from '@/components/SavedPicks';
+import { BookTag } from '../BookIcon';
 
 const SPORT: Record<PlanSport, string> = { tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', basket: 'Baloncesto' };
 const TONE: Record<RiskLevel, 'success' | 'info' | 'warning' | 'danger'> = { 'bajo': 'success', 'medio': 'info', 'alto': 'warning', 'muy alto': 'danger' };
@@ -72,7 +73,7 @@ function Legs({ ticket }: { ticket: Ticket }) {
               <span className="truncate text-zinc-300">{l.event}</span>
             </div>
             {l.note && <div className="mt-0.5 text-[11px] text-zinc-400">{l.note}</div>}
-            <div className="mt-0.5 text-[11px] text-zinc-500">{whenOf(l.start)}{l.league ? ` · ${l.league}` : ''}{l.book ? ` · ${l.book}` : ' · cuota justa'}</div>
+            <div className="mt-0.5 text-[11px] text-zinc-500">{whenOf(l.start)}{l.league ? ` · ${l.league}` : ''}{l.book ? <> · <BookTag name={l.book} size={11} className="align-middle" /></> : ' · cuota justa'}</div>
           </div>
           <span className="shrink-0 text-right" title="Cuota y probabilidad de esta selección según el modelo">
             <span className="block font-score text-base font-semibold text-zinc-100 tnum">{odd(l.price)}</span>

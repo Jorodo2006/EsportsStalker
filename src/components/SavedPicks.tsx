@@ -17,6 +17,7 @@ import { askLogin, useMember } from './AuthGate';
 import { TrackBar, useRefSnaps, type Snap } from './MyBetsLive';
 import { PickAvatar } from './PickParts';
 import { Card } from './ui';
+import { BookTag } from './BookIcon';
 
 const KEY = ['settings', true];
 
@@ -113,7 +114,7 @@ function SavedRow({ x, snap, onOpen, onRemove }: { x: SavedPick; snap: Snap | nu
             <span className="mt-0.5 block truncate text-[11px] text-zinc-500">{snap?.label ?? x.event}</span>
             <span className="block truncate text-[11px] tnum">
               {state === 'in' ? <span className="text-rose-300">{snap?.status || 'En juego'}</span> : <span className="text-zinc-400">{whenOf(x.start)}</span>}
-              <span className="text-zinc-500" title="La cuota y la casa de cuando la guardaste: al abrir el partido sale la de ahora"> · {odd(x.price)}{x.book ? ` ${x.book}` : ''}</span>
+              <span className="text-zinc-500" title="La cuota y la casa de cuando la guardaste: al abrir el partido sale la de ahora"> · {odd(x.price)}{x.book ? <> <BookTag name={x.book} size={11} className="align-middle" /></> : ''}</span>
             </span>
           </span>
         </button>

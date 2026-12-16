@@ -86,7 +86,7 @@ function errorFromUrl() {
 }
 
 const FEATURES: { icon: typeof CalendarDays; title: string; text: string }[] = [
-  { icon: CalendarDays, title: 'Cinco deportes, en directo', text: 'LoL, NBA, Euroliga, ATP, WTA, LaLiga, Champions, UFC y más, con marcadores y estadísticas.' },
+  { icon: CalendarDays, title: 'Cinco deportes, en directo', text: 'Esports (LoL, CS2, Valorant, Dota 2), NBA, Euroliga, ATP, WTA, LaLiga, Champions, UFC y más, con marcadores y estadísticas.' },
   { icon: Scale, title: 'Cuotas comparadas', text: 'Winamax y Betway, leídas solas cada pocos minutos, y Bet365 varias veces al día, con la mejor de cada línea a la vista.' },
   { icon: Target, title: 'Recomendaciones con su valor', text: 'La probabilidad del modelo frente a la de la casa, y cuánto fiarse de cada una.' },
   { icon: Wallet, title: 'Tu cartera y tus apuestas', text: 'Beneficio, ROI y gráficas. Las apuestas de cada usuario sólo las ve él.' }
@@ -150,7 +150,7 @@ function LoginScreen({ ask, onBack }: { ask: LoginAsk; onBack: () => void }) {
             <img src="/logo.png" alt="Sharpex" className="block h-9 w-auto" />
             <h1 className="mt-6 max-w-lg text-3xl font-semibold leading-tight tracking-tight text-zinc-50 sm:text-4xl">Apuesta con datos, no con corazonadas.</h1>
             <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-zinc-400">
-              Partidos, cuotas, recomendaciones del modelo y tu registro de apuestas de LoL, baloncesto, tenis, fútbol y MMA, en un mismo sitio.
+              Partidos, cuotas, recomendaciones del modelo y tu registro de apuestas de esports, baloncesto, tenis, fútbol y MMA, en un mismo sitio.
             </p>
           </div>
           <ul className="hidden max-w-lg flex-col gap-5 lg:flex">

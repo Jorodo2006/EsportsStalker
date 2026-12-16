@@ -41,13 +41,13 @@ export default function SettingsView() {
               <Field label="Moneda" hint="La de todas las cantidades, para todos."><Input maxLength={4} value={f.currency ?? ''} onChange={set('currency')} /></Field>
               <details className="group rounded-lg border border-zinc-800 p-4">
                 <summary className="flex cursor-pointer list-none items-center justify-between text-sm text-zinc-300">
-                  League of Legends <ChevronDown size={16} className="text-zinc-500 transition group-open:rotate-180" />
+                  Esports (LoL, CS2, Valorant y Dota 2) <ChevronDown size={16} className="text-zinc-500 transition group-open:rotate-180" />
                 </summary>
                 <div className="mt-4 space-y-5">
-              <Field label="Casas del comparador" hint="Orden de las columnas al abrir un partido de LoL, separadas por comas.">
+              <Field label="Casas del comparador" hint="Orden de las columnas al abrir un partido de esports, separadas por comas.">
                 <Input value={f.featuredBooks ?? ''} onChange={set('featuredBooks')} />
               </Field>
-              <Field label="Refresco automático (segundos)" hint="Cada cuánto se recargan la lista y el partido de LoL en directo."><Input type="number" min={10} value={f.refreshSeconds ?? ''} onChange={set('refreshSeconds')} /></Field>
+              <Field label="Refresco automático (segundos)" hint="Cada cuánto se recargan la lista y el partido de esports en directo."><Input type="number" min={10} value={f.refreshSeconds ?? ''} onChange={set('refreshSeconds')} /></Field>
               <div className="space-y-3 rounded-lg border border-zinc-800 bg-zinc-900/50 p-4">
                 <div className="text-sm font-medium">Leaguepedia (opcional)</div>
                 <p className="text-xs leading-relaxed text-zinc-500">

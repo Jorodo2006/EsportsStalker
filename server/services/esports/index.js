@@ -8,6 +8,7 @@ const lolesports = require('./lolesports');
 const leaguepedia = require('./leaguepedia');
 const liquipedia = require('./liquipedia');
 const logos = require('./logos');
+const pediaLogos = require('./pedia-logos');
 const { hits, queryOf } = require('../../shared/search');
 
 // Clave pública que usa la propia web de lolesports (por si bets-svc no responde)
@@ -28,7 +29,7 @@ const gameOf = q => {
   if (!liquipedia.GAMES[g]) throw fail('Juego desconocido');
   return g;
 };
-// Con los escudos de Dota 2 y Valorant de OpenDota y vlr.gg cambiados (logos.js): los de Liquipedia no se dejan enseñar desde nuestra web
+// Con los escudos de Dota 2 y Valorant de OpenDota y vlr.gg cambiados (logos.js): los de Liquipedia no se dejan enlazar y salen copiados (pedia-logos.js)
 const pedia = async g => { try { return logos.apply(g, await liquipedia.load(g)); } catch (e) { throw fail(e.message); } };
 
 // Buscador: los partidos de la página de calendario de lolesports alrededor de hoy (y la siguiente) y las ligas
@@ -58,6 +59,8 @@ async function search(raw) {
 
 const routes = [
   ['GET', '/api/esports/search', ({ query: q }) => search(q.q)],
+  // Logo de Liquipedia guardado por nosotros (pedia-logos.js): la propia ruta responde con la imagen
+  ['GET', '/api/esports/logo', ({ res, query: q }) => pediaLogos.serve(res, q.u)],
   ['GET', '/api/esports/leagues', async ({ query: q }) => { const g = gameOf(q); return g ? liquipedia.leaguesOf(await pedia(g)) : lolesports.getLeagues(await key()); }],
   ['GET', '/api/esports/schedule', async ({ query: q }) => {
     const ids = q.leagueIds ? q.leagueIds.split(',').filter(Boolean) : [], g = gameOf(q);

@@ -32,6 +32,7 @@ import { bookQuery, usePickBook } from '@/lib/pick-book';
 import type { PickBook } from '@/lib/basket-picks';
 import { useAlertFocus } from '@/lib/alert-focus';
 import { CircuitBadge, CircuitMark } from './tennis-logos';
+import { BookTag } from './BookIcon';
 
 const SURFACE: Record<TennisSurface, string> = { Hard: 'Pista dura', Clay: 'Tierra', Grass: 'Hierba' };
 const PREFS = 'tennis-picks';
@@ -231,7 +232,7 @@ function TopPick({ pick, oneMatch, onOpen, onAdd }: RowProps & { pick: TennisBoa
         <RefreshOdds match={targetOfMatch(pick.match.m).match} focus={pick.id.split('#')[0]} />
         <button onClick={() => onAdd(pick)} title="Añadir al cupón" className="flex h-[58px] w-[96px] cursor-pointer flex-col items-center justify-center rounded-lg bg-[var(--tv-mark)] text-zinc-950 transition hover:opacity-90">
           <span className="flex items-center gap-1 font-score text-[24px] font-bold leading-none tnum"><Plus size={15} />{odd(pick.price)}</span>
-          <span className="text-[11px] font-medium">{pick.book}</span>
+          <BookTag name={pick.book} size={12} className="text-[11px] font-medium" />
         </button>
         <SaveStar pick={tennisPlanPick(pick.match.m, pick)} className="h-[58px]" />
       </div>
@@ -260,7 +261,7 @@ function TopCard({ pick, oneMatch, onOpen, onAdd }: RowProps & { pick: TennisBoa
           <RefreshOdds match={targetOfMatch(pick.match.m).match} focus={pick.id.split('#')[0]} />
           <button onClick={() => onAdd(pick)} title="Añadir al cupón" className="flex h-[52px] w-[92px] shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg bg-[var(--tv-mark)] text-zinc-950 transition hover:opacity-90">
             <span className="flex items-center gap-1 font-score text-[22px] font-bold leading-none tnum"><Plus size={14} />{odd(pick.price)}</span>
-            <span className="text-[11px] font-medium">{pick.book}</span>
+            <BookTag name={pick.book} size={12} className="text-[11px] font-medium" />
           </button>
           <SaveStar pick={tennisPlanPick(pick.match.m, pick)} className="h-[52px]" />
         </div>

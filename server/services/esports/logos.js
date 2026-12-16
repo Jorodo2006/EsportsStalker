@@ -1,11 +1,11 @@
-// Escudos de los equipos de Dota 2 y Valorant de otras fuentes que sí dejan enseñarlos en nuestra web. Los de Liquipedia responden
-// 403 cuando se piden desde otra web, y sus condiciones no dicen nada de copiarlos: hasta que contesten, CS2 se queda con las iniciales.
+// Escudos de los equipos de Dota 2 y Valorant de otras fuentes, que van por delante de los de Liquipedia (ésos los copia y sirve
+// pedia-logos.js, porque Liquipedia responde 403 cuando se enlazan desde otra web).
 //  - Dota 2: la API de OpenDota (api.opendota.com, gratuita, documentada y sin clave): /api/teams trae los equipos con su escudo,
 //    que está en el servidor de imágenes de Steam. Una petición al día.
 //  - Valorant: las clasificaciones por región de vlr.gg (su robots.txt sólo cierra /search, /rr/ y /post/): unas 12 páginas al día,
 //    una cada 10 s, con nuestro User-Agent. Nunca su buscador.
 // Lo leído se guarda en esports.cache (logos:<juego>) y vale un día. Si una fuente falla, se queda lo último que hubo y, si no hay
-// nada, el escudo de Liquipedia, que la interfaz cambia por las iniciales.
+// nada, el escudo copiado de Liquipedia y, sin él, las iniciales.
 const DAY = 864e5;
 const PAGE_GAP = 10e3;
 const VLR_REGIONS = ['europe', 'north-america', 'brazil', 'asia-pacific', 'korea', 'china', 'japan', 'la-s', 'la-n', 'oceania', 'mena', 'gc'];
