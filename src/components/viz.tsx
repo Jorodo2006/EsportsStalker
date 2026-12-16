@@ -122,12 +122,16 @@ export const surname = (name: string) => split(name).last;
 
 // Columna del jugador: la foto se funde con el fondo y debajo van el nombre en vertical y la cifra grande.
 // Sin foto, las iniciales. logo: la imagen es un escudo y se ve entera.
+// Las fotos de tenistas puestas en Jugadores (subidas o de SofaScore, /api/tennis/foto/…) son cuadradas y pequeñas (las de SofaScore,
+// 150 px): estiradas a toda la columna salían borrosas y con la cabeza cortada. Van en un círculo cerca de su tamaño (las de SofaScore ya
+// vienen redondas), sobre la misma foto difuminada
 export function TvPortrait({ name, photo, logo, side, heroLabel, hero, lead, heroTitle }: {
   name: string; photo?: string; logo?: boolean; side: 'left' | 'right'; heroLabel: string; hero: ReactNode; lead?: boolean; heroTitle?: string;
 }) {
   const [broken, setBroken] = useState(false);
   const { first, last } = split(name);
   const right = side === 'right';
+  const own = !!photo && !logo && photo.includes('/api/tennis/foto/');
   const vertical = (
     <div className="shrink-0 rotate-180 uppercase leading-none text-zinc-50 [writing-mode:vertical-rl]">
       <div className="font-mono text-nota font-medium text-zinc-400">{first}</div>
@@ -137,7 +141,14 @@ export function TvPortrait({ name, photo, logo, side, heroLabel, hero, lead, her
   return (
     <div className={cn('relative hidden min-h-80 overflow-hidden bg-zinc-900 md:block', right ? 'border-l' : 'border-r', 'border-zinc-800')}
       style={{ backgroundColor: 'color-mix(in oklab, var(--tv-glow, var(--color-zinc-900)) 22%, var(--color-zinc-900))' }}>
-      {photo && !broken ? (
+      {photo && !broken && own ? (
+        <div className="absolute inset-x-0 top-0 h-[62%]">
+          <img src={photo} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-2xl"
+            style={{ maskImage: 'linear-gradient(to bottom, #000 35%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to bottom, #000 35%, transparent 100%)' }} />
+          <img src={photo} alt="" onError={() => setBroken(true)}
+            className="relative mx-auto mt-10 aspect-square w-[min(152px,72%)] rounded-full object-cover object-top shadow-lg shadow-black/50 ring-1 ring-white/10" />
+        </div>
+      ) : photo && !broken ? (
         <img src={photo} alt="" onError={() => setBroken(true)}
           className={cn('absolute inset-x-0 top-0 w-full', logo ? `h-[58%] object-contain p-9 ${logoGlow}` : 'h-[74%] object-cover object-top')}
           style={logo ? undefined : { maskImage: 'linear-gradient(to bottom, #000 66%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to bottom, #000 66%, transparent 100%)' }} />
