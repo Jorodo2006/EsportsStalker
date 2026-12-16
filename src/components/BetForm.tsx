@@ -1,3 +1,4 @@
+import { localDay } from '@/lib/route';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Ban, Check, Clock, Layers, Plus, Trash2, X } from 'lucide-react';
@@ -42,7 +43,9 @@ const FOOTBALL_MARKETS: Option[] = ['1X2', 'Doble oportunidad', 'Empate no váli
   'Goleador', 'Total de córners', 'Total de tarjetas'].map(value => ({ value, group: 'Fútbol' }));
 const BOOKS = ['Winamax', 'Betway', 'Bet365'];
 
-const today = () => new Date().toISOString().slice(0, 10);
+// El día de la apuesta en la hora del navegador (España), no en UTC: con toISOString, una apuesta apuntada entre las 0 y la 1 (las 2 en
+// verano) quedaba con la fecha del día anterior, y el resumen del día del canal de Telegram, que iba por la fecha, no la contaba
+const today = () => localDay();
 // Qué se escribe en la selección: el equipo o jugador del mercado
 const selHint = (sport?: BetLeg['sport']) => sport === 'football' ? 'Liverpool, Más de 2.5, o el jugador' : sport === 'basket' ? 'LAL, Más de 220.5' : sport === 'tennis' || sport === 'mma' ? 'El jugador, Más de 22.5' : 'G2';
 const LEG_LABEL: Record<LegStatus, string> = { pending: 'Pendiente', won: 'Ganada', lost: 'Perdida', void: 'Nula' };

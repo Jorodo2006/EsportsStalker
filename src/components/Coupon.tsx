@@ -5,6 +5,7 @@
 // sin docked: flotante abajo a la derecha (móvil y pantallas medianas), sólo cuando hay algo.
 // Los administradores tienen además «Subir a Telegram»: lo que registren con él encendido deja su pronóstico en la bandeja del
 // canal (pantalla Telegram del menú), donde se publica o se descarta. Se apaga después de cada registro
+import { localDay } from '@/lib/route';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ChevronDown, Pencil, RefreshCw, Send, Ticket, Trash2, X } from 'lucide-react';
@@ -21,7 +22,9 @@ import { useBackLayer } from '@/lib/history';
 const QUICK = [5, 10, 25, 50];
 const SPORT_TAG: Record<string, string> = { lol: 'Esports', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
 const num = (v: string) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) && n > 0 ? n : 0; };
-const today = () => new Date().toISOString().slice(0, 10);
+// El día de la apuesta en la hora del navegador (España), no en UTC: con toISOString, una apuesta apuntada entre las 0 y la 1 (las 2 en
+// verano) quedaba con la fecha del día anterior, y el resumen del día del canal de Telegram, que iba por la fecha, no la contaba
+const today = () => localDay();
 const keyOf = (l: SlipLeg) => `${l.event}|${l.market}|${l.selection}`;
 
 export function Coupon({ docked }: { docked?: boolean }) {

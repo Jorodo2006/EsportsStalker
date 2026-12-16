@@ -489,7 +489,8 @@ async function programar(ahora = new Date()) {
   }
   // Los resúmenes sin ningún pronóstico resuelto no salen: cada noche un «hoy no se ha resuelto ninguno» deja el canal pobre
   if (toca(hm, h.resumenDia)) {
-    const r = est.resumen(bets, hoy, hoy, unidad), mes = est.resumen(bets, `${hoy.slice(0, 7)}-01`, hoy, unidad);
+    const delResumen = await resueltasDesdeElUltimo(bets, ahora, `resumen_dia:${hoy}`);
+    const r = est.resumen(delResumen, '0000-01-01', '9999-12-31', unidad), mes = est.resumen(bets, `${hoy.slice(0, 7)}-01`, hoy, unidad);
     if (r.picks) pend.push(['resumen_dia', `resumen_dia:${hoy}`, { texto: textos.resumenDia(r, mes, hoy), flyer: 'resumen-dia' }]);
   }
   if (diaSemana === 1 && toca(hm, h.resumenSemana)) {
@@ -521,6 +522,27 @@ async function programar(ahora = new Date()) {
     await publicar(rows[0].id).catch(e => console.error(`canal: ${kind}`, e.message));
   }
 }
+// El resumen del día cuenta los pronósticos publicados cuyo resultado llegó desde el resumen del día anterior, no los que tienen la
+// fecha de hoy: con la fecha, uno apuntado la víspera o un partido que acaba de madrugada (la NBA, a las 4) no salía en ningún resumen
+// del día, y el 15-12-2026 salieron 2 de 4. La hora del resultado es la de su publicación `resultado:<id>`, que alGuardar crea al
+// resolverse la apuesta, con el automático encendido o apagado. hoyClave: la del resumen de hoy, que no cuenta como «el anterior»
+// (al reintentarlo ya existe)
+async function resueltasDesdeElUltimo(bets, ahora, hoyClave) {
+  const { rows } = await query(`SELECT max(created_at) AS t FROM bets.canal_posts WHERE kind = 'resumen_dia' AND clave <> $1 AND created_at < $2`, [hoyClave, ahora]);
+  const [desde, hasta] = ventanaResumen(rows[0] && rows[0].t, ahora);
+  const r = await query(`SELECT bet_id FROM bets.canal_posts WHERE kind = 'resultado' AND created_at > $1 AND created_at <= $2`, [desde, hasta]);
+  const ids = new Set(r.rows.map(x => String(x.bet_id)));
+  return bets.filter(b => ids.has(String(b.id)));
+}
+// Desde el resumen anterior hasta ahora, pero no más de 30 h atrás: la primera vez, o tras días sin resumen, no se junta todo lo de
+// la semana en un resumen «del día»
+const VENTANA_MAX_H = 30;
+function ventanaResumen(ultimo, ahora) {
+  const tope = new Date(ahora.getTime() - VENTANA_MAX_H * 3600e3);
+  const u = ultimo ? new Date(ultimo) : null;
+  return [u && u > tope ? u : tope, ahora];
+}
+
 // Un fallo claro de Telegram (sin permiso, chat que no existe…) o del .env se reintenta solo. Si Telegram no contestó, no: puede que
 // sí publicara, y el reintento salía repetido en el canal. Se queda en error en la bandeja y lo decide un administrador
 const reintentable = error => !String(error || '').startsWith(telegram.SIN_RESPUESTA);
@@ -567,5 +589,5 @@ async function resumenPanel(vista = 'bandeja') {
 
 module.exports = {
   ajustes, guardarAjustes, resumenPanel, resumenCanal, tarjetaPng, publicar, editar, descartar, retirar, manual, probar, alGuardar, alBorrar, rehacer, ponerFoto,
-  startCanal, programar, pronosticoDe, resultadoDe, reintentable, pintar, stakeCanal, unidadCanal,
+  startCanal, programar, pronosticoDe, resultadoDe, reintentable, pintar, stakeCanal, unidadCanal, ventanaResumen,
 };

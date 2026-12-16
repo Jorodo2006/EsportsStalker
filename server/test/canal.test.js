@@ -20,6 +20,16 @@ const modelo = {
 };
 const equipo = { ...modelo, id: 'b2', notes: 'Viene de 24 de media en los últimos 5 y el rival concede mucho rebote.', ref: { ...modelo.ref, modelo: undefined } };
 
+test('el resumen del día cuenta desde el anterior, como mucho 30 h', () => {
+  const { ventanaResumen } = require('../services/bets/canal/canal');
+  const ahora = new Date('2026-12-15T22:00:00Z');
+  // el de ayer a las 23 (hora de España): lo que se resolvió de madrugada entra hoy
+  assert.deepEqual(ventanaResumen('2026-12-14T22:00:00Z', ahora), [new Date('2026-12-14T22:00:00Z'), ahora]);
+  // sin anterior o muy viejo: 30 h
+  assert.deepEqual(ventanaResumen(null, ahora), [new Date('2026-12-14T16:00:00Z'), ahora]);
+  assert.deepEqual(ventanaResumen('2026-12-01T22:00:00Z', ahora), [new Date('2026-12-14T16:00:00Z'), ahora]);
+});
+
 test('pronóstico: formato único, sin sello, casa, probabilidad ni argumento; con stake y el pie', () => {
   const p = pronosticoDe(modelo, 10);
   assert.match(p.texto, /^🔥 \*PRONÓSTICO GRATIS\* · #NBA\n🏀 Lakers @ Magic · ⏰ 01:30\n/);
