@@ -141,12 +141,17 @@ const routes = [
   ['GET', '/api/bets', ({ req }) => store.listBets(who(req).id)],
   ['POST', '/api/bets', async ({ req, body }) => {
     const u = who(req);
+    // canal: una apuesta nueva marcada «Subir a Telegram» en el cupón (sólo administradores): canal.registrar la apunta en la cuenta
+    // oficial (y en la suya con personal) y deja su pronóstico en la bandeja. canalStake: el stake en unidades que se publica
+    if (u.isAdmin && body?.canal === true && !body.id) {
+      const bet = await canal.registrar(u.id, body);
+      soonSettle();
+      return bet;
+    }
     const bet = await store.saveBet(u.id, body || {});
     soonSettle();
-    // canal: marcada en el cupón para el canal de Telegram (sólo administradores): su pronóstico va a la bandeja. Si ya tenía
-    // pronóstico, se rehace o sale su resultado. Sin esperar, que no frene el guardado
-    // canalStake: el stake en unidades que se publica, elegido en el cupón (no sale del importe)
-    canal.alGuardar(u.id, bet, { subir: u.isAdmin && body?.canal === true, stake: body?.canalStake }).catch(e => console.error('canal:', e.message));
+    // Si ya tenía pronóstico, se rehace o sale su resultado. Sin esperar, que no frene el guardado
+    canal.alGuardar(u.id, bet).catch(e => console.error('canal:', e.message));
     return bet;
   }],
   ['DELETE', '/api/bets/:id', async ({ req, params }) => {

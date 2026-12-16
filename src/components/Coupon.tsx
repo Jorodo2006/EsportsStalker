@@ -4,11 +4,13 @@
 // docked: fijo en la columna derecha de las pantallas anchas (siempre visible, con aviso si está vacío);
 // sin docked: flotante abajo a la derecha (móvil y pantallas medianas), sólo cuando hay algo.
 // Los administradores tienen además «Subir a Telegram»: lo que registren con él encendido deja su pronóstico en la bandeja del
-// canal (pantalla Telegram del menú), donde se publica o se descarta. Se apaga después de cada registro
+// canal (pantalla Telegram del menú), donde se publica o se descarta. Con cuenta oficial (Telegram → Ajustes) la apuesta se apunta
+// allí con el stake de Telegram y no en la suya, salvo con «Contar en mis estadísticas» (entonces, también en la suya con
+// su importe; sin él no hace falta importe). Los dos se apagan después de cada registro
 import { localDay } from '@/lib/route';
 import { useEffect, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, ChevronDown, Pencil, RefreshCw, Send, Ticket, Trash2, X } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowDown, ArrowUp, ChevronDown, Pencil, RefreshCw, Send, Ticket, Trash2, User, X } from 'lucide-react';
 import { useApp, useCurrency, useWallet } from '@/lib/app-context';
 import { cn, decEs, money, odd, stakeCanalDe } from '@/lib/format';
 import type { AutoJob, BetDraft, MatchOdds, SlipLeg, SlipLive } from '@/lib/types';
@@ -30,7 +32,8 @@ const keyOf = (l: SlipLeg) => `${l.event}|${l.market}|${l.selection}`;
 export function Coupon({ docked }: { docked?: boolean }) {
   const { slip, removeFromSlip, keepInSlip, updateSlip, clearSlip, openBet, betDraft, toast } = useApp();
   const member = useMember();
-  const isAdmin = !!useUser().data?.isAdmin;
+  const user = useUser().data;
+  const isAdmin = !!user?.isAdmin;
   const qc = useQueryClient();
   const cur = useCurrency();
   const w = useWallet();
@@ -41,6 +44,13 @@ export function Coupon({ docked }: { docked?: boolean }) {
   const [comboStake, setComboStake] = useState('');
   const [saving, setSaving] = useState(false);
   const [toCanal, setToCanal] = useState(false);
+  const [personal, setPersonal] = useState(false);
+  // La cuenta oficial del canal (la misma consulta que el número del menú Telegram)
+  const canalInfo = useQuery({ queryKey: ['admin', 'canal', 'resumen'], queryFn: () => window.api.admin.canal.resumen(), enabled: isAdmin, staleTime: 60e3 });
+  const oficial = canalInfo.data?.ajustes.oficial ?? null;
+  const oficialNombre = canalInfo.data?.ajustes.oficialNombre ?? 'la cuenta oficial';
+  // Se apunta en la cuenta oficial, no en la suya (salvo con personal)
+  const aOficial = isAdmin && toCanal && !!oficial && oficial !== user?.id;
   const [stakeCanalTxt, setStakeCanalTxt] = useState('');
   const stakeCanal = stakeCanalDe(stakeCanalTxt);
   const [reading, setReading] = useState<string | null>(null);
@@ -73,6 +83,8 @@ export function Coupon({ docked }: { docked?: boolean }) {
   const books = [...new Set(slip.map(l => l.bookmaker).filter(Boolean))];
   const live = slip.filter(l => l.live);
   const anyStale = live.some(l => isStale(l.live!.at));
+  // Sólo a la cuenta oficial: va con el stake de Telegram y el importe no hace falta
+  const sinImporte = aOficial && !personal;
 
   // Vuelve a leer las cuotas de los partidos del cupón (con cuenta, el lector las trae al momento; sin cuenta, las de la última
   // lectura automática) y las pone en cada selección, diciendo cuáles han cambiado y cuáles ya no están
@@ -107,20 +119,21 @@ export function Coupon({ docked }: { docked?: boolean }) {
     const canal = isAdmin && toCanal;
     try {
       if (canal && !stakeCanal) throw new Error('Escribe el stake con el que sale en Telegram: más de 0 y hasta 5');
+      const o = { canal, stake: stakeCanal ?? undefined, personal: aOficial && personal };
       if (m === 'combo') {
-        if (!num(comboStake)) throw new Error('Pon cuánto le metes a la combinada');
+        if (!sinImporte && !num(comboStake)) throw new Error('Pon cuánto le metes a la combinada');
         await window.api.bets.save({
           date: today(), stake: num(comboStake), status: 'pending', bookmaker: books.length === 1 ? books[0] : '',
           legs: slip.map(({ bookmaker: _, live: __, ...l }) => ({ ...l, status: 'pending' }))
-        } as BetDraft, { canal, stake: stakeCanal ?? undefined });
+        } as BetDraft, o);
       } else {
-        const list = slip.filter(l => num(stakes[keyOf(l)] || ''));
+        const list = sinImporte ? slip : slip.filter(l => num(stakes[keyOf(l)] || ''));
         if (!list.length) throw new Error('Pon el stake de al menos una apuesta');
         for (const l of list) {
           await window.api.bets.save({
             date: today(), sport: l.sport, league: l.league, event: l.event, market: l.market, selection: l.selection,
-            odds: l.odds, bookmaker: l.bookmaker || '', stake: num(stakes[keyOf(l)]), status: 'pending', ref: l.ref
-          }, { canal, stake: stakeCanal ?? undefined });
+            odds: l.odds, bookmaker: l.bookmaker || '', stake: num(stakes[keyOf(l)] || ''), status: 'pending', ref: l.ref
+          }, o);
         }
         // Las que no tenían stake se quedan en el cupón
         const done = new Set(list.map(keyOf));
@@ -128,8 +141,9 @@ export function Coupon({ docked }: { docked?: boolean }) {
       }
       await qc.invalidateQueries({ queryKey: ['bets'] });
       if (m === 'combo') clearSlip();
-      setStakes({}); setComboStake(''); setToCanal(false); setStakeCanalTxt('');
-      toast(`${m === 'combo' ? 'Combinada registrada' : 'Apuestas registradas'}${canal ? ' · pronóstico en la bandeja de Telegram' : ''}`);
+      setStakes({}); setComboStake(''); setToCanal(false); setPersonal(false); setStakeCanalTxt('');
+      const donde = aOficial ? ` en ${oficialNombre}${personal ? ' y en la tuya' : ''}` : '';
+      toast(`${m === 'combo' ? 'Combinada registrada' : 'Apuestas registradas'}${donde}${canal ? ' · pronóstico en la bandeja de Telegram' : ''}`);
       // El borrador lo hace el servidor después de guardar (caras y tarjeta): el número del menú Telegram se pone al día a los 4 s
       if (canal) setTimeout(() => qc.invalidateQueries({ queryKey: ['admin', 'canal'] }), 4000);
     } catch (e) { toast((e as Error).message); }
@@ -210,7 +224,7 @@ export function Coupon({ docked }: { docked?: boolean }) {
             <div><div className="label-data text-zinc-500">{m === 'combo' ? 'Importe' : 'Importe total'}</div><div className="font-mono text-sm font-semibold text-zinc-100 tnum">{money(total, cur)}</div></div>
             <div className="text-right"><div className="label-data text-zinc-500">Retorno posible</div><div className="font-mono text-2xl font-bold text-emerald-400 tnum">{money(win, cur)}</div></div>
           </div>
-          {total > w.balance && w.balance > 0 && <div className="text-xs text-rose-300">Es más de lo que te queda en la cartera ({money(w.balance, cur)}).</div>}
+          {total > w.balance && w.balance > 0 && !sinImporte && <div className="text-xs text-rose-300">Es más de lo que te queda en la cartera ({money(w.balance, cur)}).</div>}
           {isAdmin && (
             <button type="button" role="switch" aria-checked={toCanal} onClick={() => setToCanal(v => !v)}
               title="Su pronóstico irá a la bandeja de Telegram, donde se publica o se descarta"
@@ -236,8 +250,25 @@ export function Coupon({ docked }: { docked?: boolean }) {
                 : stakeCanalTxt ? 'Tiene que ser más de 0 y hasta 5.' : 'Escribe con cuántas unidades sale, sea cual sea el importe.'}</div>
             </div>
           )}
+          {aOficial && (
+            <div className="flex flex-col gap-1.5">
+              <button type="button" role="switch" aria-checked={personal} onClick={() => setPersonal(v => !v)}
+                title="Además de en la cuenta oficial, se apunta en la tuya con tu importe"
+                className={cn('flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-left text-[13px] ring-1 ring-inset transition',
+                  personal ? 'bg-emerald-500/10 text-emerald-200 ring-emerald-500/40' : 'text-zinc-400 ring-zinc-800 hover:text-zinc-200')}>
+                <User size={14} className={personal ? 'text-emerald-400' : ''} />
+                <span className="min-w-0 flex-1 truncate">Contar en mis estadísticas</span>
+                <span className={cn('relative h-5 w-9 shrink-0 rounded-full transition', personal ? 'bg-emerald-500' : 'bg-zinc-700')}>
+                  <span className={cn('absolute top-0.5 h-4 w-4 rounded-full transition-all', personal ? 'left-[18px] bg-zinc-950' : 'left-0.5 bg-zinc-300')} />
+                </span>
+              </button>
+              <div className="text-[11px] text-zinc-500">{personal
+                ? `Se apunta en ${oficialNombre} con el stake de Telegram y en la tuya con tu importe.`
+                : `Se apunta en ${oficialNombre} con el stake de Telegram. No cuenta en tus estadísticas y el importe no hace falta.`}</div>
+            </div>
+          )}
           <div className="flex gap-1.5">
-            <Button className="h-10 flex-1" disabled={saving || !total} onClick={place}>{m === 'combo' ? 'Registrar combinada' : 'Registrar apuestas'}</Button>
+            <Button className="h-10 flex-1" disabled={saving || (!total && !sinImporte)} onClick={place}>{m === 'combo' ? 'Registrar combinada' : 'Registrar apuestas'}</Button>
             {m === 'combo' && <Button variant="secondary" className="h-10 w-10" size="icon" title="Abrir en el formulario (más opciones)"
               onClick={() => openBet({ legs: slip.map(({ bookmaker: _, live: __, ...l }) => l), stake: num(comboStake) || undefined, bookmaker: books.length === 1 ? books[0] : '', fromSlip: true })}><Pencil size={15} /></Button>}
             <Button variant="secondary" className="h-10 w-10" size="icon" title="Vaciar el cupón" onClick={clearSlip}><Trash2 size={15} /></Button>

@@ -1,12 +1,16 @@
 // Centro de control del canal de Telegram (pantalla Telegram, /telegram, sólo de administradores). El canal se maneja desde la app:
-// - un administrador marca «Subir a Telegram» en el cupón al registrar su apuesta, y su pronóstico (texto y tarjeta) queda en la
-//   bandeja, que cualquier administrador publica con un botón o descarta (desde el 10-12-2026; antes subía todo lo de una cuenta
-//   oficial). Si al jugador o luchador le falta la foto, se le pone desde la bandeja;
+// - un administrador marca «Subir a Telegram» en el cupón al registrar su apuesta (registrar), y su pronóstico (texto y tarjeta)
+//   queda en la bandeja, que cualquier administrador publica con un botón o descarta (desde el 10-12-2026; antes subía todo lo de
+//   una cuenta oficial). Desde el 17-12-2026 la apuesta se apunta en la cuenta oficial que se elige en Ajustes, con el stake del
+//   canal, y en la de quien la sube sólo si marca «Contar en mis estadísticas»; sin cuenta oficial, en la suya. La de la
+//   cuenta oficial (copia) se borra si su pronóstico no llega a publicarse o se retira. Si al jugador o luchador le falta la foto,
+//   se le pone desde la bandeja;
 // - al resolverse una apuesta publicada sale sola su acertada, fallada o nula;
 // - a su hora salen solos los buenos días y los resúmenes (del día, de la semana los lunes y del mes el día 1), con lo publicado;
 // - todo queda en bets.canal_posts, que es la bandeja y el registro a la vez.
-// Excepción a «el administrador nunca ve apuestas de otro usuario» (AGENTS.md): sólo las que su dueño, administrador, marcó para
-// el canal. Siempre a través de bets.canal_posts (store.canalBets), nunca por el usuario.
+// Excepción a «el administrador nunca ve apuestas de otro usuario» (AGENTS.md): sólo las marcadas para el canal (las que el canal
+// apuntó en la cuenta oficial y las que un administrador subió desde la suya). Siempre a través de bets.canal_posts
+// (store.canalBets), nunca por el usuario. Y el canal es lo único que apunta o borra apuestas en otra cuenta: sus copias en la oficial.
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -35,12 +39,18 @@ const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MARGEN_MIN = 180;
 
 // ---------- ajustes ----------
+// oficial: la cuenta donde se apuntan las apuestas que se suben a Telegram (canal_ajustes.usuario, migraciones 027 y 033); null: en
+// la de quien la sube
 async function ajustes() {
-  const { rows } = await query('SELECT activo, pruebas, horarios, file_ids FROM bets.canal_ajustes WHERE id = 1');
+  const { rows } = await query(`SELECT a.usuario, u.username AS oficial_nombre, a.activo, a.pruebas, a.horarios, a.file_ids
+    FROM bets.canal_ajustes a LEFT JOIN bets.users u ON u.id = a.usuario WHERE a.id = 1`);
   const r = rows[0] || {};
-  return { activo: !!r.activo, pruebas: r.pruebas !== false, horarios: r.horarios || {}, fileIds: r.file_ids || {}, telegram: telegram.configurado() };
+  return {
+    oficial: r.usuario ? String(r.usuario) : null, oficialNombre: r.oficial_nombre || null,
+    activo: !!r.activo, pruebas: r.pruebas !== false, horarios: r.horarios || {}, fileIds: r.file_ids || {}, telegram: telegram.configurado(),
+  };
 }
-const paraUi = a => ({ activo: a.activo, pruebas: a.pruebas, horarios: a.horarios, telegram: a.telegram });
+const paraUi = a => ({ oficial: a.oficial, oficialNombre: a.oficialNombre, activo: a.activo, pruebas: a.pruebas, horarios: a.horarios, telegram: a.telegram });
 
 async function actorDe(id) {
   const { rows } = await query('SELECT id, username FROM bets.users WHERE id = $1', [id]);
@@ -57,6 +67,15 @@ async function anotar(actorId, accion, post, detalle = {}) {
 async function guardarAjustes(actorId, patch = {}) {
   const sets = [], vals = [];
   const poner = (col, v) => { vals.push(v); sets.push(`${col} = $${vals.length}`); };
+  if ('oficial' in patch) {
+    if (patch.oficial == null || patch.oficial === '') poner('usuario', null);
+    else {
+      const id = String(patch.oficial);
+      const { rows } = await query('SELECT id FROM bets.users WHERE id = $1', [/^\d+$/.test(id) ? id : 0]);
+      if (!rows[0]) throw fail('No existe esa cuenta', 400);
+      poner('usuario', id);
+    }
+  }
   if (typeof patch.activo === 'boolean') poner('activo', patch.activo);
   if (typeof patch.pruebas === 'boolean') poner('pruebas', patch.pruebas);
   if (patch.horarios && typeof patch.horarios === 'object') {
@@ -70,7 +89,7 @@ async function guardarAjustes(actorId, patch = {}) {
   }
   if (sets.length) {
     await query(`UPDATE bets.canal_ajustes SET ${sets.join(', ')}, updated_at = now() WHERE id = 1`, vals);
-    await anotar(actorId, 'canal.ajustes', null, Object.fromEntries(Object.entries(patch).filter(([k]) => ['activo', 'pruebas', 'horarios'].includes(k))));
+    await anotar(actorId, 'canal.ajustes', null, Object.fromEntries(Object.entries(patch).filter(([k]) => ['oficial', 'activo', 'pruebas', 'horarios'].includes(k))));
   }
   return paraUi(await ajustes());
 }
@@ -205,17 +224,18 @@ async function pintar(tarjeta, betId = null) {
 }
 
 // ---------- bandeja y registro ----------
-// por: quien la publicó, descartó o retiró; autor: de quién es la apuesta de un pronóstico (la subió él desde su cupón)
+// por: quien la publicó, descartó o retiró; autor: quien subió el pronóstico desde su cupón (desde el 17-12-2026 se guarda; antes, el
+// dueño de la apuesta); copia: su apuesta está en la cuenta oficial (registrar)
 const aPost = r => ({
   id: String(r.id), kind: r.kind, betId: r.bet_id, state: r.state, clave: r.clave, texto: r.payload?.texto || '', flyer: r.payload?.flyer || null,
   tarjeta: !!r.payload?.tarjeta, stake: r.payload?.stakeCanal ?? r.payload?.tarjeta?.datos?.stake ?? null, stakeElegido: !!r.payload?.stakeCanal,
   messageIds: (r.message_ids || []).map(String), pruebas: !!r.pruebas, error: r.error, por: r.username || null,
-  autor: r.autor || null, faltan: r.payload?.faltan || [], createdAt: r.created_at, publishedAt: r.published_at,
+  autor: r.autor || null, copia: !!r.copia, faltan: r.payload?.faltan || [], createdAt: r.created_at, publishedAt: r.published_at,
 });
 async function lista(vista) {
   const where = vista === 'bandeja' ? "p.state IN ('borrador', 'error')" : "p.state NOT IN ('borrador')";
-  const { rows } = await query(`SELECT p.*, u.username, o.username AS autor FROM bets.canal_posts p
-    LEFT JOIN bets.users u ON u.id = p.user_id
+  const { rows } = await query(`SELECT p.*, u.username, coalesce(au.username, o.username) AS autor FROM bets.canal_posts p
+    LEFT JOIN bets.users u ON u.id = p.user_id LEFT JOIN bets.users au ON au.id = p.autor
     LEFT JOIN bets.bets b ON b.id = p.bet_id AND p.kind = 'pronostico' LEFT JOIN bets.users o ON o.id = b.user_id
     WHERE ${where} ORDER BY coalesce(p.published_at, p.created_at) DESC LIMIT 200`);
   return rows.map(aPost);
@@ -231,15 +251,15 @@ async function tarjetaPng(id) {
   return pintar(p.payload.tarjeta, p.kind === 'pronostico' ? p.bet_id : null);
 }
 
-// Crea o rehace una publicación por su clave. Una ya publicada, descartada o retirada no se toca
-async function guardarBorrador(kind, clave, payload, betId = null) {
-  const { rows } = await query(`INSERT INTO bets.canal_posts (kind, clave, payload, bet_id) VALUES ($1, $2, $3::jsonb, $4)
+// Crea o rehace una publicación por su clave. Una ya publicada, descartada o retirada no se toca. autor y copia sólo al crearla
+async function guardarBorrador(kind, clave, payload, betId = null, { autor = null, copia = false } = {}) {
+  const { rows } = await query(`INSERT INTO bets.canal_posts (kind, clave, payload, bet_id, autor, copia) VALUES ($1, $2, $3::jsonb, $4, $5, $6)
     ON CONFLICT (clave) DO UPDATE SET error = NULL,
       -- si un administrador ya retocó el texto, se rehace todo menos el texto
       payload = CASE WHEN bets.canal_posts.payload ? 'editado'
         THEN EXCLUDED.payload || jsonb_build_object('texto', bets.canal_posts.payload -> 'texto', 'editado', true)
         ELSE EXCLUDED.payload END
-      WHERE bets.canal_posts.state IN ('borrador', 'error') RETURNING *`, [kind, clave, JSON.stringify(payload), betId]);
+      WHERE bets.canal_posts.state IN ('borrador', 'error') RETURNING *`, [kind, clave, JSON.stringify(payload), betId, autor, copia]);
   return rows[0] || null;
 }
 
@@ -318,6 +338,11 @@ async function editar(id, actorId, patch = {}) {
     if (!s) throw fail('El stake tiene que estar entre 0,5 y 10 unidades, de medio en medio', 400);
     const [b] = await store.canalBets({ states: ['borrador', 'error'], betId: p.bet_id });
     if (!b) throw fail('No encuentro la apuesta de ese pronóstico', 404);
+    // La copia de la cuenta oficial lleva el stake del canal en sus unidades: cambia con él
+    if (p.copia) {
+      b.stake = importeOficial(s, await unidadDe(b.userId));
+      await query('UPDATE bets.bets SET stake = $2, updated_at = now() WHERE id = $1', [b.id, b.stake]);
+    }
     await borradorDe(b.userId, b, s);
     // Un texto retocado a mano se queda como estaba, pero con el stake nuevo
     const nuevo = await post(id);
@@ -343,6 +368,7 @@ async function descartar(id, actorId) {
   const p = await post(id);
   if (!['borrador', 'error'].includes(p.state)) throw fail('Esa publicación ya no está pendiente', 409);
   await query(`UPDATE bets.canal_posts SET state = 'descartado', user_id = $2 WHERE id = $1`, [p.id, actorId]);
+  await borrarCopia(p);
   await anotar(actorId, 'canal.descartar', p);
   return aPost(await post(id));
 }
@@ -353,6 +379,7 @@ async function retirar(id, actorId) {
   const a = await ajustes();
   for (const m of p.message_ids || []) await telegram.borrar(p.pruebas, m).catch(e => { throw fail(e.message, 502); });
   await query(`UPDATE bets.canal_posts SET state = 'retirado', user_id = $2 WHERE id = $1`, [p.id, actorId]);
+  if (p.kind === 'pronostico') await borrarCopia(p);
   await anotar(actorId, 'canal.retirar', p, { pruebas: a.pruebas });
   return aPost(await post(id));
 }
@@ -402,31 +429,65 @@ async function conUnidades(bets) {
 const publicadas = pruebas => store.canalBets({ states: ['publicado'], pruebas }).then(conUnidades);
 
 // Hace (o rehace) el borrador del pronóstico de una apuesta pendiente, con su cara y su fiabilidad. stake: el elegido en el cupón o
-// en la bandeja; sin él, el que ya tenía el borrador (se conserva al rehacerlo: al editar la apuesta, al enlazarla, al poner una foto)
-async function borradorDe(userId, bet, stake = null) {
+// en la bandeja; sin él, el que ya tenía el borrador (se conserva al rehacerlo: al editar la apuesta, al enlazarla, al poner una foto).
+// extra: { autor, copia } al crearlo (registrar)
+async function borradorDe(userId, bet, stake = null, extra = {}) {
   const s = stake || (await stakeGuardado(bet.id));
   // Sólo cuentan las fotos que la tarjeta podrá descargar; las demás pasan a faltan y la bandeja pide ponerlas
   const cargable = async url => !!(await imagen(url));
   const [unidad, cara, fiab] = await Promise.all([unidadDe(userId), caras.caraDe(bet, cargable).catch(() => null), fiabDe(bet.ref).catch(() => null)]);
   const payload = pronosticoDe(bet, unidadCanal({ ...bet, stakeCanal: s }, unidad), cara, fiab);
-  return guardarBorrador('pronostico', `pronostico:${bet.id}`, s ? { ...payload, stakeCanal: s } : payload, bet.id);
+  return guardarBorrador('pronostico', `pronostico:${bet.id}`, s ? { ...payload, stakeCanal: s } : payload, bet.id, extra);
 }
 
-// Al guardar una apuesta (la ruta de la app y el resolvedor). subir: su dueño, administrador, la marcó en el cupón («Subir a
-// Telegram»; lo comprueba la ruta) y su pronóstico va a la bandeja. Sin marcar sólo se toca lo que ya tiene pronóstico: el borrador
+// El importe de la copia en la cuenta oficial: el stake del canal en sus unidades
+const importeOficial = (stake, unidad) => Math.round(stake * unidad * 100) / 100;
+
+// Una apuesta nueva marcada «Subir a Telegram» en el cupón (POST /api/bets con canal: true; sólo administradores, lo mira la ruta).
+// Con cuenta oficial, y si no es ella quien la sube, se apunta allí (copia) con el stake del canal en sus unidades, y en la de quien
+// la sube sólo con personal: true («Contar en mis estadísticas», con su importe). Sin cuenta oficial, en la suya, como antes
+// del 17-12-2026. El borrador se hace después, sin esperar (caras y fotos tardan). Devuelve la de quien la sube o, si no la tiene,
+// la de la cuenta oficial
+async function registrar(userId, body = {}) {
+  const s = stakeCanal(body.canalStake);
+  if (!s) throw fail('Escribe el stake con el que sale en Telegram: más de 0 y hasta 5', 400);
+  const { canal: _c, canalStake: _s, personal, id: _i, ...apuesta } = body;
+  const { oficial } = await ajustes();
+  const autor = String(userId);
+  const borrador = (dueno, bet, copia) => borradorDe(dueno, bet, s, { autor, copia }).catch(e => console.error('canal:', e.message));
+  if (!oficial || oficial === autor) {
+    const bet = await store.saveBet(userId, apuesta);
+    borrador(userId, bet, false);
+    return bet;
+  }
+  const copia = await store.saveBet(oficial, { ...apuesta, stake: importeOficial(s, await unidadDe(oficial)) });
+  const propia = personal === true ? await store.saveBet(userId, apuesta) : null;
+  borrador(oficial, copia, true);
+  return propia || copia;
+}
+
+// La apuesta que el canal apuntó en la cuenta oficial (copia), cuando su pronóstico no llega a salir o se retira: la cuenta oficial
+// lleva justo lo publicado (decisión de Hugo, 17-12-2026). Las que no son copia no se tocan nunca
+async function borrarCopia(p) {
+  if (!p || !p.copia || !p.bet_id) return;
+  await query('DELETE FROM bets.bets WHERE id = $1', [p.bet_id]);
+}
+
+// Al guardar una apuesta (la ruta de la app y el resolvedor). Sólo toca lo que ya tiene pronóstico (lo crea registrar): el borrador
 // se rehace si se edita la apuesta o el resolvedor la enlaza a su partido, y al resolverse sale su resultado si llegó a publicarse
-// (si no, el borrador se descarta: ya no tiene sentido)
-async function alGuardar(userId, bet, { subir = false, stake = null } = {}) {
+// (si no, el borrador se descarta, ya no tiene sentido, y su copia de la cuenta oficial se borra)
+async function alGuardar(userId, bet) {
   if (!bet) return;
   const clave = `pronostico:${bet.id}`;
-  const { rows } = await query('SELECT state FROM bets.canal_posts WHERE clave = $1', [clave]);
+  const { rows } = await query('SELECT state, copia, bet_id FROM bets.canal_posts WHERE clave = $1', [clave]);
   const estado = rows[0] ? rows[0].state : null;
   if (bet.status === 'pending') {
-    if (subir || estado === 'borrador' || estado === 'error') await borradorDe(userId, bet, subir ? stakeCanal(stake) : null);
+    if (estado === 'borrador' || estado === 'error') await borradorDe(userId, bet);
     return;
   }
   if (estado === 'borrador' || estado === 'error') {
     await query(`UPDATE bets.canal_posts SET state = 'descartado' WHERE clave = $1 AND state IN ('borrador', 'error')`, [clave]);
+    await borrarCopia(rows[0]);
     return;
   }
   if (estado !== 'publicado') return;
@@ -591,6 +652,6 @@ async function resumenPanel(vista = 'bandeja') {
 }
 
 module.exports = {
-  ajustes, guardarAjustes, resumenPanel, resumenCanal, tarjetaPng, publicar, editar, descartar, retirar, manual, probar, alGuardar, alBorrar, rehacer, ponerFoto,
-  startCanal, programar, pronosticoDe, resultadoDe, reintentable, pintar, stakeCanal, unidadCanal, ventanaResumen, imagenPermitida,
+  ajustes, guardarAjustes, resumenPanel, resumenCanal, tarjetaPng, publicar, editar, descartar, retirar, manual, probar, registrar, alGuardar, alBorrar, rehacer, ponerFoto,
+  startCanal, programar, pronosticoDe, resultadoDe, reintentable, pintar, stakeCanal, unidadCanal, importeOficial, ventanaResumen, imagenPermitida,
 };

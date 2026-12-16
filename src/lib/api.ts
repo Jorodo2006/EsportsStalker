@@ -187,7 +187,7 @@ export const api: Api = {
   },
   bets: {
     list: () => get('/api/bets'),
-    save: (b, o) => call('POST', '/api/bets', o?.canal ? { ...b, canal: true, canalStake: o.stake } : b),
+    save: (b, o) => call('POST', '/api/bets', o?.canal ? { ...b, canal: true, canalStake: o.stake, personal: !!o.personal } : b),
     delete: id => call('DELETE', `/api/bets/${part(id)}`),
     settle: () => call('POST', '/api/bets/settle', {}),
     recordPredictions: list => call('POST', '/api/bets/predictions', { list }),

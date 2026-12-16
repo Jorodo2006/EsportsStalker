@@ -151,7 +151,7 @@ function StakeCanal({ p }: { p: CanalPost }) {
   );
 }
 
-function Borrador({ p }: { p: CanalPost }) {
+function Borrador({ p, oficial }: { p: CanalPost; oficial: string | null }) {
   const [texto, setTexto] = useState(p.texto);
   useEffect(() => setTexto(p.texto), [p.texto]);
   const { busy, err, run } = useRun();
@@ -165,6 +165,7 @@ function Borrador({ p }: { p: CanalPost }) {
           <span className="text-sm font-semibold text-zinc-100">{KIND[p.kind]}</span>
           <Badge tone={STATE[p.state][1]}>{STATE[p.state][0]}</Badge>
           {p.autor && <span>de <b className="font-medium text-zinc-300">{p.autor}</b></span>}
+          {p.copia && <span title="Si no se publica, se borra de esa cuenta">apuntada en {oficial ?? 'la cuenta oficial'}</span>}
           {p.flyer && <span>flyer {p.flyer}</span>}
           <span>{fmtWhen(p.createdAt)}</span>
         </div>
@@ -221,7 +222,7 @@ function Bandeja() {
   if (q.error) return <ErrorBox error={q.error} />;
   const posts = q.data!.posts ?? [];
   if (!posts.length) return <Empty>No hay nada por publicar. Al registrar una apuesta en el cupón con «Subir a Telegram», su pronóstico aparece aquí listo para publicar.</Empty>;
-  return <div className="flex flex-col gap-4">{posts.map(p => <Borrador key={p.id} p={p} />)}</div>;
+  return <div className="flex flex-col gap-4">{posts.map(p => <Borrador key={p.id} p={p} oficial={q.data!.ajustes.oficialNombre} />)}</div>;
 }
 
 function Registro() {
@@ -262,6 +263,7 @@ function Registro() {
 
 function Ajustes() {
   const q = usePanel('ajustes');
+  const users = useQuery({ queryKey: ['admin', 'users'], queryFn: () => window.api.admin.users() });
   const { busy, err, run } = useRun();
   const [horas, setHoras] = useState<CanalHorarios | null>(null);
   const [prueba, setPrueba] = useState<string | null>(null);
@@ -269,14 +271,22 @@ function Ajustes() {
   if (q.error) return <ErrorBox error={q.error} />;
   const a = q.data!.ajustes;
   const h = horas ?? a.horarios;
-  const guardar = (p: Partial<Omit<CanalAjustes, 'telegram'>>, ok: string) => run('aj', () => api().ajustes(p), ok);
+  const guardar = (p: Partial<Omit<CanalAjustes, 'telegram' | 'oficialNombre'>>, ok: string) => run('aj', () => api().ajustes(p), ok);
   return (
     <div className="flex flex-col gap-4">
       <div className={cn(panel, 'flex flex-col gap-4 p-4')}>
         <p className="text-xs text-zinc-500">
-          Los pronósticos llegan a la bandeja cuando un administrador registra su apuesta en el cupón con «Subir a Telegram», cada uno en las
-          unidades de su cuenta. Los resúmenes cuentan lo publicado.
+          Los pronósticos llegan a la bandeja cuando un administrador registra su apuesta en el cupón con «Subir a Telegram». La apuesta se
+          apunta en la cuenta oficial con el stake de Telegram, y en la de quien la sube sólo si marca «Contar en mis estadísticas».
+          Si no llega a publicarse o se retira, se borra de la cuenta oficial. Los resúmenes cuentan lo publicado.
         </p>
+        <Field label="Cuenta oficial" hint="Donde se apuntan las apuestas que se suben a Telegram: sus estadísticas son las del canal. Con «Ninguna», cada apuesta se queda en la cuenta de quien la sube.">
+          <Select value={a.oficial ?? ''} disabled={!!busy || users.isLoading} onChange={e => guardar({ oficial: e.target.value || null }, e.target.value ? 'Cuenta oficial cambiada' : 'Sin cuenta oficial')}>
+            <option value="">Ninguna</option>
+            {a.oficial && !users.data?.some(u => u.id === a.oficial) && <option value={a.oficial}>{a.oficialNombre ?? a.oficial}</option>}
+            {(users.data ?? []).map(u => <option key={u.id} value={u.id}>{u.username}</option>)}
+          </Select>
+        </Field>
         <div className="flex flex-col gap-1">
           <Toggle on={a.activo} label="Publicar solo resultados, buenos días y resúmenes" onChange={v => guardar({ activo: v }, v ? 'Automático encendido' : 'Automático apagado')} />
           <p className="pl-1.5 text-xs text-zinc-500">Los pronósticos nunca salen solos: siempre con «Publicar» en la bandeja.</p>

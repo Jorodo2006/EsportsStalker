@@ -195,6 +195,16 @@ test('canal: fotos con parámetros y fotos que no se descargan', async () => {
   }
 });
 
+// Desde el 17-12-2026 lo que se sube a Telegram se apunta en la cuenta oficial con el stake del canal en sus unidades: su importe
+// entre la unidad vuelve a dar ese stake, y el resultado y los resúmenes cuentan con la unidad de la cuenta oficial
+test('canal: importe de la copia en la cuenta oficial', () => {
+  const { importeOficial } = require('../services/bets/canal/canal');
+  assert.equal(importeOficial(2.5, 10), 25);
+  assert.equal(importeOficial(1.33, 3), 3.99);
+  assert.equal(importeOficial(1, 1), 1);
+  assert.equal(unidadCanal({ stake: importeOficial(2.5, 10), stakeCanal: 2.5 }, 99), 10);
+});
+
 // Sin respuesta de Telegram puede que el mensaje sí saliera: el programador no lo reintenta solo (salía dos veces en el canal)
 test('canal: lo que quedó sin respuesta de Telegram no se reintenta solo', () => {
   assert.equal(reintentable(null), true);
