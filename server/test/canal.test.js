@@ -163,6 +163,38 @@ test('fotos de la bandeja: enlaces de SofaScore y subidas', () => {
   assert.ok(fotos.esPropia('canal-foto:basket|anthony black?v=1') && !fotos.esPropia('https://a.espncdn.com/x.png'));
 });
 
+// Las fotos de Wikipedia llegan con ?utm_source=… detrás (Ficovich, 16-12-2026: la tarjeta salía con las banderas y la bandeja
+// no pedía la foto); y la foto que no se descarga cuenta como que falta
+test('canal: fotos con parámetros y fotos que no se descargan', async () => {
+  const { imagenPermitida } = require('../services/bets/canal/canal');
+  const wiki = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Ficovich_WMQ23_%2853062200943%29.jpg/960px-Ficovich_WMQ23_%2853062200943%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail';
+  assert.ok(imagenPermitida(wiki));
+  assert.ok(imagenPermitida('https://a.espncdn.com/i/headshots/nba/players/full/1966.png'));
+  assert.ok(!imagenPermitida('https://ejemplo.com/foto.jpg?x=https://a.espncdn.com/'));
+  assert.ok(!imagenPermitida('http://a.espncdn.com/i/x.png'));
+
+  const client = require('../shared/client');
+  const caras = require('../services/bets/canal/caras');
+  const call = client.call;
+  const m = { id: 'ch:1', tour: 'atp', a: { id: 'ls1', name: 'Juan Pablo Ficovich', flag: 'https://a.espncdn.com/arg.png' }, b: { id: 'ls2', name: 'Lorenzo Claverie', flag: 'https://a.espncdn.com/ven.png' } };
+  client.call = async (_s, _m, ruta) => (ruta.startsWith('/api/tennis/games') ? [m] : { url: /Ficovich/.test(decodeURIComponent(ruta)) ? wiki : null });
+  try {
+    const bet = { ref: { sport: 'tennis', match: 'ch:1', out: 'a', start: '2026-12-16T16:00:00Z' } };
+    const bien = await caras.caraDe(bet, async () => true);
+    assert.equal(bien.foto, wiki);
+    assert.deepEqual(bien.faltan, []);
+    const sinBajar = await caras.caraDe(bet, async () => false);
+    assert.equal(sinBajar.foto, undefined);
+    assert.deepEqual(sinBajar.escudos, [m.a.flag, m.b.flag]);
+    assert.deepEqual(sinBajar.faltan, [{ deporte: 'tennis', tour: 'atp', nombre: 'Juan Pablo Ficovich' }]);
+    // La foto de la recomendación que no se descarga tampoco vale: se queda con sus escudos
+    const modelo = await caras.caraDe({ ref: { sport: 'esports', modelo: { cara: { photo: wiki, name: 'X', pair: ['https://a.espncdn.com/1.png', 'https://a.espncdn.com/2.png'] } } } }, async () => false);
+    assert.deepEqual(modelo, { escudos: ['https://a.espncdn.com/1.png', 'https://a.espncdn.com/2.png'], faltan: [] });
+  } finally {
+    client.call = call;
+  }
+});
+
 // Sin respuesta de Telegram puede que el mensaje sí saliera: el programador no lo reintenta solo (salía dos veces en el canal)
 test('canal: lo que quedó sin respuesta de Telegram no se reintenta solo', () => {
   assert.equal(reintentable(null), true);

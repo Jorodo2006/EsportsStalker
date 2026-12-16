@@ -129,8 +129,11 @@ function PhotoTools({ p, tour }: { p: TennisRank; tour: Tour }) {
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const patch = (photo: string | null, photoFrom: TennisRank['photoFrom']) =>
+  // La lista al momento; la ficha del jugador lleva la misma foto y se vuelve a pedir
+  const patch = (photo: string | null, photoFrom: TennisRank['photoFrom']) => {
     qc.setQueryData<TennisRank[]>(['tennis', 'rankings', tour], old => old?.map(x => (x.name === p.name ? { ...x, photo, photoFrom } : x)));
+    if (p.profile) void qc.invalidateQueries({ queryKey: ['tennis', 'profile', p.profile, p.id] });
+  };
   async function pick(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';

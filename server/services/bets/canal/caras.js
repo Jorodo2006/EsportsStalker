@@ -6,13 +6,17 @@
 // Devuelve las direcciones; se descargan al pintar la tarjeta y sólo de ESPN, la Euroliga, Wikimedia, las fotos de tenistas subidas
 // al servicio de tenis (IMAGEN de canal.js) y las que pone un administrador desde la bandeja (canal/fotos.js, que mandan). null si
 // no hay nada. faltan: los jugadores o luchadores de la apuesta que se quedan sin foto, para que la bandeja deje ponérsela
-// ({ deporte, nombre, tour? })
+// ({ deporte, nombre, tour? }). cargable(url): si la tarjeta podrá descargar esa foto (canal.js); la que no se descarga (un
+// servidor que no se admite, caída, borrada) cuenta como que no hay, así la tarjeta no sale sin cara y sin pedirla
 const client = require('../../../shared/client');
 const est = require('./estadisticas');
 const fotos = require('./fotos');
 
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const dia = ref => (ref.start && !Number.isNaN(Date.parse(ref.start)) ? est.ymdMadrid(new Date(ref.start)) : null);
+const siempre = async () => true;
+// La foto si se puede descargar; si no, null
+const valida = cargable => async url => (url && (await cargable(url).catch(() => false)) ? url : null);
 
 // El partido, en el día de su hora de inicio y los dos de al lado (como gamesAround del resolvedor)
 async function partidoDe(servicio, ruta, ref) {
@@ -26,7 +30,7 @@ async function partidoDe(servicio, ruta, ref) {
   return null;
 }
 
-async function basket(ref) {
+async function basket(ref, cargable) {
   const g = await partidoDe('basket', '/api/basket/games', ref);
   if (!g) return null;
   const base = { escudos: [g.away.logo, g.home.logo], equipos: [g.away.name, g.home.name] };
@@ -40,7 +44,8 @@ async function basket(ref) {
     if (p) { jugador = p.name; espn = p.headshot || null; break; }
   }
   // La puesta desde la bandeja manda sobre la de ESPN
-  const foto = (await fotos.fotoDe('basket', jugador).catch(() => null)) || espn;
+  const ok = valida(cargable);
+  const foto = (await ok(await fotos.fotoDe('basket', jugador).catch(() => null))) || (await ok(espn));
   return foto ? { ...base, foto, jugador } : { ...base, faltan: [{ deporte: 'basket', nombre: jugador }] };
 }
 
@@ -66,10 +71,11 @@ async function fotoTenista(tour, p) {
   return !url ? null : url.startsWith('/') ? `${client.URLS.tennis}${url}` : url;
 }
 
-async function tennis(ref) {
+async function tennis(ref, cargable) {
   const m = await partidoDe('tennis', /^dbl:/.test(String(ref.match)) ? '/api/tennis/doubles' : '/api/tennis/games', ref);
   if (!m) return null;
-  const [fa, fb] = await Promise.all([fotoTenista(m.tour, m.a), fotoTenista(m.tour, m.b)]);
+  const ok = valida(cargable);
+  const [fa, fb] = await Promise.all([m.a, m.b].map(async p => ok(await fotoTenista(m.tour, p))));
   const foto = p => (p === m.a ? fa : p === m.b ? fb : null);
   const { cara, faltan } = dosLados(m.a, m.b, ref.out, foto);
   const tour = m.tour === 'wta' ? 'wta' : 'atp';
@@ -77,14 +83,15 @@ async function tennis(ref) {
   return { ...c, faltan: faltan.map(p => ({ deporte: 'tennis', tour, nombre: p.name })) };
 }
 
-async function mma(ref) {
+async function mma(ref, cargable) {
   const d = dia(ref);
   const r = await client.call('mma', 'GET', `/api/mma/match?id=${encodeURIComponent(ref.match)}${d ? `&date=${d}` : ''}`).catch(() => null);
   const f = r && r.fight;
   if (!f) return null;
   // La puesta desde la bandeja manda sobre la de ESPN
-  const [pa, pb] = await Promise.all([f.a, f.b].map(p => fotos.fotoDe('mma', p && p.name).catch(() => null)));
-  const foto = p => (p === f.a ? pa : p === f.b ? pb : null) || (p && p.photo) || null;
+  const ok = valida(cargable);
+  const [pa, pb] = await Promise.all([f.a, f.b].map(async p => (await ok(await fotos.fotoDe('mma', p && p.name).catch(() => null))) || ok(p && p.photo)));
+  const foto = p => (p === f.a ? pa : p === f.b ? pb : null);
   const { cara, faltan } = dosLados(f.a, f.b, ref.out, foto);
   return { ...(cara || {}), faltan: faltan.map(p => ({ deporte: 'mma', nombre: p.name })) };
 }
@@ -100,14 +107,16 @@ const POR_DEPORTE = { basket, tennis, mma, football };
 
 // La cara de una apuesta: la de su partido; si no se encuentra, la que traía la recomendación (ref.modelo.cara). Si la de la
 // recomendación pone la foto que faltaba, ya no falta ninguna. Una combinada lleva la de cada selección (carasCombinada)
-async function caraDe(bet) {
-  if (bet.legs && bet.legs.length > 1) return carasCombinada(bet);
+async function caraDe(bet, cargable = siempre) {
+  if (bet.legs && bet.legs.length > 1) return carasCombinada(bet, cargable);
   const ref = bet.ref;
   const f = ref && POR_DEPORTE[ref.sport];
-  const r = f ? await f(ref).catch(() => null) : null;
+  const r = f ? await f(ref, cargable).catch(() => null) : null;
   const faltan = (r && r.faltan) || [];
   const propia = r && (r.foto || r.escudos) ? r : null;
-  const cara = propia || desdeModelo(ref && ref.modelo && ref.modelo.cara);
+  let cara = propia || desdeModelo(ref && ref.modelo && ref.modelo.cara);
+  // La de la recomendación con una foto que no se descarga: sólo sus escudos
+  if (cara && cara !== propia && cara.foto && !(await valida(cargable)(cara.foto))) cara = cara.escudos ? { escudos: cara.escudos } : null;
   if (!cara) return faltan.length ? { faltan } : null;
   return { ...cara, faltan: cara.foto && !propia ? [] : faltan };
 }
@@ -120,8 +129,8 @@ function desdeModelo(c) {
 
 // Una combinada: la cara de cada selección, buscada como la de una apuesta suelta (su partido o, si no, su recomendación). Hasta
 // el 14-12-2026 salía sin ninguna imagen. faltan: los jugadores sin foto de todas las selecciones, sin repetir
-async function carasCombinada(bet) {
-  const res = await Promise.all(bet.legs.map(l => caraDe({ ref: l.ref ? { ...l.ref, sport: l.ref.sport || l.sport } : null }).catch(() => null)));
+async function carasCombinada(bet, cargable) {
+  const res = await Promise.all(bet.legs.map(l => caraDe({ ref: l.ref ? { ...l.ref, sport: l.ref.sport || l.sport } : null }, cargable).catch(() => null)));
   const vistos = new Set();
   const faltan = res.flatMap(r => (r && r.faltan) || []).filter(f => {
     const k = `${f.deporte}|${norm(f.nombre)}`;

@@ -79,6 +79,7 @@ function Tarjeta({ id }: { id: string }) {
 // formato que abra el navegador: se recorta en cuadrado y se pasa a JPEG). Se guarda como su foto para las próximas tarjetas; la de
 // un tenista, en Tenis → Jugadores (la misma del ranking). Después se rehace la tarjeta
 function FaltaFoto({ p, f }: { p: CanalPost; f: CanalFalta }) {
+  const qc = useQueryClient();
   const [url, setUrl] = useState('');
   const file = useRef<HTMLInputElement>(null);
   const { busy, err, run } = useRun();
@@ -88,6 +89,9 @@ function FaltaFoto({ p, f }: { p: CanalPost; f: CanalFalta }) {
       const tour = f.tour ?? 'atp';
       if (x.url) await window.api.tennis.sofascorePhoto(tour, f.nombre, x.url);
       else await window.api.tennis.uploadPhoto(tour, f.nombre, x.image!);
+      // También es la de su fila en Jugadores y la de su ficha
+      void qc.invalidateQueries({ queryKey: ['tennis', 'rankings'] });
+      void qc.invalidateQueries({ queryKey: ['tennis', 'profile'] });
       await api().rehacer(p.id);
     } else {
       await api().foto(p.id, { nombre: f.nombre, ...x });

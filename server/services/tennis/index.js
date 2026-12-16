@@ -308,9 +308,11 @@ async function profile(tour, id) {
     ranks(tour).catch(() => [])
   ]);
   const r = rk.find(x => x.id === id);
-  const photo = await photoOf(id, a.displayName || '');
+  // La de Jugadores (la subida, la de SofaScore o la quitada a mano) manda; si allí no tiene, la de ESPN o Wikipedia por su id
+  const photo = (await fotos.deFicha(tour, a.displayName || '').catch(() => null))
+    || await photoOf(id, a.displayName || '').then(x => ({ photo: x.url, photoFrom: x.from }));
   return {
-    id, tour, name: a.displayName || '', photo: photo.url, photoFrom: photo.from,
+    id, tour, name: a.displayName || '', photo: photo.photo, photoFrom: photo.photoFrom,
     flag: r?.flag || '', country: r?.country || '', rank: r?.rank ?? null, previous: r?.previous ?? null, points: r?.points ?? null,
     age: a.age ?? null, birthDate: a.dateOfBirth || null, birthPlace: a.birthPlace?.summary || '', height: a.displayHeight || '', weight: a.displayWeight || '',
     hand: ({ RIGHT: 'Diestro', LEFT: 'Zurdo' })[a.hand?.type] || '', years: a.experience?.years ?? null, debut: a.debutYear ?? null, active: a.active !== false,
@@ -436,7 +438,9 @@ const routes = [
     if (params.tour === 'challenger') {
       const p = await tml.challengerProfile(playerName(params.id));
       if (!p) throw fail('Sin datos de este jugador en TennisMyLife');
-      return p;
+      // Su foto, la de Jugadores (los de los Challenger están en la lista de la ATP)
+      const propia = await fotos.deFicha('atp', p.name).catch(() => null);
+      return propia ? { ...p, ...propia } : p;
     }
     if (!TOURS[params.tour] || !/^\d+$/.test(params.id)) throw fail('Jugador desconocido');
     return profile(params.tour, params.id);

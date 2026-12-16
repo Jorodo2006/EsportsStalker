@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://nadie@localhost/nada'; // el pool no conecta hasta usarse
-const { claveDe, urlDe, buscar, leerImagen } = require('../services/tennis/fotos');
+const { claveDe, urlDe, buscar, leerImagen, fichaDe } = require('../services/tennis/fotos');
 const { lastRanks, atpList, wtaList } = require('../services/tennis/ranking');
 
 test('la clave: circuito y nombre sin acentos ni signos; los Challenger van con la ATP', () => {
@@ -19,6 +19,17 @@ test('la dirección de la foto: la subida, servida aquí con su versión; la de 
   assert.equal(urlDe({ origen: 'wikipedia', url: 'https://upload.wikimedia.org/x.jpg' }), 'https://upload.wikimedia.org/x.jpg');
   assert.equal(urlDe({ origen: 'ninguna', url: null }), null);
   assert.equal(urlDe(undefined), null);
+});
+
+// La ficha lleva la misma foto que la fila de Jugadores: al cambiarla allí, cambia también dentro
+test('la foto de la ficha: la de Jugadores; la quitada a mano, ninguna; si allí no tiene, la de siempre (null)', () => {
+  const t = '2026-12-04T09:00:00Z';
+  assert.deepEqual(fichaDe({ clave: 'atp|max wiskandt', origen: 'subida', updated_at: t }), { photo: `/api/tennis/foto/atp%7Cmax%20wiskandt?v=${Date.parse(t)}`, photoFrom: '' });
+  assert.deepEqual(fichaDe({ clave: 'atp|x', origen: 'sofascore', updated_at: t }).photoFrom, 'SofaScore');
+  assert.deepEqual(fichaDe({ origen: 'wikipedia', url: 'https://upload.wikimedia.org/x.jpg' }), { photo: 'https://upload.wikimedia.org/x.jpg', photoFrom: 'Wikipedia' });
+  assert.deepEqual(fichaDe({ origen: 'ninguna', por: '1' }), { photo: '', photoFrom: '' });
+  assert.equal(fichaDe({ origen: 'ninguna', por: null }), null);
+  assert.equal(fichaDe(undefined), null);
 });
 
 test('se busca sola: sin fila, o sin foto hace más de 30 días; nunca si la quitó un administrador', () => {

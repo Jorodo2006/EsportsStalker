@@ -26,6 +26,16 @@ const pausa = ms => new Promise(r => setTimeout(r, ms));
 const guardada = r => r.origen === 'subida' || r.origen === 'sofascore';
 const urlDe = r => (!r || r.origen === 'ninguna' ? null : guardada(r) ? `/api/tennis/foto/${encodeURIComponent(r.clave)}?v=${new Date(r.updated_at).getTime()}` : r.url || null);
 
+// La foto de la ficha de un jugador, la misma que en Jugadores: { photo, photoFrom } (photoFrom: el crédito que sale debajo de las
+// estadísticas), o null si allí aún no tiene ninguna y vale la de siempre (photos.js). La quitada por un administrador: sin foto,
+// aunque ESPN la tenga
+const CREDITO = { espn: 'ESPN', wikipedia: 'Wikipedia', sofascore: 'SofaScore', subida: '' };
+function fichaDe(r) {
+  if (!r || (r.origen === 'ninguna' && !r.por)) return null;
+  const photo = urlDe(r);
+  return photo ? { photo, photoFrom: CREDITO[r.origen] ?? '' } : { photo: '', photoFrom: '' };
+}
+
 // ¿Hay que buscarla? Sin fila, o sin foto encontrada hace más de REBUSCAR_DIAS y sin que la quitara un administrador
 const buscar = (r, now = Date.now()) => !r || (r.origen === 'ninguna' && !r.por && now - new Date(r.updated_at).getTime() > REBUSCAR_DIAS * 864e5);
 
@@ -136,6 +146,12 @@ async function imagen(clave) {
 
 // La foto de un jugador de un partido (para la tarjeta del canal de Telegram, bets/canal/caras.js): por su nombre y, si tiene id de
 // ESPN y aún no se ha buscado, el retrato de ESPN. La subida va con su camino (/api/tennis/foto/…), que quien la pida completa
+// La de la ficha (fichaDe), por su circuito y su nombre
+async function deFicha(tour, name) {
+  const clave = claveDe(tour, name);
+  return fichaDe((await filas([clave])).get(clave));
+}
+
 async function fotoDe(tour, name, espnId) {
   const clave = claveDe(tour, name);
   const r = (await filas([clave])).get(clave);
@@ -143,4 +159,4 @@ async function fotoDe(tour, name, espnId) {
   return { clave, url: /^\d+$/.test(String(espnId || '')) ? espnUrl(espnId) : null, origen: null };
 }
 
-module.exports = { conFotos, subir, quitar, imagen, fotoDe, claveDe, urlDe, buscar, leerImagen, norm };
+module.exports = { conFotos, subir, quitar, imagen, fotoDe, deFicha, fichaDe, claveDe, urlDe, buscar, leerImagen, norm };

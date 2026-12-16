@@ -23,8 +23,9 @@ const client = require('../../../shared/client');
 
 const FLYERS = path.join(__dirname, 'flyers');
 const FLYER_NOMBRES = fs.readdirSync(FLYERS).filter(f => f.endsWith('.mp4')).map(f => f.slice(0, -4));
-// Las fotos y escudos sólo de los servidores de imágenes que ya usa la app (los mismos que predictions.js)
-const IMAGEN = /^https:\/\/(?:a\.espncdn\.com|media-cdn\.incrowdsports\.com|media-cdn\.cortextech\.io|(?:upload|thumb)\.wikimedia\.org)\/[^\s?#]{1,300}$/i;
+// Las fotos y escudos sólo de los servidores de imágenes que ya usa la app (los mismos que predictions.js), con o sin parámetros
+// detrás: las de Wikipedia llegan desde diciembre de 2026 con ?utm_source=… y se quedaban fuera (tarjeta sin la foto del tenista)
+const IMAGEN = /^https:\/\/(?:a\.espncdn\.com|media-cdn\.incrowdsports\.com|media-cdn\.cortextech\.io|(?:upload|thumb)\.wikimedia\.org)\/[^\s?#]{1,300}(?:\?[^\s#]{1,300})?$/i;
 // Las fotos de tenistas subidas por un administrador (tennis/fotos.js), del servicio de tenis por la red de Docker
 const SUBIDA = new RegExp(`^${client.URLS.tennis.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/api/tennis/foto/[^\\s/#?&]{1,120}(\\?v=\\d+)?$`);
 const imagenPermitida = url => IMAGEN.test(url) || SUBIDA.test(url);
@@ -404,7 +405,9 @@ const publicadas = pruebas => store.canalBets({ states: ['publicado'], pruebas }
 // en la bandeja; sin él, el que ya tenía el borrador (se conserva al rehacerlo: al editar la apuesta, al enlazarla, al poner una foto)
 async function borradorDe(userId, bet, stake = null) {
   const s = stake || (await stakeGuardado(bet.id));
-  const [unidad, cara, fiab] = await Promise.all([unidadDe(userId), caras.caraDe(bet).catch(() => null), fiabDe(bet.ref).catch(() => null)]);
+  // Sólo cuentan las fotos que la tarjeta podrá descargar; las demás pasan a faltan y la bandeja pide ponerlas
+  const cargable = async url => !!(await imagen(url));
+  const [unidad, cara, fiab] = await Promise.all([unidadDe(userId), caras.caraDe(bet, cargable).catch(() => null), fiabDe(bet.ref).catch(() => null)]);
   const payload = pronosticoDe(bet, unidadCanal({ ...bet, stakeCanal: s }, unidad), cara, fiab);
   return guardarBorrador('pronostico', `pronostico:${bet.id}`, s ? { ...payload, stakeCanal: s } : payload, bet.id);
 }
@@ -589,5 +592,5 @@ async function resumenPanel(vista = 'bandeja') {
 
 module.exports = {
   ajustes, guardarAjustes, resumenPanel, resumenCanal, tarjetaPng, publicar, editar, descartar, retirar, manual, probar, alGuardar, alBorrar, rehacer, ponerFoto,
-  startCanal, programar, pronosticoDe, resultadoDe, reintentable, pintar, stakeCanal, unidadCanal, ventanaResumen,
+  startCanal, programar, pronosticoDe, resultadoDe, reintentable, pintar, stakeCanal, unidadCanal, ventanaResumen, imagenPermitida,
 };
