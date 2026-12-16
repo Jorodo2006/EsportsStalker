@@ -30,7 +30,7 @@ const gameOf = q => {
   return g;
 };
 // Con los escudos de Dota 2 y Valorant de OpenDota y vlr.gg cambiados (logos.js): los de Liquipedia no se dejan enlazar y salen copiados (pedia-logos.js)
-const pedia = async g => { try { return logos.apply(g, await liquipedia.load(g)); } catch (e) { throw fail(e.message); } };
+const pedia = async (g, opts) => { try { return logos.apply(g, await liquipedia.load(g, opts)); } catch (e) { throw fail(e.message); } };
 
 // Buscador: los partidos de la página de calendario de lolesports alrededor de hoy (y la siguiente) y las ligas
 async function search(raw) {
@@ -65,7 +65,7 @@ const routes = [
   ['GET', '/api/esports/schedule', async ({ query: q }) => {
     const ids = q.leagueIds ? q.leagueIds.split(',').filter(Boolean) : [], g = gameOf(q);
     // Liquipedia da una sola página (los próximos, los que están en juego y los últimos resultados): sin anterior ni siguiente
-    if (g) return { events: (await pedia(g)).filter(e => !ids.length || ids.includes(e.league)), older: null, newer: null };
+    if (g) return { events: (await pedia(g, { slow: !!q.lento })).filter(e => !ids.length || ids.includes(e.league)), older: null, newer: null };
     return lolesports.getSchedule(await key(), { leagueIds: ids, pageToken: q.pageToken || undefined });
   }],
   ['GET', '/api/esports/live', async ({ query: q }) => { const g = gameOf(q); return g ? (await pedia(g)).filter(e => e.state === 'inProgress') : lolesports.getLive(await key()); }],

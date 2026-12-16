@@ -6,6 +6,7 @@
 // Sin trucos: si no hay contacto o Liquipedia nos limita (429), no se lee y la app lo dice.
 
 const pedia = require('./pedia-logos');
+const freno = require('./pedia-freno');
 const { contact, userAgent } = require('./contacto');
 
 const BASE = 'https://liquipedia.net';
@@ -21,7 +22,9 @@ const FRESH = 150e3;       // lo leído hace menos de esto se sirve tal cual
 // Ahora lo leído se guarda en esports.cache (store) y vale un día; sólo se espera si no hay nada
 const STALE = 24 * 3600e3;
 const GAP = 32e3;          // entre dos lecturas de página, para quedar por encima de los 30 s que piden
-const COOLDOWN = 10 * 60e3; // si responde 429, ni se intenta
+// El programador de cuotas pregunta cada minuto y sólo le hacen falta los partidos que vienen: para él vale lo de hace media hora.
+// Con FRESH leía una página por minuto día y noche, y Liquipedia acabó limitándonos (429)
+const SLOW = 30 * 60e3;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Algún nombre llega ya mal codificado («QT DIGâˆž» por «QT DIG∞»: los bytes del UTF-8 leídos como Windows-1252). Si vuelve a ser UTF-8 válido, se arregla
@@ -117,12 +120,14 @@ function leaguesOf(events) {
 
 // ---------- lectura con límite de ritmo ----------
 const state = new Map(); // juego → { t, events, error, running }
-let chain = Promise.resolve(), last = 0, hold = 0;
+let chain = Promise.resolve(), last = 0;
 
 // Una lectura de página cada GAP como mucho en todo el servicio, en cola
 function slot(fn) {
   const run = chain.then(async () => {
-    const wait = Math.max(last + GAP, hold) - Date.now();
+    // Lo que estaba en cola cuando llegó el 429 no espera a que pase: falla ya
+    if (freno.blocked()) throw new Error(freno.message());
+    const wait = last + GAP - Date.now();
     if (wait > 0) await sleep(wait);
     last = Date.now();
     return fn();
@@ -137,11 +142,12 @@ async function fetchPage(game) {
     headers: { 'User-Agent': userAgent(), Accept: 'application/json', 'Accept-Encoding': 'gzip' },
     signal: AbortSignal.timeout(30000)
   });
-  if (res.status === 429) { hold = Date.now() + COOLDOWN; throw new Error('Liquipedia nos ha limitado las lecturas (429); se reintenta en unos minutos'); }
+  if (res.status === 429) { freno.limit(); throw new Error(freno.message()); }
   if (!res.ok) throw new Error(`Liquipedia ha respondido ${res.status}`);
   const j = await res.json();
   const html = j && j.parse && j.parse.text && j.parse.text['*'];
   if (!html) throw new Error('Liquipedia no ha devuelto la página de partidos');
+  freno.ok();
   return html;
 }
 
@@ -160,8 +166,6 @@ function refresh(game) {
     const t = Date.now(), events = parseMatches(html, game);
     state.set(game, { t, events, error: null, running: null });
     if (store) Promise.resolve(store.save(game, t, events)).catch(e => console.error('Caché de Liquipedia:', e.message));
-    // Los logos, a bajar por detrás (en cola, uno cada 2 s), para que ya estén cuando la interfaz los pida
-    pedia.prefetch(events.flatMap(e => [e.leagueImage, ...e.teams.map(t => t.image)]).map(u => decodeURIComponent(String(u || '').split('u=')[1] || '')));
   }).catch(e => {
     const prev = state.get(game) || {};
     state.set(game, { ...prev, error: e.message, running: null });
@@ -172,13 +176,19 @@ function refresh(game) {
   return running;
 }
 
-// Los partidos de un juego: lo leído hace poco; si está caducado, lo último que hubo mientras se renueva por detrás
-async function load(game) {
+// Los partidos de un juego: lo leído hace poco; si está caducado, lo último que hubo mientras se renueva por detrás.
+// slow: a quien pregunta le vale lo de hace media hora (el programador de cuotas)
+async function load(game, { slow = false } = {}) {
   if (!GAMES[game]) throw new Error('Juego desconocido');
   if (!contact()) throw new Error('Falta LIQUIPEDIA_CONTACTO (o PUBLIC_URL) en el .env: Liquipedia exige un contacto (web o correo del proyecto) en la cabecera User-Agent');
   const s = state.get(game);
   const age = s && s.t ? Date.now() - s.t : Infinity;
-  if (age < FRESH) return s.events;
+  if (age < (slow ? SLOW : FRESH)) return s.events;
+  // Limitados: lo que haya o el aviso, pero sin dejar a nadie esperando
+  if (freno.blocked()) {
+    if (age < STALE) return s.events;
+    throw new Error(freno.message());
+  }
   if (age < STALE) { refresh(game).catch(() => {}); return s.events; }
   await refresh(game);
   return state.get(game).events;

@@ -4,6 +4,7 @@
 // Referer ni se finge un navegador). Sólo se baja de liquipedia.net/commons/images (nada que mande el cliente llega más lejos).
 const { query } = require('../../shared/db');
 const { userAgent, contact } = require('./contacto');
+const freno = require('./pedia-freno');
 
 const GAP = 2100;     // entre dos descargas, para quedar por encima de los 2 s que piden
 const MAX_BYTES = 400e3;
@@ -16,15 +17,16 @@ const proxyUrl = url => (valid(url) ? `/api/esports/logo?u=${encodeURIComponent(
 
 const memory = new Map();   // url → { type, data }; para no ir a la base de datos en cada imagen
 const inflight = new Map(); // url → promesa
-let chain = Promise.resolve(), last = 0, hold = 0;
+let chain = Promise.resolve(), last = 0;
 
 function download(url) {
   const run = chain.then(async () => {
-    const wait = Math.max(last + GAP, hold) - Date.now();
+    if (freno.blocked()) throw new Error(freno.message());
+    const wait = last + GAP - Date.now();
     if (wait > 0) await sleep(wait);
     last = Date.now();
     const res = await fetch(url, { headers: { 'User-Agent': userAgent() }, signal: AbortSignal.timeout(20000) });
-    if (res.status === 429) { hold = Date.now() + 10 * 60e3; throw new Error('Liquipedia limita las imágenes (429)'); }
+    if (res.status === 429) { freno.limit(); throw new Error(freno.message()); }
     if (!res.ok) throw new Error(`Liquipedia ha respondido ${res.status} a un logo`);
     const type = String(res.headers.get('content-type') || '').split(';')[0];
     if (!/^image\/(png|jpeg|webp|gif)$/.test(type)) throw new Error('Liquipedia no ha dado una imagen');
@@ -54,11 +56,6 @@ async function get(url) {
   return p;
 }
 
-// Los logos de unos partidos recién leídos se bajan por detrás, para que ya estén cuando la interfaz los pida
-function prefetch(urls) {
-  for (const u of new Set(urls)) if (valid(u) && !memory.has(u) && !inflight.has(u)) get(u).catch(() => {});
-}
-
 // Ruta: sirve el logo con caché larga del navegador (no cambian)
 async function serve(res, url) {
   const img = await get(url).catch(() => null);
@@ -67,4 +64,4 @@ async function serve(res, url) {
   res.end(img.data);
 }
 
-module.exports = { valid, proxyUrl, get, prefetch, serve };
+module.exports = { valid, proxyUrl, get, serve };
