@@ -87,7 +87,7 @@ async function upcoming(hours) {
 // que no cuesta lecturas del lector). Llevan el juego (game), que va en la clave del partido (bridge.keyOf)
 async function upcomingPedia(hours, all = false) {
   const until = Date.now() + hours * 3600e3;
-  const lists = await Promise.all(PEDIA_GAMES.map(g => client.call('esports', 'GET', `/api/esports/schedule?game=${g}`)
+  const lists = await Promise.all(PEDIA_GAMES.map(g => client.call('esports', 'GET', `/api/esports/schedule?game=${g}&lento=1`)
     .then(r => r.events || []).catch(e => { console.error(`Programador (${g}):`, e.message); return []; })));
   const seen = new Set();
   return lists.flat().filter(e => {

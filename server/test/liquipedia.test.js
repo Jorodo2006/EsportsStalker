@@ -111,3 +111,36 @@ test('un nombre mal codificado en la fuente («QT DIGâˆž») se arregla, y uno
   assert.strictEqual(m.teams[1].name, 'QT DIG\u221e');
   assert.strictEqual(m.teams[0].name, 'Ni\u00f1os \u00c1lvaro');
 });
+
+test('tras un 429 no se espera: se sirve lo que haya o el aviso, sin pedir nada a Liquipedia', async () => {
+  const freno = require('../services/esports/pedia-freno');
+  const before = process.env.LIQUIPEDIA_CONTACTO, realFetch = globalThis.fetch;
+  let calls = 0;
+  process.env.LIQUIPEDIA_CONTACTO = 'pruebas';
+  globalThis.fetch = () => { calls++; return Promise.reject(new Error('no debía pedirse')); };
+  try {
+    freno.limit();
+    await assert.rejects(lp.load('valorant'), /429/);
+    const ev = [{ id: 'dota2-1-a-b', game: 'dota2', teams: [] }];
+    lp.seed('dota2', Date.now() - 5 * 3600e3, ev);
+    assert.deepStrictEqual(await lp.load('dota2'), ev);
+    assert.strictEqual(calls, 0);
+  } finally {
+    freno.ok();
+    globalThis.fetch = realFetch;
+    if (before == null) delete process.env.LIQUIPEDIA_CONTACTO; else process.env.LIQUIPEDIA_CONTACTO = before;
+  }
+});
+
+test('la pausa tras un 429 se dobla si vuelve a limitar, hasta una hora', () => {
+  const freno = require('../services/esports/pedia-freno');
+  freno.ok();
+  let now = 1_000_000;
+  for (const min of [10, 20, 40, 60, 60]) {
+    freno.limit(now);
+    assert.ok(freno.blocked(now + min * 60e3 - 1), `${min} min`);
+    assert.ok(!freno.blocked(now + min * 60e3), `${min} min`);
+    now += min * 60e3;
+  }
+  freno.ok();
+});
