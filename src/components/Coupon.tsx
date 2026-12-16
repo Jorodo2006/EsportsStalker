@@ -18,6 +18,7 @@ import { comboOdds } from './BetForm';
 import { Button, chip, PlayNotice, seg } from './ui';
 import { askLogin, useMember, useUser } from './AuthGate';
 import { useBackLayer } from '@/lib/history';
+import { BookTag } from './BookIcon';
 
 const QUICK = [5, 10, 25, 50];
 const SPORT_TAG: Record<string, string> = { lol: 'Esports', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
@@ -174,7 +175,7 @@ export function Coupon({ docked }: { docked?: boolean }) {
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-mono text-[11px]">
-                    {l.bookmaker && <span className="font-semibold text-amber-400">{l.bookmaker}</span>}
+                    {l.bookmaker && <BookTag name={l.bookmaker} size={12} className="mr-1 align-middle font-semibold text-amber-400" />}
                     <span className="text-zinc-500">{l.bookmaker ? ' · ' : ''}{decEs(l.market)}</span>
                   </div>
                   <div className="mt-0.5 truncate text-sm font-semibold text-zinc-50">{decEs(l.selection)}</div>

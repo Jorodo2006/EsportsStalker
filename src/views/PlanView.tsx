@@ -163,7 +163,7 @@ export default function PlanView() {
           <PlanSetup inp={inp} set={set} custom={custom} setCustom={setCustom} balance={wallet.balance}
             target={target} toReturn={budget && target !== null ? budget + target : null} counts={counts} leagues={leagues} loading={loading} />
           <p className="px-1 text-[11px] text-zinc-500">
-            Con las cuotas ya leídas{inp.book !== 'all' ? ` de ${inp.book}` : ''}{mins !== null ? `, de hace ${mins} min` : ''}. LoL no entra: no tiene recomendaciones.{errors.length ? ` No se pudo cargar: ${errors.join(', ')}.` : ''}
+            Con las cuotas ya leídas{inp.book !== 'all' ? ` de ${inp.book}` : ''}{mins !== null ? `, de hace ${mins} min` : ''}. Esports no entra: no tiene recomendaciones.{errors.length ? ` No se pudo cargar: ${errors.join(', ')}.` : ''}
           </p>
         </div>
         <div id="plan-resultado" className="flex min-w-0 scroll-mt-24 flex-col gap-4">

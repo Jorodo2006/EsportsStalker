@@ -8,7 +8,7 @@ import { ageText } from '@/lib/book-age';
 import { cn, decEs, fmtTime, odd, pct } from '@/lib/format';
 import type { Bet365EdgeMatch } from '@/lib/types';
 import { Button, chip, Empty, ErrorBox, Loading, panelCls, PlayNotice, ScrollRow } from '@/components/ui';
-import { BookIcon } from '@/components/BookIcon';
+import { BookIcon, BookTag } from '@/components/BookIcon';
 import { MatchDuo, useMatchFaces } from '@/components/MatchFaces';
 import { PickAvatar } from '@/components/PickParts';
 
@@ -92,7 +92,7 @@ function MatchEdges({ m, faces }: { m: Bet365EdgeMatch; faces: ReturnType<typeof
             </div>
             <div className="flex items-center gap-2 text-[13px] tnum sm:justify-end">
               <BookIcon name="Bet365" size={16} /><span className="font-semibold text-zinc-50">{odd(e.price)}</span>
-              <span className="text-xs text-zinc-500">frente a {odd(e.other.price)} en {e.other.book}</span>
+              <span className="text-xs text-zinc-500">frente a {odd(e.other.price)} en <BookTag name={e.other.book} size={12} className="align-middle" /></span>
             </div>
             <div className="flex items-baseline gap-3 sm:block sm:text-right" title="Probabilidad sin el margen de las otras casas y el valor de la cuota de Bet365 con ella">
               <span className={cn('text-[13px] font-semibold tnum', e.ev > 0 ? 'text-emerald-400' : 'text-zinc-300')}>{signedPct(e.ev)} valor</span>

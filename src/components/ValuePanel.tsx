@@ -5,6 +5,7 @@ import { useCurrency } from '@/lib/app-context';
 import { cn, money, odd, pct } from '@/lib/format';
 import { LEAN_EV, SIDE_LABEL, VERDICT_LABEL, type Reliability, type Side, type SideValue, type ValueData, type VerdictCode } from '@/lib/value';
 import { Button } from './ui';
+import { BookTag } from './BookIcon';
 
 const VERDICT_TONE: Record<VerdictCode, string> = {
   BET: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
@@ -78,7 +79,7 @@ export function ValuePanel({ v, bank, onBet, onSlip, side: chosen, onSide }: {
               {s && Math.abs(s.p - p) >= 0.005 && <div className="mt-0.5 font-mono text-[11px] text-zinc-500" title="Mezcla del modelo con la probabilidad de la casa sin margen. Con ella se calcula el valor.">Con la casa <span className="tabular-nums text-zinc-200">{pct(s.p)}</span></div>}
               {s ? <>
                 <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
-                  <div><div className="text-zinc-500">Cuota{s.book ? ` ${s.book}` : ''}</div><div className="font-semibold tabular-nums">{odd(s.price)}</div></div>
+                  <div><div className="flex items-center gap-1 text-zinc-500">Cuota{s.book && <BookTag name={s.book} size={11} />}</div><div className="font-semibold tabular-nums">{odd(s.price)}</div></div>
                   <div><div className="text-zinc-500">Valor (EV)</div><div className={cn('font-semibold tabular-nums', s.ev >= LEAN_EV ? 'text-emerald-400' : s.ev < 0 ? 'text-rose-400' : 'text-zinc-300')}>{s.ev > 0 ? '+' : ''}{pct(s.ev)}</div></div>
                   <div title="Probabilidad estimada menos la de la casa sin margen"><div className="text-zinc-500">Ventaja</div><div className="font-semibold tabular-nums">{s.edge == null ? '–' : `${s.edge > 0 ? '+' : ''}${pct(s.edge)}`}</div></div>
                 </div>

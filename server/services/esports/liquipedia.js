@@ -5,6 +5,9 @@
 // lectura de página cada 30 s, y los datos se reutilizan en una caché. Su contenido es CC-BY-SA: la interfaz cita la fuente.
 // Sin trucos: si no hay contacto o Liquipedia nos limita (429), no se lee y la app lo dice.
 
+const pedia = require('./pedia-logos');
+const { contact, userAgent } = require('./contacto');
+
 const BASE = 'https://liquipedia.net';
 const GAMES = {
   cs2: { wiki: 'counterstrike', name: 'CS2' },
@@ -21,19 +24,36 @@ const GAP = 32e3;          // entre dos lecturas de página, para quedar por enc
 const COOLDOWN = 10 * 60e3; // si responde 429, ni se intenta
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const decode = s => String(s || '')
+// Algún nombre llega ya mal codificado («QT DIGâˆž» por «QT DIG∞»: los bytes del UTF-8 leídos como Windows-1252). Si vuelve a ser UTF-8 válido, se arregla
+const CP1252 = { 0x20ac: 0x80, 0x201a: 0x82, 0x192: 0x83, 0x201e: 0x84, 0x2026: 0x85, 0x2020: 0x86, 0x2021: 0x87, 0x2c6: 0x88, 0x2030: 0x89, 0x160: 0x8a, 0x2039: 0x8b, 0x152: 0x8c,
+  0x17d: 0x8e, 0x2018: 0x91, 0x2019: 0x92, 0x201c: 0x93, 0x201d: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97, 0x2dc: 0x98, 0x2122: 0x99, 0x161: 0x9a, 0x203a: 0x9b, 0x153: 0x9c, 0x17e: 0x9e, 0x178: 0x9f };
+function repair(s) {
+  if (!/[\u00c2-\u00f4]/.test(s)) return s;
+  const bytes = [];
+  for (const ch of s) { const c = ch.codePointAt(0), b = c < 256 ? c : CP1252[c]; if (b == null) return s; bytes.push(b); }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bytes)); } catch (_) { return s; }
+}
+const decode = s => repair(String(s || '')
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
   .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-  .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+  .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&'))
   .trim();
 const slug = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const abs = u => (u ? (u.startsWith('//') ? 'https:' + u : u.startsWith('/') ? BASE + u : u) : null);
 // El escudo para fondo oscuro si lo hay (Liquipedia trae uno claro y otro oscuro) y, si no, el único
-const icon = html => {
-  const dark = html.match(/(?:team-template|league-icon-small-image)[^"]*darkmode[\s\S]*?<img[^>]*?\ssrc="([^"]+)"/);
-  const any = html.match(/<img[^>]*?\ssrc="([^"]+)"/);
-  return abs(decode((dark || any || [])[1]) || null);
+// La imagen más grande que ofrece Liquipedia (la del srcset de 2x; la de src es de unos 40 px y se veía borrosa)
+const biggest = img => {
+  const set = (img.match(/\ssrcset="([^"]+)"/) || [])[1];
+  const best = set && set.split(',').map(x => x.trim().split(/\s+/)).filter(x => x[0]).pop();
+  return decode(best ? best[0] : (img.match(/\ssrc="([^"]+)"/) || [])[1]) || null;
 };
+const rawIcon = html => {
+  const dark = html.match(/(?:team-template|league-icon-small-image)[^"]*darkmode[\s\S]*?(<img[^>]*>)/);
+  const any = html.match(/(<img[^>]*>)/);
+  return abs(biggest((dark || any || [])[1] || ''));
+};
+// La dirección con la que la interfaz la pide a nuestro servicio (pedia-logos.js): Liquipedia no deja enlazar sus imágenes
+const icon = html => { const u = rawIcon(html); return u ? pedia.proxyUrl(u) || u : null; };
 
 function parseOpponent(block) {
   const name = decode((block.match(/class="team-name">([^<]*)</) || [])[1]);
@@ -98,8 +118,6 @@ function leaguesOf(events) {
 // ---------- lectura con límite de ritmo ----------
 const state = new Map(); // juego → { t, events, error, running }
 let chain = Promise.resolve(), last = 0, hold = 0;
-// El contacto que pide Liquipedia: el del .env o, si no, la dirección pública de la web (PUBLIC_URL, la misma de Google y las notificaciones)
-const contact = () => String(process.env.LIQUIPEDIA_CONTACTO || process.env.PUBLIC_URL || '').trim();
 
 // Una lectura de página cada GAP como mucho en todo el servicio, en cola
 function slot(fn) {
@@ -116,7 +134,7 @@ function slot(fn) {
 async function fetchPage(game) {
   const url = `${BASE}/${GAMES[game].wiki}/api.php?action=parse&page=Liquipedia:Matches&prop=text&format=json&disablelimitreport=1`;
   const res = await fetch(url, {
-    headers: { 'User-Agent': `Sharpex/1.0 (${contact()})`, Accept: 'application/json', 'Accept-Encoding': 'gzip' },
+    headers: { 'User-Agent': userAgent(), Accept: 'application/json', 'Accept-Encoding': 'gzip' },
     signal: AbortSignal.timeout(30000)
   });
   if (res.status === 429) { hold = Date.now() + COOLDOWN; throw new Error('Liquipedia nos ha limitado las lecturas (429); se reintenta en unos minutos'); }
@@ -142,6 +160,8 @@ function refresh(game) {
     const t = Date.now(), events = parseMatches(html, game);
     state.set(game, { t, events, error: null, running: null });
     if (store) Promise.resolve(store.save(game, t, events)).catch(e => console.error('Caché de Liquipedia:', e.message));
+    // Los logos, a bajar por detrás (en cola, uno cada 2 s), para que ya estén cuando la interfaz los pida
+    pedia.prefetch(events.flatMap(e => [e.leagueImage, ...e.teams.map(t => t.image)]).map(u => decodeURIComponent(String(u || '').split('u=')[1] || '')));
   }).catch(e => {
     const prev = state.get(game) || {};
     state.set(game, { ...prev, error: e.message, running: null });

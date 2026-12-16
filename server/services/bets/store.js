@@ -50,7 +50,8 @@ function cleanFavorites(v) {
     const key = `${sport}|${name.toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const logo = typeof x.logo === 'string' && /^https:\/\/[^\s"'<>]{1,300}$/.test(x.logo) ? x.logo : undefined;
+    // Los de Liquipedia llegan por nuestra propia ruta (esports/pedia-logos.js), sin https delante
+    const logo = typeof x.logo === 'string' && /^(https:\/\/|\/api\/esports\/logo\?u=)[^\s"'<>]{1,300}$/.test(x.logo) ? x.logo : undefined;
     out.push(logo ? { sport, name, logo } : { sport, name });
     if (out.length >= MAX_FAVORITES) break;
   }

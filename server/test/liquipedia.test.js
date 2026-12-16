@@ -19,7 +19,10 @@ test('los próximos salen sin empezar, con equipos, escudos, formato y torneo', 
   assert.strictEqual(m.league, 'PGL Major Singapore 2026');
   assert.strictEqual(m.startTime, new Date(1796893200 * 1000).toISOString());
   assert.strictEqual(m.game, 'cs2');
-  assert.match(m.teams[0].image, /^https:\/\/liquipedia\.net\/commons\/images\//);
+  // el logo va por nuestro servicio (Liquipedia no deja enlazar sus imágenes) y es el grande del srcset (2x), no el de 43 px
+  assert.match(m.teams[0].image, /^\/api\/esports\/logo\?u=https%3A%2F%2Fliquipedia\.net%2Fcommons%2Fimages%2F/);
+  const raw = decodeURIComponent(m.teams[0].image.split('u=')[1]);
+  assert.match(raw, /\/88px-G2_Esports_2019_darkmode\.png$/);
   assert.strictEqual(m.teams[0].wins, null);
 });
 
@@ -93,4 +96,18 @@ test('lo guardado de hace unas horas se sirve sin esperar a Liquipedia', async (
     globalThis.fetch = realFetch;
     if (before == null) delete process.env.LIQUIPEDIA_CONTACTO; else process.env.LIQUIPEDIA_CONTACTO = before;
   }
+});
+
+test('sólo se bajan logos de liquipedia.net/commons/images', () => {
+  const logos = require('../services/esports/pedia-logos');
+  assert.ok(logos.valid('https://liquipedia.net/commons/images/thumb/4/4b/G2_Esports_2020_lightmode.png/86px-G2_Esports_2020_lightmode.png'));
+  for (const bad of ['http://liquipedia.net/commons/images/a.png', 'https://evil.com/commons/images/a.png', 'https://liquipedia.net/commons/images/../x.png',
+    'https://liquipedia.net/counterstrike/api.php?x=1', 'https://liquipedia.net.evil.com/commons/images/a.png', 'file:///etc/passwd', '', null]) assert.ok(!logos.valid(bad), String(bad));
+});
+
+test('un nombre mal codificado en la fuente («QT DIGâˆž») se arregla, y uno normal con tildes no se toca', () => {
+  const mal = html.replace(/>Ninjas in Pyjamas</g, '>QT DIG\u00e2\u02c6\u017e<').replace(/>G2 Esports</g, '>Ni\u00f1os \u00c1lvaro<');
+  const m = lp.parseMatches(mal, 'cs2', AT(1796800000)).find(e => e.teams[0].name === 'Ni\u00f1os \u00c1lvaro');
+  assert.strictEqual(m.teams[1].name, 'QT DIG\u221e');
+  assert.strictEqual(m.teams[0].name, 'Ni\u00f1os \u00c1lvaro');
 });

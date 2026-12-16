@@ -12,6 +12,7 @@ import { ageOf } from '@/lib/slip-live';
 import type { BasketGame, BasketInjury, BasketSide, BasketTeamLogs, MatchOdds } from '@/lib/types';
 import { Badge } from './ui';
 import { OpenHint, PickAvatar, p0, signed } from './PickParts';
+import { BookTag } from './BookIcon';
 
 const OPEN_KEY = 'basket-without-open';
 const dec1 = (v: number) => v.toFixed(1).replace('.', ',');
@@ -131,10 +132,10 @@ export function BasketWithout({ absents, picks, lines, oddsOf, onAdd, onOpen, on
                       <button type="button" onClick={() => onAdd(pick)} title="Añadir al cupón" aria-label={`Añadir ${pick.title} al cupón`}
                         className={cn('row-start-1 col-start-2 flex h-11 min-w-[72px] cursor-pointer flex-col items-center justify-center rounded-md px-2 sm:row-auto sm:col-auto', hasValue(pick) ? 'bg-[var(--tv-mark)] text-zinc-950' : 'bg-zinc-800 text-zinc-50 hover:bg-zinc-700')}>
                         <span className="flex items-center gap-0.5 text-[15px] font-bold tabular-nums"><Plus size={12} />{odd(pick.price)}</span>
-                        <span className="text-[10px] font-medium">{pick.book}</span>
+                        <BookTag name={pick.book} size={11} className="text-[10px] font-medium" />
                       </button>
                     ) : line ? (
-                      <span className="row-start-1 col-start-2 text-right text-xs text-zinc-400 sm:row-auto sm:col-auto"><span className="text-[15px] font-bold text-zinc-100">{odd(line.price)}</span><br />{line.book}</span>
+                      <span className="row-start-1 col-start-2 text-right text-xs text-zinc-400 sm:row-auto sm:col-auto"><span className="text-[15px] font-bold text-zinc-100">{odd(line.price)}</span><br /><BookTag name={line.book} size={11} className="justify-end" /></span>
                     ) : <span className="hidden sm:block" />}
                   </div>
                 );

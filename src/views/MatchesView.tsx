@@ -11,6 +11,7 @@ import { cn, fmtTime } from '@/lib/format';
 import type { EsportGame, MatchEvent } from '@/lib/types';
 import { GAMES, GAME_NAME, gameOfId, leagueTag } from '@/lib/esports';
 import { PediaCredit } from '@/components/PediaCredit';
+import { GameIcon } from '@/components/GameIcon';
 import { useUser } from '@/components/AuthGate';
 import { CompetitionBlock, DayStrip, LiveSection, MatchCard, MatchesTitle, OddsLegend, NoGames, StateFilterBar, Toggle, isoDay, noGamesText, today, type MatchState, type StateFilter } from '@/components/sport';
 import { Button, ErrorBox, Loading, Select, seg, segWrap } from '@/components/ui';
@@ -122,7 +123,11 @@ export default function MatchesView() {
     <div className="flex flex-col gap-5">
       <MatchesTitle date={date} />
       <div className={cn(segWrap, 'self-start')} role="tablist" aria-label="Juego">
-        {GAMES.map(g => <button key={g} role="tab" aria-selected={g === game} onClick={() => chooseGame(g)} className={seg(g === game)}>{GAME_NAME[g]}</button>)}
+        {GAMES.map(g => (
+          <button key={g} role="tab" aria-selected={g === game} onClick={() => chooseGame(g)} className={cn(seg(g === game), 'inline-flex items-center gap-2')}>
+            <GameIcon game={g} size={16} />{GAME_NAME[g]}
+          </button>
+        ))}
       </div>
       <MyBetsLive />
       <FavoritesStrip />
