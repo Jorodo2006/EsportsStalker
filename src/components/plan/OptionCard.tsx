@@ -1,11 +1,11 @@
 // Una opción del plan (combinada o sencilla): sus selecciones con la cara de cada una (el jugador, el luchador o el escudo, como en las
 // recomendaciones), cuándo empieza cada partido y la estrella para guardarla en las favoritas; la cuota total, lo que se cobra y la
 // probabilidad, y un botón para llevarla al cupón. La primera va destacada y con el riesgo (BestCard); las demás, más compactas
-import type { ReactNode } from 'react';
-import { Plus, TrendingDown } from 'lucide-react';
+import { createContext, useContext, type ReactNode } from 'react';
+import { Check, Layers, Plus, Trash2, TrendingDown } from 'lucide-react';
 import { useApp, useCurrency } from '@/lib/app-context';
 import { cn, money, odd, pct } from '@/lib/format';
-import type { Plan, PlanSport, RiskLevel, Ticket } from '@/lib/plan';
+import { mixBooks, ticketOf, type Plan, type PlanPick, type PlanSport, type RiskLevel, type Ticket } from '@/lib/plan';
 import { Badge, Button, panelCls } from '@/components/ui';
 import { PickAvatar } from '@/components/PickParts';
 import { SaveStar } from '@/components/SavedPicks';
@@ -41,6 +41,24 @@ function useToCoupon() {
   };
 }
 
+// Tu combinada: el botón «Juntar» de cada selección la añade o la quita (PlanView guarda cuáles). Sin proveedor no sale el botón
+export interface Mix { has: (id: string) => boolean; toggle: (pick: PlanPick) => void }
+export const MixContext = createContext<Mix | null>(null);
+
+function MixButton({ pick }: { pick: PlanPick }) {
+  const mix = useContext(MixContext);
+  if (!mix) return null;
+  const on = mix.has(pick.id);
+  return (
+    <button type="button" onClick={() => mix.toggle(pick)} aria-pressed={on} aria-label={on ? 'Quitar de tu combinada' : 'Juntar en tu combinada'}
+      title={on ? 'Quitar de tu combinada' : 'Juntar en tu combinada con selecciones de otras opciones'}
+      className={cn('grid size-8 shrink-0 cursor-pointer place-items-center rounded-[6px] border transition',
+        on ? 'border-amber-500/60 bg-amber-500/15 text-amber-300' : 'border-zinc-700 text-zinc-400 hover:border-zinc-500 hover:text-zinc-100')}>
+      {on ? <Check size={15} /> : <Layers size={15} />}
+    </button>
+  );
+}
+
 function Legs({ ticket }: { ticket: Ticket }) {
   return (
     <ul className="flex flex-col divide-y divide-zinc-800/70">
@@ -60,6 +78,7 @@ function Legs({ ticket }: { ticket: Ticket }) {
             <span className="block font-score text-base font-semibold text-zinc-100 tnum">{odd(l.price)}</span>
             <span className="block text-[11px] text-zinc-500 tnum">{pct(l.p)}</span>
           </span>
+          <MixButton pick={l} />
           <SaveStar pick={l} className="-mr-2" />
         </li>
       ))}
@@ -127,17 +146,40 @@ export function BestCard({ plan, ticket, tag }: { plan: Plan; ticket: Ticket; ta
   );
 }
 
-export function OptionCard({ ticket, index, tag }: { ticket: Ticket; index: number; tag?: string }) {
+export function OptionCard({ ticket, index, tag, tagTone = 'success' }: { ticket: Ticket; index: number; tag?: string; tagTone?: 'success' | 'warning' }) {
   const toCoupon = useToCoupon();
   const combo = ticket.legs.length > 1;
   return (
-    <article className={cn(panelCls, 'flex flex-col gap-3 p-4')}>
+    <article className={cn(panelCls, 'flex min-w-0 flex-col gap-3 p-4')}>
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-zinc-100">Opción {index + 1} <span className="font-normal text-zinc-500">· {combo ? `combinada de ${ticket.legs.length}` : 'sencilla'}{ticket.legs[0]?.book ? ` en ${ticket.legs[0].book}` : ''}</span>{tag && <Badge tone="success">{tag}</Badge>}</h3>
+        <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-zinc-100">Opción {index + 1} <span className="font-normal text-zinc-500">· {combo ? `combinada de ${ticket.legs.length}` : 'sencilla'}{ticket.legs[0]?.book ? ` en ${ticket.legs[0].book}` : ''}</span>{tag && <Badge tone={tagTone}>{tag}</Badge>}</h3>
         <Button size="sm" variant="secondary" onClick={() => toCoupon(ticket)}><Plus size={14} />Al cupón</Button>
       </header>
       <Figures ticket={ticket} />
       <Legs ticket={ticket} />
     </article>
+  );
+}
+
+// Tu combinada: las selecciones que el usuario ha juntado de opciones distintas, con lo que da todo junto y el dinero del plan
+export function MixCard({ legs, budget, onClear }: { legs: PlanPick[]; budget: number; onClear: () => void }) {
+  const cur = useCurrency();
+  const toCoupon = useToCoupon();
+  const ticket = ticketOf(legs, budget);
+  const books = mixBooks(legs);
+  return (
+    <section className={cn(panelCls, 'flex flex-col gap-3 p-4')} aria-label="Tu combinada">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-zinc-100">Tu combinada <span className="font-normal text-zinc-500">· {legs.length === 1 ? '1 selección: junta otra con su botón' : `${legs.length} selecciones`}</span></h2>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="ghost" onClick={onClear}><Trash2 size={14} />Vaciar</Button>
+          <Button size="sm" disabled={legs.length < 2} onClick={() => toCoupon(ticket)}><Plus size={14} />Al cupón</Button>
+        </div>
+      </header>
+      {legs.length > 1 && <Figures ticket={ticket} />}
+      <Legs ticket={ticket} />
+      {books.length > 1 && <p className="text-xs text-rose-300">Son de casas distintas ({books.join(' y ')}): una combinada se juega entera en una casa. Cambia las de una casa por otras o juégalas aparte.</p>}
+      {legs.length > 1 && <p className="text-xs text-zinc-500">Tienen que salir todas: la probabilidad es la de cada una multiplicada{budget ? `, y lo que se cobra, con los ${money(budget, cur)} del plan` : ''}. Una por partido: si juntas otra del mismo, cambia la que había.</p>}
+    </section>
   );
 }

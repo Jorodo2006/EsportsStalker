@@ -31,10 +31,17 @@ function imageOf(dataUrl) {
   return buf;
 }
 
-// → el texto de la imagen. De una en una: las que lleguen a la vez esperan su turno
-function read(dataUrl) {
+// → el texto de la imagen. De una en una: las que lleguen a la vez esperan su turno. psm es cómo parte Tesseract la página
+// (6, un bloque, va bien con los tickets; 4, por columnas) y threshold, cómo pasa la imagen a blanco y negro (0, Otsu de toda la
+// imagen; 1 y 2, por zonas). El cupón de bet365 se lee con varias (scan.js): cada una se come unas líneas distintas junto a la
+// casilla «Cantidad»
+function read(dataUrl, { psm = '6', threshold = '0' } = {}) {
   const buf = imageOf(dataUrl);
-  const job = chain.then(async () => (await (await getWorker()).recognize(buf)).data.text);
+  const job = chain.then(async () => {
+    const w = await getWorker();
+    await w.setParameters({ tessedit_pageseg_mode: String(psm), thresholding_method: String(threshold) });
+    return (await w.recognize(buf)).data.text;
+  });
   chain = job.catch(() => {});
   return job;
 }

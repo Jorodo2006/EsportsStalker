@@ -408,7 +408,7 @@ async function matchContext(match, odds) {
 
 // Todas las líneas de las casas que el modelo sabe calcular, con su probabilidad, su valor y su fiabilidad, menos las que no se
 // recomiendan nunca (sane). c: matchContext del partido con esas cuotas
-function picksOf(c, odds) {
+function picksOf(c, odds, every = false) {
   const { m, x, dist, setDist, f, w, gap, minPoints, age, surfaceName, ctx } = c;
   const picks = [];
   for (const line of odds.markets) {
@@ -437,7 +437,7 @@ function picksOf(c, odds) {
   // Lo que no se recomienda nunca: tanta diferencia con la casa suele ser un error, una cuota que regala el margen entero o algo
   // casi imposible. El resto va a la interfaz, que lo filtra y lo separa por riesgo (src/lib/tennis-picks.ts)
   const sane = x => Math.abs(x.pModel - x.pMarket) <= MAX_DISAGREE && x.price >= MIN_PRICE && x.price <= MAX_PRICE && x.p >= MIN_P && x.ev >= MIN_EV && x.rel.score >= MIN_REL;
-  const shown = picks.filter(sane).map(({ _r, ...pick }) => ({ ...pick, why: reason(pick, ctx, _r), story: storyOf(pick, ctx, _r) }));
+  const shown = (every ? picks : picks.filter(sane)).map(({ _r, ...pick }) => ({ ...pick, why: reason(pick, ctx, _r), story: storyOf(pick, ctx, _r) }));
   return { shown, considered: picks.length };
 }
 
@@ -455,12 +455,13 @@ const summaryOf = c => ({ pModel: c.f.pModel, pElo: c.f.pElo, pStats: c.f.pStats
 const CHALLENGER_FAMILIES = ['Hándicap de juegos', 'Total de juegos', 'Resultado en sets', 'Gana un set', 'Número de sets', 'Hándicap de sets'];
 
 // families: sólo esos tipos de apuesta, del partido entero (los Challenger)
-async function picksFor(match, { book = '', families = null } = {}) {
+// every: todas las calculadas, sin quitar las que no se recomiendan nunca (las pide Valorar una combinada, por el tablero con all=1)
+async function picksFor(match, { book = '', families = null, every = false } = {}) {
   if (match.state !== 'pre') return { ready: false, reason: match.state === 'in' ? 'started' : 'finished' };
   const odds = await oddsOf({ ...match, league: match.tournament }, book);
   if (!odds?.markets?.length) return { ready: false, reason: 'noodds' };
   const c = await matchContext(match, odds);
-  const all = picksOf(c, odds);
+  const all = picksOf(c, odds, every);
   const shown = families ? all.shown.filter(x => x.scope === 'match' && families.includes(x.family)) : all.shown;
   const considered = all.considered;
   const classic = classicOf(shown, c.pFinal);

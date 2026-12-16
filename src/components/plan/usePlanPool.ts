@@ -13,8 +13,10 @@ const HOUR = 3600_000;
 // Todas las líneas calculadas de tenis, fútbol, MMA y baloncesto de hoy, mañana y pasado (hora de España), en la forma común del
 // plan. Sólo se lee lo que ya hay guardado: no se lanzan lecturas de cuotas. Sólo se piden los deportes elegidos; el baloncesto,
 // que se calcula en el navegador con los partidos de cada jugador, es lo que más pesa. book: sólo con las cuotas de esa casa (las de
-// tenis, fútbol y MMA las calcula el servidor con ?book=; las de baloncesto, useBasketPicks con onlyBook)
-export function usePlanPool(chosen: PlanSport[], book: PickBook = 'all'): { pool: PlanPick[]; sports: Record<PlanSport, SportState>; updatedAt: number | null } {
+// tenis, fútbol y MMA las calcula el servidor con ?book=; las de baloncesto, useBasketPicks con onlyBook). every: también las líneas
+// que el escáner y el plan dejan fuera (cuota muy baja, lejos de la casa): las pide Valorar una combinada, que tiene que encontrar
+// cualquier selección de un ticket
+export function usePlanPool(chosen: PlanSport[], book: PickBook = 'all', every = false): { pool: PlanPick[]; sports: Record<PlanSport, SportState>; updatedAt: number | null } {
   // Los días se fijan al abrir la pantalla; recalcular cada render cambiaría las claves de consulta a medianoche a mitad de uso
   const [days] = useState(() => windowDays(Date.now()));
   const [now] = useState(() => Date.now());
@@ -22,12 +24,12 @@ export function usePlanPool(chosen: PlanSport[], book: PickBook = 'all'): { pool
   const jobs = SERVER.flatMap(sport => days.map(day => ({ sport, day })));
   const results = useQueries({
     queries: jobs.map(({ sport, day }) => ({
-      queryKey: ['plan', sport, day, book],
+      queryKey: ['plan', sport, day, book, every],
       queryFn: async (): Promise<PlanPick[]> => {
         const b = bookQuery(book);
-        if (sport === 'tennis') return fromTennisBoard(await window.api.tennis.picksBoard(day, b));
-        if (sport === 'football') return fromFootballLines(await window.api.football.picksLines(day, b));
-        return fromMmaLines(await window.api.mma.picksLines(day, b));
+        if (sport === 'tennis') return fromTennisBoard(await window.api.tennis.picksBoard(day, b, undefined, every));
+        if (sport === 'football') return fromFootballLines(await window.api.football.picksLines(day, b, every));
+        return fromMmaLines(await window.api.mma.picksLines(day, b, every));
       },
       enabled: on(sport), staleTime: 3 * 60_000, retry: false, refetchOnWindowFocus: false
     }))

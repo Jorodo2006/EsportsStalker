@@ -1,14 +1,19 @@
-// Lo que elige el usuario para el plan, en pasos cortos: cuánto, a qué cuota, cuándo empiezan los partidos, qué deportes (y qué
-// competiciones de cada uno) y si quiere una combinada o una sencilla. Cada paso enseña al momento qué supone lo elegido
-import type { ReactNode } from 'react';
+// Lo que elige el usuario para el plan, en pasos cortos: cuánto, cómo (combinada, sencilla o personalizada: cuántas selecciones y a
+// qué cuota cada una), a qué cuota, cuándo empiezan los partidos, qué deportes (y qué competiciones de cada uno) y en qué casa. Cada
+// paso enseña al momento qué supone lo elegido
+import { useState, type ReactNode } from 'react';
 import { useCurrency } from '@/lib/app-context';
 import { cn, money, odd } from '@/lib/format';
-import { leagueKey, WINDOWS, type PlanMode, type PlanSport } from '@/lib/plan';
+import { leagueKey, MAX_LEGS, parseOdds, WINDOWS, type PlanMode, type PlanSport } from '@/lib/plan';
 import { chip, Input, panelCls, seg, segWrap } from '@/components/ui';
 import { PICK_BOOKS, type PickBook } from '@/lib/basket-picks';
 
 // book: la casa en la que se va a apostar ('all': cualquiera; cada combinada sale entera de una sola)
-export interface PlanInputs { budget: string; odds: string; mode: PlanMode; sports: PlanSport[]; hours: number; skipLeagues: string[]; book: PickBook }
+// legs, legMin, legMax y minRel: los de la personalizada (cuántas selecciones, la cuota de cada una y la fiabilidad mínima)
+export interface PlanInputs {
+  budget: string; odds: string; mode: PlanMode; sports: PlanSport[]; hours: number; skipLeagues: string[]; book: PickBook;
+  legs: number; legMin: string; legMax: string; minRel: number;
+}
 
 export const PLAN_SPORTS: { id: PlanSport; label: string }[] = [
   { id: 'basket', label: 'Baloncesto' }, { id: 'tennis', label: 'Tenis' }, { id: 'football', label: 'Fútbol' }, { id: 'mma', label: 'MMA' }
@@ -18,8 +23,15 @@ export const QUICK_ODDS = [1.5, 1.75, 2, 3];
 const QUICK_MONEY = [10, 20, 50, 100];
 const MODES: { value: PlanMode; label: string; hint: string }[] = [
   { value: 'combo', label: 'Combinada', hint: 'Varios partidos en una apuesta: la más probable de las que llegan a la cuota.' },
-  { value: 'single', label: 'Simple', hint: 'Un solo partido: la apuesta más probable que paga la cuota o más.' }
+  { value: 'single', label: 'Simple', hint: 'Un solo partido: la apuesta más probable que paga la cuota o más.' },
+  { value: 'custom', label: 'Personalizada', hint: 'Tú eliges cuántas selecciones y a qué cuota cada una: «5 de 1,20» o «2 de 1,75».' }
 ];
+// Cuota de cada selección de un toque: el rango es esa cuota ± 4 % («1,20» es de 1,15 a 1,25), porque casi ninguna paga justo eso
+export const LEG_ODDS = [1.2, 1.35, 1.5, 1.75, 2];
+const comma = (v: number) => v.toFixed(2).replace('.', ',');
+export const legRange = (c: number) => ({ legMin: comma(Math.round(c * 0.96 * 100) / 100), legMax: comma(Math.round(c * 1.04 * 100) / 100) });
+export const MIN_RELS = [{ value: 45, label: 'Cualquiera' }, { value: 60, label: 'Media' }, { value: 70, label: 'Alta' }];
+const LEG_COUNTS = Array.from({ length: MAX_LEGS - 1 }, (_, i) => i + 2);
 const hoursLabel = (h: number) => (h === 48 ? '48 h' : h === 24 ? '24 h' : `${h} h`);
 
 function Step({ n, title, children, aside }: { n: number; title: string; children: ReactNode; aside?: ReactNode }) {
@@ -51,6 +63,11 @@ export function PlanSetup({ inp, set, custom, setCustom, balance, target, toRetu
   const badBudget = !!inp.budget.trim() && !(budgetNum > 0);
   const oddsNum = Number(inp.odds.replace(',', '.'));
   const badOdds = custom && !!inp.odds.trim() && !(oddsNum > 1 && oddsNum <= 50);
+
+  const legLo = parseOdds(inp.legMin), legHi = parseOdds(inp.legMax);
+  const badLegs = inp.mode === 'custom' && (!legLo || !legHi || legLo > legHi);
+  const quickLeg = LEG_ODDS.find(c => { const r = legRange(c); return r.legMin === inp.legMin && r.legMax === inp.legMax; });
+  const [otherLeg, setOtherLeg] = useState(() => quickLeg === undefined);
 
   const toggleSport = (id: PlanSport) => {
     const on = inp.sports.includes(id);
@@ -92,7 +109,51 @@ export function PlanSetup({ inp, set, custom, setCustom, balance, target, toRetu
         {budgetNum > 0 && balance > 0 && budgetNum > balance && <span className="text-xs text-amber-300">Es más de lo que tienes en la cartera ({money(balance, cur)}).</span>}
       </Step>
 
-      <Step n={2} title="A qué cuota quieres llegar">
+      <Step n={2} title="Cómo">
+        <div className={cn(segWrap, 'w-full')}>
+          {MODES.map(m => <button key={m.value} type="button" aria-pressed={inp.mode === m.value} className={cn(seg(inp.mode === m.value), 'flex-1')} onClick={() => set({ mode: m.value })}>{m.label}</button>)}
+        </div>
+        <p className="text-xs text-zinc-500">{MODES.find(m => m.value === inp.mode)!.hint}</p>
+      </Step>
+
+      {inp.mode === 'custom' ? (
+      <Step n={3} title="Selecciones y cuota de cada una">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs text-zinc-400">Cuántas selecciones</span>
+          <div className={cn(segWrap, 'w-full')}>
+            {LEG_COUNTS.map(n => <button key={n} type="button" aria-pressed={inp.legs === n} className={cn(seg(inp.legs === n), 'flex-1 px-1')} onClick={() => set({ legs: n })}>{n}</button>)}
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs text-zinc-400">Cuota de cada una</span>
+          <div className={cn(segWrap, 'w-full')}>
+            {LEG_ODDS.map(c => {
+              const on = !otherLeg && quickLeg === c;
+              return <button key={c} type="button" aria-pressed={on} className={cn(seg(on), 'flex-1 px-1')} onClick={() => { setOtherLeg(false); set(legRange(c)); }}>{odd(c)}</button>;
+            })}
+            <button type="button" aria-pressed={otherLeg} className={cn(seg(otherLeg), 'flex-1 px-1')} onClick={() => setOtherLeg(true)}>Otra</button>
+          </div>
+          {otherLeg ? (
+            <div className="flex items-center gap-2 text-xs text-zinc-400">
+              desde<Input inputMode="decimal" value={inp.legMin} onChange={e => set({ legMin: e.target.value })} placeholder="1,15" autoComplete="off" aria-label="Cuota mínima de cada selección" aria-invalid={badLegs} className="w-20 text-center" />
+              hasta<Input inputMode="decimal" value={inp.legMax} onChange={e => set({ legMax: e.target.value })} placeholder="1,25" autoComplete="off" aria-label="Cuota máxima de cada selección" aria-invalid={badLegs} className="w-20 text-center" />
+            </div>
+          ) : quickLeg !== undefined && <p className="text-xs text-zinc-500">Cada una entre {inp.legMin} y {inp.legMax}.</p>}
+          {badLegs && <span className="text-xs text-rose-300" role="alert">Pon dos cuotas mayores que 1, la primera menor o igual que la segunda.</span>}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs text-zinc-400">Fiabilidad mínima de cada una</span>
+          <div className={cn(segWrap, 'w-full')}>
+            {MIN_RELS.map(r => <button key={r.value} type="button" aria-pressed={inp.minRel === r.value} className={cn(seg(inp.minRel === r.value), 'flex-1 px-1')} onClick={() => set({ minRel: r.value })}>{r.label}</button>)}
+          </div>
+          <p className="text-xs text-zinc-500">{inp.minRel === 45 ? 'Entran todas las que entran en el plan.' : `Sólo selecciones con una fiabilidad del cálculo de ${inp.minRel} o más: salen menos, con mejores datos.`}</p>
+        </div>
+        {!badLegs && legLo && legHi && budgetNum > 0 && (
+          <p className="text-xs text-zinc-400">Cuota total entre <span className="font-semibold text-zinc-100 tnum">{odd(legLo ** inp.legs)}</span> y <span className="font-semibold text-zinc-100 tnum">{odd(legHi ** inp.legs)}</span>: si salen todas, cobras de <span className="text-emerald-400 tnum">{money(budgetNum * legLo ** inp.legs, cur)}</span> a <span className="text-emerald-400 tnum">{money(budgetNum * legHi ** inp.legs, cur)}</span>.</p>
+        )}
+      </Step>
+      ) : (
+      <Step n={3} title="A qué cuota quieres llegar">
         <div className={cn(segWrap, 'w-full')}>
           {QUICK_ODDS.map(o => {
             const on = !custom && oddsNum === o;
@@ -106,6 +167,7 @@ export function PlanSetup({ inp, set, custom, setCustom, balance, target, toRetu
           <p className="text-xs text-zinc-400">Si sale, cobras <span className="font-semibold text-zinc-100 tnum">{money(toReturn, cur)}</span> <span className="text-emerald-400 tnum">(+{money(target, cur)})</span></p>
         )}
       </Step>
+      )}
 
       <Step n={3} title="Cuándo empiezan" aside={<span className="text-[11px] text-zinc-500">{anyLoading ? 'buscando…' : `${total} partido${total === 1 ? '' : 's'}`}</span>}>
         <div className={cn(segWrap, 'w-full')}>
@@ -142,13 +204,6 @@ export function PlanSetup({ inp, set, custom, setCustom, balance, target, toRetu
             </div>
           </div>
         ))}
-      </Step>
-
-      <Step n={5} title="Cómo">
-        <div className={cn(segWrap, 'w-full')}>
-          {MODES.map(m => <button key={m.value} type="button" aria-pressed={inp.mode === m.value} className={cn(seg(inp.mode === m.value), 'flex-1')} onClick={() => set({ mode: m.value })}>{m.label}</button>)}
-        </div>
-        <p className="text-xs text-zinc-500">{MODES.find(m => m.value === inp.mode)!.hint}</p>
       </Step>
 
       <Step n={6} title="Dónde apuestas">

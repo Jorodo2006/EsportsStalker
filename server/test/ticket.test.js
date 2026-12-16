@@ -2,7 +2,7 @@
 // («B05 Celtics», «19 cuarto», «Gananciss», un 8 leído como 6). Las referencias de los tickets son inventadas.
 const test = require('node:test');
 const assert = require('node:assert');
-const { parseTicket, linkTicket, gameOf, periodOf, guessRef } = require('../services/bets/ticket');
+const { parseTicket, linkTicket, gameOf, periodOf, guessRef, ticketScore, slipOk } = require('../services/bets/ticket');
 
 const team = (name, abbr) => ({ name, abbr, alt: [] });
 const nba = (id, away, home, date) => gameOf('basket', { id, league: 'nba', date, away, home });
@@ -481,4 +481,293 @@ Imp: Ganancias
   // Si el partido de una no se reconoce, se queda sin enlazar: no se le da el de la otra
   const one = linkTicket(parseTicket(text), games.filter(g => g.id === 'laliga:1'), +new Date('2026-11-22T18:30Z'));
   assert.deepStrictEqual(one.legs.map(l => l.linked), [false, true]);
+});
+
+// ---------- Cupón de bet365 antes de apostar (la captura de «Selecciones», no la de la apuesta hecha) ----------
+// OCR de capturas reales, en las dos maneras en que se leen (scan.js): por bloque (psm 6) y por columnas (psm 4). La ✕ de
+// quitar sale como «Xx», «»x» o «x», el círculo de «Crear apuesta» como «o», la @ entre equipos como «(0)» y la estadística
+// baja a veces a la línea de abajo. Ninguna de las dos lecturas saca siempre todo: se queda la que más saca (ticketScore)
+const SLIP_DOBLE_6 = `[2) Selecciones Saldo
+Mostrar opciones 0,00€
+Xx Donovan Mitchell - 2+ triples 1.40 | Cantidad |
+anotados ——————
+Triples anotados
+SA Spurs (0 CLE Cavaliers
+Xx Scoot Henderson - 3+ 1.86 | Cantidad |
+asistencias —  F
+Asistencias
+DEN Nuggets (0) POR Trail Blazers
+Doble 2.63 | Cantidad |
+Más combinadas Y
+Apostar 0,00€`;
+const SLIP_DOBLE_4 = `O Selecciones
+Mostrar opciones
+Xx Donovan Mitchell - 2+ triples Cantidad
+anotados
+Triples anotados
+SA Spurs (0 CLE Cavaliers
+Scoot Henderson - 3+ Cantidad
+asistencias
+Asistencias
+DEN Nuggets (0) POR Trail Blazers
+Doble Cantidad
+Más combinadas
+Apostar 0,00€`;
+const SLIP_TRIPLE_6 = `_.—Na—H;i YY YECEYC”rT fF”“Oar?yr5|Ñ icres E-«=E.FrE—<T1"r"Trrr]rr|*cerrc*CTY* YCw”r0]e€TeErcTi rr—- :IErrí"TEEIEN".Trcreeeeece|rcCrÚcretere I—=eÑÑem€erMaMcEw.—
+O Selecciones Saldo
+Mostrar opciones 0,00€
+x Scoot Henderson - 3+ 1.86
+asistencias
+Asistencias
+DEN Nuggets (0 POR Trail Blazers
+»x Donovan Mitchell - 2+ triples 1.40
+anotados
+Triples anotados
+SA Spurs (1 CLE Cavaliers
+»x TJ Shorts - 5+ asistencias 1.27
+Asistencias
+Valencia v BC Dubai
+m. a
+Más combinadas Y
+Apostar 0,00€`;
+const SLIP_TRIPLE_4 = `Selecciones Saldo
+o Mostrar opciones 09,00€ o
+x Scoot Henderson - 3+ 1.86 Cantidad
+asistencias
+Asistencias
+DEN Nuggets (0 POR Trail Blazers
+»x Donovan Mitchell - 2+ triples 1.40 Cantidad
+anotados —
+Triples anotados
+SA Spurs (1 CLE Cavaliers
+X TJ Shorts - 5+ asistencias 1.27 Cantidad
+Asistencias
+Valencia v BC Dubai
+Triple 3.35 Cantidad`;
+const SLIP_CREAR_AJAX_6 = `O Selecciones Salio
+Mostrar opciones 09,00€
+CREAR APUESTA
+» DEN Nuggets (1 POR Trail Blazers 3.50
+x o Scoot Henderson - 3+ asistencias
+Asistencias
+x o Encuentro - Resultado - DEN Nuggets
+Ganador [?v]
+Resultado final [67]
+Ajax v Getafe
+Ganancias pot.
+96,60€
+Más combinadas Y
+Sencillas Y`;
+const SLIP_CREAR_AJAX_4 = `Q selecciones ==
+Mostrar opciones
+[ PY | 20 PUNTOS DE VENTAJA
+CREAR APUESTA
+» DEN Nuggets (0 POR Trail Blazers 3.50
+x o Scoot Henderson - 3+ asistencias
+Asistencias
+x o Encuentro - Resultado - DEN Nuggets
+Ganador [ ?v
+x Ajax 1.38 Cantidad
+Resultado final [67]
+Ajax v Getafe
+Doble 4.83 20,00
+Ganancias pot.
+96,60€
+Más combinadas Y
+Sencillas Y`;
+const SLIP_CREAR_AJAX_SIN_IMPORTE_4 = `H Saldo
+O selecciones o *
+Mostrar opciones
+PV | 20 PUNTOS DE VENTAJA
+CREAR APUESTA
+»x DEN Nuggets (0) POR Trail Blazers 3.50
+x o Scoot Henderson - 3+ asistencias
+Asistencias
+x o Encuentro - Resultado - DEN Nuggets
+Ganador [ ?v
+Xx Ajax 1.38
+Resultado final [GV]
+Ajax v Getafe
+Doble 4.83
+Más combinadas Y
+Sencillas Y
+Apostar 0€`;
+const SLIP_CREAR_6 = `TT]
+O selecciones do.
+Mostrar opciones o
+CREAR APUESTA
+» DEN Nuggets (1 POR Trail Blazers 9.75
+Ganancias pot.
+48,75€
+x o Scoot Henderson - 3+ asistencias
+Asistencias
+x o Encuentro - Resultado - DEN Nuggets
+Ganador [?v]
+x o Robert Williams - 5+ rebotes
+Rebotes
+x o Deni Avdija - 3+ triples
+Triples anotados
+Sencillas Y`;
+const SLIP_CREAR_4 = `O Selecciones OT Xx
+[ PY | 20 PUNTOS DE VENTAJA
+CREAR APUESTA
+» DEN Nuggets (0 POR Trail Blazers 9.75
+Ganancias pot.
+48,75€
+»x o Deni Avdija - 3+ triples
+Triples anotados
+Sencillas Y`;
+
+const SLIP_GAMES = [
+  nba('nba:20', team('San Antonio Spurs', 'SA'), team('Cleveland Cavaliers', 'CLE'), '2026-12-15T00:30Z'),
+  nba('nba:21', team('Denver Nuggets', 'DEN'), team('Portland Trail Blazers', 'POR'), '2026-12-15T03:00Z'),
+  gameOf('basket', { id: 'eurocup:7', league: 'eurocup', date: '2026-12-14T18:00Z', home: { name: 'Valencia Basket', abbr: 'PAM', alt: ['Valencia'] }, away: { name: 'Dubai Basketball', abbr: 'DUB', alt: ['Dubai'] } }),
+  gameOf('football', { id: 'ere:5', leagueName: 'Eredivisie', date: '2026-12-14T19:00Z', home: { name: 'Ajax', short: 'Ajax', abbr: 'AJA', alts: ['Ajax'] }, away: { name: 'Getafe', short: 'Getafe', abbr: 'GET', alts: ['Getafe'] } })
+];
+const SLIP_NOW = +new Date('2026-12-14T17:00Z');
+const best = (a, b) => { const x = parseTicket(a), y = parseTicket(b, { slip: true }); return ticketScore(y) > ticketScore(x) ? y : x; };
+
+test('cupón de bet365: doble de líneas de jugador, sin la ✕ y con la estadística de la línea de abajo', () => {
+  const t = best(SLIP_DOBLE_6, SLIP_DOBLE_4);
+  assert.strictEqual(t.book, 'bet365');
+  assert.strictEqual(t.kind, 'combo');
+  assert.strictEqual(t.odds, 2.63);
+  assert.deepStrictEqual(t.legs.map(l => l.odds), [1.4, 1.86]);
+  const r = linkTicket(t, SLIP_GAMES, SLIP_NOW);
+  assert.deepStrictEqual(r.draft.legs.map(l => l.ref?.match), ['nba:20', 'nba:21']);
+  assert.deepStrictEqual(r.draft.legs.map(l => [l.ref?.key, l.ref?.out]), [
+    ['player|Triples anotados|donovan mitchell|1.5', 'over'], ['player|Asistencias|scoot henderson|2.5', 'over']]);
+});
+
+test('cupón de bet365: triple, con la cuota total de la línea «Triple»', () => {
+  const t = best(SLIP_TRIPLE_6, SLIP_TRIPLE_4);
+  assert.strictEqual(t.kind, 'combo');
+  assert.strictEqual(t.odds, 3.35);
+  assert.strictEqual(t.legs.length, 3);
+  const r = linkTicket(t, SLIP_GAMES, SLIP_NOW);
+  assert.deepStrictEqual(r.draft.legs.map(l => l.ref?.match), ['nba:21', 'nba:20', 'eurocup:7']);
+});
+
+test('cupón de bet365: «Crear apuesta» en una doble con otra selección, con importe y sin él', () => {
+  const t = best(SLIP_CREAR_AJAX_6, SLIP_CREAR_AJAX_4);
+  assert.strictEqual(t.kind, 'combo');
+  assert.strictEqual(t.odds, 4.83);
+  assert.strictEqual(t.stake, 20);
+  assert.deepStrictEqual(t.legs.map(l => [!!l.builder, l.odds]), [[true, null], [true, null], [false, 1.38]]);
+  const r = linkTicket(t, SLIP_GAMES, SLIP_NOW);
+  assert.deepStrictEqual(r.draft.legs.map(l => l.ref?.match), ['nba:21', 'nba:21', 'ere:5']);
+  const free = parseTicket(SLIP_CREAR_AJAX_SIN_IMPORTE_4, { slip: true });
+  assert.strictEqual(free.odds, 4.83);
+  assert.strictEqual(free.stake, null);
+});
+
+test('cupón de bet365: «Crear apuesta» sola, con el importe sacado de lo que se gana', () => {
+  const t = best(SLIP_CREAR_6, SLIP_CREAR_4);
+  assert.strictEqual(t.kind, 'builder');
+  assert.strictEqual(t.odds, 9.75);
+  assert.strictEqual(t.stake, 5);
+  assert.strictEqual(t.legs.length, 4);
+  const r = linkTicket(t, SLIP_GAMES, SLIP_NOW);
+  assert.ok(r.draft.legs.every(l => l.ref?.match === 'nba:21'));
+});
+
+// Triple de fútbol y baloncesto: selecciones de equipo a secas («Barcelona 1.11» + «Resultado final»). Leída por bloque con el
+// umbral de toda la imagen (lo de siempre) se come dos selecciones y la línea «Triple»; con el umbral por zonas sale entera. scan.js
+// sigue leyendo de otras maneras hasta que las cuotas cuadran con la total (slipOk)
+const SLIP_FUTBOL_6 = `O Selecciones Salio
+Mostrar opciones 0,00€
+e D
+Resultado final [GV]
+Real Zaragoza v Barcelona
+Resultado final [GV]
+CE Europa v Málaga C.F.
+motas aubaio-80 106
+asistencias
+Asistencias
+Real Madrid v Bayern de Múnich
+Triple 59
+Ganancias pot.
+119,91€
+Más combinadas Y`;
+const SLIP_FUTBOL_6_ZONAS = `O selecciones saldo
+Mostrar opciones 09,00€
+x Barcelona 1.11 Cantidad
+Resultado final [GV]
+Real Zaragoza v Barcelona
+»x CE Europa 3.10 Cantidad |
+Resultado final [GV]
+CE Europa v Málaga C.F.
+»x Rokas Jokubaitis - 5+ 1.74 Cantidad
+asistencias
+Asistencias
+Real Madrid v Bayern de Múnich |
+Triple 5.99 | 20,00 |
+Ganancias pot.
+11991€
+Más combinadas Y
+E “u Ñ Fr rn Apostar 20,00€
+Ganancias pot. 119,91€`;
+// La «Crear apuesta» con el importe escrito en la casilla, detrás de la cuota del bloque
+const SLIP_CREAR_6_ZONAS = `O) selecciones sao
+Mostrar opciones 09,00€
+CREAR APUESTA
+> DEN Nuggets (1 POR Trail Blazers 9.75 | 5,00 |
+Ganancias pot.
+48,75€
+x o Scoot Henderson - 3+ asistencias
+Asistencias
+x o Encuentro - Resultado - DEN Nuggets
+Ganador [?v]
+x o Robert Williams - 5+ rebotes
+Rebotes
+x o Deni Avdija - 3+ triples
+Triples anotados
+Sencillas Y
+Apostar 5,00€
+“ O Gananciaspot 48,75€`;
+// Una lectura de la doble que se come la estadística de una selección: cuadra la cuota, pero no se puede reconocer el mercado
+const SLIP_DOBLE_SIN_ESTADISTICA = `[2) Selecciones Saldo — y
+Mostrar opciones 09,00€
+Xx Donovan Mitchell - 2+ triples 1.40 Cantidad
+anotados - -
+Triples anotados
+SA Spurs (0 CLE Cavaliers
+Xx Scoot Henderson - 3+ 1.86 Cantidad
+asistencias - -
+Asistencias
+DEN Nuggets (0) POR Trail Blazers
+Doble 2.63 Cantidad
+Más combinadas Y
+Apostar 0,00€`;
+
+test('cupón de bet365: triple con selecciones de equipo, sólo vale la lectura que cuadra', () => {
+  assert.strictEqual(slipOk(parseTicket(SLIP_FUTBOL_6)), false);
+  const t = parseTicket(SLIP_FUTBOL_6_ZONAS, { slip: true });
+  assert.strictEqual(slipOk(t), true);
+  assert.ok(ticketScore(t) > ticketScore(parseTicket(SLIP_FUTBOL_6)));
+  assert.strictEqual(t.odds, 5.99);
+  assert.strictEqual(t.stake, 20);
+  const side = (name, short, abbr) => ({ name, short, abbr, alts: [name, short, abbr] });
+  const games = [
+    gameOf('football', { id: 'cdr:1', leagueName: 'Copa del Rey', date: '2026-12-15T20:00Z', home: side('Real Zaragoza', 'Zaragoza', 'ZAR'), away: side('Barcelona', 'Barcelona', 'BAR') }),
+    gameOf('football', { id: 'cdr:2', leagueName: 'Copa del Rey', date: '2026-12-15T18:00Z', home: side('CE Europa', 'Europa', 'EUR'), away: side('Málaga', 'Málaga', 'MAL') }),
+    gameOf('basket', { id: 'el:3', league: 'euroleague', date: '2026-12-15T19:45Z', home: { name: 'Real Madrid', abbr: 'MAD', alt: ['Real Madrid'] }, away: { name: 'FC Bayern Munich', abbr: 'MUN', alt: ['Bayern'] } }),
+    // El Real Madrid de fútbol el día antes: la de Jokubaitis es la de baloncesto
+    gameOf('football', { id: 'laliga:9', leagueName: 'LaLiga', date: '2026-12-14T20:00Z', home: side('Real Madrid', 'Real Madrid', 'RMA'), away: side('Alavés', 'Alavés', 'ALA') })
+  ];
+  const r = linkTicket(t, games, +new Date('2026-12-15T10:00Z'));
+  assert.deepStrictEqual(r.draft.legs.map(l => [l.ref?.match, l.ref?.key, l.ref?.out]), [
+    ['cdr:1', 'moneyline|0||', 'b'], ['cdr:2', 'moneyline|0||', 'a'], ['el:3', 'player|Asistencias|rokas jokubaitis|4.5', 'over']]);
+});
+
+test('cupón de bet365: la cuota del bloque de «Crear apuesta» con el importe detrás, y lecturas que no cuadran', () => {
+  const t = parseTicket(SLIP_CREAR_6_ZONAS, { slip: true });
+  assert.strictEqual(t.kind, 'builder');
+  assert.strictEqual(t.odds, 9.75);
+  assert.strictEqual(t.stake, 5);
+  assert.strictEqual(t.legs.length, 4);
+  assert.strictEqual(slipOk(t), true);
+  assert.strictEqual(slipOk(parseTicket(SLIP_DOBLE_SIN_ESTADISTICA)), false);
+  // Una «Crear apuesta» con el importe sacado de las ganancias no basta: la selección de Ajax se había perdido
+  assert.strictEqual(slipOk(parseTicket(SLIP_CREAR_AJAX_6)), false);
 });

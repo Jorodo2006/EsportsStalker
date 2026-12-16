@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestCombo, bestSingle, buildPlan, isEligible, leagueKey, leaguesOf, levelOf, MAX_LEGS, MAX_OPTIONS, VERY_RELIABLE, parseEuros, parseOdds, planWarnings, poolStats, riskOf, targetOf, ticketOf, type PlanPick, type Risk, type Ticket } from './plan';
+import { bestCombo, bestOfN, bestSingle, buildPlan, isEligible, leagueKey, leaguesOf, levelOf, MAX_LEGS, MAX_OPTIONS, MAX_OPTIONS_ALL, MAX_MIX, mixBooks, mixToggle, VERY_RELIABLE, parseEuros, parseOdds, planWarnings, poolStats, riskOf, targetOf, ticketOf, type PlanPick, type Risk, type Ticket } from './plan';
 
 const NOW = Date.parse('2026-11-18T10:00:00Z');
 const H = 3600_000;
@@ -311,6 +311,58 @@ describe('cuota objetivo, deporte y tipo de apuesta', () => {
     }
   });
 
+  it('más opciones: primero las que no comparten partido y luego otras distintas que repiten alguno, todas llegando a la cuota', () => {
+    const many = Array.from({ length: 6 }, (_, i) => pick({ id: `x${i}`, match: `xm${i}`, price: 1.3 + i * 0.05, p: 0.75 - i * 0.02 }));
+    const five = buildPlan(many, 100, 50, NOW, { mode: 'combo', odds: 1.5 });
+    expect(five.more).toBe(true);
+    const plan = buildPlan(many, 100, 50, NOW, { mode: 'combo', odds: 1.5, max: 12 });
+    expect(plan.distinct).toBe(3);
+    expect(plan.options.length).toBeGreaterThanOrEqual(10);
+    expect(plan.options.slice(0, 5).map(t => t.legs.map(l => l.id).sort().join())).toEqual(five.options.slice(0, 5).map(t => t.legs.map(l => l.id).sort().join()));
+    const first = plan.options.slice(0, plan.distinct).flatMap(t => t.legs.map(l => l.match));
+    expect(new Set(first).size).toBe(first.length);
+    const keys = plan.options.map(t => t.legs.map(l => l.id).sort().join('+'));
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(plan.options.every(t => t.price >= 1.5 - 1e-9 && new Set(t.legs.map(l => l.match)).size === t.legs.length)).toBe(true);
+    const extra = plan.options.slice(plan.distinct);
+    for (let i = 1; i < extra.length; i++) expect(extra[i].p).toBeLessThanOrEqual(extra[i - 1].p + 1e-12);
+    expect(buildPlan(many, 100, 50, NOW, { mode: 'combo', odds: 1.5, max: 999 }).options.length).toBeLessThanOrEqual(MAX_OPTIONS_ALL);
+  });
+
+  it('más opciones sencillas: otras líneas de los mismos partidos, sin repetir ninguna', () => {
+    const pool2 = [pick({ id: 's1', match: 'sm', price: 2, p: 0.5 }), pick({ id: 's2', match: 'sm', price: 2.2, p: 0.45 }), pick({ id: 's3', match: 'sn', price: 2.1, p: 0.47 })];
+    const plan = buildPlan(pool2, 100, 100, NOW, { mode: 'single', odds: 2, max: 10 });
+    expect(plan.distinct).toBe(2);
+    expect(plan.options.map(t => t.legs[0].id)).toEqual(['s1', 's3', 's2']);
+    expect(plan.more).toBe(false);
+  });
+
+  it('personalizada: n selecciones de partidos distintos, todas en el rango de cuota y en una casa, las más probables', () => {
+    const pool2 = [
+      ...Array.from({ length: 6 }, (_, i) => pick({ id: `c${i}`, match: `cm${i}`, price: 1.2, p: 0.8 - i * 0.02 })),
+      pick({ id: 'cara', match: 'cm0', price: 1.5, p: 0.9 }),
+      pick({ id: 'otra', match: 'cx', price: 1.22, p: 0.85, book: 'Betway' }),
+      pick({ id: 'floja', match: 'cy', price: 1.2, p: 0.95, rel: 50 })
+    ];
+    const plan = buildPlan(pool2, 10, 1, NOW, { mode: 'custom', legs: 3, legMin: 1.15, legMax: 1.25, minRel: 60, max: 5 });
+    expect(plan.options[0].legs.map(l => l.id)).toEqual(['c0', 'c1', 'c2']);
+    expect(plan.options.every(t => t.legs.length === 3 && t.legs.every(l => l.price >= 1.15 && l.price <= 1.25 && l.book === 'Winamax'))).toBe(true);
+    expect(plan.distinct).toBe(2);
+    expect(plan.options.length).toBe(5);
+    expect(plan.tickets[0].price).toBeCloseTo(1.2 ** 3);
+    expect(plan.risk.pReach).toBeCloseTo(plan.options[0].p);
+    const few = buildPlan(pool2, 10, 1, NOW, { mode: 'custom', legs: 8, legMin: 1.15, legMax: 1.25 });
+    expect(few.options.length).toBe(0);
+    expect(few.warnings[0]).toMatch(/Sólo hay 7 partidos/);
+    expect(buildPlan(pool2, 10, 1, NOW, { mode: 'custom', legs: 2, legMin: 3, legMax: 4 }).warnings[0]).toMatch(/No hay ninguna apuesta con cuota entre 3,00 y 4,00/);
+  });
+
+  it('bestOfN: la mejor línea de cada partido y los n mejores partidos', () => {
+    const l = [pick({ id: 'a1', match: 'A', p: 0.6 }), pick({ id: 'a2', match: 'A', p: 0.7 }), pick({ id: 'b', match: 'B', p: 0.65 }), pick({ id: 'c', match: 'C', p: 0.5 })];
+    expect(bestOfN(l, 2)?.map(x => x.id)).toEqual(['a2', 'b']);
+    expect(bestOfN(l, 4)).toBeNull();
+  });
+
   it('se paran cuando ya no quedan partidos con los que llegar a la cuota', () => {
     const plan = buildPlan(pool, 100, 100, NOW, { mode: 'single', odds: 2 });
     // b3 (b:1), t2 (t:1) y f2 (f:2): las únicas sencillas de 2 o más, de partidos distintos
@@ -389,5 +441,28 @@ describe('combinada en una sola casa', () => {
     const plan = buildPlan(pool, 10, 10, NOW, { mode: 'combo', odds: 2 });
     expect(plan.options.length).toBe(2);
     expect(plan.join).toBeNull();
+  });
+});
+
+describe('tu combinada (mixToggle, mixBooks)', () => {
+  const mk = (id: string, match: string, book = 'Winamax'): PlanPick => ({ id, sport: 'basket', match, event: match, league: 'NBA', title: id, start: '2026-12-15T20:00:00Z', book, price: 1.5, p: 0.6, ev: 0, rel: 70 });
+  it('añade, quita al pulsar otra vez y cambia la del mismo partido', () => {
+    let r = mixToggle([], mk('a', 'm1'));
+    r = mixToggle(r.mix, mk('b', 'm2'));
+    expect(r.mix.map(l => l.id)).toEqual(['a', 'b']);
+    r = mixToggle(r.mix, mk('c', 'm1'));
+    expect(r.mix.map(l => l.id)).toEqual(['c', 'b']);
+    expect(r.replaced?.id).toBe('a');
+    r = mixToggle(r.mix, mk('b', 'm2'));
+    expect(r.mix.map(l => l.id)).toEqual(['c']);
+  });
+  it('no pasa del máximo', () => {
+    const full = Array.from({ length: MAX_MIX }, (_, i) => mk(`x${i}`, `m${i}`));
+    const r = mixToggle(full, mk('y', 'otro'));
+    expect(r.full).toBe(true);
+    expect(r.mix).toHaveLength(MAX_MIX);
+  });
+  it('dice las casas, sin las de cuota justa', () => {
+    expect(mixBooks([mk('a', 'm1'), mk('b', 'm2', 'Betway'), mk('c', 'm3', ''), mk('d', 'm4')])).toEqual(['Winamax', 'Betway']);
   });
 });

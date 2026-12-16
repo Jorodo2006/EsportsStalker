@@ -479,15 +479,17 @@ const routes = [
     return out;
   }],
   // Escáner de líneas: todas las líneas calculadas de los partidos del día con cuotas, de más a menos valor
+  // all=1: todas las calculadas, también las que el escáner deja fuera (cuota muy baja, lejos de la casa…): las pide Valorar una
+  // combinada, que tiene que encontrar cualquier selección de un ticket. El plan y el escáner siguen sin ellas
   ['GET', '/api/football/picks/lines', async ({ query: q }) => {
-    const date = valid(q.date), book = bookParam(q.book), ck = `${date}|${book}`;
+    const date = valid(q.date), book = bookParam(q.book), every = q.all === '1', ck = `${date}|${book}|${every}`;
     const hit = dayLines.get(ck);
     if (hit && Date.now() - hit.t < 60e3) return hit.v;
     const list = (await between(date, date)).filter(m => m.state === 'pre' && !m.off);
     const out = [];
     for (const m of list) {
       const r = await picksFor(m, BY_ID[m.league].espn, { all: true, players: true, news: await newsOf(m), book, lineups: await lineupsOf(m) }).catch(e => { console.error('[football] líneas:', m.id, e.message); return null; });
-      for (const pick of r?.ready ? r.all.filter(scannable) : []) out.push({ id: m.id, league: m.league, leagueName: m.leagueName, date: m.date, home: m.home, away: m.away, pick });
+      for (const pick of r?.ready ? r.all.filter(x => every || scannable(x)) : []) out.push({ id: m.id, league: m.league, leagueName: m.leagueName, date: m.date, home: m.home, away: m.away, pick });
     }
     out.sort((x, y) => y.pick.ev - x.pick.ev);
     if (dayLines.size > 30) dayLines.clear();
