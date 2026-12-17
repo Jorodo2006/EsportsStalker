@@ -1,4 +1,5 @@
 'use strict';
+const { withTicketLines } = require('../../shared/ticket-lines');
 // Recomendaciones de un combate: cruza el modelo (model.js) con las cuotas de las casas. Para cada mercado que el modelo sabe
 // calcular estima la probabilidad, la mezcla con la de la casa sin margen y separa la más fiable, las fáciles y las difíciles.
 // Es una estimación: no hay cuotas históricas gratuitas con las que comprobar si a la larga se gana dinero.
@@ -141,7 +142,8 @@ async function picksFor(f, ctx, opts = {}) {
   if (f.state !== 'pre') return { ready: false, reason: f.state === 'in' ? 'started' : 'finished' };
   const pred = M.predict(ctx.a, ctx.b, { org: f.org, rounds: f.rounds, weightClass: f.weightClass });
   const mk = x => ({ name: x.name, code: '', alt: x.alt });
-  const odds = await client.call('odds', 'POST', '/api/odds/match', { match: { a: mk(f.a), b: mk(f.b), start: f.date, sport: 'mma', league: f.org }, quiet: true, fresh: true, ...(opts.book ? { book: opts.book } : {}) });
+  // opts.extra: selecciones de un ticket (Valorar una combinada) que faltan en lo leído, con su cuota (shared/ticket-lines.js)
+  const odds = withTicketLines(await client.call('odds', 'POST', '/api/odds/match', { match: { a: mk(f.a), b: mk(f.b), start: f.date, sport: 'mma', league: f.org }, quiet: true, fresh: true, ...(opts.book ? { book: opts.book } : {}) }), opts.extra);
   const r = buildPicks(f, pred, odds);
   if (!odds?.markets?.length) return { ready: false, reason: 'noodds', pred: { pA: pred.pA, pB: pred.pB, method: pred.method, goesDistance: pred.goesDistance, reliability: pred.reliability } };
   const { all, ...rest } = r;

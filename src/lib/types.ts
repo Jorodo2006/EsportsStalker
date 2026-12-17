@@ -9,6 +9,8 @@ export type Sport = 'lol' | 'basket' | 'tennis' | 'football' | 'mma';
 // A qué partido y mercado pertenece una apuesta o selección, para que el servidor la resuelva sola (server/services/bets/settle.js).
 // key: la clave del comparador ("total|0||212.5", "player|Asistencias|naji marshall|2.5"); out: la selección ("over", "a", "x"…).
 // settled: lo puso el servidor al resolverla; guessed: la reconoció por el texto (apuestas de antes)
+// Una selección de un ticket para que el modelo la calcule con su cuota si no la hemos leído (Valorar una combinada, /picks/price)
+export interface TicketLeg { match: string; date: string; key: string; out: string; odds: number; selection?: string }
 export interface BetRef {
   sport: Sport; match: string; key: string; out: string; start?: string;
   guessed?: boolean; settled?: { at: string; text: string };
@@ -915,6 +917,7 @@ export interface Api {
     players(date: string, id: string): Promise<FootballProps>;
     picksDay(date: string, book?: string): Promise<FootballDayPick[]>;
     picksLines(date: string, book?: string, all?: boolean): Promise<FootballLineRow[]>; // all: también las que el escáner deja fuera
+    picksPrice(legs: TicketLeg[]): Promise<FootballLineRow[]>; // las de esos partidos, con la cuota del ticket en lo que no está leído
     picksCombos(date: string, book?: string): Promise<FootballComboLeg[]>; // las líneas de jugador del día, para las combinadas (pide cuenta)
   };
   mma: {
@@ -928,6 +931,7 @@ export interface Api {
     picks(date: string, id: string): Promise<MmaPicks>;
     picksDay(date: string, book?: string): Promise<MmaDayPick[]>;
     picksLines(date: string, book?: string, all?: boolean): Promise<MmaLineRow[]>;
+    picksPrice(legs: TicketLeg[]): Promise<MmaLineRow[]>;
     news(teams: string[]): Promise<NewsItem[]>;
   };
   tennis: {
@@ -956,7 +960,8 @@ export interface Api {
     playerLines(tour: Tour, id: string): Promise<TennisPlayerLines>; // su próximo partido y sus líneas (pide cuenta)
     surface(tour: SheetTour, name: string, city: string): Promise<TennisSurface | null>;
     picks(date: string, id: string): Promise<TennisPicks>;
-    picksBoard(date: string, book?: string, tour?: 'challenger', all?: boolean): Promise<TennisBoard>; // tour: los Challenger, sólo sets, juegos y hándicap
+    picksBoard(date: string, book?: string, tour?: 'challenger', all?: boolean): Promise<TennisBoard>;
+    picksPrice(legs: TicketLeg[]): Promise<TennisBoard>; // tour: los Challenger, sólo sets, juegos y hándicap
   };
   // Motor de los Challenger (servicio challenger): las recomendaciones de los Challenger de un día
   challenger: {

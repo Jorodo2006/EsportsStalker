@@ -1,4 +1,5 @@
 'use strict';
+const { withTicketLines } = require('../../shared/ticket-lines');
 // Recomendaciones de un partido de fútbol: cruza el modelo de goles (model.js) con las cuotas de las casas, como las de
 // tenis (server/services/tennis/picks.js). Para cada mercado que sale de un marcador (1X2, doble oportunidad, empate no
 // válido, ambos marcan, goles, goles de un equipo y hándicap asiático, del partido y de la 1.ª parte) estima la
@@ -11,6 +12,7 @@ const Sc = require('./scorers');
 const Season = require('./season');
 const T = require('./totals');
 const { lineupOf } = require('./props');
+const Props = require('./props');
 
 const { clamp } = M;
 const logit = p => Math.log(p / (1 - p));
@@ -230,6 +232,41 @@ async function playerPicks({ odds, m, pool, e, gap, age, lineups, wPlayer }) {
   return out;
 }
 
+// Valorar una combinada: las líneas de jugador de un ticket (remates, a puerta, faltas hechas y recibidas, de 1 a 3 o más) que no
+// hemos leído. El modelo de «Remates y faltas» (props.js, el mismo de las recomendaciones de jugador) da la probabilidad sin cuotas, y
+// la del ticket hace de casa con el margen supuesto. Cada una con su jugador por el nombre (samePlayer): si no está o hay dos que
+// encajan, no sale (mejor sin valorar que con la de otro). legs: las de ticket-lines.js con key «wmx|<título>|» y el jugador en selection
+async function ticketPlayerPicks(m, espn, legs, { lineups } = {}) {
+  const wanted = legs.map(l => {
+    const title = l.key.split('|')[1] || '';
+    for (const [re, stat, what] of COUNT_MARKETS) { const x = re.exec(title); if (x) return { l, stat, n: Number(x[1]), what, family: `Jugador · ${what}` }; }
+    return null;
+  }).filter(w => w && Props.STATS.includes(w.stat) && w.n >= 1 && w.n <= Props.LINES.length && w.l.selection);
+  if (!wanted.length) return [];
+  const data = await Props.propsFor(m, espn, { lineups, odds: null, countMarkets: COUNT_MARKETS });
+  if (!data.ready) return [];
+  const W = await weightsNow();
+  const out = [];
+  for (const w of wanted) {
+    const hits = data.teams.flatMap(t => t.players.filter(pl => samePlayer(pl.name, w.l.selection)).map(pl => ({ t, pl })));
+    if (hits.length !== 1) continue;
+    const { t, pl } = hits[0];
+    const pModel = Math.min(0.9, pl.p[w.stat]?.lines[w.n - 1] ?? 0);
+    if (pModel <= 0.003) continue;
+    const price = w.l.odds, pMarket = Math.min(0.9, 1 / price / (1 + ASSUMED_MARGIN));
+    const p = blend(pModel, pMarket, W.player);
+    const role = pl.lineup === 'starter' ? 'titular confirmado' : pl.lineup === 'bench' ? 'empieza en el banquillo' : `juega ${Math.round(pl.p[w.stat].q * 100)} % de los partidos`;
+    out.push({
+      // El jugador en el id: dos del mismo mercado (dos jugadores con 1 o más remates) no se pisan. La ref sale de las dos primeras partes
+      id: `${w.l.key}#${w.l.out}#${Sc.norm(pl.name)}`, title: `${pl.name}: ${w.n} o más ${w.what}`, market: w.l.key.split('|')[1], selection: pl.name,
+      family: w.family, side: null, who: t.side === 'home' ? 'a' : 'b', book: 'Ticket', price, prices: { Ticket: price }, p, pModel, pMarket, fair: 1 / p, ev: p * price - 1,
+      rel: reliabilityOf({ family: w.family, pModel, pMarket, gap: 0.1, minGames: 2 * t.n, books: 1, age: 0 }),
+      note: `${pl.p[w.stat].rate90.toFixed(2).replace('.', ',')} ${w.what} por 90 minutos en los últimos partidos de su equipo; ${role}`
+    });
+  }
+  return out;
+}
+
 // Las cuotas ya leídas de un partido (las mismas para las recomendaciones y para «Jugadores: remates y faltas», props.js)
 // book: sólo las cuotas de esa casa (filtro «Casa» de la pantalla Recomendaciones)
 function oddsOfMatch(m, book = '') {
@@ -244,7 +281,8 @@ async function picksFor(match, espn, opts = {}) {
   if (m.state !== 'pre') return { ready: false, reason: m.state === 'in' ? 'started' : 'finished' };
   const pool = H.poolOf(espn);
   if (!pool) return { ready: false, reason: 'nomodel' };
-  const odds = await oddsOfMatch(m, opts.book);
+  // opts.extra: selecciones de un ticket (Valorar una combinada) que faltan en lo leído, con su cuota (shared/ticket-lines.js)
+  const odds = withTicketLines(await oddsOfMatch(m, opts.book), opts.extra);
   if (!odds?.markets?.length) return { ready: false, reason: 'noodds' };
 
   const st = await stateOf(pool);
@@ -355,4 +393,4 @@ async function picksFor(match, espn, opts = {}) {
 // fiabilidad de 40 o más, cuota de 1,15 o más y un EV de −12 % o más); la interfaz las filtra y las ordena
 const scannable = q => Math.abs(q.pModel - q.pMarket) <= MAX_DISAGREE && q.rel.score >= 40 && q.price >= MIN_PRICE && q.ev >= -0.12;
 
-module.exports = { weightsNow, picksFor, stateOf, scannable, samePlayer, oddsOfMatch, marketProb, COUNT_MARKETS };
+module.exports = { ticketPlayerPicks, weightsNow, picksFor, stateOf, scannable, samePlayer, oddsOfMatch, marketProb, COUNT_MARKETS };

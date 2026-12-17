@@ -1,4 +1,5 @@
 'use strict';
+const { withTicketLines } = require('../../shared/ticket-lines');
 // Recomendaciones de un partido: cruza el modelo (model.js) con las cuotas de las casas. Para cada mercado que el modelo sabe
 // calcular estima la probabilidad y la mezcla con la de la casa sin margen. La interfaz (src/lib/tennis-picks.ts) elige la más fiable y
 // separa las demás por riesgo, como en el baloncesto. Es una estimación: no hay cuotas históricas gratuitas con las que comprobar si a la larga se gana dinero.
@@ -456,9 +457,10 @@ const CHALLENGER_FAMILIES = ['Hándicap de juegos', 'Total de juegos', 'Resultad
 
 // families: sólo esos tipos de apuesta, del partido entero (los Challenger)
 // every: todas las calculadas, sin quitar las que no se recomiendan nunca (las pide Valorar una combinada, por el tablero con all=1)
-async function picksFor(match, { book = '', families = null, every = false } = {}) {
+// extra: selecciones de un ticket (Valorar una combinada) que faltan en lo leído, con su cuota (shared/ticket-lines.js)
+async function picksFor(match, { book = '', families = null, every = false, extra = null } = {}) {
   if (match.state !== 'pre') return { ready: false, reason: match.state === 'in' ? 'started' : 'finished' };
-  const odds = await oddsOf({ ...match, league: match.tournament }, book);
+  const odds = withTicketLines(await oddsOf({ ...match, league: match.tournament }, book), extra);
   if (!odds?.markets?.length) return { ready: false, reason: 'noodds' };
   const c = await matchContext(match, odds);
   const all = picksOf(c, odds, every);

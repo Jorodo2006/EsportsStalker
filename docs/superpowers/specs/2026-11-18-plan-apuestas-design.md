@@ -204,3 +204,26 @@ La valoración pide las líneas con `all=1` (`/api/football/picks/lines`, `/api/
 1,15, muy lejos de la casa, fiabilidad baja). Sin eso, una selección normal de un ticket como «Gana Barcelona» a 1,11 salía como
 «El modelo no calcula esta línea». El plan, el escáner y los avisos (`alerts.js`) siguen pidiéndolas sin `all`.
 
+## Valorar una combinada sin cuotas leídas (diciembre de 2026)
+
+Si una selección del ticket no está entre las líneas calculadas porque no hemos leído esa línea o ese partido, la valoración la pide
+con la cuota del ticket a `POST /api/football/picks/price`, `/api/tennis/picks/price` o `/api/mma/picks/price` (`{ legs: [{ match,
+date, key, out, odds, selection }] }`, 12 como mucho, piden cuenta). El servidor calcula esos partidos con el modelo de siempre
+añadiendo a lo leído las selecciones del ticket que faltan (`withTicketLines` de `server/shared/ticket-lines.js`, con pruebas):
+
+- El modelo saca su probabilidad sin cuotas (goles, Elo); la cuota del ticket hace de casa para mezclar y para la fiabilidad.
+- Con el margen supuesto: la línea creada lleva una selección vacía al lado para que no cuente como mercado completo (si no, la casa
+  saldría al 100 %).
+- Sólo lo que no está leído: si una casa tiene esa selección, mandan sus cuotas.
+- Sale con el aviso «sin cuotas leídas de esta línea: con la del ticket».
+- Jugadores de fútbol (`wmx|Realiza 2 o más remates|` con el jugador de selección): `ticketPlayerPicks` de `football/picks.js`
+  busca al jugador en los dos equipos (`samePlayer`; si no lo encuentra o hay dos, no sale) y usa el modelo de *Remates y faltas*
+  (`propsFor` de `props.js`, con la alineación si ya está), mezclado con la cuota del ticket como las de jugador de `picksFor`.
+  Sólo remates, a puerta, faltas hechas y recibidas, de 1 a 3 o más: lo demás de jugador (paradas, tarjetas) no tiene modelo.
+- Baloncesto, en el navegador (`useTicketBasket` de `src/components/plan/useTicketBasket.ts`): las selecciones se añaden a las
+  cuotas del partido (`withTicketOdds` de `src/lib/ticket-odds.ts`, con pruebas) y se calculan con `playerPicks` (con `all`, que
+  no quita las de cuota menor de 1,20 ni el «menos» con compañeros de baja) y `teamPicks`, como las recomendaciones.
+- La valoración cruza las de jugador por mercado y jugador (`samePerson` de `combo-check.ts`), no por la clave exacta: en fútbol
+  la casa lleva su id en la clave y «sí» de selección, y en baloncesto el nombre del ticket sale del OCR («D. Avdija»). Si una casa
+  la tiene leída, va antes que la calculada con la cuota del ticket.
+

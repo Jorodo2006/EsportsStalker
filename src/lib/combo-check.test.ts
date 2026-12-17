@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkCombo, normKey } from './combo-check';
+import { checkCombo, normKey, samePerson } from './combo-check';
 import type { PlanPick } from './plan';
 import type { BetDraft, BetRef, TicketScan } from './types';
 
@@ -62,5 +62,36 @@ describe('checkCombo', () => {
     const a2 = ref('m1', 'total|0||2.5', 'over');
     const r = checkCombo(scan([{ ref: a, odds: 1.8 }, { ref: a2, odds: 1.9 }], 3.42), [pick(a, 0.6, 1.8), pick(a2, 0.5, 1.9)], NOW);
     expect(r.notes.join()).toMatch(/mismo partido/);
+  });
+
+  it('las de jugador de fútbol se cruzan por mercado y jugador (la casa lleva su id en la clave y «sí» de selección), y la leída manda', () => {
+    const leg = ref('m4', 'wmx|Realiza 2 o más remates|', 'yes');
+    const t = scan([{ ref: leg, odds: 1.55 }], 1.55, 'single');
+    t.draft.legs![0].selection = 'Harry Kane';
+    const other = { ...pick({ ...leg, key: 'wmx|Realiza 2 o más remates|count=2', out: '123' }, 0.4, 1.6), selection: 'Michael Olise' };
+    expect(checkCombo(t, [other], NOW).legs[0].pick).toBeNull();
+    const read = { ...pick({ ...leg, key: 'wmx|Realiza 2 o más remates|count=2', out: '987' }, 0.5, 1.6), selection: 'H. Kane' };
+    const mine = { ...pick(leg, 0.45, 1.55, 47, 'Ticket'), selection: 'Harry Kane' };
+    expect(checkCombo(t, [mine, read], NOW).legs[0].pick?.book).toBe('Winamax');
+    expect(checkCombo(t, [mine], NOW).legs[0].pick?.book).toBe('Ticket');
+  });
+});
+
+describe('baloncesto', () => {
+  it('las de jugador se cruzan aunque el ticket escriba el nombre de otra forma, con la misma estadística, línea y lado', () => {
+    const t = scan([{ ref: { ...ref('b1', 'player|Puntos|d. avdija|9.5', 'over'), sport: 'basket' }, odds: 1.12 }], 1.12, 'single');
+    const at = (key: string, out = 'over') => ({ ...pick({ ...ref('b1', key, out), sport: 'basket' }, 0.88, 1.12), sport: 'basket' as const });
+    expect(checkCombo(t, [at('player|Puntos|deni avdija|9.5')], NOW).legs[0].pick).not.toBeNull();
+    expect(checkCombo(t, [at('player|Puntos|deni avdija|10.5'), at('player|Puntos|deni avdija|9.5', 'under'), at('player|Rebotes|deni avdija|9.5')], NOW).legs[0].pick).toBeNull();
+  });
+});
+
+describe('samePerson', () => {
+  it('mismo apellido y la misma inicial si los dos traen nombre', () => {
+    expect(samePerson('Harry Kane', 'H. Kane')).toBe(true);
+    expect(samePerson('Kane', 'Harry Kane')).toBe(true);
+    expect(samePerson('Iñaki Williams', 'Nico Williams')).toBe(false);
+    expect(samePerson('Borja Iglesias', 'Borja Iglesias ')).toBe(true);
+    expect(samePerson('Jaren Jackson Jr.', 'Jaren Jackson')).toBe(true);
   });
 });

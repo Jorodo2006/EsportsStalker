@@ -8,6 +8,7 @@ const { bookParam } = require('../../shared/books');
 const tml = require('./tml');
 const { photoOf } = require('./photos');
 const { picksFor, playerLines, CHALLENGER_FAMILIES } = require('./picks');
+const { ticketLegs, byMatch } = require('../../shared/ticket-lines');
 const { withPoints } = require('./points');
 const { matchStats } = require('./matchstats');
 const ls = require('./livescore');
@@ -450,6 +451,18 @@ const routes = [
     const m = (await between(valid(q.date), valid(q.date))).find(x => x.id === q.id);
     if (!m) throw fail('Partido no encontrado');
     return picksFor(m);
+  }],
+  // Valorar una combinada: las selecciones de un ticket que no están en el tablero, calculadas con la cuota del ticket si no se ha leído
+  // esa línea (shared/ticket-lines.js). Devuelve todas las líneas de esos partidos, en la forma del tablero
+  ['POST', '/api/tennis/picks/price', async ({ body }) => {
+    const matches = [];
+    for (const g of byMatch(ticketLegs(body))) {
+      const m = (await between(g.date, g.date)).find(x => x.id === g.match);
+      if (!m) continue;
+      const r = await picksFor(m, { every: true, extra: g.extra }).catch(e => { console.error('[tennis] ticket:', m.id, e.message); return null; });
+      if (r?.ready) matches.push({ m, day: g.date, ...r });
+    }
+    return { matches, noOdds: [] };
   }],
   // tour=challenger: los Challenger, sólo sets, total de juegos y hándicap (challengerBoardOf)
   ['GET', '/api/tennis/picks/board', ({ query: q }) => (q.tour === 'challenger' ? challengerBoardOf(valid(q.date), bookParam(q.book)) : boardOf(valid(q.date), bookParam(q.book), q.all === '1'))],

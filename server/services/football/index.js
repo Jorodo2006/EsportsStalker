@@ -9,7 +9,8 @@ const { migrate, query } = require('../../shared/db');
 const { cachedJSON, warmEvery } = require('../../shared/cached');
 const { bookParam } = require('../../shared/books');
 const { photoOf, photosOf } = require('./photos');
-const { picksFor, scannable, oddsOfMatch, COUNT_MARKETS } = require('./picks');
+const { picksFor, scannable, oddsOfMatch, COUNT_MARKETS, ticketPlayerPicks, samePlayer } = require('./picks');
+const { ticketLegs, byMatch } = require('../../shared/ticket-lines');
 const Props = require('./props');
 const { hits, queryOf } = require('../../shared/search');
 const { footballNews } = require('./news');
@@ -476,6 +477,26 @@ const routes = [
     out.sort((x, y) => y.top.p - x.top.p);
     if (dayPicks.size > 30) dayPicks.clear();
     dayPicks.set(ck, { t: Date.now(), v: out });
+    return out;
+  }],
+  // Valorar una combinada: las selecciones de un ticket que no están entre las líneas, calculadas con la cuota del ticket si no se ha
+  // leído esa línea (shared/ticket-lines.js). Devuelve todas las líneas de esos partidos, en la forma de /picks/lines
+  ['POST', '/api/football/picks/price', async ({ body }) => {
+    const out = [];
+    for (const g of byMatch(ticketLegs(body))) {
+      const m = (await between(g.date, g.date)).find(x => x.id === g.match);
+      if (!m || m.state !== 'pre' || m.off) continue;
+      // Las de jugador («wmx|Realiza 2 o más remates|», con el jugador aparte) no van como cuota: las calcula ticketPlayerPicks
+      const isPlayer = l => l.key.startsWith('wmx|');
+      const lineups = await lineupsOf(m);
+      const r = await picksFor(m, BY_ID[m.league].espn, { all: true, players: true, extra: g.extra.filter(l => !isPlayer(l)), news: await newsOf(m), lineups }).catch(e => { console.error('[football] ticket:', m.id, e.message); return null; });
+      const have = r?.ready ? r.all : [];
+      // Las de jugador que no están leídas (mismo mercado y mismo jugador)
+      const title = k => k.split('|')[1]?.toLowerCase();
+      const left = g.extra.filter(l => isPlayer(l) && !have.some(q => q.id.startsWith('wmx|') && title(q.id) === title(l.key) && samePlayer(q.selection, l.selection)));
+      const mine = left.length ? await ticketPlayerPicks(m, BY_ID[m.league].espn, left, { lineups }).catch(e => { console.error('[football] ticket jugadores:', m.id, e.message); return []; }) : [];
+      for (const pick of [...have, ...mine]) out.push({ id: m.id, league: m.league, leagueName: m.leagueName, date: m.date, home: m.home, away: m.away, pick });
+    }
     return out;
   }],
   // Escáner de líneas: todas las líneas calculadas de los partidos del día con cuotas, de más a menos valor

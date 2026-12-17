@@ -53,8 +53,9 @@ const sur = (name: string) => name.split(' ').slice(1).join(' ') || name;
 const word = (s: Side) => SIDE_LABEL[s].toLowerCase();
 const signedPct = (v: number) => `${v >= 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)} %`;
 
-// Las líneas de jugador de un equipo que tienen las casas, a los dos lados
-export function playerPicks(game: BasketGame, side: 'home' | 'away', data: BasketTeamLogs, odds: MatchOdds, injuries: BasketInjury[]): BasketPick[] {
+// Las líneas de jugador de un equipo que tienen las casas, a los dos lados. all: también las que nunca se recomiendan (cuota menor de
+// MIN_PRICE, el «menos» con compañeros de baja): Valorar una combinada tiene que poder calcular cualquier selección de un ticket
+export function playerPicks(game: BasketGame, side: 'home' | 'away', data: BasketTeamLogs, odds: MatchOdds, injuries: BasketInjury[], { all = false } = {}): BasketPick[] {
   const team = game[side], opp = game[side === 'home' ? 'away' : 'home'];
   const missed = missedByPlayer(data);
   const sched = teamGamesOf(data, team.id); // calendario de su equipo: el mismo contexto (B2B, vuelta de baja) que el analizador
@@ -80,9 +81,10 @@ export function playerPicks(game: BasketGame, side: 'home' | 'away', data: Baske
       for (const l of lines[M.label] ?? []) {
         for (const s of ['over', 'under'] as Side[]) {
           // Lo que nunca se va a recomendar no se calcula: una jornada son miles de líneas y esto corre en el móvil
-          if ((s === 'over' ? l.over ?? 0 : l.under ?? 0) < MIN_PRICE) continue;
+          const price = s === 'over' ? l.over ?? 0 : l.under ?? 0;
+          if (all ? !(price > 1) : price < MIN_PRICE) continue;
           // Con compañeros importantes de baja desde hace poco, el «menos» no se recomienda (noFreshUnder de basket-model.ts)
-          if (s === 'under' && mates.length) continue;
+          if (s === 'under' && mates.length && !all) continue;
           const r = scanLine(p.games, k, l.line, s, ctx, { over: l.over, under: l.under, books: Object.values(l.books) });
           const v = r?.value;
           if (!r || !v || r.played < MIN_PLAYED || r.projMin < MIN_MINUTES) continue;
