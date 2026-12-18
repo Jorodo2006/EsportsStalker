@@ -12,6 +12,7 @@ const Sc = require('./scorers');
 const Season = require('./season');
 const T = require('./totals');
 const { lineupOf } = require('./props');
+const { FOCUS, rules } = require('../../shared/focus');
 const Props = require('./props');
 
 const { clamp } = M;
@@ -32,16 +33,18 @@ const MIN_PRICE = 1.15;
 const MAX_PRICE_HARD = 12;
 const REFIT_MS = 3 * 3600e3;
 
-const DEFAULT_W = { match: W_MODEL, player: 0.3, corners: 0.2 };
+const DEFAULT_W = { match: W_MODEL, player: 0.3, corners: 0.2, focus: 'balanced' };
 let weightsCache = { t: 0, w: DEFAULT_W };
 const okW = v => (typeof v === 'number' && v >= 0 && v <= 0.5 ? v : null);
-// Los pesos de hoy (bets, tuning.js), una vez por hora; si bets no responde, los últimos que tuvo (o los de partida)
+// Los pesos de hoy (bets, tuning.js) y el foco de las recomendaciones (shared/focus.js), cada 10 min; si bets no responde, los
+// últimos que tuvo (o los de partida). Antes cada hora, pero el foco cambia el lunes a medianoche
 async function weightsNow() {
-  if (Date.now() - weightsCache.t < 3600e3) return weightsCache.w;
+  if (Date.now() - weightsCache.t < 600e3) return weightsCache.w;
   try {
-    const f = (await client.call('bets', 'GET', '/internal/model-weights', undefined, 5000))?.football || {};
-    weightsCache = { t: Date.now(), w: { match: okW(f.match) ?? DEFAULT_W.match, player: okW(f.player) ?? DEFAULT_W.player, corners: okW(f.corners) ?? DEFAULT_W.corners } };
-  } catch { weightsCache = { t: Date.now() - 3000e3, w: weightsCache.w }; } // reintenta en 10 min
+    const r = await client.call('bets', 'GET', '/internal/model-weights', undefined, 5000);
+    const f = r?.football || {};
+    weightsCache = { t: Date.now(), w: { match: okW(f.match) ?? DEFAULT_W.match, player: okW(f.player) ?? DEFAULT_W.player, corners: okW(f.corners) ?? DEFAULT_W.corners, focus: FOCUS.includes(r?.focus) ? r.focus : 'balanced' } };
+  } catch { weightsCache = { t: Date.now() - 480e3, w: weightsCache.w }; } // reintenta en 2 min
   return weightsCache.w;
 }
 
@@ -362,12 +365,14 @@ async function picksFor(match, espn, opts = {}) {
   const pFav = Math.max(x.h, x.a), fav = x.h >= x.a ? 'a' : 'b';
   const sane = q => Math.abs(q.pModel - q.pMarket) <= MAX_DISAGREE;
   const decent = q => sane(q) && q.ev >= -0.1 && q.rel.score >= 40;
-  // La primera parte cuenta menos: más azar y más margen de la casa
-  const score = q => q.p + q.ev + 0.05 * (q.rel.score / 100) - (/^1\.ª parte/.test(q.family) ? 0.04 : 0);
-  const easyPool = picks.filter(q => q.p >= 0.6 && q.price >= MIN_PRICE && decent(q)).sort((a, b) => score(b) - score(a));
-  const top = easyPool.find(q => q.rel.score >= 50 && q.ev >= -0.07) ?? null;
+  // La mejor opción y el orden de las fáciles según el foco de la semana (shared/focus.js; con Equilibrado, lo de siempre). La primera
+  // parte cuenta menos: más azar y más margen de la casa
+  const F = rules(W.focus);
+  const score = q => F.score(q, /^1\.ª parte/.test(q.family) ? -0.04 : 0);
+  const easyPool = picks.filter(q => q.p >= 0.6 && q.price >= MIN_PRICE && decent(q));
+  const top = picks.filter(q => q.p >= F.minP && q.price >= MIN_PRICE && decent(q)).sort((a, b) => score(b) - score(a)).find(F.topOk) ?? null;
   const used = new Set(top ? [top.family] : []);
-  const easy = pickDistinct(easyPool.filter(q => q !== top).sort((a, b) => b.ev - a.ev), 3, used);
+  const easy = pickDistinct(easyPool.filter(q => q !== top).sort(F.easyOrder), 3, used);
   const hardPool = picks.filter(q => sane(q) && q.p >= 0.15 && q.p <= 0.45 && q.price >= 2.2 && q.price <= MAX_PRICE_HARD && q.ev >= -0.12 && q.rel.score >= 35 && (!q.side || q.side === fav || q.ev >= 0.03))
     .sort((a, b) => b.ev - a.ev);
   const hard = pickDistinct(hardPool, 3);

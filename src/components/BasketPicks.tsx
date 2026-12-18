@@ -1,6 +1,7 @@
 // Recomendaciones de baloncesto: la mejor opción y las demás por perfil de riesgo, con filtros por mercado, línea y cuota mínima, y
 // las mejores de las próximas 24 horas en la lista de partidos. El cálculo está en lib/basket-picks.ts; aquí se piden los datos y se enseña.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useModelFocus } from '@/lib/use-model-focus';
 import { useQueries } from '@tanstack/react-query';
 import { AlertTriangle, ChevronRight, Plus } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
@@ -352,7 +353,8 @@ function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: Bas
   const absents = useMemo(() => absencesOf(games, injuries, q.logsOf), [games, injuries, q.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const line = lineText.trim() ? parseLine(lineText) : null;
   const filters: PickFilters = { group, side, line, minOdds, onlyValue };
-  const A = useMemo(() => arrangePicks(withN.picks, filters), [withN.picks, group, side, line, minOdds, onlyValue]); // eslint-disable-line react-hooks/exhaustive-deps
+  const focus = useModelFocus();
+  const A = useMemo(() => arrangePicks(withN.picks, filters, focus), [withN.picks, group, side, line, minOdds, onlyValue, focus]); // eslint-disable-line react-hooks/exhaustive-deps
   // "+2,5" es Más de 2,5 y "-2,5", Menos de 2,5
   const onLine = (v: string) => { const s = v.trim()[0]; if (s === '+') setSide('over'); else if (s === '-') setSide('under'); setLineText(v); };
 
@@ -432,7 +434,8 @@ function BasketDayPicksInner({ games, injuries, onOpen, onAll }: { games: Basket
   const prefs = useMemo(loadPrefs, []);
   const { picks } = useBasketPicks(games, injuries, bookOf(prefs));
   const minOdds = MIN_ODDS.includes(prefs.minOdds) ? prefs.minOdds : DEFAULT_MIN_ODDS;
-  const list = useMemo(() => bestPicks(picks, minOdds, 4), [picks, minOdds]);
+  const focus = useModelFocus();
+  const list = useMemo(() => bestPicks(picks, minOdds, 4, focus), [picks, minOdds, focus]);
   if (!list.length) return null;
   return (
     <TvFrame>

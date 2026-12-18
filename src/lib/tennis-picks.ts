@@ -3,6 +3,7 @@
 // Funciones puras: components/TennisPicks.tsx pide los datos y lo enseña. Es una estimación: no hay cuotas históricas de tenis con
 // las que comprobar si a la larga se gana dinero.
 import type { TennisBoardMatch, TennisPick } from './types';
+import { focusRules, type Focus } from './focus';
 import { verdictOf } from './value';
 
 export type TennisGroup = 'win' | 'hcp' | 'games' | 'sets' | 'serve' | 'aces' | 'other';
@@ -74,10 +75,17 @@ function diversify(list: TennisBoardPick[], oneMatch: boolean, group: TennisFilt
 // diciembre) dejaba cuatro o cinco opciones en total frente a las decenas del baloncesto. Con muchos, dos, para que se vean todos
 export const capOf = (matches: number) => (matches <= 3 ? 8 : matches <= 8 ? 4 : 2);
 
-export function arrangeTennis(all: TennisBoardPick[], f: TennisFilters, oneMatch: boolean) {
+// La mejor según el foco de la semana (src/lib/focus.ts). Con Equilibrado es worthTop y score de siempre
+const topOf = (list: TennisBoardPick[], focus: Focus) => {
+  if (focus === 'balanced') return list.filter(worthTop).sort((a, b) => score(b) - score(a));
+  const R = focusRules(focus);
+  return list.filter(x => x.p >= R.minP && decent(x) && R.topOk(x)).sort((a, b) => R.score(b, b.scope === 'set' ? -0.03 : 0) - R.score(a, a.scope === 'set' ? -0.03 : 0));
+};
+
+export function arrangeTennis(all: TennisBoardPick[], f: TennisFilters, oneMatch: boolean, focus: Focus = 'balanced') {
   const shown = all.filter(x => x.price >= f.minOdds && (f.group === 'all' || x.group === f.group) && (f.scope === 'all' || x.scope === f.scope) && (!f.onlyValue || hasValue(x)));
   // Si ninguna llega al nivel se dice, en vez de presentar como buena la que menos pierde
-  const top = shown.filter(worthTop).sort((a, b) => score(b) - score(a))[0] ?? null;
+  const top = topOf(shown, focus)[0] ?? null;
   const by = f.order === 'p' ? (a: TennisBoardPick, b: TennisBoardPick) => b.p - a.p || b.ev - a.ev : (a: TennisBoardPick, b: TennisBoardPick) => b.ev - a.ev || b.p - a.p;
   const rest = shown.filter(x => x !== top).sort(by);
   const cap = capOf(new Set(all.map(x => x.match.m.id)).size);
@@ -92,6 +100,6 @@ export function arrangeTennis(all: TennisBoardPick[], f: TennisFilters, oneMatch
 }
 
 // La más fiable de cada partido, de más a menos probable: la banda de la lista de partidos
-export const dayBest = (matches: TennisBoardMatch[], minOdds: number, n: number) =>
-  matches.flatMap(x => boardPicks(x).filter(p => p.price >= minOdds && worthTop(p)).sort((a, b) => score(b) - score(a)).slice(0, 1))
-    .sort((a, b) => b.p - a.p).slice(0, n);
+export const dayBest = (matches: TennisBoardMatch[], minOdds: number, n: number, focus: Focus = 'balanced') =>
+  matches.flatMap(x => topOf(boardPicks(x).filter(p => p.price >= minOdds), focus).slice(0, 1))
+    .sort(focusRules(focus).dayOrder).slice(0, n);

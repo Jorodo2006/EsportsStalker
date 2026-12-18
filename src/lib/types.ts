@@ -204,6 +204,8 @@ export interface Settings {
   oddsFarEnabled: boolean; // leer también, más espaciados, los partidos de hasta 48 h
   challengerOddsEnabled?: boolean; // leer los Challenger: una vez hasta 12 h antes y la de cierre
   signupOpen: boolean; // si se pueden crear cuentas nuevas (lo cambia el administrador)
+  // Foco de las recomendaciones por semana: el lunes desde el que vale (src/lib/focus.ts; lo eligen los administradores)
+  modelFocus?: Record<string, 'balanced' | 'hit' | 'value'>;
   oddsRefreshMinutes: number; // cada cuántos minutos se vuelve a leer cada partido
   oddsAutoHours: number; // partidos que empiezan en las próximas N horas
   envKeys?: (keyof Settings)[]; // ajustes que vienen del fichero .env (sus valores no llegan a la interfaz)
@@ -377,6 +379,8 @@ export interface ModelWeights {
   player: number; team: number; markets?: Record<string, number>; teamKinds?: Record<string, number>;
   football?: { match: number; player: number; corners: number };
   updated: string | null; history: ModelTuningRow[];
+  // El foco de las recomendaciones de esta semana (src/lib/focus.ts, server/shared/focus.js)
+  focus?: 'balanced' | 'hit' | 'value';
   feed?: { day: string; n: number; resolved: number }[]; feedFootball?: { day: string; n: number; resolved: number }[];
 }
 // Administración → Acierto del modelo → Vigilancia (server/services/bets/model-watch.js)

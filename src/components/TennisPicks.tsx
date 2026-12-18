@@ -4,6 +4,7 @@
 // (server/services/tennis/picks.js) y en lib/tennis-picks.ts; aquí se piden los datos y se enseña. Sólo la ATP y la WTA: los
 // Challenger tienen su propio motor (servicio challenger).
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useModelFocus } from '@/lib/use-model-focus';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { AlertTriangle, CalendarX, ChevronRight, Plus } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
@@ -360,8 +361,9 @@ export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtr
   useLogPicks(matches, book);
   const all = useMemo(() => matches.flatMap(boardPicks), [matches]);
   const filters: TennisFilters = { group, scope, order, minOdds, onlyValue };
-  const A = useMemo(() => arrangeTennis(all, filters, oneMatch), [all, group, scope, order, minOdds, onlyValue, oneMatch]); // eslint-disable-line react-hooks/exhaustive-deps
-  const best = useMemo(() => (split ? dayBest(matches, minOdds, 6) : []), [split, matches, minOdds]);
+  const focus = useModelFocus();
+  const A = useMemo(() => arrangeTennis(all, filters, oneMatch, focus), [all, group, scope, order, minOdds, onlyValue, oneMatch, focus]); // eslint-disable-line react-hooks/exhaustive-deps
+  const best = useMemo(() => (split ? dayBest(matches, minOdds, 6, focus) : []), [split, matches, minOdds, focus]);
 
   const youngest = matches.length ? Math.min(...matches.map(x => x.oddsAge)) : null;
   // Con varios partidos, la cabecera dice de qué circuitos son, con sus logos, como la de los Challenger debajo (ChallengerBoard):
@@ -521,7 +523,8 @@ function TennisDayPicksInner({ date, onOpen, onAll, onOpenChallenger }: { date: 
   const minOdds = useMemo(() => { const m = loadPrefs().minOdds; return MIN_ODDS.includes(m) ? m : DEFAULT_MIN_ODDS; }, []);
   const matches = useMemo(() => q.data?.matches ?? [], [q.data]);
   useLogPicks(matches);
-  const best = useMemo(() => dayBest(matches, minOdds, 4), [matches, minOdds]);
+  const focus = useModelFocus();
+  const best = useMemo(() => dayBest(matches, minOdds, 4, focus), [matches, minOdds, focus]);
   const ch = useQuery(challengerQuery(date));
   const chCount = (ch.data?.partidos ?? []).reduce((t, m) => t + m.picks.filter(p => p.visible && p.tipo === 'probabilidad').length, 0);
   if (!best.length && !chCount) return null;

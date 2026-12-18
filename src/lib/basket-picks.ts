@@ -3,6 +3,7 @@
 // Funciones puras: components/BasketPicks.tsx pide los datos y lo enseña. Es una estimación: no hay cuotas históricas de baloncesto
 // con las que comprobar si a la larga se gana dinero.
 import { BASKET_MARKETS, FAR_WARN, MATE_SHIFT_MARKETS, fmtLine, gameExtras, missedByPlayer, playerLines, playerOut, scanLine, type BasketMarket } from './basket-model';
+import type { Focus } from './focus';
 import { POINT_PERIODS, analyzePoints, pointLines, projectGame, type PointKind, type PointPeriod, type PointProjection } from './basket-teams';
 import { outsText, withOuts, type TeamOuts } from './basket-absences';
 import { gameCtx, teamGamesOf } from './basket-context';
@@ -159,11 +160,16 @@ export const pickVerdict = (x: BasketPick) => verdictOf(x.ev, x.rel.score);
 
 export interface PickFilters { group: PickGroup | 'all'; side: Side | 'all'; line: number | null; minOdds: number; onlyValue: boolean }
 
-const score = (x: BasketPick) => x.ev + 0.1 * (x.rel.score / 100) + 0.1 * x.p;
+// La puntuación para elegir la mejor según el foco de la semana (src/lib/focus.ts): con Equilibrado, por valor como siempre; con «Más
+// acierto», la probabilidad manda; con «Más beneficio», el valor aún más
+const score = (x: BasketPick, focus: Focus = 'balanced') =>
+  focus === 'hit' ? x.p + 0.3 * x.ev + 0.1 * (x.rel.score / 100) : focus === 'value' ? x.ev + 0.05 * (x.rel.score / 100) + 0.05 * x.p : x.ev + 0.1 * (x.rel.score / 100) + 0.1 * x.p;
 // Para destacar una: que salga rentable y sea de fiar. Robos y tapones son lo que peor calibra el modelo (docs/specs/08-baloncesto.md):
 // salen en las listas, pero no como la mejor opción salvo que se pidan
 // Lo que el análisis llamaría «No apostar» no se destaca nunca, ni las que se alejan mucho de la casa (farAbove)
-const worthTop = (x: BasketPick, group?: PickGroup | 'all') => pickVerdict(x) !== 'PASS' && !farAbove(x) && x.p >= 0.3 && (x.group !== 'def' || group === 'def');
+// Con «Más acierto», sólo de la mitad para arriba; con «Más beneficio», sólo las de «Apostar»
+const worthTop = (x: BasketPick, group?: PickGroup | 'all', focus: Focus = 'balanced') => pickVerdict(x) !== 'PASS' && !farAbove(x) && x.p >= (focus === 'hit' ? 0.5 : 0.3)
+  && (focus !== 'value' || hasValue(x)) && (x.group !== 'def' || group === 'def');
 const ownerOf = (x: BasketPick) => x.who?.id ?? `${x.game.id}:${x.period}:${x.pointKind}`;
 
 // Dos líneas del mismo mercado de un jugador no son dos ideas distintas, ni cinco apuestas del mismo jugador son cinco opciones
@@ -178,11 +184,11 @@ function diversify(list: BasketPick[], perOwner = 2) {
 }
 
 const EASY = 0.58, MID = 0.42, HARD = 0.15;
-export function arrangePicks(all: BasketPick[], f: PickFilters) {
+export function arrangePicks(all: BasketPick[], f: PickFilters, focus: Focus = 'balanced') {
   const shown = all.filter(x => x.price >= f.minOdds && (f.group === 'all' || x.group === f.group) && (f.side === 'all' || x.side === f.side) && (f.line == null || x.line === f.line) && (!f.onlyValue || hasValue(x)));
   // Si ninguna sale rentable se dice, en vez de presentar como buena la que menos pierde
-  const top = shown.filter(x => worthTop(x, f.group)).sort((a, b) => score(b) - score(a))[0] ?? null;
-  const rest = shown.filter(x => x !== top).sort((a, b) => b.ev - a.ev || b.p - a.p);
+  const top = shown.filter(x => worthTop(x, f.group, focus)).sort((a, b) => score(b, focus) - score(a, focus))[0] ?? null;
+  const rest = shown.filter(x => x !== top).sort(focus === 'hit' ? (a, b) => b.p - a.p || b.ev - a.ev : (a, b) => b.ev - a.ev || b.p - a.p);
   return {
     top,
     easy: diversify(rest.filter(x => x.p >= EASY)),
@@ -193,8 +199,8 @@ export function arrangePicks(all: BasketPick[], f: PickFilters) {
 }
 
 // Las mejores de todos los partidos, para la banda de la lista: sólo las que salen rentables y sin repetir jugador
-export const bestPicks = (all: BasketPick[], minOdds: number, n: number) =>
-  diversify(all.filter(x => x.price >= minOdds && worthTop(x)).sort((a, b) => score(b) - score(a)), 1).slice(0, n);
+export const bestPicks = (all: BasketPick[], minOdds: number, n: number, focus: Focus = 'balanced') =>
+  diversify(all.filter(x => x.price >= minOdds && worthTop(x, undefined, focus)).sort((a, b) => score(b, focus) - score(a, focus)), 1).slice(0, n);
 
 // La clave de mercado de una línea de jugador (la de odds.js y settle.js), para llevarla al cupón con su ref; las de equipo no la llevan
 export const playerKeyOf = (p: BasketPick) => (p.kind === 'player' && p.who && p.marketKey ? `player|${BASKET_MARKETS[p.marketKey].label}|${p.who.name.toLowerCase()}|${p.line}` : undefined);

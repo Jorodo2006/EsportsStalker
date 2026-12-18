@@ -21,3 +21,17 @@ describe('listas de tenis con pocos partidos', () => {
     expect(new Set(easy.map(x => x.family)).size).toBe(easy.length);
   });
 });
+
+describe('foco de la semana en tenis (focus.ts)', () => {
+  // Una muy probable que paga poco y otra con valor
+  const segura = { ...pick('m1', 'Ganador', 0.8), ev: -0.04, rel: { score: 70 } } as TennisBoardPick;
+  const valor = { ...pick('m1', 'Hándicap', 0.5), ev: 0.06, rel: { score: 62 } } as TennisBoardPick;
+  it('Equilibrado y «Más acierto» suben la probable; «Más beneficio», la de valor', () => {
+    expect(arrangeTennis([segura, valor], filters, true).top?.family).toBe('Ganador');
+    expect(arrangeTennis([segura, valor], filters, true, 'hit').top?.family).toBe('Ganador');
+    expect(arrangeTennis([segura, valor], filters, true, 'value').top?.family).toBe('Hándicap');
+  });
+  it('con «Más beneficio» y nada con valor, no hay mejor opción', () => {
+    expect(arrangeTennis([segura], filters, true, 'value').top).toBeNull();
+  });
+});

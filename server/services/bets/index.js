@@ -12,6 +12,9 @@ const ranking = require('./ranking');
 const alerts = require('./alerts');
 const tuning = require('./tuning');
 const watch = require('./model-watch');
+const { focusAt } = require('../../shared/focus');
+// El foco de las recomendaciones que vale hoy (ajuste común modelFocus, lo eligen los administradores en el Resumen semanal)
+const focusToday = async () => focusAt((await store.getSettings(null)).modelFocus);
 const authEvents = require('./auth-events');
 const admin = require('./admin');
 const push = require('./push');
@@ -133,7 +136,8 @@ const routes = [
   }],
   // Ajustes comunes efectivos para los demás servicios (no pasa por el gateway)
   // Los pesos de hoy del modelo frente a la casa (tuning.js): los pide el servicio de fútbol
-  ['GET', '/internal/model-weights', () => tuning.weights()],
+  // y el foco de las recomendaciones de esta semana (shared/focus.js), que piden fútbol y MMA
+  ['GET', '/internal/model-weights', async () => ({ ...(await tuning.weights()), focus: await focusToday() })],
   // Vigilancia del modelo (model-watch.js): lo que se está estropeando, antes de que se note en el beneficio
   ['GET', '/api/admin/model-watch', ({ req }) => { adminOf(req); return watch.report(); }],
   ['GET', '/internal/settings', async () => ({ ...(await store.getSettings(null)), ...env.settings() })],
@@ -170,7 +174,8 @@ const routes = [
   ['POST', '/api/bets/scan', ({ req, body }) => scan.scan(who(req).id, body?.image)],
   // Comprobar ya los resultados (sin esperar a la pasada de cada 5 min). Pide sesión, como todo /api; devuelve cuántas cambiaron
   // Cuánto pesa hoy el modelo de baloncesto frente a la casa (reajuste diario con los resultados, tuning.js) y los últimos intentos
-  ['GET', '/api/bets/model-weights', ({ req }) => { who(req); return tuning.summary(); }],
+  // y el foco de las recomendaciones de esta semana (baloncesto y tenis eligen en el navegador)
+  ['GET', '/api/bets/model-weights', async ({ req }) => { who(req); return { ...(await tuning.summary()), focus: await focusToday() }; }],
   ['POST', '/api/bets/settle', async ({ req }) => { who(req); return { changed: await settle.run() }; }],
   // Recomendaciones del modelo, para medir si acierta. No son de nadie: cualquiera con sesión las manda mientras las ve
   ['POST', '/api/bets/predictions', ({ req, body }) => { who(req); return predictions.record(body?.list); }],

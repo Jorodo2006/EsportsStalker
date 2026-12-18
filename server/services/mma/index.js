@@ -10,7 +10,8 @@ const { madridDay, addDays, compact, withCardDays } = require('./dates');
 const espn = require('./espn');
 const wow = require('./wow');
 const hist = require('./history');
-const { picksFor, scannable } = require('./picks');
+const { picksFor, scannable, focusOf } = require('./picks');
+const { rules } = require('../../shared/focus');
 const { ticketLegs, byMatch } = require('../../shared/ticket-lines');
 const { mmaNews } = require('./news');
 const { cardsOf } = require('./cards');
@@ -140,7 +141,9 @@ const routes = [
       const r = await picksFor(f, await ctxFor(f), { book }).catch(e => { console.error('[mma] recomendaciones:', f.id, e.message); return null; });
       if (r?.ready && r.top) out.push({ id: f.id, org: f.org, orgName: f.orgName, date: f.date, a: f.a, b: f.b, top: r.top, hard: r.hard[0] ?? null });
     }
-    out.sort((x, y) => y.top.p - x.top.p);
+    // En el orden del foco de la semana (shared/focus.js): de más probable o, con «Más beneficio», de más valor
+    const F = rules(await focusOf());
+    out.sort((x, y) => F.dayOrder(x.top, y.top));
     if (dayPicks.size > 30) dayPicks.clear();
     dayPicks.set(ck, { t: Date.now(), v: out });
     return out;

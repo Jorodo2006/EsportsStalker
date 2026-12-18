@@ -2,14 +2,15 @@
 // objetivos (GOALS de src/lib/model-progress.ts), en sencillo de entrada (los objetivos de la semana, cuántos se cumplen cada semana y
 // el beneficio) y, con «Ver más detalle», el beneficio acumulado, la calibración, la ventaja frente a la casa, la cuota de cierre y la
 // tabla de todas las semanas. Mismos datos que Acierto del modelo (/api/admin/predictions), sólo de administradores
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronLeft, ChevronRight, Minus, X } from 'lucide-react';
 import { cn, decimal, pct, tone } from '@/lib/format';
 import { calibration, GOALS, rowsOfWeek, streak, weeklyProgress, type Goal, type GoalState, type WeekProgress } from '@/lib/model-progress';
 import type { PredictionRow } from '@/lib/types';
-import { Badge, Empty, ErrorBox, Loading, seg, segWrap } from '@/components/ui';
+import { FOCUS, focusAt, focusName, nextMonday, type Focus, type FocusPlan } from '@/lib/focus';
+import { Badge, Button, Empty, ErrorBox, Loading, seg, segWrap } from '@/components/ui';
 import { Panel } from '@/components/viz';
 
 const WEEKS = 12;
@@ -52,13 +53,53 @@ function Status({ s }: { s: GoalState }) {
 
 export default function WeeklyTab() {
   const q = useQuery({ queryKey: ['admin', 'predictions'], queryFn: () => window.api.admin.predictions(), staleTime: 60e3 });
+  const s = useQuery({ queryKey: ['settings'], queryFn: () => window.api.settings.get(), staleTime: 60e3 });
   if (q.isLoading) return <Loading />;
   if (q.error) return <ErrorBox error={q.error} />;
-  if (!q.data?.rows.length) return <Empty>Todavía no hay recomendaciones resueltas.</Empty>;
-  return <Weekly rows={q.data.rows} />;
+  const plan = (s.data?.modelFocus ?? {}) as FocusPlan;
+  if (!q.data?.rows.length) return <div className="space-y-4"><FocusPanel plan={plan} /><Empty>Todavía no hay recomendaciones resueltas.</Empty></div>;
+  return <Weekly rows={q.data.rows} plan={plan} />;
 }
 
-function Weekly({ rows }: { rows: PredictionRow[] }) {
+// Foco de las recomendaciones (src/lib/focus.ts, server/shared/focus.js): el de esta semana y el que se pide para la siguiente, que
+// entra el lunes. «Aplicar ya» lo pone también en esta semana. Es un ajuste común: sólo lo guardan los administradores
+function FocusPanel({ plan }: { plan: FocusPlan }) {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
+  const monday = new Date(Date.parse(`${nextMonday(today)}T12:00:00Z`) - 7 * 864e5).toISOString().slice(0, 10), next = nextMonday(today);
+  const now = focusAt(plan, today), planned = focusAt(plan, next);
+  const [choice, setChoice] = useState<Focus>(planned);
+  // Los ajustes llegan después de pintarse: lo elegido sigue a lo guardado cuando cambia
+  useEffect(() => setChoice(planned), [planned]);
+  const qc = useQueryClient();
+  const save = useMutation({
+    mutationFn: (weeks: string[]) => window.api.settings.set({ modelFocus: { ...plan, ...Object.fromEntries(weeks.map(w => [w, choice])) } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['settings'] }); qc.invalidateQueries({ queryKey: ['bets', 'model-weights'] }); }
+  });
+  const text = FOCUS.find(f => f.value === choice)?.text;
+  return (
+    <Panel title="Foco de las recomendaciones" aside={`esta semana: ${focusName(now)}`}>
+      <div className="space-y-3 px-4 py-3">
+        <p className="text-fila text-zinc-300">
+          Qué se prioriza al elegir la mejor opción de cada partido y el orden de las listas, en los cuatro deportes. No cambia las
+          probabilidades ni el valor: sólo qué sale arriba. Lo que elijas vale desde el lunes {shortWeek(next)}.
+        </p>
+        <div className={segWrap} role="radiogroup" aria-label="Foco de la semana que viene">
+          {FOCUS.map(f => <button key={f.value} type="button" role="radio" aria-checked={choice === f.value} className={seg(choice === f.value)} onClick={() => setChoice(f.value)}>{f.label}</button>)}
+        </div>
+        <p className="text-nota leading-4 text-zinc-400">{text}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={() => save.mutate([next])} disabled={save.isPending || choice === planned}>Guardar para la semana que viene</Button>
+          {choice !== now && <button type="button" className="rounded-md px-3 py-2 text-fila text-zinc-300 hover:bg-zinc-800 disabled:opacity-40" disabled={save.isPending} onClick={() => save.mutate([monday, next])}>Aplicar ya, también esta semana</button>}
+          {save.isSuccess && <span className="text-nota text-emerald-300" role="status">Guardado</span>}
+          {save.error && <span className="text-nota text-rose-300" role="alert">{(save.error as Error).message}</span>}
+        </div>
+        {planned !== now && <p className="text-nota text-zinc-500">Desde el lunes {shortWeek(next)}: {focusName(planned)}.</p>}
+      </div>
+    </Panel>
+  );
+}
+
+function Weekly({ rows, plan }: { rows: PredictionRow[]; plan: FocusPlan }) {
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
   const ws = useMemo(() => weeklyProgress(rows, today, WEEKS), [rows, today]);
   // De entrada, la última semana terminada con algo resuelto (la de hoy está a medias); si no hay, la de hoy
@@ -84,6 +125,7 @@ function Weekly({ rows }: { rows: PredictionRow[] }) {
         </div>
         <div className="flex-1 text-fila text-zinc-300">
           {w.judged ? <><span className="font-semibold text-zinc-50">{w.met} de {w.judged}</span> objetivos cumplidos{w.judged < GOALS.length ? ` (${GOALS.length - w.judged} sin muestra)` : ''}</> : 'Sin muestra para juzgar esta semana'}
+          <span className="text-zinc-500"> · foco: {focusName(focusAt(plan, w.week))}</span>
           {run > 0 && <span className="text-zinc-500"> · {run} semana{run > 1 ? 's' : ''} seguida{run > 1 ? 's' : ''} cumpliéndolo todo</span>}
         </div>
         <div className={segWrap} role="tablist" aria-label="Cuánto detalle">
@@ -91,6 +133,8 @@ function Weekly({ rows }: { rows: PredictionRow[] }) {
           <button type="button" role="tab" aria-selected={detail} className={seg(detail)} onClick={() => setDetailSaved(true)}>Ver más detalle</button>
         </div>
       </div>
+
+      <FocusPanel plan={plan} />
 
       <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
         {GOALS.map(g => <GoalCard key={g.id} g={g} w={w} ws={ws} onPick={k => setPick(k)} />)}
@@ -131,7 +175,7 @@ function Weekly({ rows }: { rows: PredictionRow[] }) {
 
       <SportsTable w={w} />
 
-      {detail && <Detail rows={rows} ws={ws} w={w} />}
+      {detail && <Detail rows={rows} ws={ws} w={w} plan={plan} />}
 
       <p className="text-nota leading-5 text-zinc-500">
         El beneficio y la cuota de cierre son de lo que la app recomienda (en baloncesto, las líneas con valor). Calibrado y «mejor que la
@@ -205,7 +249,7 @@ function SportsTable({ w }: { w: WeekProgress }) {
 }
 
 // «Ver más detalle»: lo mismo con más gráficos, para quien quiera entrar en el porqué
-function Detail({ rows, ws, w }: { rows: PredictionRow[]; ws: WeekProgress[]; w: WeekProgress }) {
+function Detail({ rows, ws, w, plan }: { rows: PredictionRow[]; ws: WeekProgress[]; w: WeekProgress; plan: FocusPlan }) {
   const data = useMemo(() => {
     let acc = 0;
     return ws.map(x => {
@@ -322,7 +366,7 @@ function Detail({ rows, ws, w }: { rows: PredictionRow[]; ws: WeekProgress[]; w:
           <table className="w-full min-w-[720px] text-left text-xs">
             <thead className="text-zinc-500">
               <tr>
-                <th className="px-3 py-1.5 font-normal">semana</th><th className="px-3 text-right font-normal">objetivos</th>
+                <th className="px-3 py-1.5 font-normal">semana</th><th className="px-3 font-normal">foco</th><th className="px-3 text-right font-normal">objetivos</th>
                 <th className="px-3 text-right font-normal">recomendaciones</th><th className="px-3 text-right font-normal">beneficio</th>
                 <th className="px-3 text-right font-normal">ROI</th><th className="px-3 text-right font-normal">acierta · decía</th>
                 <th className="px-3 text-right font-normal">vs casa</th><th className="px-3 text-right font-normal">CLV</th>
@@ -332,6 +376,7 @@ function Detail({ rows, ws, w }: { rows: PredictionRow[]; ws: WeekProgress[]; w:
               {[...ws].reverse().map(x => (
                 <tr key={x.week} className={cn('border-t border-zinc-800 text-zinc-300', x.week === w.week && 'bg-zinc-800/40')}>
                   <td className="px-3 py-1.5">{weekLabel(x.week)}{x.current ? <span className="text-zinc-500"> (en curso)</span> : null}</td>
+                  <td className="px-3">{focusName(focusAt(plan, x.week))}</td>
                   <td className="px-3 text-right tnum">{x.judged ? `${x.met}/${x.judged}` : '–'}</td>
                   <td className="px-3 text-right tnum">{x.picks.n}</td>
                   <td className={cn('px-3 text-right tnum', tone(x.picks.pl))}>{x.picks.n ? units(x.picks.pl) : '–'}</td>

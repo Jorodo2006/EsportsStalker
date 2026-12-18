@@ -4,6 +4,9 @@ const { withTicketLines } = require('../../shared/ticket-lines');
 // calcular estima la probabilidad, la mezcla con la de la casa sin margen y separa la más fiable, las fáciles y las difíciles.
 // Es una estimación: no hay cuotas históricas gratuitas con las que comprobar si a la larga se gana dinero.
 const client = require('../../shared/client');
+const { focusNow, rules } = require('../../shared/focus');
+// El foco de las recomendaciones de la semana (shared/focus.js), pedido a bets cada 10 min
+const focusOf = focusNow(client);
 const M = require('./model');
 
 const { clamp } = M;
@@ -84,8 +87,8 @@ function pickDistinct(list, n, used = new Set()) {
   return out;
 }
 
-// Pura: sin red. f: el combate; pred: lo que dice model.predict; odds: { markets, sources } del servicio odds
-function buildPicks(f, pred, odds) {
+// Pura: sin red. f: el combate; pred: lo que dice model.predict; odds: { markets, sources } del servicio odds; focus: el de la semana
+function buildPicks(f, pred, odds, focus = 'balanced') {
   const empty = warnings => ({ all: [], top: null, easy: [], hard: [], considered: 0, warnings });
   if (f.cancelled) return empty(['Combate anulado']);
   if (f.state !== 'pre') return empty(['Combate ya empezado o terminado']);
@@ -121,11 +124,12 @@ function buildPicks(f, pred, odds) {
   const fav = pred.pA >= 0.5 ? 'a' : 'b';
   const sane = x => Math.abs(x.pModel - x.pMarket) <= MAX_DISAGREE;
   const decent = x => sane(x) && x.ev >= -0.1 && x.rel.score >= 40;
-  const score = x => x.p + x.ev + 0.05 * (x.rel.score / 100);
-  const easyPool = all.filter(x => x.p >= 0.6 && x.price >= MIN_PRICE && decent(x)).sort((x, y) => score(y) - score(x));
-  const top = easyPool.find(x => x.rel.score >= 50 && x.ev >= -0.07) ?? null;
+  // La mejor opción y el orden de las fáciles según el foco de la semana (shared/focus.js; con Equilibrado, lo de siempre)
+  const F = rules(focus);
+  const easyPool = all.filter(x => x.p >= 0.6 && x.price >= MIN_PRICE && decent(x));
+  const top = all.filter(x => x.p >= F.minP && x.price >= MIN_PRICE && decent(x)).sort((x, y) => F.score(y) - F.score(x)).find(F.topOk) ?? null;
   const used = new Set(top ? [top.family] : []);
-  const easy = pickDistinct(easyPool.filter(x => x !== top).sort((x, y) => y.ev - x.ev), 3, used);
+  const easy = pickDistinct(easyPool.filter(x => x !== top).sort(F.easyOrder), 3, used);
   const hardPool = all.filter(x => sane(x) && x.p >= 0.15 && x.p <= 0.45 && x.price >= 2.2 && x.price <= MAX_PRICE_HARD && x.ev >= -0.12 && x.rel.score >= 35 && (!x.side || x.side === fav || x.ev >= 0.03))
     .sort((x, y) => y.ev - x.ev);
   const hard = pickDistinct(hardPool, 3);
@@ -144,7 +148,7 @@ async function picksFor(f, ctx, opts = {}) {
   const mk = x => ({ name: x.name, code: '', alt: x.alt });
   // opts.extra: selecciones de un ticket (Valorar una combinada) que faltan en lo leído, con su cuota (shared/ticket-lines.js)
   const odds = withTicketLines(await client.call('odds', 'POST', '/api/odds/match', { match: { a: mk(f.a), b: mk(f.b), start: f.date, sport: 'mma', league: f.org }, quiet: true, fresh: true, ...(opts.book ? { book: opts.book } : {}) }), opts.extra);
-  const r = buildPicks(f, pred, odds);
+  const r = buildPicks(f, pred, odds, await focusOf());
   if (!odds?.markets?.length) return { ready: false, reason: 'noodds', pred: { pA: pred.pA, pB: pred.pB, method: pred.method, goesDistance: pred.goesDistance, reliability: pred.reliability } };
   const { all, ...rest } = r;
   return { ready: true, pred: { pA: pred.pA, pB: pred.pB, method: pred.method, goesDistance: pred.goesDistance, reliability: pred.reliability }, ...rest, ...(opts.all ? { all } : {}) };
@@ -154,4 +158,4 @@ async function picksFor(f, ctx, opts = {}) {
 // 40 o más, cuota de MIN_PRICE o más y un EV de −12 % o más); la interfaz las filtra y las ordena
 const scannable = x => Math.abs(x.pModel - x.pMarket) <= MAX_DISAGREE && x.rel.score >= 40 && x.price >= MIN_PRICE && x.ev >= -0.12;
 
-module.exports = { buildPicks, picksFor, scannable };
+module.exports = { buildPicks, picksFor, scannable, focusOf };

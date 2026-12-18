@@ -1,5 +1,6 @@
 // Apuestas y ajustes en PostgreSQL (esquema bets). Antes era data.json en la carpeta de datos del usuario.
 const crypto = require('crypto');
+const { cleanFocus } = require('../../shared/focus');
 const { query, tx } = require('../../shared/db');
 const { fail } = require('../../shared/service');
 const ticket = require('./ticket');
@@ -25,7 +26,8 @@ const DEFAULT_SETTINGS = {
   oddsAutoHours: 6, // partidos que empiezan en las próximas N horas: se leen cada oddsRefreshMinutes
   oddsFarEnabled: true, // el resto, hasta 48 h: cada hora, o cada 3 h a más de un día
   challengerOddsEnabled: true, // los Challenger: una lectura hasta 12 h antes y la de cierre (scheduler.js)
-  signupOpen: true // si se pueden crear cuentas nuevas desde la pantalla de entrada
+  signupOpen: true, // si se pueden crear cuentas nuevas desde la pantalla de entrada
+  modelFocus: {} // foco de las recomendaciones por semana ({ lunes: 'balanced' | 'hit' | 'value' }, shared/focus.js)
 };
 
 // Los ajustes son de la app entera: sólo los cambia el administrador y valen para todos (migración 010). De cada usuario
@@ -134,7 +136,7 @@ async function getSettings(userId) {
 // común recibe un 403: la interfaz no se lo enseña, así que sería una petición a mano
 async function setSettings(userId, isAdmin, patch) {
   const entries = Object.entries(patch || {}).filter(([k, v]) => k in DEFAULT_SETTINGS && v !== undefined)
-    .map(([k, v]) => [k, k === 'favorites' ? cleanFavorites(v) : k === 'savedPicks' ? cleanSavedPicks(v) : k === 'marketAliases' ? cleanAliases(v) : k === 'welcomed' || k === 'publicProfile' ? v === true : k === 'unitSize' ? cleanAmount(v) : v]);
+    .map(([k, v]) => [k, k === 'favorites' ? cleanFavorites(v) : k === 'savedPicks' ? cleanSavedPicks(v) : k === 'marketAliases' ? cleanAliases(v) : k === 'modelFocus' ? cleanFocus(v) : k === 'welcomed' || k === 'publicProfile' ? v === true : k === 'unitSize' ? cleanAmount(v) : v]);
   if (!isAdmin && entries.some(([k]) => !USER_KEYS.includes(k))) throw fail('Sólo el administrador puede cambiar los ajustes', 403);
   await tx(async c => {
     for (const [k, v] of entries) {
