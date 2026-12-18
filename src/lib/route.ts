@@ -37,7 +37,7 @@ export const madridDay = (iso: string) => new Date(iso).toLocaleDateString('sv-S
 export const listDay = (d?: string) => (d && d !== localDay() ? d : undefined);
 
 // Las pestañas de Administración que tienen dirección propia
-const ADMIN_TABS = ['fuentes', 'uso', 'modelo'];
+const ADMIN_TABS = ['fuentes', 'uso', 'modelo', 'semanal'];
 // Las pestañas de Telegram (la bandeja es /telegram)
 export const TELEGRAM_TABS = ['a-mano', 'registro', 'ajustes'];
 const dec = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };

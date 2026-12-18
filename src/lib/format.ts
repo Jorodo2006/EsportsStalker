@@ -1,7 +1,10 @@
 import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { extendTailwindMerge } from 'tailwind-merge';
 import type { Bet, BetStatus } from './types';
 
+// Los tamaños de letra propios (--text-* de src/index.css) tienen que estar aquí: sin ellos tailwind-merge los toma por colores y
+// borra `text-nota` en cuanto la misma clase lleva `text-emerald-300` (las insignias y las pestañas salían con la letra del padre)
+const twMerge = extendTailwindMerge({ extend: { theme: { text: ['insignia', 'nota', 'fila', 'nombre', 'cifra', 'titulo'] } } });
 export const cn = (...v: ClassValue[]) => twMerge(clsx(v));
 
 export function money(x: number, currency = '€', sign = false) {

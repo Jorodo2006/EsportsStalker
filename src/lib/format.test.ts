@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decEs, decimal, k, odd, units } from './format';
+import { cn, decEs, decimal, k, odd, units } from './format';
 
 // Coma decimal en todo lo que se enseña: cuotas, líneas y cifras (antes «2.10» convivía con «4,5 puntos»)
 describe('formato decimal', () => {
@@ -23,5 +23,17 @@ describe('formato decimal', () => {
     expect(units(0)).toBe('0,00 u');
     expect(units(-0.001)).toBe('0,00 u');
     expect(units(NaN)).toBe('0,00 u');
+  });
+});
+
+// cn() con los tamaños de letra propios de index.css: tailwind-merge no los conocía y los borraba al lado de un color de texto
+describe('cn', () => {
+  it('conserva el tamaño propio junto a un color de texto', () => {
+    expect(cn('text-nota font-medium', 'text-emerald-300')).toBe('text-nota font-medium text-emerald-300');
+    expect(cn('px-3 text-fila', true && 'text-zinc-50')).toBe('px-3 text-fila text-zinc-50');
+  });
+  it('dos tamaños siguen pisándose: gana el último', () => {
+    expect(cn('text-fila', 'text-xs')).toBe('text-xs');
+    expect(cn('text-sm', 'text-nota')).toBe('text-nota');
   });
 });
