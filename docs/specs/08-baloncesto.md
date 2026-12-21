@@ -276,6 +276,55 @@ Comprobado con los partidos reales de los jugadores y **cuotas de prueba generad
 la mediana quedó en −4 %, lo esperable. **No se ha podido medir si se gana dinero ni si los pesos son buenos:** cuando `odds.price_history` tenga líneas de
 baloncesto se podrá comparar el EV con lo que pasó.
 
+### Pon tú la cuota (22-12-2026)
+
+Debajo de las recomendaciones (y en lugar de ellas si no hay cuotas), `src/components/BasketAskOdds.tsx` con la lógica pura en
+`src/lib/basket-ask.ts` (pruebas en `basket-ask.test.ts`). La app pregunta la cuota que ve el usuario y dice si hay valor, con el mismo
+cálculo que las recomendaciones (`sideValue` con el peso del modelo frente a la casa): la cuota escrita hace de casa.
+
+- **Tenían valor: ¿qué cuota ves ahora?** Las recomendaciones con «Apostar» en la última lectura (sin las de `farAbove`), con la cuota
+  de ahora (`repricePick`): la probabilidad de la casa se mueve con la cuota y con el mismo margen que tenía, así que con la misma cuota
+  sale lo mismo que en la lista. Dice si sigue teniendo valor, más, menos o ya no (`changeOf`), y si no, desde qué cuota lo tendría.
+- **Más que su racha: ¿cuánto te pagan?** Escaleras («20+», `LADDER`) que ninguna casa tiene leídas, de los jugadores de los partidos
+  por empezar, con el mismo contexto que las recomendaciones (`playerContexts`, compartido con `playerPicks`). Con fiabilidad de 55 o
+  más y probabilidad del 45 al 88 %. Cada una dice desde qué cuota sería «Apostar» (`minPrice`) y su «cuota normal», la que daría una
+  casa que pensara como el modelo (`usualPrice`, la inversa de `LADDER_POWER`). La cuota escrita se trata como una escalera de la casa
+  (sólo el «más», margen con `LADDER_POWER`). Se calculan sólo al pulsar *Calcularlas* (se recuerda): hay que pedir los partidos de
+  todos los jugadores del día. Con los 10 partidos de la NBA del 22-12-2026, 341 escaleras y unos 0,7-1 s de cálculo en el ordenador.
+
+**Medida** (180.085 escaleras de la NBA, un partido de cada dos por jugador, ajuste con 25-26 y comprobación con 26-27):
+
+| | Ajuste | Comprobación |
+|---|---|---|
+| Modelo tal cual (log-loss) | 0,5433 | 0,5379 |
+| Encogido en logit (×0,974) | 0,5432 | 0,5380 |
+| Más la racha de 10 | 0,5427 | 0,5370 |
+
+Sin casa, el modelo **ya acierta lo que dice** en todas las escaleras (en la comprobación dice 55,0 % y pasa 54,9 %; 64,9 % y 65,6 %;
+85,0 % y 85,5 %): lo de «se pasa de seguro» de la prueba del B2B era de antes de los ajustes de la proyección. Encogerlo no mejora, y no
+se encoge. La racha va **al revés** de lo que se suele pensar (peso −0,155 en el ajuste y −0,246 ajustando con la otra temporada):
+
+| Modelo − racha de 10 | Comprobación: dice / pasa | Ajuste: dice / pasa |
+|---|---|---|
+| −0,25 a −0,10 (viene en racha) | 46,0 / 43,0 | 48,9 / 46,5 |
+| −0,10 a +0,10 | 38,7 / 39,3 | 39,6 / 39,4 |
+| +0,10 a +0,25 (mala racha) | 36,6 / 40,8 | 37,1 / 38,8 |
+
+Quien viene muy por encima de lo que dice el modelo sale aún algo menos, y quien viene por debajo, algo más. La mejora es pequeña
+(0,5379 → 0,5370), así que la probabilidad no cambia; la lista enseña sólo las de mala racha con el modelo por encima (`arrangeAsk`, sin
+las de racha caliente) porque es lo único medido que apunta a valor escondido: una casa que siga la forma reciente las pagará largas. Lo
+que no se ha medido es si las casas fallan en esas líneas (hace falta `bets.predictions` de producción).
+
+**Lo que hay que saber:** con el modelo pesando 0,3 frente a la casa, sólo hay valor si la casa paga **un 25 % o más** por encima de
+la cuota normal (Mitchell 20+ al 86 %: normal 1,13, «Apostar» desde 1,43). Lo habitual será «Sin valor». Es la misma razón por la que
+hay pocas recomendaciones: la casa acertó más que cualquier mezcla con el modelo en las líneas en que no estaban de acuerdo.
+
+Para repetir la medida (unos 40 s; cómo sacar `logs.json`, en la cabecera del script):
+
+```bash
+npx esbuild scripts/calib-escaleras.ts --bundle --platform=node --outfile=<temporal>/esc.cjs && node <temporal>/esc.cjs logs.json
+```
+
 ## Puntos de los equipos
 
 `GET /api/basket/league-games/:league` da los partidos terminados de toda la liga, esta temporada y la anterior, con los puntos de cada

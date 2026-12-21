@@ -18,7 +18,7 @@ export const PICK_GROUPS: { value: PickGroup | 'all'; label: string; title?: str
   { value: 'all', label: 'Todo' }, { value: 'pts', label: 'Puntos' }, { value: 'reb', label: 'Rebotes' }, { value: 'ast', label: 'Asistencias' }, { value: 'fg3m', label: 'Triples' },
   { value: 'combo', label: 'Combinados', title: 'Pts + Reb + Ast y parecidos' }, { value: 'def', label: 'Defensa', title: 'Robos, tapones y pérdidas' }, { value: 'team', label: 'Equipos', title: 'Totales y puntos de cada equipo' }
 ];
-const GROUP_OF: Record<string, PickGroup> = { pts: 'pts', reb: 'reb', ast: 'ast', fg3m: 'fg3m', pra: 'combo', pr: 'combo', pa: 'combo', ra: 'combo', stl: 'def', blk: 'def', sb: 'def', tov: 'def' };
+export const GROUP_OF: Record<string, PickGroup> = { pts: 'pts', reb: 'reb', ast: 'ast', fg3m: 'fg3m', pra: 'combo', pr: 'combo', pa: 'combo', ra: 'combo', stl: 'def', blk: 'def', sb: 'def', tov: 'def' };
 
 export interface BasketPick {
   id: string; kind: 'player' | 'team'; game: BasketGame; group: PickGroup; side: Side; line: number;
@@ -30,6 +30,8 @@ export interface BasketPick {
   why: string; injury: string | null;
   // Vuelve de baja: su 1.º, 2.º o 3.º partido tras perderse `missed` de su equipo (debut: la baja venía de la temporada pasada)
   back?: { k: number; missed: number; debut: boolean } | null;
+  // La nula y el peso del modelo frente a la casa con que se calculó: con ellos se vuelve a calcular con otra cuota (basket-ask.ts)
+  push?: number; w?: number;
 }
 
 // Las cuotas de una sola casa. Con las dos juntas, cada línea cogía la mejor cuota de cualquiera y la probabilidad de la casa
@@ -45,7 +47,7 @@ export function onlyBook(odds: MatchOdds, book: PickBook): MatchOdds {
   return { ...odds, books: odds.books.filter(b => b === book), markets };
 }
 
-const MIN_PLAYED = 3, MIN_MINUTES = 15; // los mismos filtros del escáner
+export const MIN_PLAYED = 3, MIN_MINUTES = 15; // los mismos filtros del escáner
 const MIN_PRICE = 1.2; // por debajo se arriesga mucho para ganar casi nada
 const MAX_PRICE = 15;
 const MIN_REL = 40, MIN_EV = -0.12;
@@ -54,9 +56,10 @@ const sur = (name: string) => name.split(' ').slice(1).join(' ') || name;
 const word = (s: Side) => SIDE_LABEL[s].toLowerCase();
 const signedPct = (v: number) => `${v >= 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)} %`;
 
-// Las líneas de jugador de un equipo que tienen las casas, a los dos lados. all: también las que nunca se recomiendan (cuota menor de
-// MIN_PRICE, el «menos» con compañeros de baja): Valorar una combinada tiene que poder calcular cualquier selección de un ticket
-export function playerPicks(game: BasketGame, side: 'home' | 'away', data: BasketTeamLogs, odds: MatchOdds, injuries: BasketInjury[], { all = false } = {}): BasketPick[] {
+// Los jugadores de un equipo que juegan hoy, con el contexto con que se calcula cada línea suya (B2B, vuelta de baja, compañeros de
+// baja y los minutos que ganan sin ellos). Lo comparten las recomendaciones (playerPicks) y «Pon tú la cuota» (basket-ask.ts): las dos
+// tienen que dar la misma probabilidad
+export function playerContexts(game: BasketGame, side: 'home' | 'away', data: BasketTeamLogs, injuries: BasketInjury[]) {
   const team = game[side], opp = game[side === 'home' ? 'away' : 'home'];
   const missed = missedByPlayer(data);
   const sched = teamGamesOf(data, team.id); // calendario de su equipo: el mismo contexto (B2B, vuelta de baja) que el analizador
@@ -64,19 +67,31 @@ export function playerPicks(game: BasketGame, side: 'home' | 'away', data: Baske
   const statusOf = (id: string, roster: string | null | undefined) => (game.league === 'nba' ? injuries.find(x => x.playerId === id)?.status : null) || roster;
   const outs = matesOut(data, team.id, '', game.date, statusOf, gameMinutes(game.league));
   const fresh = freshKeyOuts(outs);
-  const out: BasketPick[] = [];
-  for (const p of data.players) {
-    const lines = playerLines(odds, p.name);
-    if (!Object.keys(lines).length) continue;
+  return data.players.flatMap(p => {
     const injury = statusOf(p.id, p.injury) ?? null;
     // En la NBA, quién no juega lo dicen el parte de ESPN y las noticias (statusOf): perderse los últimos partidos no lo deja fuera si
     // las casas ya tienen sus líneas, porque es que vuelve (Nurkic, 27-11-2026: 19 partidos de baja, sus líneas no salían). En las
     // demás ligas no hay parte y es la única señal de baja
-    if (playerOut(injury, game.league === 'nba' ? 0 : missed.get(p.id) ?? 0)) continue;
+    if (playerOut(injury, game.league === 'nba' ? 0 : missed.get(p.id) ?? 0)) return [];
     const mates = fresh.filter(m => m.id !== p.id).map(m => m.name);
     // Compañeros importantes de baja: cuánto cambian sus minutos sin ellos (basket-mate-shift.ts), igual que en el analizador y el escáner
     const shift = mateShift(p.games, data, team.id, outs.filter(m => m.id !== p.id).map(m => m.id), game.date);
     const ctx = { currentSeason: data.currentSeason, ...gameExtras(game, side === 'home'), opp: opp.abbr, injury, matesOut: mates, mateShift: shiftCtx(shift), ...gameCtx(p.games, sched, game.date, team.id) };
+    return [{ p, team, injury, mates, shift, ctx }];
+  });
+}
+
+// Lo que se lee delante del porqué de una línea de jugador: vuelve de baja y lo que cambia sin sus compañeros
+export const whyPrefix = (ctx: { back?: number; missed?: number }, shift: ReturnType<typeof mateShift>, k: BasketMarket) =>
+  `${ctx.back === 1 ? `Vuelve tras ${ctx.missed} partidos · ` : ''}${shift && MATE_SHIFT_MARKETS.has(k) && Math.abs(shift.f - 1) >= 0.005 ? `Sin ${shiftCtx(shift)!.names.join(', ')} ${signedPct(shift.f - 1)} · ` : ''}`;
+
+// Las líneas de jugador de un equipo que tienen las casas, a los dos lados. all: también las que nunca se recomiendan (cuota menor de
+// MIN_PRICE, el «menos» con compañeros de baja): Valorar una combinada tiene que poder calcular cualquier selección de un ticket
+export function playerPicks(game: BasketGame, side: 'home' | 'away', data: BasketTeamLogs, odds: MatchOdds, injuries: BasketInjury[], { all = false } = {}): BasketPick[] {
+  const out: BasketPick[] = [];
+  for (const { p, team, injury, mates, shift, ctx } of playerContexts(game, side, data, injuries)) {
+    const lines = playerLines(odds, p.name);
+    if (!Object.keys(lines).length) continue;
     for (const k of Object.keys(BASKET_MARKETS) as BasketMarket[]) {
       const M = BASKET_MARKETS[k];
       for (const l of lines[M.label] ?? []) {
@@ -95,7 +110,8 @@ export function playerPicks(game: BasketGame, side: 'home' | 'away', data: Baske
             market: `${M.label} · ${p.name}`, selection: `${SIDE_LABEL[s]} de ${l.line}`,
             who: { id: p.id, name: p.name, headshot: p.headshot, teamId: team.id }, marketKey: k, period: null, pointKind: null,
             book: s === 'over' ? l.overBook : l.underBook, price: v.price, p: v.p, pModel: v.pModel, pMarket: v.gap == null ? null : v.pModel - v.gap, fair: (1 - r.push) / v.p, ev: v.ev, rel: r.rel,
-            why: `${ctx.back === 1 ? `Vuelve tras ${ctx.missed} partidos · ` : ''}${shift && MATE_SHIFT_MARKETS.has(k) && Math.abs(shift.f - 1) >= 0.005 ? `Sin ${shiftCtx(shift)!.names.join(', ')} ${signedPct(shift.f - 1)} · ` : ''}Proyecta ${dec(r.mu)} · ${r.last10.won}/${r.last10.n} últimos · ${Math.round(r.projMin)} min`, injury,
+            push: r.push, w: r.w,
+            why: `${whyPrefix(ctx, shift, k)}Proyecta ${dec(r.mu)} · ${r.last10.won}/${r.last10.n} últimos · ${Math.round(r.projMin)} min`, injury,
             back: ctx.back ? { k: ctx.back, missed: ctx.missed ?? 0, debut: !!ctx.debut } : null
           });
         }
@@ -133,6 +149,7 @@ export function teamPicks(game: BasketGame, d: BasketLeagueGames, odds: MatchOdd
             title: `${pre}${name}, ${word(v.side)} de ${fmtLine(l.line)} puntos`, market, selection: `${SIDE_LABEL[v.side]} de ${l.line}`,
             who: null, marketKey: null, period: per.id, pointKind: kind,
             book: v.book, price: v.price, p: v.p, pModel: v.pModel, pMarket: v.gap == null ? null : v.pModel - v.gap, fair: (1 - A.pPush) / v.p, ev: v.ev, rel: A.rel,
+            push: A.pPush, w: v.weight,
             why: `Proyecta ${dec(A.mu)} (entre ${Math.round(A.mu - 1.2816 * A.sd)} y ${Math.round(A.mu + 1.2816 * A.sd)})`, injury: noteOf(kind)
           });
         }

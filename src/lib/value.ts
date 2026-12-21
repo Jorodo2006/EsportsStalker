@@ -59,6 +59,7 @@ export interface SideValue {
   edge: number | null; // probabilidad estimada − probabilidad de la casa sin margen
   gap: number | null; // lo mismo con la del modelo: cuánto discrepa de la casa antes de mezclar
   kelly: number; // fracción del bank: ¼ de Kelly con tope del 3 %
+  weight?: number; // cuánto pesó el modelo frente a la casa: para volver a calcularla con otra cuota (basket-ask.ts)
 }
 
 const logit = (p: number) => Math.log(p / (1 - p));
@@ -89,7 +90,7 @@ export function sideValue(side: Side, p: number, push: number, price: number, fa
   const kelly = b > 0 ? clamp((b * pNoPush - (1 - pNoPush)) / b, 0, 1) : 0;
   return {
     side, price, book, p: final, pModel, ev: final * price + push - 1,
-    edge: fair != null ? pNoPush - fair : null, gap: fair != null ? pModel - fair : null, kelly: Math.min(kelly / 4, 0.03)
+    edge: fair != null ? pNoPush - fair : null, gap: fair != null ? pModel - fair : null, kelly: Math.min(kelly / 4, 0.03), weight: modelWeight
   };
 }
 

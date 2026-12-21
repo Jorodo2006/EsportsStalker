@@ -191,6 +191,7 @@ export interface BasketAnalysis {
   // hit: proporción de partidos por encima de la línea; under, por debajo (con línea entera no suman 1: el resto son nulas)
   splits: { label: string; n: number; avg: number | null; hit: number | null; under: number | null; min: number | null }[];
   ladder: { line: number; pOver: number; fairOver: number; fairUnder: number }[];
+  weight: number; // cuánto pesa el modelo frente a la casa en esta línea (playerWeightOf)
 }
 
 // odds.books: las cuotas de cada casa en esa línea. Con ellas la probabilidad de la casa sale de quitar a cada una su margen
@@ -282,7 +283,7 @@ export function analyze(games: G[], market: BasketMarket, line: number, odds: Li
     pOver, pUnder, pPush, fairOver: (1 - pPush) / pOver, fairUnder: (1 - pPush) / pUnder,
     modelOver: model.over, histOver: empOver, market: mk, sides, rel, relBySide,
     verdict: noFreshUnder(verdict(sides, rel.score, line, pOver >= pUnder ? 'over' : 'under', FAR_WARN.player), mates),
-    splits, ladder
+    splits, ladder, weight: w
   };
 }
 
@@ -307,7 +308,7 @@ export function scanLine(games: G[], market: BasketMarket, line: number, side: S
   const reg = games.filter(g => g.type !== 'pre');
   const hit = (list: G[]) => ({ n: list.length, won: list.filter(g => (side === 'over' ? f(g) > line : f(g) < line)).length });
   return {
-    mu: R.mu, projMin: R.projMin, rel: R.relBySide[side], push: R.pPush,
+    mu: R.mu, projMin: R.projMin, rel: R.relBySide[side], push: R.pPush, w: R.weight,
     p: side === 'over' ? R.pOver : R.pUnder, fair: side === 'over' ? R.fairOver : R.fairUnder,
     value: R.sides.find(s => s.side === side) ?? null,
     played: reg.length, last5: hit(reg.slice(0, 5)), last10: hit(reg.slice(0, 10)), season: hit(reg.filter(g => g.season === ctx.currentSeason))

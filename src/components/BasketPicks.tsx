@@ -42,6 +42,7 @@ import { SaveStar } from './SavedPicks';
 import { basketPlanPick } from '@/lib/plan-sources';
 import { PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, signed, type TierDef } from './PickParts';
 import { BookTag } from './BookIcon';
+import { BasketAskOdds } from './BasketAskOdds';
 
 const PREFS = 'basket-picks';
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS) || '{}') || {}; } catch { return {}; } };
@@ -361,10 +362,15 @@ function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: Bas
   if (q.oddsLoading) return <Loading label="Mirando las cuotas…" />;
   if (q.failed && !q.considered) return restart(q.failed);
   const nothing = q.noOdds.length === games.length;
+  // «Pon tú la cuota» (BasketAskOdds.tsx): las que tienen valor, con la cuota de ahora, y las escaleras que no tenemos leídas
+  const ask = (valuePicks: BasketPick[]) => <BasketAskOdds games={games} injuries={injuries} valuePicks={valuePicks} oddsOf={q.oddsOf} Face={PickFace} oneGame={oneGame} onOpen={onOpen} onAdd={add} />;
   if (nothing) return (
+    <div className="flex flex-col gap-2.5">
     <div className="flex flex-col items-center gap-2">
-      <Empty>{oneGame ? 'Todavía no hay cuotas de este partido, y sin ellas no se puede saber qué sale rentable.' : 'Todavía no hay cuotas de estos partidos, y sin ellas no se puede saber qué sale rentable. El lector las trae solo antes de cada partido.'} Mientras, en Jugadores → Líneas tienes la probabilidad y la cuota justa de cualquier línea.</Empty>
+      <Empty>{oneGame ? 'Todavía no hay cuotas de este partido, y sin ellas no se puede saber qué sale rentable.' : 'Todavía no hay cuotas de estos partidos, y sin ellas no se puede saber qué sale rentable. El lector las trae solo antes de cada partido.'} Mientras, abajo puedes poner tú la cuota que ves en tu casa.</Empty>
       {onOdds && <button onClick={onOdds} className="cursor-pointer text-fila text-amber-400 hover:underline">Ir a Cuotas y actualizarlas</button>}
+    </div>
+    {ask([])}
     </div>
   );
 
@@ -425,6 +431,7 @@ function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: Bas
           Las cuotas de Winamax y Betway se leen solas de sus webs y las de Bet365 llegan de OddsPapi unas pocas veces al día (mira de cuándo son en las cuotas del partido); alguna lectura puede equivocarse: compruébala en {book === 'all' ? 'la casa que sale en cada una' : book} antes de apostar.{book === 'all' ? ' Con «Todas», cada recomendación lleva la casa con la mejor cuota; elige una casa para ver sólo las suyas.' : ''} Es una estimación, no una garantía: el valor mezcla el modelo con la casa sin margen, y la casa pesa más. Sin cuotas históricas no se ha podido comprobar si a la larga da dinero. Las bajas de los compañeros no cambian la proyección: si son nuevas, bajan la fiabilidad de los «menos». En robos y tapones se desvía más. Ganador y hándicap no salen porque el modelo no los calcula.
         </p>
       </TvFrame>
+      {ask(withN.picks.filter(p => hasValue(p) && !farAbove(p)))}
     </div>
   );
 }
