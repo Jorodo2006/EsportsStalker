@@ -18,7 +18,7 @@ export const PICK_GROUPS: { value: PickGroup | 'all'; label: string; title?: str
   { value: 'all', label: 'Todo' }, { value: 'pts', label: 'Puntos' }, { value: 'reb', label: 'Rebotes' }, { value: 'ast', label: 'Asistencias' }, { value: 'fg3m', label: 'Triples' },
   { value: 'combo', label: 'Combinados', title: 'Pts + Reb + Ast y parecidos' }, { value: 'def', label: 'Defensa', title: 'Robos, tapones y pérdidas' }, { value: 'team', label: 'Equipos', title: 'Totales y puntos de cada equipo' }
 ];
-export const GROUP_OF: Record<string, PickGroup> = { pts: 'pts', reb: 'reb', ast: 'ast', fg3m: 'fg3m', pra: 'combo', pr: 'combo', pa: 'combo', ra: 'combo', stl: 'def', blk: 'def', sb: 'def', tov: 'def' };
+const GROUP_OF: Record<string, PickGroup> = { pts: 'pts', reb: 'reb', ast: 'ast', fg3m: 'fg3m', pra: 'combo', pr: 'combo', pa: 'combo', ra: 'combo', stl: 'def', blk: 'def', sb: 'def', tov: 'def' };
 
 export interface BasketPick {
   id: string; kind: 'player' | 'team'; game: BasketGame; group: PickGroup; side: Side; line: number;
@@ -47,7 +47,7 @@ export function onlyBook(odds: MatchOdds, book: PickBook): MatchOdds {
   return { ...odds, books: odds.books.filter(b => b === book), markets };
 }
 
-export const MIN_PLAYED = 3, MIN_MINUTES = 15; // los mismos filtros del escáner
+const MIN_PLAYED = 3, MIN_MINUTES = 15; // los mismos filtros del escáner
 const MIN_PRICE = 1.2; // por debajo se arriesga mucho para ganar casi nada
 const MAX_PRICE = 15;
 const MIN_REL = 40, MIN_EV = -0.12;
@@ -57,7 +57,7 @@ const word = (s: Side) => SIDE_LABEL[s].toLowerCase();
 const signedPct = (v: number) => `${v >= 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)} %`;
 
 // Los jugadores de un equipo que juegan hoy, con el contexto con que se calcula cada línea suya (B2B, vuelta de baja, compañeros de
-// baja y los minutos que ganan sin ellos). Lo comparten las recomendaciones (playerPicks) y «Pon tú la cuota» (basket-ask.ts): las dos
+// baja y los minutos que ganan sin ellos). Lo usa playerPicks; si otra pantalla calcula líneas de jugador, que lo use también: las dos
 // tienen que dar la misma probabilidad
 export function playerContexts(game: BasketGame, side: 'home' | 'away', data: BasketTeamLogs, injuries: BasketInjury[]) {
   const team = game[side], opp = game[side === 'home' ? 'away' : 'home'];

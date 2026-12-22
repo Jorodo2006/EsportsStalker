@@ -1,9 +1,7 @@
-// «Pon tú la cuota»: con la misma cuota sale lo mismo que en las recomendaciones, y con la cuota del usuario el cálculo es el de
-// cualquier línea leída (scanLine con esa cuota)
+// «Pon tú la cuota»: con la misma cuota sale lo mismo que en las recomendaciones, y con otra se mueve como debe
 import { describe, expect, it } from 'vitest';
-import { askLines, askPrice, arrangeAsk, changeOf, minPrice, parsePrice, repricePick } from './basket-ask';
-import { playerContexts, playerPicks } from './basket-picks';
-import { scanLine } from './basket-model';
+import { changeOf, minPrice, parsePrice, repricePick } from './basket-ask';
+import { playerPicks } from './basket-picks';
 import type { BasketGame, BasketLogGame, BasketTeamLogs, MatchOdds } from './types';
 
 const log = (i: number, s: Partial<BasketLogGame> = {}): BasketLogGame => ({
@@ -59,39 +57,12 @@ describe('repricePick', () => {
   });
 });
 
-describe('líneas sin cuota', () => {
-  const lines = askLines(game, 'home', data, odds, []);
-  it('no repite la escalera que ya tiene cuota leída (25+ puntos = más de 24,5)', () => {
-    expect(lines.length).toBeGreaterThan(0);
-    expect(lines.some(x => x.marketKey === 'pts' && x.line === 24.5)).toBe(false);
-    expect(lines.every(x => x.side === 'over' && x.selection.startsWith('Más de '))).toBe(true);
-  });
-  it('con la cuota del usuario, lo mismo que una línea leída con esa cuota', () => {
-    const [{ p, ctx }] = playerContexts(game, 'home', data, []);
-    for (const x of lines.slice(0, 5)) {
-      const r = scanLine(p.games, x.marketKey!, x.line, 'over', ctx, { over: 1.8, books: [{ over: 1.8 }] })!;
-      expect(askPrice(x, 1.8).ev).toBeCloseTo(r.value!.ev, 6);
-      expect(askPrice(x, 1.8).p).toBeCloseTo(r.value!.p, 6);
-    }
-  });
+describe('minPrice', () => {
+  const x = playerPicks(game, 'home', data, odds, []).find(p => p.side === 'over')!;
   it('la cuota mínima es la primera con «Apostar»', () => {
-    for (const x of lines) {
-      expect(x.minPrice).not.toBeNull();
-      expect(askPrice(x, x.minPrice!).verdict).toBe('BET');
-      if (x.minPrice! > 1.05) expect(askPrice(x, Math.round(x.minPrice! * 100 - 1) / 100).verdict).not.toBe('BET');
-      // empezar a buscar más arriba no cambia nada: por debajo de esa cuota no podía haber valor
-      expect(minPrice(c => askPrice(x, c), (1.02 - x.push) / x.p)).toBe(minPrice(c => askPrice(x, c)));
-    }
-  });
-  it('en la lista, un escalón por jugador y mercado y dos mercados por jugador como mucho', () => {
-    const list = arrangeAsk(lines);
-    expect(list.length).toBeLessThanOrEqual(2);
-    expect(new Set(list.map(x => x.marketKey)).size).toBe(list.length);
-  });
-  it('sin las de racha caliente y primero donde la app ve más que la racha', () => {
-    const fake = lines.map((x, i) => ({ ...x, who: { ...x.who!, id: `p${i}` }, vsStreak: i * 0.01, streak: i === lines.length - 1 ? 'hot' as const : null }));
-    const list = arrangeAsk(fake);
-    expect(list.some(x => x.streak === 'hot')).toBe(false);
-    expect(list.map(x => x.vsStreak)).toEqual([...list.map(x => x.vsStreak)].sort((a, b) => b - a));
+    const m = minPrice(c => repricePick(x, c));
+    expect(m).not.toBeNull();
+    expect(repricePick(x, m!).verdict).toBe('BET');
+    expect(repricePick(x, Math.round(m! * 100 - 1) / 100).verdict).not.toBe('BET');
   });
 });

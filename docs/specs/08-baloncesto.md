@@ -278,51 +278,48 @@ baloncesto se podrá comparar el EV con lo que pasó.
 
 ### Pon tú la cuota (22-12-2026)
 
-Debajo de las recomendaciones (y en lugar de ellas si no hay cuotas), `src/components/BasketAskOdds.tsx` con la lógica pura en
-`src/lib/basket-ask.ts` (pruebas en `basket-ask.test.ts`). La app pregunta la cuota que ve el usuario y dice si hay valor, con el mismo
-cálculo que las recomendaciones (`sideValue` con el peso del modelo frente a la casa): la cuota escrita hace de casa.
+Debajo de las recomendaciones, `src/components/BasketAskOdds.tsx` con la lógica pura en `src/lib/basket-ask.ts` (pruebas en
+`basket-ask.test.ts`): las recomendaciones con «Apostar» en la última lectura (sin las de `farAbove`), con la cuota que ve el usuario
+ahora. Las cuotas se mueven: con la de ahora (`repricePick`) dice si sigue teniendo valor, más, menos o ya no (`changeOf`), y si no,
+desde qué cuota lo tendría (`minPrice`). Es el mismo cálculo que las recomendaciones (`sideValue` con el peso del modelo frente a la
+casa); la probabilidad de la casa se mueve con la cuota y con el mismo margen que tenía, así que con la misma cuota sale lo mismo.
 
-- **Tenían valor: ¿qué cuota ves ahora?** Las recomendaciones con «Apostar» en la última lectura (sin las de `farAbove`), con la cuota
-  de ahora (`repricePick`): la probabilidad de la casa se mueve con la cuota y con el mismo margen que tenía, así que con la misma cuota
-  sale lo mismo que en la lista. Dice si sigue teniendo valor, más, menos o ya no (`changeOf`), y si no, desde qué cuota lo tendría.
-- **Más que su racha: ¿cuánto te pagan?** Escaleras («20+», `LADDER`) que ninguna casa tiene leídas, de los jugadores de los partidos
-  por empezar, con el mismo contexto que las recomendaciones (`playerContexts`, compartido con `playerPicks`). Con fiabilidad de 55 o
-  más y probabilidad del 45 al 88 %. Cada una dice desde qué cuota sería «Apostar» (`minPrice`) y su «cuota normal», la que daría una
-  casa que pensara como el modelo (`usualPrice`, la inversa de `LADDER_POWER`). La cuota escrita se trata como una escalera de la casa
-  (sólo el «más», margen con `LADDER_POWER`). Se calculan sólo al pulsar *Calcularlas* (se recuerda): hay que pedir los partidos de
-  todos los jugadores del día. Con los 10 partidos de la NBA del 22-12-2026, 341 escaleras y unos 0,7-1 s de cálculo en el ordenador.
+**Por qué no pregunta escaleras sin cuota leída.** Se probó (20+ puntos, 7+ rebotes… con los escalones de Bet365: puntos y combinadas
+de 5 en 5; rebotes, asistencias y R+A en 3, 5, 7, 10, 13, 15, 17) y se quitó el mismo día, por tres medidas:
 
-**Medida** (180.085 escaleras de la NBA, un partido de cada dos por jugador, ajuste con 25-26 y comprobación con 26-27):
+1. Sin casa, el modelo acierta lo que dice en las escaleras (180.085 de la NBA, ajuste 25-26, comprobación 26-27,
+   `scripts/calib-escaleras.ts`: dice 55,0 % y pasa 54,9 %; 85,0 % y 85,5 %). Encogerlo no mejora. Lo de «se pasa de seguro» de la prueba
+   del B2B era de antes de los ajustes de la proyección.
+2. Pero frente a la casa no aporta en las que pagan algo: con 18.912 escaleras resueltas (sólo «más», una casa, 10-11 a 3-12-2026,
+   `scripts/racha-casa.ts`, con el margen de `LADDER_POWER`), el peso óptimo del modelo es 0 de 1,40 a 3 y 0,05 por encima; donde el
+   modelo veía 10 puntos más que la casa (cuota ≥ 1,40), pasaron el 26,8 %: la casa decía 25,8 % y el modelo 40,4 %. Desde el 22-11
+   (17 partidos) sale 0,30, sin muestra para concluir.
+3. Con la cuota del usuario como casa y el modelo a 0,3, ninguna cuota de 1,40 a 5 tiene valor en las de probabilidad media (con el
+   modelo al 55 %, lo mejor es −5,5 %): el margen de las escaleras crece con la cuota más deprisa de lo que suma el modelo. La app diría
+   siempre «Sin valor», y en las muy probables pediría cuotas que Bet365 no da (Jokic 6+ rebotes al 77 %: pedía 1,68; no llega a 1,19).
 
-| | Ajuste | Comprobación |
-|---|---|---|
-| Modelo tal cual (log-loss) | 0,5433 | 0,5379 |
-| Encogido en logit (×0,974) | 0,5432 | 0,5380 |
-| Más la racha de 10 | 0,5427 | 0,5370 |
+**La racha, frente a la casa.** Con 34.722 líneas de jugador de la NBA resueltas (copia local, 10-11 a 3-12-2026, 65 partidos), cruzadas
+con la racha de 10 antes de cada partido:
 
-Sin casa, el modelo **ya acierta lo que dice** en todas las escaleras (en la comprobación dice 55,0 % y pasa 54,9 %; 64,9 % y 65,6 %;
-85,0 % y 85,5 %): lo de «se pasa de seguro» de la prueba del B2B era de antes de los ajustes de la proyección. Encogerlo no mejora, y no
-se encoge. La racha va **al revés** de lo que se suele pensar (peso −0,155 en el ajuste y −0,246 ajustando con la otra temporada):
+| «Más», según la racha | n | Modelo | Casa | Pasó | Peso óptimo del modelo |
+|---|---|---|---|---|---|
+| Viene en racha (modelo − racha < −0,10) | 3.697 | 48,1 % | 50,7 % | 48,3 % | 0,05 |
+| Sin racha | 22.362 | 27,8 % | 33,8 % | 30,0 % | 0,30 |
+| Mala racha (≥ +0,10) | 1.547 | 36,2 % | 44,7 % | 42,1 % | 0 |
+| Mala racha y modelo por encima de la casa | 292 | 44,7 % | 39,1 % | 26,4 % | 0 |
 
-| Modelo − racha de 10 | Comprobación: dice / pasa | Ajuste: dice / pasa |
-|---|---|---|
-| −0,25 a −0,10 (viene en racha) | 46,0 / 43,0 | 48,9 / 46,5 |
-| −0,10 a +0,10 | 38,7 / 39,3 | 39,6 / 39,4 |
-| +0,10 a +0,25 (mala racha) | 36,6 / 40,8 | 37,1 / 38,8 |
+Cuando la racha contradice al modelo, la casa ya lo sabe (algo real: menos minutos, otro papel). Las «Apostar» con la racha en contra
+(|modelo − racha| ≥ 0,10) perdieron un 20,9 % ± 6,7 % a 1 unidad, frente al 12,6 % ± 4,8 % del resto. Sin casa (los 180.085 de antes) pasa
+lo contrario, y por poco: los que vienen en racha salen algo menos de lo que dice el modelo (46,0 frente a 43,0) y los de mala racha algo
+más (36,6 frente a 40,8). Casi todo es de antes de los ajustes del 22-11; **las recomendaciones no cambian** hasta repetirlo con los datos
+de diciembre (`scripts/racha-casa.ts` en el servidor, con la consulta de su cabecera). Las `p_market` de antes del 10-12 llevan el margen
+viejo de las escaleras (÷1,035): por eso la casa sale algo alta en «sin racha».
 
-Quien viene muy por encima de lo que dice el modelo sale aún algo menos, y quien viene por debajo, algo más. La mejora es pequeña
-(0,5379 → 0,5370), así que la probabilidad no cambia; la lista enseña sólo las de mala racha con el modelo por encima (`arrangeAsk`, sin
-las de racha caliente) porque es lo único medido que apunta a valor escondido: una casa que siga la forma reciente las pagará largas. Lo
-que no se ha medido es si las casas fallan en esas líneas (hace falta `bets.predictions` de producción).
-
-**Lo que hay que saber:** con el modelo pesando 0,3 frente a la casa, sólo hay valor si la casa paga **un 25 % o más** por encima de
-la cuota normal (Mitchell 20+ al 86 %: normal 1,13, «Apostar» desde 1,43). Lo habitual será «Sin valor». Es la misma razón por la que
-hay pocas recomendaciones: la casa acertó más que cualquier mezcla con el modelo en las líneas en que no estaban de acuerdo.
-
-Para repetir la medida (unos 40 s; cómo sacar `logs.json`, en la cabecera del script):
+Para repetir las medidas (cómo sacar los datos, en la cabecera de cada script):
 
 ```bash
 npx esbuild scripts/calib-escaleras.ts --bundle --platform=node --outfile=<temporal>/esc.cjs && node <temporal>/esc.cjs logs.json
+npx esbuild scripts/racha-casa.ts --bundle --platform=node --outfile=<temporal>/rc.cjs && node <temporal>/rc.cjs <carpeta>
 ```
 
 ## Puntos de los equipos
