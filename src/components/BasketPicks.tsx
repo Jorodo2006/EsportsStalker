@@ -1,36 +1,32 @@
 // Recomendaciones de baloncesto: la mejor opción y las demás por perfil de riesgo, con filtros por mercado, línea y cuota mínima, y
-// las mejores de las próximas 24 horas en la lista de partidos. El cálculo está en lib/basket-picks.ts; aquí se piden los datos y se enseña.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+// las mejores de las próximas 24 horas en la lista de partidos. El cálculo está en lib/basket-picks.ts; lo hace el servidor (lib/use-basket-picks.ts) y aquí se enseña.
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useModelFocus } from '@/lib/use-model-focus';
 import { useQueries } from '@tanstack/react-query';
+import { useBasketPicks } from '@/lib/use-basket-picks';
 import { AlertTriangle, ChevronRight, Plus } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import { cn, odd } from '@/lib/format';
 import { injuryEs } from '@/lib/basket-labels';
 import { parseLine } from '@/lib/basket-model';
-import { PICK_BOOKS, PICK_GROUPS, arrangePicks, bestPicks, farAbove, farNote, hasValue, onlyBook, pickVerdict, playerKeyOf, playerPicks, returningPicks, saneLine, teamPicks, type BasketPick, type PickBook, type PickFilters, type PickGroup } from '@/lib/basket-picks';
+import { PICK_BOOKS, PICK_GROUPS, arrangePicks, bestPicks, farAbove, farNote, hasValue, pickVerdict, playerKeyOf, type BasketPick, type PickBook, type PickFilters, type PickGroup } from '@/lib/basket-picks';
 import { VERDICT_LABEL } from '@/lib/value';
-import { teamOuts } from '@/lib/basket-absences';
-import { basketPrediction, logPredictions } from '@/lib/predictions';
-import type { BasketGame, BasketInjury, BasketSide, MatchOdds } from '@/lib/types';
+import type { BasketGame, BasketSide } from '@/lib/types';
 import { sized } from '@/lib/img';
 import type { Side } from '@/lib/value';
 import { LEAGUE_NAME, esTime } from './BasketAnalyzer';
-import { matchOfGame, targetOfGame } from './BasketOdds';
+import { matchOfGame } from './BasketOdds';
 import { RefreshOdds } from './RefreshOdds';
 import { restart } from './BasketPoints';
 import { ReliabilityMeter } from './ValuePanel';
 import { Toggle } from './sport';
 import { Empty, FoldOnPhone, Input, Loading, Select } from './ui';
 import { TvBand, TvFrame, TvHeader, TvStat, TvTabs, panel } from './viz';
-import { ODDS_FALLBACK, oddsMeta } from '@/lib/odds-live';
 import { EASY_HINT, PickWhy } from './PickWhy';
 import { NewsHint, useTeamNews } from './MatchNews';
-import { BasketWithout, absencesOf } from './BasketWithout';
+import { BasketWithout } from './BasketWithout';
 import { BasketCupRotation } from './BasketCupRotation';
-import { useBasketWeights } from '@/lib/basket-weights';
 import { keyNews, withNews, type KeyNews } from '@/lib/news';
-import { withoutStale } from '@/lib/book-age';
 import { basketFace } from '@/lib/plan-sources';
 
 // La noticia que puede cambiar una recomendación (la del jugador, si la nombra; lib/news.ts). La del equipo sale sólo bajo la
@@ -49,113 +45,11 @@ const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS) ||
 const MIN_ODDS = [1.3, 1.5, 1.7, 2, 2.5];
 const DEFAULT_MIN_ODDS = 1.5;
 const bookOf = (prefs: { book?: unknown }): PickBook => (PICK_BOOKS.some(b => b.value === prefs.book) ? prefs.book as PickBook : 'all');
-const STALE_MS = 6 * 3600e3;
 const PAGE = 8;
 const ago = (ms: number) => { const m = Math.round(ms / 60e3); return m < 60 ? `hace ${m} min` : `hace ${Math.round(m / 60)} h`; };
 const eventOf = (g: BasketGame) => `${g.away.abbr} @ ${g.home.abbr}`;
 // Sólo se enseña: lo que se apunta en la apuesta sigue siendo eventOf (el resolvedor y los avisos leen ese texto)
 const cupTag = (g: BasketGame) => (g.cup ? ' (NBA Cup)' : '');
-const newest = (o?: MatchOdds) => Math.max(0, ...Object.values(o?.sources ?? {}).map(s => s.ts || 0));
-const hasPlayers = (o?: MatchOdds) => !!o?.markets.some(m => m.key.startsWith('player|'));
-const hasTeams = (o?: MatchOdds) => !!o?.markets.some(m => /^(total|team_total)\|/.test(m.key));
-
-// Todo lo que hace falta de varios partidos. Los jugadores y los equipos sólo se piden si las casas tienen líneas: mirar un partido sin
-// cuotas no sirve de nada, y los partidos de los jugadores pesan. book: calcular sólo con las cuotas de esa casa (onlyBook)
-export function useBasketPicks(games: BasketGame[], injuries: BasketInjury[], book: PickBook = 'all') {
-  // El peso de hoy del modelo frente a la casa (reajuste diario): si cambia, se recalcula todo
-  const weights = useBasketWeights();
-  // La misma clave que la ficha del partido: comparten las cuotas ya leídas. Mirar muchos partidos no es abrirlos: quiet
-  const oddsQ = useQueries({
-    queries: games.map(g => { const t = targetOfGame(g); return { queryKey: ['odds', t.sport, t.id], queryFn: () => window.api.odds.match(t.match, { quiet: true }), meta: oddsMeta(t.match), refetchInterval: ODDS_FALLBACK }; })
-  });
-  // Las cuotas se vuelven a pedir cuando llega una lectura nueva, y a veces no cambian: si son iguales, TanStack Query conserva la misma lista de
-  // mercados. Sólo se recalcula cuando cambia de verdad, porque son miles de líneas
-  const ids = useRef(new WeakMap<object, number>());
-  const nextId = useRef(1);
-  const idOf = (o?: object) => { if (!o) return 0; if (!ids.current.has(o)) ids.current.set(o, nextId.current++); return ids.current.get(o)!; };
-  const oddsKey = oddsQ.map(q => idOf(q.data?.markets)).join();
-  // También los de los partidos con sólo líneas de equipo: hacen falta para saber quién falta (bajas en los puntos de equipo)
-  const teams = useMemo(() => games.flatMap((game, i) => (hasPlayers(oddsQ[i]?.data) || hasTeams(oddsQ[i]?.data) ? [{ game, side: 'away' as const }, { game, side: 'home' as const }] : [])), [games, oddsKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const logs = useQueries({
-    queries: teams.map(t => ({ queryKey: ['basket', 'teamLogs', t.game.league, t.game[t.side].id], queryFn: () => window.api.basket.teamLogs(t.game.league, t.game[t.side].id), staleTime: 15 * 60e3, retry: 1 }))
-  });
-  const leagues = useMemo(() => [...new Set(games.filter((_, i) => hasTeams(oddsQ[i]?.data)).map(g => g.league))], [games, oddsKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const points = useQueries({
-    queries: leagues.map(l => ({ queryKey: ['basket', 'leagueGames', l], queryFn: () => window.api.basket.leagueGames(l), staleTime: 5 * 60e3, retry: false }))
-  });
-  const logsKey = logs.map(q => idOf(q.data)).join(), pointsKey = points.map(q => idOf(q.data)).join();
-  // Las cuotas de la casa elegida, una vez por lectura: si se rehicieran en cada vuelta, se recalcularía todo cada vez
-  const views = useRef(new WeakMap<object, Map<PickBook, MatchOdds>>());
-  // Con «Todas», sin las cuotas de Bet365 leídas hace más de 3 h (lib/book-age.ts): saldrían como la mejor sin estar ya. Si se
-  // elige Bet365 a propósito, se quedan (con su antigüedad a la vista)
-  const view = (o?: MatchOdds) => {
-    if (!o) return o;
-    let m = views.current.get(o.markets);
-    if (!m) views.current.set(o.markets, (m = new Map()));
-    if (!m.has(book)) m.set(book, book === 'all' ? withoutStale(o) : onlyBook(o, book));
-    return m.get(book);
-  };
-
-  // Los equipos llegan de uno en uno: cada uno se calcula una vez, no todos cada vez que llega otro
-  const done = useRef(new Map<string, { deps: unknown[]; picks: BasketPick[] }>());
-  const once = (key: string, deps: unknown[], make: () => BasketPick[]) => {
-    const c = done.current.get(key);
-    if (c && c.deps.every((d, i) => d === deps[i])) return c.picks;
-    const picks = make();
-    done.current.set(key, { deps, picks });
-    return picks;
-  };
-  const { picks, considered, lines } = useMemo(() => {
-    const all: BasketPick[] = [];
-    const logsOf = (g: BasketGame, side: 'away' | 'home') => logs[teams.findIndex(t => t.game.id === g.id && t.side === side)]?.data;
-    games.forEach((g, i) => {
-      const odds = view(oddsQ[i]?.data);
-      const leagueData = points[leagues.indexOf(g.league)]?.data;
-      if (!odds || !leagueData || !hasTeams(odds)) return;
-      // Bajas de habituales de cada equipo (parte de ESPN en la NBA; si no, el de la plantilla), sólo antes del partido
-      const la = logsOf(g, 'away'), lb = logsOf(g, 'home');
-      const statusOf = (id: string, roster: string | null | undefined) => (g.league === 'nba' ? injuries.find(x => x.playerId === id)?.status : null) || roster;
-      const outsOf = g.state === 'pre' && (la || lb) ? (P: Parameters<NonNullable<Parameters<typeof teamPicks>[3]>>[0]) => ({ away: teamOuts(la, g.away.id, P.a, g.date, statusOf), home: teamOuts(lb, g.home.id, P.b, g.date, statusOf) }) : undefined;
-      all.push(...once(`${g.id}:equipos:${book}`, [g.date, odds.markets, leagueData, la, lb, injuries.length, weights], () => teamPicks(g, leagueData, odds, outsOf)));
-    });
-    teams.forEach((t, i) => {
-      const data = logs[i]?.data, odds = view(oddsQ[games.indexOf(t.game)]?.data);
-      if (data && odds) all.push(...once(`${t.game.id}:${t.side}:${book}`, [t.game.date, odds.markets, data, injuries.length, weights], () => playerPicks(t.game, t.side, data, odds, injuries)));
-    });
-    return { picks: all.filter(saneLine), considered: all.length, lines: all };
-  }, [games, oddsKey, logsKey, pointsKey, injuries.length, book, weights]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Se registran todas las líneas calculadas, no sólo las de valor, para medir después si el modelo acierta (Mis apuestas →
-  // Acierto del modelo). Si sólo se guardaran las de valor, que son justo en las que el modelo no está de acuerdo con la casa,
-  // la casa saldría siempre mejor y no se podría medir cuánto debe pesar cada uno. Las recomendadas se separan al mirarlas
-  useEffect(() => {
-    logPredictions(lines.map(basketPrediction).filter((x): x is NonNullable<typeof x> => !!x));
-  }, [lines]);
-
-  const returning = useMemo(() => returningPicks(lines), [lines]);
-  const now = Date.now();
-  const stamps = games.map((_, i) => newest(oddsQ[i]?.data)).filter(Boolean);
-  return {
-    picks, considered,
-    // Los que vuelven hoy de una baja, con todas sus líneas calculadas (también las que no pasan saneLine)
-    returning,
-    // Todas las líneas calculadas, también las que no pasan saneLine: «Sin X» enseña el análisis de cualquier línea de la casa
-    lines,
-    oddsLoading: oddsQ.some(q => q.isLoading),
-    noOdds: games.filter((_, i) => oddsQ[i]?.data && !oddsQ[i].data!.markets.length),
-    // Con una casa elegida: los partidos que tienen cuotas, pero no de ésa
-    noBook: book === 'all' ? [] : games.filter((_, i) => oddsQ[i]?.data?.markets.length && !view(oddsQ[i].data)!.markets.length),
-    stale: games.filter((_, i) => { const t = newest(oddsQ[i]?.data); return t && now - t > STALE_MS; }),
-    age: stamps.length ? now - Math.max(...stamps) : null,
-    loaded: logs.filter(q => q.data).length + points.filter(q => q.data).length, total: logs.length + points.length,
-    // Para la tarjeta «Sin X» (BasketWithout.tsx): los partidos de cada equipo y las cuotas de cada partido, ya cargados aquí
-    logsOf: (g: BasketGame, side: 'away' | 'home') => logs[teams.findIndex(t => t.game.id === g.id && t.side === side)]?.data,
-    oddsOf: (g: BasketGame) => view(oddsQ[games.indexOf(g)]?.data),
-    failed: [...oddsQ, ...logs].find(q => q.error)?.error
-  };
-}
-
-// La clave del comparador de una línea de jugador (las de equipo no la llevan: se leen enteras)
 
 export const usePickAdd = () => {
   const { addToSlip } = useApp();
@@ -288,7 +182,7 @@ function TopPick({ pick, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; o
 
 // «Vuelven hoy»: arriba de todo, porque es donde la casa puede ir tarde. El modelo frente a la casa, sin esconder la diferencia, y
 // el riesgo de minutos (lo medido en basket-model.ts: en las vueltas largas juegan bastante menos de lo proyectado)
-function Returning({ list, oneGame, onOpen, onAdd }: { list: ReturnType<typeof returningPicks>; oneGame: boolean; onOpen: (p: BasketPick) => void; onAdd: (p: BasketPick) => void }) {
+function Returning({ list, oneGame, onOpen, onAdd }: { list: { pick: BasketPick; more: number }[]; oneGame: boolean; onOpen: (p: BasketPick) => void; onAdd: (p: BasketPick) => void }) {
   if (!list.length) return null;
   return (
     <div className="border-b border-white/10">
@@ -326,7 +220,7 @@ function Returning({ list, oneGame, onOpen, onAdd }: { list: ReturnType<typeof r
 const Note = ({ children }: { children: ReactNode }) => <div className="flex items-start gap-2 text-xs text-amber-300"><AlertTriangle size={12} className="mt-0.5 shrink-0" /><span>{children}</span></div>;
 
 // games: un partido (pestaña de su ficha) o varios (pantalla de recomendaciones). onOdds: ir a las cuotas de ese partido
-function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: BasketGame[]; injuries: BasketInjury[]; onOpen: (p: BasketPick) => void; onOdds?: () => void }) {
+function BasketPicksBoardInner({ games, onOpen, onOdds }: { games: BasketGame[]; onOpen: (p: BasketPick) => void; onOdds?: () => void }) {
   const oneGame = games.length === 1;
   const prefs = useMemo(loadPrefs, []);
   const [group, setGroup] = useState<PickGroup | 'all'>(PICK_GROUPS.some(g => g.value === prefs.group) ? prefs.group : 'all');
@@ -338,7 +232,7 @@ function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: Bas
   useEffect(() => { try { localStorage.setItem(PREFS, JSON.stringify({ group, side, minOdds, onlyValue, book })); } catch { /* sin almacenamiento */ } }, [group, side, minOdds, onlyValue, book]);
 
   const add = usePickAdd();
-  const q = useBasketPicks(games, injuries, book);
+  const q = useBasketPicks(games, book);
   // Las noticias de los equipos: una de baja o duda que nombra al jugador le baja la fiabilidad antes de ordenar y filtrar
   const news = useTeamNews('basket', games.flatMap(newsKeys)).data;
   const withN = useMemo(() => {
@@ -350,8 +244,9 @@ function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: Bas
     });
     return { picks, newsOf: ((p: BasketPick) => ks.get(p.id) ?? null) as NewsOf };
   }, [q.picks, news]);
-  // Bajas importantes de estos partidos y sus compañeros que cambian sin ellas (BasketWithout.tsx)
-  const absents = useMemo(() => absencesOf(games, injuries, q.logsOf), [games, injuries, q.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Los partidos de los dos equipos, sólo para la rotación de la NBA Cup en la ficha de un partido
+  const cup = oneGame && !!games[0].cup;
+  const logs = useQueries({ queries: (cup ? ['away', 'home'] as const : []).map(side => ({ queryKey: ['basket', 'teamLogs', games[0].league, games[0][side].id], queryFn: () => window.api.basket.teamLogs(games[0].league, games[0][side].id), staleTime: 15 * 60e3, retry: 1 })) });
   const line = lineText.trim() ? parseLine(lineText) : null;
   const filters: PickFilters = { group, side, line, minOdds, onlyValue };
   const focus = useModelFocus();
@@ -359,7 +254,7 @@ function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: Bas
   // "+2,5" es Más de 2,5 y "-2,5", Menos de 2,5
   const onLine = (v: string) => { const s = v.trim()[0]; if (s === '+') setSide('over'); else if (s === '-') setSide('under'); setLineText(v); };
 
-  if (q.oddsLoading) return <Loading label="Mirando las cuotas…" />;
+  if (q.loading && !q.considered) return <Loading label="Calculando las recomendaciones…" />;
   if (q.failed && !q.considered) return restart(q.failed);
   const nothing = q.noOdds.length === games.length;
   if (nothing) return (
@@ -386,13 +281,6 @@ function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: Bas
       </div>
       </FoldOnPhone>
 
-      {q.loaded < q.total && (
-        <div className={cn(panel, 'px-3.5 py-2')} role="status">
-          <div className="mb-1.5 text-fila text-zinc-400">Leyendo los partidos de los jugadores: {q.loaded} de {q.total}. La primera vez tarda algo más.</div>
-          <div className="h-1 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-amber-500 transition-all" style={{ width: `${(q.loaded / Math.max(1, q.total)) * 100}%` }} /></div>
-        </div>
-      )}
-
       <TvFrame>
         <TvHeader title={<PicksTitle />} sub={sub}>
           <p className="w-full text-xs text-zinc-400 sm:hidden">{A.count} opciones de {q.considered} líneas · {A.withValue} con valor</p>
@@ -407,13 +295,13 @@ function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: Bas
 
         <TvBand>La mejor opción</TvBand>
         {A.top ? <TopPick pick={A.top} {...props} /> : (
-          <p className="px-4 py-3 text-fila text-zinc-300">{!q.considered ? (q.loaded < q.total ? 'Calculando…' : 'Las casas todavía no tienen líneas de jugadores ni totales que el modelo sepa calcular.') : 'Ninguna sale rentable con estos filtros. Abajo tienes las que menos pierden; prueba a bajar la cuota mínima o a quitar filtros.'}</p>
+          <p className="px-4 py-3 text-fila text-zinc-300">{!q.considered ? (q.loading ? 'Calculando…' : 'Las casas todavía no tienen líneas de jugadores ni totales que el modelo sepa calcular.') : 'Ninguna sale rentable con estos filtros. Abajo tienes las que menos pierden; prueba a bajar la cuota mínima o a quitar filtros.'}</p>
         )}
 
         <PickTabs lists={{ easy: A.easy, mid: A.mid, hard: A.hard }} {...props} />
 
-        <BasketWithout absents={absents} picks={withN.picks} lines={q.lines} oddsOf={q.oddsOf} onAdd={add} onOpen={onOpen} oneGame={oneGame} />
-        {oneGame && <BasketCupRotation game={games[0]} logsOf={q.logsOf} />}
+        <BasketWithout absents={q.absents} picks={withN.picks} onAdd={add} onOpen={onOpen} oneGame={oneGame} />
+        {cup && <BasketCupRotation game={games[0]} logsOf={(_, side) => logs[side === 'away' ? 0 : 1]?.data} />}
 
         {(!!q.noOdds.length || !!q.stale.length || !!q.noBook.length) && (
           <div className="flex flex-col gap-1 border-t border-white/10 px-3 py-1.5">
@@ -423,7 +311,7 @@ function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: Bas
           </div>
         )}
         <p className="border-t border-white/10 px-3 py-1.5 text-nota text-zinc-400">
-          Las cuotas de Winamax y Betway se leen solas de sus webs y las de Bet365 llegan de OddsPapi unas pocas veces al día (mira de cuándo son en las cuotas del partido); alguna lectura puede equivocarse: compruébala en {book === 'all' ? 'la casa que sale en cada una' : book} antes de apostar.{book === 'all' ? ' Con «Todas», cada recomendación lleva la casa con la mejor cuota; elige una casa para ver sólo las suyas.' : ''} Es una estimación, no una garantía: el valor mezcla el modelo con la casa sin margen, y la casa pesa más. Sin cuotas históricas no se ha podido comprobar si a la larga da dinero. Las bajas de los compañeros no cambian la proyección: si son nuevas, bajan la fiabilidad de los «menos». En robos y tapones se desvía más. Ganador y hándicap no salen porque el modelo no los calcula.
+          Las cuotas de Winamax y Betway se leen solas de sus webs y las de Bet365 llegan de OddsPapi unas pocas veces al día (mira de cuándo son en las cuotas del partido); alguna lectura puede equivocarse: compruébala en {book === 'all' ? 'la casa que sale en cada una' : book} antes de apostar.{book === 'all' ? ' Con «Todas», cada recomendación lleva la casa con la mejor cuota; elige una casa para ver sólo las suyas.' : ''} Es una estimación, no una garantía: el valor mezcla el modelo con la casa sin margen, y la casa pesa más. Sin cuotas históricas no se ha podido comprobar si a la larga da dinero. Las bajas de los compañeros cuentan por los minutos que gana cada uno sin ellos; si son nuevas, además bajan la fiabilidad de los «menos». En robos y tapones se desvía más. Ganador y hándicap no salen porque el modelo no los calcula.
         </p>
       </TvFrame>
       <BasketAskOdds valuePicks={withN.picks.filter(p => hasValue(p) && !farAbove(p))} Face={PickFace} oneGame={oneGame} onOpen={onOpen} onAdd={add} />
@@ -431,10 +319,10 @@ function BasketPicksBoardInner({ games, injuries, onOpen, onOdds }: { games: Bas
   );
 }
 
-// Las mejores de las próximas 24 horas, en la lista de partidos. Sin cuotas no sale y no se piden los partidos de los jugadores
-function BasketDayPicksInner({ games, injuries, onOpen, onAll }: { games: BasketGame[]; injuries: BasketInjury[]; onOpen: (p: BasketPick) => void; onAll: () => void }) {
+// Las mejores de las próximas 24 horas, en la lista de partidos. Sin cuotas no sale
+function BasketDayPicksInner({ games, onOpen, onAll }: { games: BasketGame[]; onOpen: (p: BasketPick) => void; onAll: () => void }) {
   const prefs = useMemo(loadPrefs, []);
-  const { picks } = useBasketPicks(games, injuries, bookOf(prefs));
+  const { picks } = useBasketPicks(games, bookOf(prefs));
   const minOdds = MIN_ODDS.includes(prefs.minOdds) ? prefs.minOdds : DEFAULT_MIN_ODDS;
   const focus = useModelFocus();
   const list = useMemo(() => bestPicks(picks, minOdds, 4, focus), [picks, minOdds, focus]);

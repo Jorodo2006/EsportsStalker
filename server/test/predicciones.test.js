@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://nadie@localhost/nada'; // el pool no conecta hasta usarse
-const { clean } = require('../services/bets/predictions');
+const { clean, cell } = require('../services/bets/predictions');
 
 const ok = {
   sport: 'basket', match: 'nba:401909956', key: 'player|Puntos|demar derozan|10.5', out: 'over', start: '2026-11-10T01:30:00Z',
@@ -55,4 +55,12 @@ test('la selección (el nombre del jugador de las líneas wmx de fútbol) se gua
   assert.equal(clean({ ...ok, selection: '  Lamine Yamal ' }).selection, 'Lamine Yamal');
   assert.equal(clean({ ...ok, selection: 'x'.repeat(200) }).selection.length, 80);
   assert.equal(clean(ok).selection, null);
+});
+
+test('el CSV de la descarga: comillas y nada que Excel ejecute como fórmula', () => {
+  assert.equal(cell(null), '');
+  assert.equal(cell('Más de 9,5'), '"Más de 9,5"');
+  assert.equal(cell('=1+1'), "'=1+1");
+  assert.equal(cell('-0.031'), '-0.031');
+  assert.equal(cell('di "hola"'), '"di ""hola"""');
 });

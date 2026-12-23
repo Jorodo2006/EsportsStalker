@@ -316,3 +316,11 @@ como notificación del sistema aunque la app esté cerrada (Web Push).
   espera a lo nuevo. Recién arrancado se aprovecha lo guardado en `<esquema>.cache`, con su hora. ESPN tardaba 1–2,5 s.
 - **Precalentado** (`warmEvery` en `shared/cached.js`): baloncesto, tenis y fútbol piden cada 4 minutos los partidos de ayer
   a mañana y los directos (y las bajas de la NBA), para que el primero que entre no espere. Medido: de 1,1–2,6 s a 5–50 ms.
+
+## Añadido el 22-12-2026
+
+- `/partidos-hoy` y `/sitemap.xml` (`services/gateway/hoy.js`): nginx los pide a `/api/public/hoy` y `/api/public/sitemap.xml`. La página se guarda un
+  minuto y después se sirve la anterior mientras se hace otra. `robots.txt` lleva la dirección del mapa (la pone nginx).
+- `GET /api/basket/picks` (con cuenta), `GET /api/basket/backs` (pública) y `POST /internal/predictions` (de `basket` a `bets`).
+- `GET /api/admin/predictions/export?sport=basket&days=90`: CSV de las líneas resueltas, por tandas de 5.000.
+- La cuota de cierre de las recomendaciones se busca para todas las pendientes en cada pasada (hasta 20 tandas de 300), las recomendadas primero.

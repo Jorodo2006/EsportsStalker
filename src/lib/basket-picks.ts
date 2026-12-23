@@ -18,7 +18,7 @@ export const PICK_GROUPS: { value: PickGroup | 'all'; label: string; title?: str
   { value: 'all', label: 'Todo' }, { value: 'pts', label: 'Puntos' }, { value: 'reb', label: 'Rebotes' }, { value: 'ast', label: 'Asistencias' }, { value: 'fg3m', label: 'Triples' },
   { value: 'combo', label: 'Combinados', title: 'Pts + Reb + Ast y parecidos' }, { value: 'def', label: 'Defensa', title: 'Robos, tapones y pérdidas' }, { value: 'team', label: 'Equipos', title: 'Totales y puntos de cada equipo' }
 ];
-const GROUP_OF: Record<string, PickGroup> = { pts: 'pts', reb: 'reb', ast: 'ast', fg3m: 'fg3m', pra: 'combo', pr: 'combo', pa: 'combo', ra: 'combo', stl: 'def', blk: 'def', sb: 'def', tov: 'def' };
+export const GROUP_OF: Record<string, PickGroup> = { pts: 'pts', reb: 'reb', ast: 'ast', fg3m: 'fg3m', pra: 'combo', pr: 'combo', pa: 'combo', ra: 'combo', stl: 'def', blk: 'def', sb: 'def', tov: 'def' };
 
 export interface BasketPick {
   id: string; kind: 'player' | 'team'; game: BasketGame; group: PickGroup; side: Side; line: number;
@@ -32,6 +32,7 @@ export interface BasketPick {
   back?: { k: number; missed: number; debut: boolean } | null;
   // La nula y el peso del modelo frente a la casa con que se calculó: con ellos se vuelve a calcular con otra cuota (basket-ask.ts)
   push?: number; w?: number;
+  oneSided?: boolean; // de escalera: la casa sólo tiene el «más» de esa línea
 }
 
 // Las cuotas de una sola casa. Con las dos juntas, cada línea cogía la mejor cuota de cualquiera y la probabilidad de la casa
@@ -110,7 +111,7 @@ export function playerPicks(game: BasketGame, side: 'home' | 'away', data: Baske
             market: `${M.label} · ${p.name}`, selection: `${SIDE_LABEL[s]} de ${l.line}`,
             who: { id: p.id, name: p.name, headshot: p.headshot, teamId: team.id }, marketKey: k, period: null, pointKind: null,
             book: s === 'over' ? l.overBook : l.underBook, price: v.price, p: v.p, pModel: v.pModel, pMarket: v.gap == null ? null : v.pModel - v.gap, fair: (1 - r.push) / v.p, ev: v.ev, rel: r.rel,
-            push: r.push, w: r.w,
+            push: r.push, w: r.w, oneSided: !(l.under && l.under > 1),
             why: `${whyPrefix(ctx, shift, k)}Proyecta ${dec(r.mu)} · ${r.last10.won}/${r.last10.n} últimos · ${Math.round(r.projMin)} min`, injury,
             back: ctx.back ? { k: ctx.back, missed: ctx.missed ?? 0, debut: !!ctx.debut } : null
           });

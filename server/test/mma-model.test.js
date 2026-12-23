@@ -98,3 +98,13 @@ test('recordElo: récord ganador por encima de 1500 y perdedor por debajo; sin r
   assert.strictEqual(M.recordElo(''), 1500);
   assert.strictEqual(M.recordElo('basura'), 1500);
 });
+
+test('edad: cuenta la diferencia, a cualquier edad, y sin la de los dos no cambia nada', () => {
+  const { ageAt } = require('../services/mma/bios');
+  const p = M.predict(ctx({ ageYears: 25 }), ctx({ ageYears: 35 }), OPTS).pA;
+  assert.ok(p > 0.61 && p < 0.65, String(p));
+  assert.equal(M.predict(ctx({ ageYears: 25 }), ctx({}), OPTS).pA, M.predict(ctx({}), ctx({}), OPTS).pA);
+  assert.equal(Math.round(ageAt('1990-06-01T00:00Z', '2026-06-02T00:00Z')), 36);
+  assert.equal(ageAt('2025-01-01', '2026-01-01'), undefined);
+  assert.equal(ageAt(null, '2026-01-01'), undefined);
+});

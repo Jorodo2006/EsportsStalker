@@ -11,6 +11,8 @@ captura-*.json
 capturas/
 diagnostico-*.json
 casas-urls.json
+# Descargas de Administración → Acierto del modelo
+predicciones-*.csv
 data.json
 # Ficheros locales ya pasados a la base de datos (se renombran al importarlos)
 *.migrado-*

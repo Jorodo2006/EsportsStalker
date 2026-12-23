@@ -21,9 +21,10 @@ const PARAMS = {
 };
 const MIN_GAMES = 3;
 
-// Sumas de cada equipo y de la liga con los partidos dados (los anteriores al que se quiere calcular)
+// Sumas de cada equipo y de la liga con los partidos dados (los anteriores al que se quiere calcular). stat: uno de STATS o una función
+// (lo suyo, lo del rival, el partido) → cuánto (ticket-stats.js)
 function ratesOf(matches, stat) {
-  const of = STATS[stat];
+  const of = typeof stat === 'function' ? stat : STATS[stat];
   const teams = new Map();
   let sum = 0, n = 0;
   for (const m of matches) {
@@ -31,9 +32,9 @@ function ratesOf(matches, stat) {
     m.t.forEach((x, i) => {
       const o = m.t[1 - i];
       const r = teams.get(x[0]) || { for: 0, against: 0, n: 0 };
-      r.for += of(x); r.against += of(o); r.n++;
+      r.for += of(x, o, m); r.against += of(o, x, m); r.n++;
       teams.set(x[0], r);
-      sum += of(x); n++;
+      sum += of(x, o, m); n++;
     });
   }
   return { teams, avg: n ? sum / n : 0, n };
@@ -50,7 +51,7 @@ function expected(rates, homeId, awayId, { k } = {}) {
 }
 
 // P(X = 0..max) de una binomial negativa con media mu y dispersión r (varianza mu + mu²/r); r = Infinity es una Poisson
-function pmf(mu, r, max = 40) {
+function pmf(mu, r, max = 60) {
   const out = [];
   if (!Number.isFinite(r)) {
     let p = Math.exp(-mu);
@@ -69,4 +70,24 @@ function overUnder(mu, r, line) {
   return { over, under: 1 - over };
 }
 
-module.exports = { STATS, PARAMS, MIN_GAMES, ratesOf, expected, pmf, overUnder };
+// Las tarjetas de una mitad: qué parte cae en cada una (213 partidos de las cinco grandes ligas y la Champions, 2026: el 65 % en la 2.ª). Con
+// la Poisson de esa media, más de 1,5 de un equipo en la 2.ª mitad: decía 37,5 % y pasó el 36,4 %; más de 2,5, 14,4 % y 13,8 %
+const CARDS_HALF = { 0: 1, 1: 0.35, 2: 0.65 };
+
+// P(los dos equipos ven n tarjetas o más): van ligadas (el árbitro y el partido son los mismos). Con BOTH_R, en los últimos 469 partidos
+// de 938 (los otros, para elegirlo): 2 o más cada uno, decía 41,8 % y pasó el 45,8 % (sin ligar, 37,5 %); 3 o más, 16,7 % y 16,4 %
+const BOTH_R = 0.3;
+const cdf = x => {
+  const t = 1 / (1 + 0.2316419 * Math.abs(x));
+  const p = 0.3989422804 * Math.exp(-x * x / 2) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return x > 0 ? 1 - p : p;
+};
+const inv = p => { let a = -8, b = 8; for (let i = 0; i < 50; i++) { const m = (a + b) / 2; if (cdf(m) < p) a = m; else b = m; } return (a + b) / 2; };
+function bothOver(muA, muB, n, r = BOTH_R) {
+  const x = inv(1 - overUnder(muA, PARAMS.cards.r, n - 0.5).over), y = inv(1 - overUnder(muB, PARAMS.cards.r, n - 0.5).over), h = 0.02;
+  let s = 0;
+  for (let z = x + h / 2; z < 8; z += h) s += 0.3989422804 * Math.exp(-z * z / 2) * h * (1 - cdf((y - r * z) / Math.sqrt(1 - r * r)));
+  return s;
+}
+
+module.exports = { bothOver, CARDS_HALF, STATS, PARAMS, MIN_GAMES, ratesOf, expected, pmf, overUnder };

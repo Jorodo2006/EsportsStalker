@@ -224,18 +224,37 @@ solas con el resultado del partido.
     palabras, se reconoce porque empieza igual. El importe de bet365 sale dos veces (arriba y en «Imp:»): si coinciden, o hay un
     «aumento de ganancias», no se corrige con las ganancias. Un ticket sin fecha busca su partido desde 4 días antes.
   - El **cupón de bet365 antes de apostar** (la captura de «Selecciones», con «Mostrar opciones», «Doble 2.63» y «Apostar
-    0,00€»; `SLIP`, `fromSlip`) también se lee, y es lo que suele llegar a *Valorar una combinada*. Se limpia antes: la ✕ de quitar
+    0,00€»; `isSlipText`, `fromSlip`) también se lee, y es lo que suele llegar a *Valorar una combinada*. Se limpia antes: la ✕ de quitar
     cada selección (que el OCR lee «Xx», «»x» o «x»), el círculo de las de «Crear apuesta» («x o»), «Cantidad», la @ entre equipos
     (leída «(0)» o «(1») y la estadística que baja a la línea de abajo («Scoot Henderson - 3+ 1.86» + «asistencias»). La cuota total
     sale de «Doble», «Triple»…; el importe, de su casilla o, si no, de las ganancias entre la cuota. Una «Crear apuesta» va en un
     bloque con su partido y su cuota arriba («DEN Nuggets @ POR Trail Blazers 3.50»): sus selecciones van con ese partido y sin cuota
-    propia, también dentro de una doble con otra selección (Nuggets + Ajax). Tesseract se come líneas junto a la casilla
-    «Cantidad» y no hay una manera de leer que lo saque siempre entero (medido con siete capturas reales: según el modo, por
-    bloque o por columnas, y el umbral de blanco y negro, de toda la imagen o por zonas, cada una se come líneas distintas). Con el
-    cupón se lee de otras maneras, por orden (`SLIP_READS` de `scan.js`, `ocr.read(imagen, { psm, threshold })`), hasta que la
-    lectura cuadra (`slipOk`: las cuotas leídas multiplicadas dan la total de «Doble», «Triple»…, ninguna línea de jugador sin su
-    estadística y, en una «Crear apuesta» sola, el importe escrito); si ninguna cuadra, la que más saca (`ticketScore`). Son de 1 a 6
-    lecturas, de 1 a 5 s.
+    propia, también dentro de una doble con otra selección (Nuggets + Ajax). Puede haber varios bloques y detrás selecciones sueltas (un
+    triple de Pistons - Thunder, Mavericks - Warriors y una de Raptors - Wizards): cada selección lleva la línea de su partido
+    (`builderAt`) y, si ese partido no se reconoce, se pregunta; nunca se le da el de otro bloque. Si no se lee «Triple 6.00», la total
+    sale de las ganancias entre el importe, que además confirma que no falta ninguna. Se lee de varias
+    maneras, por orden (`READS` de `scan.js`), hasta que la lectura cuadra (`slipOk`: las cuotas leídas multiplicadas dan la total de
+    «Doble», «Triple»…, ninguna línea de jugador sin su estadística y, en una «Crear apuesta» sola, el importe escrito); si ninguna
+    cuadra, la que más saca (`ticketScore`).
+  - **La imagen se limpia antes de leerla** (`ticket-image.js`, desde el 23-12-2026, para todas las casas): en gris, el fondo de cada zona en
+    blanco y el texto en negro, sin rayas ni recuadros, y reducida para que la letra mida 14 px (`letterOf` la mide en la propia imagen: una
+    captura del móvil y la pantalla entera del ordenador no se pueden leer al mismo ancho). La app manda la captura ampliada al doble
+    (`prepareTicketImage`) y así Tesseract leía peor. Medido con 17 capturas (7 reales, el resto simuladas) a varios tamaños, comprimidas y
+    desenfocadas: de 28 de 34 enteras con 2,9 lecturas y 6 s a 84 de 85 con 1,5 lecturas y 1 s. Un ancho fijo de 800 px bastaba en el móvil y
+    leía 1 de 17 con la pantalla entera. El signo de un hándicap («Raptors -4,5»), que Tesseract se come, sale de la tinta que hay
+    delante de la cifra (`signIn`: 1.407 de 1.408 bien con ocho letras y cuatro tamaños); si aun así falta, se vuelve a leer y, al final, se
+    pregunta. Si se toca algo, probar siempre con la imagen como la manda la app, no con el fichero original.
+  - El **cupón de Winamax antes de apostar** (fondo oscuro, «2 selecciones», «Simple | Combinada (2)», «2 € 5 € 10 €», «Apostar 3,00 €»;
+    `isWinamaxSlip`, `fromWinamaxSlip`): una tarjeta por selección, con el partido y su ✕ y debajo «Mercado - Selección» en varias
+    líneas, con la cuota a la derecha de la primera. Se quitan el dorsal y el balón («(5]», «7)»), se recupera la coma que se come el OCR
+    («195» es 19,5 y «117», 1,17) y, si falta una sola cuota, sale de la total. La total es ganancias entre importe (el Combo Booster la
+    sube). Se relee hasta que hay tantas tarjetas como dice y cuadran con la total (`wmxOk`). Un partido del que sólo se reconoce un
+    equipo no se enlaza si el rival es otro. En un cupón, de Winamax o de bet365, se buscan los partidos de los seis días siguientes.
+  - Los títulos de Winamax («Total del jugador (puntos + rebotes) (logros) - X - Más de N») pasan por `titledMarket` y se comprobaron
+    en baloncesto con 21.504 selecciones de 29 partidos leídos de la casa, comparando la clave con la de `odds.js`: ninguna sale con otro mercado.
+    Antes las de jugador pasaban por el total del partido, los córneres y las tarjetas por goles, un set por el partido y «gana por KO» por el
+    ganador. Lo que no tiene clave (sets, aces, córneres con hándicap, dúos anotadores…) se queda sin enlazar y se pregunta. Los de
+    fútbol, tenis y MMA se probaron con los títulos conocidos, no con capturas reales. Pruebas en `server/test/ticket-winamax.test.js`.
 - La «Crear apuesta» (varias selecciones del mismo partido con una cuota) se guarda como combinada con la cuota en la primera
   selección y 1,00 en las demás, para que el producto sea la de la casa, y una nota que lo dice.
 - No guarda nada: la ventana enseña lo leído, lo enlazado y lo que no, y se guarda tal cual o se abre en el formulario. Avisa si
@@ -347,6 +366,38 @@ Todo sale del usuario de la sesión (la cabecera del gateway): sólo se envían 
 aceptados; cada uno ve sólo sus solicitudes y lo que le han enviado. Tablas en [10-base-de-datos.md](10-base-de-datos.md);
 pruebas de lo que se envía en `server/test/amigos.test.js`.
 
+## Valorar una combinada: selecciones del mismo partido (`src/lib/combo-corr.ts`, 22-12-2026)
+
+Antes se multiplicaban como si no tuvieran que ver. Ahora cada una es un corte sobre una variable del partido (cópula normal, 40.000
+sorteos, siempre los mismos): los goles de cada equipo en fútbol (Poisson, con la media que cuadra con las líneas del modelo de ese
+partido), los puntos de los dos equipos en baloncesto (correlación 0,22; de ahí salen total, ventaja y ganador) y la estadística de cada
+jugador, ligada a las suyas, a las de compañeros y rivales y a lo que hace su equipo. Las cifras se midieron con la NBA 2025-26 (20.003
+partidos de jugador) y el fútbol hasta octubre de 2026 (1.214 partidos), y se comprobaron con la NBA 2026-27 y el fútbol desde noviembre
+(`scripts/ligadas.ts`, 250 pares al azar de cada clase):
+
+| Pares | Salió | Módulo | Multiplicando | Log-loss módulo / multiplicando |
+|---|---|---|---|---|
+| Baloncesto, mismo jugador | 34,8 % | 33,2 % | 24,4 % | 0,6328 / 0,6682 |
+| Baloncesto, mercados del partido | 29,0 % | 28,3 % | 23,9 % | 0,5725 / 0,5915 |
+| Baloncesto, jugador y partido | 25,0 % | 24,7 % | 24,0 % | 0,5584 / 0,5589 |
+| Baloncesto, compañeros | 25,1 % | 24,7 % | 24,5 % | 0,5608 / 0,5608 |
+| Baloncesto, rivales | 25,9 % | 24,4 % | 24,4 % | 0,5685 / 0,5685 |
+| Fútbol, mercados del partido | 37,9 % | 40,3 % | 35,2 % | 0,6175 / 0,6282 |
+| Fútbol, mismo jugador | 16,5 % | 16,4 % | 13,5 % | 0,3874 / 0,3946 |
+| Fútbol, jugador y partido | 21,0 % | 20,8 % | 20,3 % | 0,4461 / 0,4482 |
+
+Entre jugadores distintos casi no hay relación: ahí multiplicar ya valía. Sin medir: tenis, MMA (salvo lo evidente, como «gana A» y «A
+gana por KO»), mitades y cuartos, córneres. En esos se multiplica, se avisa y nunca sale «Buena».
+
+**Margen de duda** (`rangeOf`): 8 de cada 10 veces dentro, si los errores de cada selección no tienen que ver entre sí. Lo que se puede
+equivocar el modelo según la fiabilidad sale de cuánto se separan modelo y casa en las líneas de baloncesto guardadas, repartido entre
+los dos; en los demás deportes se usa lo mismo, sin medir. Es una idea, no una garantía.
+
+**¿Acierta al valorar?** (`bets.combo_checks`, `server/services/bets/combos.js`): cada valoración entera de partidos por jugar se guarda
+sin quién la hizo, sin importe y sin imagen; corregirla sustituye a la anterior. Se resuelve con lo mismo que las recomendaciones. Con
+alguna nula o sin resultado en 4 días, fuera de la cuenta. Rutas (sólo administradores): `POST` y `GET /api/admin/combos`, y
+`POST /api/admin/combos/link`, que entiende una selección escrita a mano.
+
 ## Avisos (`src/lib/notify.ts`, `src/components/Notifier.tsx`)
 
 En Ajustes → Avisos se enciende cada uno (se guarda en el navegador):
@@ -367,3 +418,69 @@ localhost); desde el móvil por la IP de casa salen dentro de la app. Lo ya avis
   - columnas `id, date, league, event, market, selection, bookmaker, odds, stake, status, cashout, notes, legs`;
   - `legs` va como JSON dentro de la celda.
 - Al importar, cada apuesta pasa por `normalizeBet`.
+
+## Valorar una combinada: «Crear apuesta» de bet365 (22-12-2026)
+
+- **Apuesta ya hecha o cupón**: las dos dicen «selecciones»; la hecha lleva «Reutilizar» o cuándo se hizo junto a «bet365»
+  (`isSlipText`, `PLACED`). Tomarla por el cupón perdía la segunda «Crear apuesta».
+- **Varias «Crear apuesta» en un ticket** (`blocks`): cada una con el partido de debajo de la suya; la cuota, el producto.
+- **El día que pone el ticket** (`days`): un partido de otro día no se enlaza («Inter - Lazio» salía como un Lecce - Inter ya jugado).
+- **«Más de 1 tarjetas»**, sin medio punto, es 2 o más (línea 1,5).
+- **Sin cuota por selección**: se pide al modelo con una de relleno (`NO_ODDS`) y sólo cuenta lo que dice el modelo solo (`pm`), con
+  la fiabilidad en 45 como mucho (`ALONE_REL`): sin una casa con la que comparar, nunca sale «Buena».
+- Si todos los partidos han empezado, dice «Ya ha empezado» y no valora nada.
+
+## Plan de un partido (`src/lib/match-plan.ts`, `src/components/MatchPlan.tsx`, 22-12-2026)
+
+Pestaña *Plan* de la ficha, en fútbol y baloncesto, antes de empezar. Pide cuenta.
+
+1. Se elige la cuota (2, 3, 5, 10 u otra), cuántas selecciones y, si se quiere, de qué casa son las líneas.
+2. Salen 3 combinadas (hasta 9 con «Ver más») que a esa cuota ya compensarían: la probabilidad cuenta con lo ligadas que van
+   (`combo-corr.ts`) y «Compensa desde» es 1,02 / probabilidad, el listón de «Buena» en *Valorar una combinada*, redondeado hacia arriba.
+   Con «3,00» salen las que compensan desde 2,40 a 3,00.
+3. El usuario la monta en «Crear apuesta» y escribe lo que le dan: *Compensa*, *Compensa, con dudas* (alguna selección con fiabilidad
+   menor de 55, o paga un 35 % más de lo que calcula el modelo: suele ser que la casa sabe algo), *Justa* (hasta −5 %) o *No compensa*.
+4. «Apuntarla» abre el formulario con las selecciones enlazadas y esa cuota. No se guarda nada por su cuenta.
+
+Qué entra: una selección por jugador y una de cada cosa (quién gana, goles o puntos del partido, los de cada equipo, ambos marcan),
+con probabilidad del 40 al 88 %, sin líneas enteras y sin dos que casi siempre salen juntas (93 %). Se prefieren las de más valor con la
+cuota leída y las más fiables; las tres primeras procuran no repetir selección. Es una elección, no una medida: que una combinada
+salga primera no quiere decir que gane más que las otras.
+
+**Baloncesto sin cuotas leídas** (`src/lib/basket-stat-lines.ts`). Si lo leído da para menos de seis cosas distintas (o la casa elegida no
+tiene nada), se completa con líneas del modelo solo; las leídas mandan y no se repite jugador y estadística:
+
+- Jugadores que proyectan 18 minutos o más y llevan 5 partidos esta temporada, sin bajas ni quien vuelve hoy de una larga, en los
+  escalones de bet365: rebotes y asistencias 3, 5, 7, 10, 13…; puntos y sumas 5, 10, 15, 20…; triples de 1 a 5. Sólo «o más».
+- Total y puntos de cada equipo, cinco líneas alrededor de lo que se proyecta (con lo que restan las bajas).
+- La probabilidad es la del analizador (`scanLine`, `analyzePoints`): últimos partidos, minutos, casa o fuera, rival, descanso, vuelta de baja
+  y minutos que gana sin los que faltan. Debajo de cada selección se dice en qué se basa. La racha se enseña, pero no cuenta aparte: medido,
+  no mejora (`08-baloncesto.md`).
+- Son sin casa (`onlyModel`): fiabilidad 45 como mucho, así que el veredicto no pasa de *Compensa, con dudas*, y la línea puede no estar.
+
+## Valorar una combinada: preguntar y aprender (22-12-2026)
+
+Una captura de «Crear apuesta» (Inter-Lazio a 2,55, con «3+ paradas» y «Más de 11.5 remates» de la Lazio) salía con tres selecciones, sin cuota y sin
+nada calculado. Había tres fallos:
+
+1. **El partido se tomaba por una selección.** La línea con los dos equipos (`VERSUS` de `ticket.js`) nunca lo es: es la cabecera del bloque y
+   lleva la cuota. Todo lo que lleva la ✕ dentro del bloque sí es una selección, se entienda o no.
+2. **A su tamaño real, Tesseract partía «Mostrar opciones»** y no se reconocía el cupón, así que ni se probaban las otras lecturas.
+   `readTicket` (`scan.js`) lee cualquier captura de más maneras hasta que está entera (`slipOk` en el cupón, `readOk` en el resto), y que es un
+   cupón lo puede decir cualquiera de las lecturas. Probado con cinco capturas reales y seis cupones simulados a seis tamaños y calidades: las
+   60 variantes dan la cuota y el número de selecciones correctos.
+3. **El modelo no calculaba esos mercados.** Ahora sí, sólo para valorar (`football/ticket-stats.js`; cifras en `11-futbol.md`).
+
+**Lo que falta se pregunta** (`ComboAsk`), de uno en uno: de qué partido es, qué mercado es (de una lista o escrito), la cuota total y, si el
+modelo no lo calcula, cuánto paga esa selección sola. Con esa cuota se usa la probabilidad que le da la casa (`OWN_REL` = 30): deja valorar el resto,
+no dice si hay valor en ella, nunca sale «Buena» y esa valoración no se guarda para medir. El ganador de baloncesto no se pregunta si alguna casa
+lo tiene leído con sus dos lados: cuenta con su probabilidad sin el margen (`houseWinner` de `src/lib/ticket-odds.ts`), con la misma fiabilidad
+de 30, y ésa sí se guarda. Al quitar una selección, la cuota total baja con ella o, si iba en «Crear apuesta», se vuelve a preguntar (`dropLeg`).
+
+**Lo que se contesta se aprende** (`bets/learn.js`, `bets.ticket_learned`): la forma del texto sin el jugador, el equipo ni el número, y
+lo que significa. También «el modelo no la calcula» (`none`: la próxima vez se pide directamente su cuota) y cómo llama la casa a un equipo.
+Lo corregido con el lápiz enseña igual. Un texto que sólo dice «Más de 2.5» no enseña nada (`teachable`). Lo aprendido manda sobre las reglas de
+`ticket.js`, vale también para *Subir ticket*, y se ve y se quita en «Lo que ha aprendido a leer».
+
+**Lo ligadas que van** las estadísticas de un partido está medido (`C_OWN`, `C_RIVAL`, `P_OWN`… de `combo-corr.ts`): las paradas de un portero son los
+tiros a puerta del rival. En 45 parejas de los últimos 620 partidos se equivoca 1,05 puntos de media; multiplicando, 3,55.

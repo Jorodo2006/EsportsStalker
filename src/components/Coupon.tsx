@@ -156,7 +156,7 @@ export function Coupon({ docked }: { docked?: boolean }) {
   return (
     <div className={cn('flex flex-col overflow-hidden rounded-2xl border border-amber-500/40 bg-surface',
       docked ? 'shrink-0' : 'fixed inset-x-2 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 max-h-[75dvh] shadow-2xl shadow-black/70 sm:left-auto sm:w-[360px] lg:bottom-5 lg:right-5')}>
-      <button onClick={() => !docked && setOpen(!open)} className={cn('flex w-full items-center gap-2 bg-zinc-900 px-3 py-2.5 text-left', !docked && 'cursor-pointer')}>
+      <button data-cupon onClick={() => !docked && setOpen(!open)} className={cn('flex w-full items-center gap-2 bg-zinc-900 px-3 py-2.5 text-left', !docked && 'cursor-pointer')}>
         <Ticket size={16} className="text-amber-400" />
         <span className="text-[15px] font-semibold">Cupón</span>
         <span className="rounded bg-amber-500 px-1.5 text-[11px] font-semibold text-zinc-950 tnum">{slip.length}</span>

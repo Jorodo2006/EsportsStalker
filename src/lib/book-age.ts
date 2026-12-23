@@ -1,7 +1,7 @@
 // Antigüedad de las cuotas de cada casa. Las de Winamax y Betway las lee el lector cada pocos minutos; las de Bet365 llegan de
 // OddsPapi unas pocas veces al día (server/services/odds/oddspapi-sync.js) y pueden tener horas. Una de Bet365 de más de 3 h no
 // cuenta como la mejor en el comparador ni en las recomendaciones (en el servidor, getMatchOdds con fresh; aquí, las de
-// baloncesto, que se calculan en el navegador). Puro: pruebas en book-age.test.ts
+// baloncesto: basket/picks.js usa este mismo fichero). Puro: pruebas en book-age.test.ts
 import type { MatchOdds } from './types';
 
 export const SLOW_BOOKS = ['Bet365'];

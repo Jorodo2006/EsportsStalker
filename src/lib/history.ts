@@ -6,6 +6,7 @@
 // dirección de la pantalla de la que se vino (para que «Volver a partidos» sea un atrás de verdad); layer, si es de una capa.
 import { useEffect, useRef } from 'react';
 import { hrefOf, parseRoute, type Route } from './route';
+import { withTransition } from './motion';
 
 interface Entry { idx?: number; prev?: string; layer?: number }
 
@@ -36,6 +37,13 @@ export function startHistory(initial: Route, listener: (r: Route) => void): () =
   return () => { window.removeEventListener('popstate', onPop); onChange = null; };
 }
 
+// Abrir y cerrar un partido va con transición (motion.ts); el resto de cambios de pantalla, al momento
+function show(from: Route | null, to: Route) {
+  const paint = () => onChange?.(to);
+  if (from && from.app === to.app && from.match !== to.match) withTransition(paint);
+  else paint();
+}
+
 function flush() {
   const p = pending;
   pending = null;
@@ -47,8 +55,9 @@ function flush() {
       else history.replaceState({ ...entry(), layer: undefined } satisfies Entry, '', href);
     } catch { /* sin historial (una vista previa): la app sigue, sólo que sin dirección */ }
   }
+  const from = current;
   current = p.route;
-  onChange?.(p.route);
+  show(from, p.route);
 }
 
 // Cambia de pantalla. replace: sustituye la entrada en vez de apilar otra (cambiar de día en la tira, corregir la dirección)
@@ -78,7 +87,7 @@ function onPop(ev: PopStateEvent) {
   const closing = layers.filter(l => l.idx > to);
   for (const l of closing) layers.splice(layers.indexOf(l), 1);
   const moved = hrefOf(next) !== hrefOf(current);
-  if (moved) { current = next; onChange?.(next); }
+  if (moved) { const was = current; current = next; show(was, next); }
   for (const l of closing.reverse()) l.close();
   // Una entrada que no cambia nada es de una capa que ya se cerró de otra forma (su «Volver», Escape, clic fuera, recargar):
   // se sigue en la misma dirección, para que ninguna pulsación de atrás se quede sin hacer nada. Desde la primera entrada,

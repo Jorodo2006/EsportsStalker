@@ -8,7 +8,10 @@ const PARAMS = {
   K0: 32, K1: 56, // K = K0 + K1/(1+combates): el que debuta se mueve mucho, el veterano poco
   PRIOR_POW: 1.5, // el récord pesa 1/(1+combates)^PRIOR_POW
   RECORD_SPAN: 800, // el récord (ganados suavizados) vale hasta ±RECORD_SPAN/2 puntos de Elo
-  AGE_FROM: 35, AGE_PER_YEAR: 4, // desde los 35, 4 puntos por año
+  // Edad: cada año de menos frente al rival suma 0,0517 al logaritmo de la ventaja (diez años: un 50 % pasa a 63 %). Medido el
+  // 22-12-2026 con backtest.js: es lo que más mejora el modelo (log-loss 0,674 → 0,653 en la comprobación). Con la edad de los dos,
+  // el Elo pesa 0,9: parte de lo que decía era la edad. El alcance no mejoró de forma clara y no entra
+  AGE_LOGIT: 0.0517, ELO_WITH_AGE: 0.9,
   IDLE_FROM: 540, IDLE_DAYS_PER_POINT: 12, IDLE_MAX: 80, // más de 18 meses sin pelear
   // A priori (no medidos con método: ESPN no lo da en el marcador): cuántos combates acaban por cada vía
   BASE: {
@@ -55,11 +58,10 @@ function buildRatings(fights, P = PARAMS) {
   return r;
 }
 
-// Elo efectivo del luchador para este combate: el suyo, con el récord si tiene poco historial, y restando edad e inactividad
+// Elo efectivo del luchador para este combate: el suyo, con el récord si tiene poco historial, y restando inactividad
 function effective(c, P = PARAMS) {
   const w = 1 / Math.pow(1 + (c.fights || 0), P.PRIOR_POW);
   let e = c.elo + w * (recordElo(c.record, P) - c.elo);
-  if (c.ageYears > P.AGE_FROM) e -= (c.ageYears - P.AGE_FROM) * P.AGE_PER_YEAR;
   if (c.daysSinceLast > P.IDLE_FROM) e -= Math.min(P.IDLE_MAX, (c.daysSinceLast - P.IDLE_FROM) / P.IDLE_DAYS_PER_POINT);
   return e;
 }
@@ -68,7 +70,9 @@ function effective(c, P = PARAMS) {
 function predict(a, b, opts = {}, P = PARAMS) {
   const org = P.BASE[opts.org] ? opts.org : 'ufc';
   const rounds = opts.rounds || 3;
-  const pA = clamp(expected(effective(a, P), effective(b, P), P.SCALE), 0.02, 0.98);
+  let logit = (effective(a, P) - effective(b, P)) * Math.LN10 / P.SCALE;
+  if (a.ageYears && b.ageYears) logit = logit * P.ELO_WITH_AGE + (b.ageYears - a.ageYears) * P.AGE_LOGIT;
+  const pA = clamp(1 / (1 + Math.exp(-logit)), 0.02, 0.98);
   const base = P.BASE[org];
   // Duración: la decisión baja con el favoritismo y con los cinco asaltos; el resto se reparte entre KO y sumisión como a priori
   const lop = Math.abs(2 * pA - 1);

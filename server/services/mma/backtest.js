@@ -2,13 +2,17 @@
 // Mide el modelo de MMA con combates pasados: recorre el historial por fecha y predice cada combate sólo con lo que se sabía
 // antes. Se ajusta con un periodo y se comprueba con otro (no se miran los mismos combates). Salida: Brier, log-loss, acierto
 // y tabla de calibración. Se ejecuta dentro del contenedor:  docker compose exec mma node services/mma/backtest.js
+// La edad sale de la ficha de ESPN de cada luchador (bios.js): la primera vez son unas 2.800 peticiones, 6 a la vez (unos 8 min);
+// luego están guardadas. Con --sin-edad no se piden y se mide sin ella
 // No usa el récord del marcador de ESPN (no se sabe si es de antes o de después del combate): sólo el Elo, la edad y la inactividad.
 const H = require('./history');
 const M = require('./model');
+const { dobOf, ageAt } = require('./bios');
 
 const FIT_TO = '2024-07-01'; // ajuste: 2019-01 a 2024-06 · comprobación: 2024-07 en adelante
 const WARM = '2019-01-01'; // los tres primeros años sólo calientan el Elo: no se puntúan
 
+let DOB = new Map(); // id → fecha de nacimiento
 function run(P, fights, from, to, minFights = 0) {
   const r = new Map();
   const out = [];
@@ -18,8 +22,8 @@ function run(P, fights, from, to, minFights = 0) {
     const d = String(f.date).slice(0, 10);
     if (d >= from && d < to && Math.min(a.fights, b.fights) >= minFights) {
       const at = new Date(f.date).getTime();
-      const ctx = x => ({ elo: x.elo, fights: x.fights, record: '', daysSinceLast: x.lastDate ? (at - new Date(x.lastDate).getTime()) / 864e5 : undefined });
-      const p = M.predict(ctx(a), ctx(b), { org: f.org, rounds: f.rounds }, P).pA;
+      const ctx = (x, id) => ({ ageYears: ageAt(DOB.get(id), f.date), elo: x.elo, fights: x.fights, record: '', daysSinceLast: x.lastDate ? (at - new Date(x.lastDate).getTime()) / 864e5 : undefined });
+      const p = M.predict(ctx(a, f.a.id), ctx(b, f.b.id), { org: f.org, rounds: f.rounds }, P).pA;
       out.push({ p, y: f.result.winner === 'a' ? 1 : 0, org: f.org });
     }
     M.applyFight(r, f, P);
@@ -56,6 +60,17 @@ async function main() {
   const byOrg = o => post.filter(f => f.org === o).length;
   console.log(`Combates con ganador: ${post.length} (UFC ${byOrg('ufc')}, PFL ${byOrg('pfl')}, WOW ${byOrg('wow')})\n`);
 
+  if (!process.argv.includes('--sin-edad')) {
+    const ids = [...new Set(post.flatMap(f => [f.a.id, f.b.id]))];
+    let i = 0;
+    await Promise.all(Array.from({ length: 6 }, async () => { while (i < ids.length) { const id = ids[i++]; DOB.set(id, await dobOf(id)); } }));
+    console.log(`Con fecha de nacimiento: ${[...DOB.values()].filter(Boolean).length} de ${ids.length} luchadores`);
+    const dob = DOB; DOB = new Map();
+    console.log(`Sin la edad (comprobación): ${fmt(score(run(M.PARAMS, fights, FIT_TO, '9999')))}`);
+    DOB = dob;
+    const by = [0, 0.02, 0.035, 0.0517, 0.07, 0.09].map(AGE_LOGIT => [AGE_LOGIT, score(run({ ...M.PARAMS, AGE_LOGIT }, fights, WARM, FIT_TO)), score(run({ ...M.PARAMS, AGE_LOGIT }, fights, FIT_TO, '9999'))]);
+    console.log('Peso de la edad (ajuste · comprobación):\n' + by.map(([v, a, b]) => `  ${v}: ${a.logloss.toFixed(4)} · ${b.logloss.toFixed(4)}`).join('\n') + '\n');
+  }
   const grid = [];
   for (const SCALE of [300, 400, 500]) for (const K1 of [30, 56, 90]) for (const K0 of [16, 24, 32]) grid.push({ ...M.PARAMS, SCALE, K1, K0 });
   const fit = grid.map(P => ({ P, s: score(run(P, fights, WARM, FIT_TO, 0)) })).sort((x, y) => x.s.logloss - y.s.logloss);

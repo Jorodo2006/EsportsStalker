@@ -9,8 +9,9 @@ const { migrate, query } = require('../../shared/db');
 const { cachedJSON, warmEvery } = require('../../shared/cached');
 const { bookParam } = require('../../shared/books');
 const { photoOf, photosOf } = require('./photos');
-const { picksFor, scannable, oddsOfMatch, COUNT_MARKETS, ticketPlayerPicks, samePlayer, weightsNow } = require('./picks');
+const { picksFor, scannable, oddsOfMatch, COUNT_MARKETS, ticketPlayerPicks, ticketCardPicks, ticketStatPicks, samePlayer, weightsNow } = require('./picks');
 const { rules } = require('../../shared/focus');
+const { MENU, menuText } = require('./menu');
 const { ticketLegs, byMatch } = require('../../shared/ticket-lines');
 const Props = require('./props');
 const { hits, queryOf } = require('../../shared/search');
@@ -29,6 +30,7 @@ const LEAGUES = [
   { id: 'conference', espn: 'uefa.europa.conf', name: 'Conference League', country: 'Europa' },
   { id: 'segunda', espn: 'esp.2', name: 'Segunda División', country: 'España' },
   { id: 'copa', espn: 'esp.copa_del_rey', name: 'Copa del Rey', country: 'España' },
+  { id: 'supercopait', espn: 'ita.super_cup', name: 'Supercopa de Italia', country: 'Italia' },
   // Australia: se juega de octubre a mayo, de madrugada en España. Su propio grupo en el modelo (history.js)
   { id: 'aleague', espn: 'aus.1', name: 'A-League', country: 'Australia' },
   // Selecciones (parones internacionales). national: ESPN da sus nombres en inglés; se piden en español (lang=es)
@@ -328,7 +330,7 @@ function zoneEs(s) {
 
 async function standings(lgId) {
   const lg = league(lgId);
-  if (lg.id === 'copa' || lg.id === 'amistosos') return [];
+  if (['copa', 'amistosos', 'supercopait'].includes(lg.id)) return [];
   const j = await getJSON(standingsUrl(lg.espn) + (lg.national ? '?lang=es&region=es' : ''), 30 * 60e3);
   return (j.children?.length ? j.children : [j]).map(ch => ({
     name: /league phase/i.test(ch.name || '') ? 'Fase de liga' : String(ch.name || '').replace(/^Group/i, 'Grupo').replace(/^League/i, 'Liga'),
@@ -464,6 +466,27 @@ const routes = [
     dayCombos.set(ck, { t: Date.now(), v: out });
     return out;
   }],
+  // Plan de un partido (pestaña «Plan» de la ficha, src/lib/match-plan.ts): sus líneas para montar una combinada. rows: las leídas y, de los
+  // mercados de siempre que no lo estén (MENU), lo que dice el modelo solo (casa «Ticket», con una cuota de relleno que la interfaz quita);
+  // players: las de jugador, con o sin cuota. Las leídas se calculan aparte: con la de relleno en el ganador cambiaría su probabilidad
+  ['GET', '/api/football/picks/match', async ({ query: q }) => {
+    const day = valid(q.date), book = bookParam(q.book);
+    const m = (await between(day, day)).find(x => x.id === q.id);
+    if (!m) throw fail('Partido no encontrado');
+    if (m.state !== 'pre' || m.off) return { rows: [], players: [] };
+    const espn = BY_ID[m.league].espn, news = await newsOf(m), lineups = await lineupsOf(m), log = e => { console.error('[football] plan del partido:', m.id, e.message); return null; };
+    const [read, menu, props] = await Promise.all([
+      picksFor(m, espn, { all: true, news, book }).catch(log),
+      picksFor(m, espn, { all: true, news, book, extra: MENU }).catch(log),
+      oddsOfMatch(m, book).catch(() => null).then(odds => Props.propsFor(m, espn, { lineups, odds, countMarkets: COUNT_MARKETS })).catch(log)
+    ]);
+    const have = read?.ready ? read.all : [], ids = new Set(have.map(x => x.id));
+    const rows = [...have, ...(menu?.ready ? menu.all.filter(x => x.book === 'Ticket' && !ids.has(x.id)).map(x => ({ ...x, ...menuText(x, m) })) : [])];
+    // Sin los que no juegan según las noticias, como en las recomendaciones
+    const gone = news.filter(s => s.status === 'out' || s.status === 'suspended');
+    return { rows: rows.map(pick => ({ id: m.id, league: m.league, leagueName: m.leagueName, date: m.date, home: m.home, away: m.away, pick })),
+      players: props?.ready ? Props.comboLegs(m, props, book || null).filter(l => !gone.some(s => samePlayer(s.name, l.player))) : [] };
+  }],
   // book: sólo con las cuotas de esa casa (filtro «Casa»); la caché va por día y casa
   ['GET', '/api/football/picks/day', async ({ query: q }) => {
     const date = valid(q.date), book = bookParam(q.book), ck = `${date}|${book}`;
@@ -491,14 +514,20 @@ const routes = [
       if (!m || m.state !== 'pre' || m.off) continue;
       // Las de jugador («wmx|Realiza 2 o más remates|», con el jugador aparte) no van como cuota: las calcula ticketPlayerPicks
       const isPlayer = l => l.key.startsWith('wmx|');
+      // Las tarjetas (del partido, de un equipo, de una mitad) no se recomiendan: sólo se calculan aquí (ticketCardPicks)
+      const isCard = l => /^(team_cards|cards|cards_both)\|/.test(l.key), isStat = l => /^(team_(shots|sot|fouls|corners|saves)|shots|sot|fouls|saves)\|/.test(l.key);
       const lineups = await lineupsOf(m);
-      const r = await picksFor(m, BY_ID[m.league].espn, { all: true, players: true, extra: g.extra.filter(l => !isPlayer(l)), news: await newsOf(m), lineups }).catch(e => { console.error('[football] ticket:', m.id, e.message); return null; });
+      const r = await picksFor(m, BY_ID[m.league].espn, { all: true, players: true, extra: g.extra.filter(l => !isPlayer(l) && !isCard(l) && !isStat(l)), news: await newsOf(m), lineups }).catch(e => { console.error('[football] ticket:', m.id, e.message); return null; });
       const have = r?.ready ? r.all : [];
       // Las de jugador que no están leídas (mismo mercado y mismo jugador)
       const title = k => k.split('|')[1]?.toLowerCase();
       const left = g.extra.filter(l => isPlayer(l) && !have.some(q => q.id.startsWith('wmx|') && title(q.id) === title(l.key) && samePlayer(q.selection, l.selection)));
       const mine = left.length ? await ticketPlayerPicks(m, BY_ID[m.league].espn, left, { lineups }).catch(e => { console.error('[football] ticket jugadores:', m.id, e.message); return []; }) : [];
-      for (const pick of [...have, ...mine]) out.push({ id: m.id, league: m.league, leagueName: m.leagueName, date: m.date, home: m.home, away: m.away, pick });
+      const cards = await ticketCardPicks(m, BY_ID[m.league].espn, g.extra.filter(isCard)).catch(e => { console.error('[football] ticket tarjetas:', m.id, e.message); return []; });
+      // Lo que aún falta: remates, faltas y paradas de equipo, y de jugador, paradas, tarjeta, gol y asistencia (ticket-stats.js)
+      const rest = g.extra.filter(l => isStat(l) || (/^corners\|0\|\|/.test(l.key) && !have.some(q => q.id === `${l.key}#${l.out}`)) || (isPlayer(l) && left.includes(l) && !mine.some(q => title(q.id) === title(l.key) && samePlayer(q.selection, l.selection))));
+      const stats = await ticketStatPicks(m, BY_ID[m.league].espn, rest).catch(e => { console.error('[football] ticket estadísticas:', m.id, e.message); return []; });
+      for (const pick of [...have, ...mine, ...cards, ...stats]) out.push({ id: m.id, league: m.league, leagueName: m.leagueName, date: m.date, home: m.home, away: m.away, pick });
     }
     return out;
   }],

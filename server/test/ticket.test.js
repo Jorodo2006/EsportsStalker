@@ -771,3 +771,226 @@ test('cupón de bet365: la cuota del bloque de «Crear apuesta» con el importe 
   // Una «Crear apuesta» con el importe sacado de las ganancias no basta: la selección de Ajax se había perdido
   assert.strictEqual(slipOk(parseTicket(SLIP_CREAR_AJAX_6)), false);
 });
+
+// Capturas reales de bet365 del 22-12-2026 (las que se leían mal en «Valorar una combinada»)
+test('bet365, «Crear apuesta» de fútbol sin cabecera: doble oportunidad, tarjetas de un equipo en la 2.ª mitad y el partido de ese día', () => {
+  const text = `o CREAR APUESTA 12.00
+o Empate o Lazio
+Doble oportunidad
+90' + Tiempo añadido
+Más de 1 tarjetas en la 2? mitad para el Lazio
+Equipo visitante - 2* mitad - Tarjetas - 3 opciones
+90' + Tiempo añadido
+Más de 2 tarjetas en la 2? mitad para el Inter de
+VLETA
+Equipo local - 2* mitad - Tarjetas - 3 opciones
+90' + Tiempo añadido
+1 Inter de Milán Mar 22 dic
+NP Lazio 21:00`;
+  const inter = { name: 'Internazionale', short: 'Inter', alts: ['Inter Milan'] }, F = (id, date, home, away) => gameOf('football', { id, date, leagueName: 'x', home, away });
+  const now = Date.parse('2026-12-22T17:00:00Z');
+  const old = F('lecce', '2026-12-19T19:45Z', { name: 'Lecce' }, inter), good = F('super', '2026-12-22T20:00Z', inter, { name: 'Lazio' });
+  const t = parseTicket(text, { now });
+  const r = linkTicket(t, [old, good], now);
+  assert.strictEqual(r.kind, 'builder');
+  assert.strictEqual(r.draft.odds, 12);
+  assert.deepStrictEqual(r.draft.legs.map(l => [l.ref?.match, l.ref?.key, l.ref?.out]), [['super', 'double|0||', 'x2'], ['super', 'team_cards|2|b|1.5', 'over'], ['super', 'team_cards|2|a|2.5', 'over']]);
+  // Sin el partido de ese día, ninguno: no el de otro día con uno de los equipos
+  assert.ok(linkTicket(t, [old], now).legs.every(l => !l.linked));
+});
+test('bet365, dos «Crear apuesta» en la misma: cada una con su partido y la cuota, el producto', () => {
+  const text = `mar 22 dic 02:51 bet365
+r Reutilizar A A
+= selecciones CR
+o CREAR APUESTA 7.50
+Austin Reaves - 4+ triples
+| Triples anotados
+Walker Kessler - 13+ rebotes
+Rebotes
+“IND Pacers Mar 22 dic
+E LA Lakers 04:00
+o CREAR APUESTA 6.75
+Cameron Johnson - 3+ triples
+| Triples anotados
+Rui Hachimura - 7+ rebotes
+Rebotes
+7” DEN Nuggets Mar 22 dic
+aX LA Clippers [07:10]
+Imp: Ganancias
+20,00€ “o`;
+  const T = (abbr, name, alt) => ({ abbr, name, alt: [alt] });
+  const IND = T('IND', 'Indiana Pacers', 'Pacers'), LAL = T('LAL', 'Los Angeles Lakers', 'Lakers'), DEN = T('DEN', 'Denver Nuggets', 'Nuggets'), LAC = T('LAC', 'LA Clippers', 'Clippers');
+  const B = (id, date, away, home) => gameOf('basket', { id, date, league: 'nba', away, home });
+  const now = Date.parse('2026-12-22T17:00:00Z');
+  const games = [B('il', '2026-12-22T03:00Z', IND, LAL), B('dc', '2026-12-22T03:30Z', DEN, LAC), B('ld', '2026-12-23T03:00Z', LAL, DEN), B('ic', '2026-12-21T03:00Z', IND, LAC)];
+  const t = parseTicket(text, { now });
+  const r = linkTicket(t, games, now);
+  assert.strictEqual(r.draft.odds, 50.63);
+  assert.strictEqual(r.draft.stake, 20);
+  assert.strictEqual(r.kind, 'combo');
+  assert.deepStrictEqual(r.draft.legs.map(l => [l.ref?.match, l.ref?.key]), [['il', 'player|Triples anotados|austin reaves|3.5'], ['il', 'player|Rebotes|walker kessler|12.5'], ['dc', 'player|Triples anotados|cameron johnson|2.5'], ['dc', 'player|Rebotes|rui hachimura|6.5']]);
+  assert.strictEqual(new Date(t.placedAt).toISOString(), '2026-12-22T01:51:00.000Z');
+});
+
+test('bet365, «Crear apuesta» de fútbol con «Jugador: 2+ remates» (dos puntos) y ambos equipos con tarjetas', () => {
+  const text = `mar 22 dic 15:33 bet365
+P Reutilizar A .
+- selecciones ER
+o CREAR APUESTA 96.00
+Gustav Isaksen: 2+ remates a puerta
+Jugador - Remates a puerta
+PR Incluye la prórroga
+Mattia Zaccagni: 2+ remates a puerta
+Jugador - Remates a puerta
+PR Incluye la prórroga
+Nicolo Barella: 2+ remates
+Jugador - Remates
+PR Incluye la prórroga
+Federico Dimarco: 2+ faltas recibidas
+Jugador - Recibirá falta - Otras opciones
+PR Incluye la prórroga
+Ambos equipos recibirán 2 tarjetas o más
+Ambos equipos recibirán 2 o más tarjetas
+90' + Tiempo añadido
+'|f Inter de Milán Mar 22 dic
+P Lazio 21:00
+Imp: Ganan
+10,00€ 960`;
+  const now = Date.parse('2026-12-22T17:00:00Z');
+  const G = gameOf('football', { id: 'super', date: '2026-12-22T20:00Z', leagueName: 'x', home: { name: 'Internazionale', short: 'Inter', alts: ['Inter Milan'] }, away: { name: 'Lazio' } });
+  const r = linkTicket(parseTicket(text, { now }), [G], now);
+  assert.strictEqual(r.draft.odds, 96);
+  assert.strictEqual(r.draft.stake, 10);
+  assert.deepStrictEqual(r.draft.legs.map(l => [l.ref?.key, l.selection]), [['wmx|Realiza 2 o más remates a puerta|', 'Gustav Isaksen'], ['wmx|Realiza 2 o más remates a puerta|', 'Mattia Zaccagni'],
+    ['wmx|Realiza 2 o más remates|', 'Nicolo Barella'], ['wmx|Recibe 2 o más faltas|', 'Federico Dimarco'], ['cards_both|0||2', 'Sí']]);
+});
+test('ambos equipos con tarjetas: más que multiplicando y menos que el que menos', () => {
+  const T = require('../services/football/totals'), one = T.overUnder(2, Infinity, 1.5).over, p = T.bothOver(2, 2, 2);
+  assert.ok(p > one * one && p < one);
+  assert.ok(Math.abs(T.bothOver(2, 2, 2, 0) - one * one) < 0.002);
+});
+
+// Lo que lee Tesseract en la captura de «Crear apuesta» de un partido (diciembre de 2026): a su tamaño, «Mostrar opciones» sale partido
+const SUPER = gameOf('football', { id: 'super', date: '2026-12-22T20:00Z', leagueName: 'x', home: { name: 'Internazionale', short: 'Inter', alts: ['Inter Milan'] }, away: { name: 'Lazio' } });
+const AT = Date.parse('2026-12-22T17:00:00Z');
+const PROVEDEL = [`O) Selecciones sito y
+Mostrar opci 0.00€
+pciones
+CREAR APUESTA
+X Inter de Milán v Lazio 2.55
+Ganancias pot.
+51,00€
+x O Ivan Provedel: 3+ paradas
+Paradas del portero
+x 9 Lazio - Más de 11.5 remates
+Equipo visitante - Remates
+Sencillas Y`, `O) Selecciones ld
+Mostrar opciones
+[<>] SUSTITUTO+ |
+CREAR APUESTA
+X Inter de Milán v Lazio 2.55
+Ganancias pot
+51,00€
+x O Ivan Provedel: 3+ paradas +]
+Paradas del portero
+x 5 Lazio - Más de 11.5 remates
+Equipo visitante - Remates
+Sencillas Y
+Apostar 20,00€
+Ganancias pot. 51,00€`];
+const PROVEDEL_LEGS = [['wmx|Realiza 3 o más paradas|', 'Ivan Provedel'], ['team_shots|0|b|11.5', 'Más de 11.5']];
+test('cupón de bet365: «Crear apuesta» con el partido y su cuota arriba; el partido no es una selección', () => {
+  for (const text of PROVEDEL) {
+    const r = linkTicket(parseTicket(text, { now: AT }), [SUPER], AT);
+    assert.strictEqual(r.draft.odds, 2.55);
+    assert.deepStrictEqual(r.draft.legs.map(l => [l.ref?.key, l.selection]), PROVEDEL_LEGS);
+  }
+});
+test('cupón de bet365: sin importe, con la casilla vacía leída como «No)» y una raya tras la ✕', () => {
+  const r = linkTicket(parseTicket(`(1) Selecciones Saldo
+0,00€
+Mostrar opciones
+CREAR APUESTA
+X — Inter de Milán v Lazio 2.55 No)
+Ganancias pot.
+0,00€
+x O Ivan Provedel: 3+ paradas
+Paradas del portero
+x O Lazio - Más de 11.5 remates
+Equipo visitante - Remates
+Apostar 0,00€
+Ganancias pot. 0,00€`, { now: AT }), [SUPER], AT);
+  assert.strictEqual(r.draft.odds, 2.55);
+  assert.deepStrictEqual(r.draft.legs.map(l => [l.ref?.key, l.selection]), PROVEDEL_LEGS);
+});
+test('cupón de bet365: goleador, remates del partido y a puerta de un equipo; lo que no se entiende se queda sin enlazar, no se adivina', () => {
+  const slip = legs => linkTicket(parseTicket(`O) selecciones Cato\nMostrar opciones\nCREAR APUESTA\nX Inter de Milán v Lazio 4.50\nGanancias pot.\n90,00€\n${legs}\nSencillas\nApostar 20,00€`, { now: AT }), [SUPER], AT).draft.legs.map(l => l.ref?.key ?? null);
+  assert.deepStrictEqual(slip('x O Lautaro Martínez - Marcará en cualquier momento\nGoleador\nx 090 Más de 24.5 remates\nTotal de remates\nx O Inter de Milán: 6+ remates a puerta\nEquipo local - Remates a puerta'), ['wmx|Goleador|', 'shots|0||24.5', 'team_sot|0|a|5.5']);
+  assert.deepStrictEqual(slip('x 0 Marcus Thuram marca o asiste\nMarcar o asistir\nx O Inter de Milán gana ambas mitades\nGanar ambas mitades\nx O Alessandro Bastoni: 60+ pases\nPases del jugador'), ['wmx|Marca o asiste|', null, null]);
+  // Cortada por el OCR, tampoco pasa por «gana el Inter»
+  assert.deepStrictEqual(slip('x O Lazio: 4+ tarjetas\nEquipo visitante - Tarjetas\nx O Inter de Milán gana a\nGanar ambas mitades'), ['team_cards|0|b|3.5', null]);
+});
+test('una captura se lee de más maneras hasta que está entera, aunque la primera no diga que es un cupón', async () => {
+  const { readTicket } = require('../services/bets/scan');
+  let n = 0;
+  const texts = ['Selec\nInter de Milán v Lazio\nIvan Provedel: 3+ paradas', PROVEDEL[0], PROVEDEL[1]];
+  const t = await readTicket(async () => texts[Math.min(n++, 2)]);
+  assert.strictEqual(n, 3);
+  assert.deepStrictEqual([t.builderOdds, t.stake, t.legs.length], [2.55, 20, 2]);
+});
+
+// Un triple con dos «Crear apuesta» de partidos distintos y una suelta: sólo se veía el primer bloque, la «@» salía «Q» o «E», el ganador
+// venía partido en dos líneas («DAL» / «Mavericks») y Flagg se iba al partido del primer bloque
+const SLIP_DOS_BLOQUES = `CREAR APUESTA
+X DET Pistons E OKC Thunder 1.80
+x 9 Daniss Jenkins - 1+ triples
+Triples anotados
+x Y Jared McCain - 1+ triples
+Triples anotados
+x 5 Kevin Huerter - 3+ asistencias
+Asistencias
+X DAL Mavericks Q GS Warriors 2.00
+x y Cooper Flagg - 7+ asistencias
+Asistencias
+1 Encuentro - Resultado - DAL
+Mavericks
+| Ganador [PV]
+x Ja'Kobe Walter - 2+ triples 1.66 | Cantidad |
+anotados o
+Triples anotados
+TOR Raptors O WAS Wizards
+Triple 6.00
+Ganancias pot.
+60,00€
+Más combinadas Y
+Sencillas Y`;
+const nbaGame = (id, [aa, an, as], [ha, hn, hs]) => gameOf('basket', { id, league: 'nba', date: '2026-12-24T01:00Z', away: { name: an, short: as, abbr: aa, alt: [] }, home: { name: hn, short: hs, abbr: ha, alt: [] } });
+const DOS_GAMES = [
+  nbaGame('nba:1', ['DET', 'Detroit Pistons', 'Pistons'], ['OKC', 'Oklahoma City Thunder', 'Thunder']),
+  nbaGame('nba:2', ['DAL', 'Dallas Mavericks', 'Mavericks'], ['GS', 'Golden State Warriors', 'Warriors']),
+  nbaGame('nba:3', ['TOR', 'Toronto Raptors', 'Raptors'], ['WSH', 'Washington Wizards', 'Wizards'])
+];
+test('cupón de bet365: dos «Crear apuesta» de partidos distintos y una suelta, cada selección con su partido', () => {
+  const t = parseTicket(SLIP_DOS_BLOQUES);
+  assert.strictEqual(slipOk(t), true);
+  assert.deepStrictEqual([t.kind, t.odds, t.stake, t.legs.length], ['combo', 6, 10, 6]);
+  const legs = linkTicket(t, DOS_GAMES, +new Date('2026-12-23T18:00Z')).draft.legs;
+  assert.deepStrictEqual(legs.map(l => [l.ref?.match, l.ref?.key, l.ref?.out]), [
+    ['nba:1', 'player|Triples anotados|daniss jenkins|0.5', 'over'], ['nba:1', 'player|Triples anotados|jared mccain|0.5', 'over'], ['nba:1', 'player|Asistencias|kevin huerter|2.5', 'over'],
+    ['nba:2', 'player|Asistencias|cooper flagg|6.5', 'over'], ['nba:2', 'moneyline|0||', 'a'], ['nba:3', "player|Triples anotados|ja'kobe walter|1.5", 'over']]);
+});
+test('cupón de bet365: con dos bloques, si no se reconoce el partido de uno, sus selecciones no se van al otro', () => {
+  const legs = linkTicket(parseTicket(SLIP_DOS_BLOQUES), DOS_GAMES.filter(g => g.id !== 'nba:2'), +new Date('2026-12-23T18:00Z')).draft.legs;
+  assert.deepStrictEqual(legs.map(l => l.ref?.match), ['nba:1', 'nba:1', 'nba:1', undefined, undefined, 'nba:3']);
+});
+test('cupón de bet365: sin la cuota total ni la de la suelta, no se da por buena; sin la total, sale de los bloques', () => {
+  assert.strictEqual(slipOk(parseTicket(SLIP_DOS_BLOQUES.replace('triples 1.66 | Cantidad |', 'triples'))), false);
+  assert.strictEqual(parseTicket(SLIP_DOS_BLOQUES.replace('Triple 6.00\n', '').replace('60,00€\n', '')).odds, 5.98);
+});
+test('cupón de bet365: recortado por abajo sigue siendo un cupón, y sin «Triple 6.00» la cuota sale de las ganancias', () => {
+  const cut = SLIP_DOS_BLOQUES.replace(/Más combinadas[\s\S]*$/, '');
+  assert.strictEqual(slipOk(parseTicket(cut)), true);
+  const t = parseTicket(`${SLIP_DOS_BLOQUES.replace('Triple 6.00\n', '').replace('DAL\nMavericks', 'DAL\nXxX O .\n: Mavericks').replace('McCain', 'MeCain')}\no Apostar 10,00€`);
+  assert.deepStrictEqual([slipOk(t), t.odds, t.stake, t.legs.length], [true, 6, 10, 6]);
+  assert.deepStrictEqual([t.legs[1].text, t.legs[4].text], ['Jared McCain - 1+ triples', 'Encuentro - Resultado - DAL Mavericks']);
+});

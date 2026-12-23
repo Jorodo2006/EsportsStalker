@@ -19,7 +19,8 @@ import { AdSlot } from '@/components/AdSlot';
 import { useMedia } from '@/lib/use-media';
 import { SheetScroll, CompetitionBlock, DayStrip, LiveSection, MatchCard, ModeSwitch, longDay, OddsLegend, NoGames, SheetTabs, StateFilterBar, Toggle, addDays, dayName, noGamesText, today, useNextDay, type StateFilter } from '@/components/sport';
 import { esTime } from '@/components/football';
-import { Button, ErrorBox, Loading } from '@/components/ui';
+import { Button, Empty, ErrorBox, Loading } from '@/components/ui';
+import { FootballMatchPlan } from '@/components/MatchPlan';
 import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
 import { SavedPicksPanel } from '@/components/SavedPicks';
@@ -92,7 +93,7 @@ export default function FootballMatches() {
     ...byLeague.map(([, list]) => ({ id: sectionId(list[0].leagueName), label: list[0].leagueName, count: list.length, live: 0 }))
   ]);
   // Un id que no es de ninguna liga (dirección escrita a mano o de una liga que ya no se sigue) no se pide: a la lista
-  const known = !openId || /^(laliga|champions|premier|seriea|bundesliga|ligue1|europa|conference|segunda|copa|aleague|nations|amistosos|wchampions|ligaf|wsl):\d+$/.test(openId);
+  const known = !openId || /^(laliga|champions|premier|seriea|bundesliga|ligue1|europa|conference|segunda|copa|supercopait|aleague|nations|amistosos|wchampions|ligaf|wsl):\d+$/.test(openId);
   useLostMatch(!known);
   const nextDay = useNextDay('football', date, games.isSuccess && !all.length);
   // La columna de las recomendaciones del día sólo se guarda si hay alguna (o un anuncio, entre 1280 y 1400 px); sin cuenta
@@ -179,7 +180,7 @@ export default function FootballMatches() {
 }
 
 // ---------- ficha del partido ----------
-type Tab = 'summary' | 'picks' | 'players' | 'odds' | 'news' | 'stats' | 'lineups' | 'form' | 'h2h' | 'table';
+type Tab = 'summary' | 'picks' | 'plan' | 'players' | 'odds' | 'news' | 'stats' | 'lineups' | 'form' | 'h2h' | 'table';
 
 // initialTab: la pestaña con la que se abre (desde Recomendaciones, la suya)
 function MatchDetail({ id, preview, initialTab, onClose }: { id: string; preview: FootballMatch | null; initialTab?: Tab; onClose: () => void }) {
@@ -206,15 +207,16 @@ function MatchDetail({ id, preview, initialTab, onClose }: { id: string; preview
       {back}
       <MatchHeader m={m} events={d?.timeline ?? m.incidents} attendance={d?.attendance ?? null}>
         <SheetTabs value={current} onChange={setTab} items={[
-          ['summary', 'Resumen'], ...(st === 'pre' && !m.off ? [['picks', 'Recomendaciones'], ['players', 'Remates y faltas']] as [Tab, string][] : []),
+          ['summary', 'Resumen'], ...(st === 'pre' && !m.off ? [['picks', 'Recomendaciones'], ['plan', 'Plan'], ['players', 'Remates y faltas']] as [Tab, string][] : []),
           ...(st === 'post' || m.off ? [] : [['odds', 'Cuotas']] as [Tab, string][]),
           ['news', 'Noticias'],
           ['stats', 'Estadísticas'], ['lineups', 'Alineaciones'], ['form', 'Forma'], ['h2h', 'H2H'],
-          ...(m.league !== 'copa' ? [['table', 'Clasificación']] as [Tab, string][] : [])
+          ...(m.league !== 'copa' && m.league !== 'supercopait' ? [['table', 'Clasificación']] as [Tab, string][] : [])
         ]} right={<Button size="sm" onClick={() => openBet({ sport: 'football', league: m.leagueName, event: targetOfFootball(m).event })}><Plus size={14} /><span className="max-sm:sr-only">Apuesta</span></Button>} />
       </MatchHeader>
       {current === 'odds' ? <SportOdds target={targetOfFootball(m)} />
         : current === 'picks' ? <FootballPicksPanel m={m} onOdds={() => setTab('odds')} />
+        : current === 'plan' ? (st === 'pre' ? <FootballMatchPlan m={m} /> : <Empty>El partido ya ha empezado: el plan es para antes.</Empty>)
         : current === 'players' ? <FootballProps m={m} />
         : current === 'news' ? <MatchNews sport="football" teams={[m.home, m.away].map(t => ({ key: String(t.id), name: t.name, logo: t.logo }))} />
         : !d ? (q.error ? <ErrorBox error={q.error} /> : <Loading label="Cargando la ficha…" />)

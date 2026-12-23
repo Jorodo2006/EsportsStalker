@@ -7,6 +7,7 @@ import { cn, odd } from '@/lib/format';
 import { Button, Empty, TeamLogo, chip, oddBtn, panelCls } from './ui';
 import { useApp } from '@/lib/app-context';
 import { countScreen } from '@/lib/usage';
+import { askSlide, useSlide } from '@/lib/motion';
 import { SPORT_NAME, gamesWord, useLive } from '@/lib/live';
 import type { Sport } from '@/lib/types';
 import { sized, fallbackTo } from '@/lib/img';
@@ -98,6 +99,7 @@ export const longDay = (date: string) => new Date(date + 'T12:00:00').toLocaleDa
 const PICKS_SUB = 'Las apuestas en las que el modelo ve valor, con su probabilidad';
 // news: el tercer apartado, Noticias y bajas, fuera de las recomendaciones. sub: lo que va bajo el título en Partidos y
 // Noticias (el día largo, o la cartelera en MMA); en Recomendaciones, qué son
+const MODES: string[] = ['games', 'picks', 'news'];
 export function ModeSwitch<T extends 'games' | 'picks' | 'news'>({ value, onChange, news, sub }: { value: T; onChange: (v: T) => void; news?: boolean; sub?: ReactNode }) {
   const [seen, setSeen] = useState(() => { try { return localStorage.getItem(PICKS_SEEN) === '1'; } catch { return true; } });
   const { app } = useApp();
@@ -105,8 +107,11 @@ export function ModeSwitch<T extends 'games' | 'picks' | 'news'>({ value, onChan
     if (v === 'picks' && !seen) { setSeen(true); try { localStorage.setItem(PICKS_SEEN, '1'); } catch { /* sin almacenamiento */ } }
     // Uso de las pantallas: Recomendaciones y Noticias no tienen dirección propia (src/lib/usage.ts)
     countScreen(v === 'picks' ? 'recomendaciones' : v === 'news' ? 'noticias' : 'partidos', app);
+    askSlide(MODES.indexOf(v) - MODES.indexOf(value));
     onChange(v);
   };
+  const box = useRef<HTMLDivElement>(null);
+  useSlide(box, value);
   // Con tres botones, en el móvil el icono va encima del texto y Recomendaciones lleva más ancho: en fila, a 375 px se cortaba
   const base = cn('flex min-w-0 cursor-pointer items-center justify-center rounded-md font-medium transition',
     news ? 'h-12 flex-col gap-0.5 whitespace-nowrap px-1 text-xs leading-4 sm:h-9 sm:flex-row sm:gap-2 sm:px-4 sm:text-sm' : 'h-10 gap-2 px-4 text-sm sm:h-9');
@@ -114,7 +119,7 @@ export function ModeSwitch<T extends 'games' | 'picks' | 'news'>({ value, onChan
   const picks = value === 'picks';
   const title = app === 'lol' ? 'Esports' : cap(SPORT_NAME[app]);
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
+    <div ref={box} className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
       <div className="min-w-0">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-1 truncate text-sm text-zinc-400 first-letter:uppercase">{picks ? PICKS_SUB : sub}</p>
@@ -168,16 +173,19 @@ export function SheetScroll() {
 
 // Tira de días: la semana alrededor del día elegido, con cuántos partidos hay y si alguno está en juego.
 // El día elegido va sobre gris. En el móvil se desliza de lado
-export function DayStrip({ value, onChange, counts, span = 7 }: {
+export function DayStrip({ value, onChange: change, counts, span = 7 }: {
   value: string; onChange: (d: string) => void; counts?: Record<string, { total: number; live: number }>; span?: number;
 }) {
   const half = Math.floor(span / 2);
   const days = Array.from({ length: span }, (_, i) => addDays(value, i - half));
   const selRef = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const onChange = (d: string) => { askSlide(d > value ? 1 : d < value ? -1 : 0); change(d); };
+  useSlide(box, value);
   useEffect(() => { selRef.current?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [value]);
   const arrow = 'grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-md text-zinc-400 ring-1 ring-inset ring-zinc-800 transition hover:bg-zinc-900 hover:text-zinc-100';
   return (
-    <div className="flex items-center gap-2">
+    <div ref={box} className="flex items-center gap-2">
       <button className={arrow} onClick={() => onChange(addDays(value, -span))} aria-label="Semana anterior"><ChevronLeft size={16} /></button>
       <div className="fade-x flex min-w-0 flex-1 gap-1 overflow-x-auto no-scrollbar">
         {days.map(d => {
@@ -212,7 +220,7 @@ export function StateFilterBar({ value, onChange, counts, above, children }: {
   // En el móvil los filtros se deslizan de lado en vez de partirse en dos líneas
   return (
     <>
-      <div className="sticky top-[var(--head,0px)] z-20 -mx-3 flex flex-col gap-3 bg-zinc-950 px-3 pb-2 pt-2 transition-[top] duration-200 lg:static lg:mx-0 lg:gap-5 lg:bg-transparent lg:p-0">
+      <div data-barra className="sticky top-[var(--head,0px)] z-20 -mx-3 flex flex-col gap-3 bg-zinc-950 px-3 pb-2 pt-2 transition-[top] duration-200 lg:static lg:mx-0 lg:gap-5 lg:bg-transparent lg:p-0">
         {above}
         <div className="flex flex-wrap items-center gap-2">
           <div className="fade-r -mx-3 flex min-w-0 max-w-[calc(100%+1.5rem)] gap-1.5 overflow-x-auto px-3 no-scrollbar sm:mx-0 sm:max-w-none sm:px-0">
@@ -361,7 +369,7 @@ export function MatchCard({ state, time, status, a, b, odds, noOdds, active, onC
   // Las cuotas van fuera del botón que abre el partido (un botón dentro de otro no vale); donde no son botones, abren el partido
   const open = pick ? undefined : onClick;
   return (
-    <div className={cn('flex h-full w-full flex-col gap-3 rounded-xl border bg-surface text-left transition hover:bg-zinc-900',
+    <div data-partido className={cn('flex h-full w-full flex-col gap-3 rounded-xl border bg-surface text-left transition hover:bg-zinc-900',
       featured ? 'p-4' : 'p-3.5', active ? 'border-amber-500/60' : 'border-zinc-800 hover:border-zinc-700')}>
       <button onClick={onClick} aria-current={active} className="flex cursor-pointer flex-col items-stretch gap-3 text-left">
         <div className="flex min-w-0 items-center gap-2">
@@ -424,7 +432,7 @@ export function Scoreboard({ competition, detail, a, b, state, center, centerSub
     <Score value={t.score ?? 0} className={cn('text-3xl font-bold leading-none tracking-tight tnum sm:text-5xl', lead === which ? 'text-amber-400' : lead ? 'text-zinc-500' : 'text-zinc-50')} />
   );
   return (
-    <div className={cn(panelCls, 'overflow-hidden')}>
+    <div className={cn(panelCls, 'vt-partido overflow-hidden')}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 pt-3 sm:px-5">
         <span className="text-sm font-semibold text-zinc-100">{competition}</span>
         {detail && <span className="text-xs text-zinc-500">· {detail}</span>}

@@ -15,7 +15,7 @@ const LEAGUES: { value: FootballLeagueId; label: string }[] = [
 ];
 
 // Sin tabla, pero con estadísticas de la temporada
-const STATS_ONLY: { value: FootballLeagueId; label: string }[] = [{ value: 'copa', label: 'Copa del Rey' }, { value: 'amistosos', label: 'Amistosos' }];
+const STATS_ONLY: { value: FootballLeagueId; label: string }[] = [{ value: 'copa', label: 'Copa del Rey' }, { value: 'supercopait', label: 'Supercopa de Italia' }, { value: 'amistosos', label: 'Amistosos' }];
 
 export default function FootballStandings() {
   const [league, setLeague] = useState<FootballLeagueId>(() => {

@@ -19,6 +19,8 @@ const authEvents = require('./auth-events');
 const admin = require('./admin');
 const push = require('./push');
 const scan = require('./scan');
+const combos = require('./combos');
+const learn = require('./learn');
 const internal = require('../../shared/internal');
 const client = require('../../shared/client');
 const ticket = require('./ticket');
@@ -94,7 +96,24 @@ const routes = [
   ['GET', '/api/admin/log', ({ req, query: q }) => { adminOf(req); return admin.listLog(q); }],
   ['GET', '/api/admin/auth-events', ({ req, query: q }) => { adminOf(req); return authEvents.list(q); }],
   // Acierto del modelo: sólo administradores (antes estaba en Mis apuestas, para todos)
+  // «Valorar una combinada»: corregir una selección mal leída, guardar la valoración (sin quién) y si acierta al valorar (combos.js)
+  ['POST', '/api/admin/combos/link', async ({ req, body }) => {
+    const s = await store.getSettings(adminOf(req).id), at = Date.parse(body?.date);
+    const games = await scan.gamesAround(Number.isFinite(at) ? at : Date.now(), Number.isFinite(at));
+    const out = ticket.linkText(String(body?.text || '').slice(0, 200), { id: body?.match, event: body?.event }, games, body?.date, s.marketAliases);
+    if (!out) throw fail('No entiendo esa selección. Escríbela como en la casa: «Más de 2,5 goles», «Luka Doncic - Más de 29,5 puntos»…', 422);
+    return out;
+  }],
+  // Lo que no se entiende se pregunta (help: partidos y opciones), se enseña y se puede olvidar (scan.js, learn.js)
+  ['GET', '/api/admin/combos/help', ({ req }) => { adminOf(req); return scan.help(); }],
+  ['POST', '/api/admin/combos/teach', async ({ req, body }) => { const s = await store.getSettings(adminOf(req).id); return scan.teach(body || {}, s.marketAliases); }],
+  ['GET', '/api/admin/combos/learned', ({ req }) => { adminOf(req); return learn.list(); }],
+  ['DELETE', '/api/admin/combos/learned/:id', ({ req, params }) => { adminOf(req); return learn.forget(params.id); }],
+  ['POST', '/api/admin/combos', ({ req, body }) => { adminOf(req); return combos.save(body); }],
+  ['GET', '/api/admin/combos', ({ req }) => { adminOf(req); return combos.report(); }],
   ['GET', '/api/admin/predictions', ({ req }) => { adminOf(req); return predictions.report(); }],
+  // Las líneas resueltas de un deporte en CSV, para medir el modelo fuera del servidor
+  ['GET', '/api/admin/predictions/export', ({ req, res, query: q }) => { adminOf(req); return predictions.exportCsv(res, q); }],
   // Cupo de OddsPapi y últimas lecturas de Bet365 (los tiene el servicio odds; sin las claves)
   // Cuántas surebets y líneas raras seguían en la casa al comprobarlas (odds/checks.js)
   ['GET', '/api/admin/checks', ({ req }) => { adminOf(req); return client.call('odds', 'GET', '/internal/odds/checks'); }],
@@ -206,6 +225,8 @@ const routes = [
   ['POST', '/api/alerts/push', ({ req, body }) => push.subscribe(who(req).id, body?.subscription)],
   ['POST', '/api/alerts/push/remove', ({ req, body }) => push.unsubscribe(who(req).id, body?.endpoint)],
   ['POST', '/api/alerts/push/test', ({ req, body }) => push.test(who(req).id, body?.endpoint)],
+  // Las líneas de baloncesto que calcula el servicio basket cada pocos minutos (basket/picks.js)
+  ['POST', '/internal/predictions', ({ body }) => predictions.record(body?.list)],
   // Los manda odds tras cada lectura (sólo por la red interna: el gateway no reparte /internal)
   ['POST', '/internal/alerts/odds', ({ body }) => alerts.fromOdds(body)],
   // Un jugador no juega, duda, está lesionado, sancionado o vuelve según una noticia nueva (football y basket, shared/news.js)

@@ -21,7 +21,11 @@ export function listenOdds(qc: QueryClient) {
   const flush = () => {
     const only = new Set(keys), every = all;
     keys.clear(); all = false; timer = null; first = 0;
-    qc.invalidateQueries({ predicate: q => typeof q.meta?.oddsKey === 'string' && (every || only.has(q.meta.oddsKey)) });
+    // oddsKeys: una consulta de varios partidos (las recomendaciones de baloncesto, que las calcula el servidor con sus cuotas)
+    qc.invalidateQueries({ predicate: q => {
+      const keys = Array.isArray(q.meta?.oddsKeys) ? q.meta.oddsKeys as string[] : typeof q.meta?.oddsKey === 'string' ? [q.meta.oddsKey] : [];
+      return keys.length > 0 && (every || keys.some(k => only.has(k)));
+    } });
     // La mejor cuota de ganador de las tarjetas también sale de las lecturas
     qc.invalidateQueries({ queryKey: ['board'] });
   };

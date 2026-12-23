@@ -135,6 +135,13 @@ export const api: Api = {
     log: p => get('/api/admin/log', p),
     authEvents: p => get('/api/admin/auth-events', p),
     predictions: () => get('/api/admin/predictions'),
+    comboLink: q => call('POST', '/api/admin/combos/link', q),
+    comboHelp: () => get('/api/admin/combos/help'),
+    comboTeach: q => call('POST', '/api/admin/combos/teach', q),
+    comboLearned: () => get('/api/admin/combos/learned'),
+    comboForget: id => call('DELETE', `/api/admin/combos/learned/${id}`),
+    comboSave: c => call('POST', '/api/admin/combos', c),
+    comboReport: () => get('/api/admin/combos'),
     bet365: () => get('/api/admin/bet365'),
     canal: {
       panel: vista => get('/api/admin/canal', { vista }),
@@ -256,6 +263,7 @@ export const api: Api = {
     // (filtro «Casa»); ésas no se registran, que el registro es con la mejor cuota de todas
     picksLines: (date, book, all) => get('/api/football/picks/lines', { date, book, all: all ? '1' : undefined }),
     picksPrice: legs => call('POST', '/api/football/picks/price', { legs }),
+    picksMatch: (id, date, book) => get('/api/football/picks/match', { id, date, book }),
     picksCombos: (date, book) => get('/api/football/picks/combos', { date, book }),
     picksDay: (date, book) => get('/api/football/picks/day', { date, book }).then((list: FootballDayPick[]) => {
       if (!book) logPredictions(list.flatMap(d => footballPredictions(d, [d.top, d.hard])));
@@ -320,6 +328,8 @@ export const api: Api = {
     colors: league => get(`/api/basket/colors/${part(league)}`),
     teamLogs: (league, t) => get(`/api/basket/team-logs/${part(league)}/${part(t)}`),
     injuries: () => get('/api/basket/injuries'),
+    backs: (ids, days) => get('/api/basket/backs', { ids: ids.join(','), days: days.join(',') }),
+    picks: (ids, days, book) => get('/api/basket/picks', { ids: ids.join(','), days: days.join(','), ...(book === 'all' ? {} : { book }) }),
     boxscore: id => get(`/api/basket/boxscore/${part(id)}`),
     playerGame: (gameId, playerId) => get(`/api/basket/player-game/${part(gameId)}/${part(playerId)}`),
     flow: gameId => get(`/api/basket/flow/${part(gameId)}`),

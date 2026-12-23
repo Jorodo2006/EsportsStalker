@@ -84,7 +84,7 @@ export function MatchHeader({ m, events, attendance, children }: { m: FootballMa
   };
 
   return (
-    <div className={cn(panelCls, 'overflow-hidden')}>
+    <div className={cn(panelCls, 'vt-partido overflow-hidden')}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-zinc-800 px-4 py-2.5 sm:px-5">
         <span className="text-[13px] font-semibold text-zinc-100">{m.leagueName}</span>
         {m.stage && <span className="text-xs text-zinc-500">{m.stage}</span>}

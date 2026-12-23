@@ -11,6 +11,7 @@ const M = require('./model');
 const Sc = require('./scorers');
 const Season = require('./season');
 const T = require('./totals');
+const TS = require('./ticket-stats');
 const { lineupOf } = require('./props');
 const { FOCUS, rules } = require('../../shared/focus');
 const Props = require('./props');
@@ -244,7 +245,7 @@ async function ticketPlayerPicks(m, espn, legs, { lineups } = {}) {
     const title = l.key.split('|')[1] || '';
     for (const [re, stat, what] of COUNT_MARKETS) { const x = re.exec(title); if (x) return { l, stat, n: Number(x[1]), what, family: `Jugador · ${what}` }; }
     return null;
-  }).filter(w => w && Props.STATS.includes(w.stat) && w.n >= 1 && w.n <= Props.LINES.length && w.l.selection);
+  }).filter(w => w && Props.STATS.includes(w.stat) && w.n >= 1 && w.n <= 12 && w.l.selection);
   if (!wanted.length) return [];
   const data = await Props.propsFor(m, espn, { lineups, odds: null, countMarkets: COUNT_MARKETS });
   if (!data.ready) return [];
@@ -254,7 +255,7 @@ async function ticketPlayerPicks(m, espn, legs, { lineups } = {}) {
     const hits = data.teams.flatMap(t => t.players.filter(pl => samePlayer(pl.name, w.l.selection)).map(pl => ({ t, pl })));
     if (hits.length !== 1) continue;
     const { t, pl } = hits[0];
-    const pModel = Math.min(0.9, pl.p[w.stat]?.lines[w.n - 1] ?? 0);
+    const q = pl.p[w.stat], pModel = q ? Math.min(0.9, q.q * Sc.poissonAtLeast(q.mu, w.n)) : 0;
     if (pModel <= 0.003) continue;
     const price = w.l.odds, pMarket = Math.min(0.9, 1 / price / (1 + ASSUMED_MARGIN));
     const p = blend(pModel, pMarket, W.player);
@@ -268,6 +269,50 @@ async function ticketPlayerPicks(m, espn, legs, { lineups } = {}) {
     });
   }
   return out;
+}
+
+// Lo demás de un ticket que no se recomienda (ticket-stats.js): remates, faltas, córneres y paradas de un equipo; tarjeta, gol y
+// asistencia de un jugador; paradas de un portero. Con su liga primero y, si es una copa, las demás
+async function ticketStatPicks(m, espn, legs) {
+  const mine = legs.filter(l => TS.readKey(l));
+  if (!mine.length) return [];
+  const leagues = await Promise.all([espn, ...(H.POOLS[H.poolOf(espn)] || []).filter(x => x !== espn)].map(lg => Season.history(lg).catch(() => [])));
+  return TS.ticketStatPicks(m, leagues, mine, samePlayer);
+}
+
+// Valorar una combinada: las tarjetas de un ticket (cards|<mitad>||<línea> y team_cards|<mitad>|<a o b>|<línea>). No se recomiendan nunca:
+// saber los equipos casi no mejora la media de la liga (totals.js), así que es poco más que eso, con la fiabilidad baja a propósito
+// (CARD_REL). En una copa los dos equipos se miran en la liga que comparten
+const CARD_REL = 35;
+async function ticketCardPicks(m, espn, legs) {
+  if (!legs.length) return [];
+  let ex = null;
+  for (const lg of [espn, ...(H.POOLS[H.poolOf(espn)] || []).filter(x => x !== espn)]) {
+    ex = T.expected(T.ratesOf(await Season.history(lg).catch(() => []), 'cards'), m.home.id, m.away.id, T.PARAMS.cards);
+    if (ex && ex.games >= T.MIN_GAMES) break;
+    ex = null;
+  }
+  if (!ex) return [];
+  return legs.flatMap(l => {
+    const [type, per, side, raw] = l.key.split('|'), line = Number(raw), share = T.CARDS_HALF[per];
+    const rel = { score: CARD_REL, reasons: ['Las tarjetas dependen mucho del árbitro: es poco más que la media de la liga'] };
+    // «Ambos equipos recibirán 2 tarjetas o más»: cards_both|0||2
+    if (type === 'cards_both') {
+      if (per !== '0' || !Number.isInteger(line) || line < 1 || line > 6 || !['yes', 'no'].includes(l.out)) return [];
+      const yes = T.bothOver(ex.a, ex.b, line), p = l.out === 'yes' ? yes : 1 - yes, market = `Ambos equipos con ${line} tarjetas o más`;
+      return [{ id: `${l.key}#${l.out}`, title: `${market}: ${l.out === 'yes' ? 'sí' : 'no'}`, market, selection: l.out === 'yes' ? 'Sí' : 'No', family: 'Tarjetas', side: null, book: 'Ticket', price: l.odds,
+        prices: { Ticket: l.odds }, p, pModel: p, pMarket: null, fair: 1 / p, ev: p * l.odds - 1, rel, note: `${ex.a.toFixed(1).replace('.', ',')} y ${ex.b.toFixed(1).replace('.', ',')} tarjetas esperadas` }];
+    }
+    if (!share || Math.abs(line * 2 % 2) !== 1 || !['over', 'under'].includes(l.out) || (type === 'team_cards' && side !== 'a' && side !== 'b')) return [];
+    const mu = (type === 'team_cards' ? ex[side] : ex.mu) * share;
+    const p = T.overUnder(mu, T.PARAMS.cards.r, line)[l.out], price = l.odds;
+    const who = type === 'team_cards' ? (side === 'a' ? m.home.name : m.away.name) : '', half = per === '0' ? '' : ` en la ${per}.ª mitad`;
+    // «3 o más», como se dice, y no «más de 2,5»
+    const words = `${l.out === 'over' ? `${line + 0.5} o más` : line < 1 ? 'ninguna' : `${line - 0.5} o menos`} tarjeta${(l.out === 'over' ? line + 0.5 : line - 0.5) === 1 || (l.out === 'under' && line < 1) ? '' : 's'}${half}`;
+    return [{ id: `${l.key}#${l.out}`, title: who ? `${who}: ${words}` : `${words[0].toUpperCase()}${words.slice(1)}`, market: who ? `Tarjetas de ${who}${half}` : `Total de tarjetas${half}`, selection: `${l.out === 'over' ? 'Más' : 'Menos'} de ${raw}`,
+      family: 'Tarjetas', side: type === 'team_cards' ? side : null, book: 'Ticket', price, prices: { Ticket: price }, p, pModel: p, pMarket: null, fair: 1 / p, ev: p * price - 1,
+      rel, note: `${mu.toFixed(1).replace('.', ',')} tarjetas esperadas` }];
+  });
 }
 
 // Las cuotas ya leídas de un partido (las mismas para las recomendaciones y para «Jugadores: remates y faltas», props.js)
@@ -398,4 +443,4 @@ async function picksFor(match, espn, opts = {}) {
 // fiabilidad de 40 o más, cuota de 1,15 o más y un EV de −12 % o más); la interfaz las filtra y las ordena
 const scannable = q => Math.abs(q.pModel - q.pMarket) <= MAX_DISAGREE && q.rel.score >= 40 && q.price >= MIN_PRICE && q.ev >= -0.12;
 
-module.exports = { ticketPlayerPicks, weightsNow, picksFor, stateOf, scannable, samePlayer, oddsOfMatch, marketProb, COUNT_MARKETS };
+module.exports = { ticketStatPicks, ticketPlayerPicks, ticketCardPicks, weightsNow, picksFor, stateOf, scannable, samePlayer, oddsOfMatch, marketProb, COUNT_MARKETS };

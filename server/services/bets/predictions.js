@@ -1,6 +1,5 @@
 // Registro de las recomendaciones del modelo para medir si acierta (tabla bets.predictions, migración 009).
-// Las calcula la interfaz (el modelo de baloncesto corre en el navegador; el de tenis lo da su servicio) y las manda aquí
-// mientras se ven; el resolvedor de apuestas las cierra con evaluate, igual que las apuestas. No son de ningún usuario.
+// Las de baloncesto las manda el servicio basket cada pocos minutos (basket/picks.js); las demás, la interfaz mientras se ven; el resolvedor de apuestas las cierra con evaluate, igual que las apuestas. No son de ningún usuario.
 const { query } = require('../../shared/db');
 const { fail } = require('../../shared/service');
 
@@ -27,6 +26,8 @@ function clean(x) {
     photo: PHOTO.test(String(x.photo || '')) ? String(x.photo) : null,
     // El nombre del jugador en las líneas de jugador de fútbol de Winamax (wmx|…): con él se resuelven
     selection: txt(x.selection, 80) || null,
+    // De escalera: la casa sólo tiene el «más» de esa línea (tuning.js le da su propio peso)
+    oneSided: typeof x.oneSided === 'boolean' ? x.oneSided : null,
     // La línea en las casas, si la clave es otra (fprop|… → wmx|…): sólo para buscar la cuota de cierre (closing.js)
     closeKey: /^wmx\|/.test(String(x.closeKey || '')) && /^[\w:.-]{1,20}$/.test(String(x.closeOut || '')) ? txt(x.closeKey, 200) : null,
     closeOut: /^wmx\|/.test(String(x.closeKey || '')) && /^[\w:.-]{1,20}$/.test(String(x.closeOut || '')) ? String(x.closeOut) : null
@@ -39,14 +40,15 @@ async function record(list) {
   const rows = list.slice(0, 400).map(clean).filter(Boolean);
   for (const r of rows) {
     await query(`
-      INSERT INTO bets.predictions (sport, match, key, out, start, grp, title, event, league, book, price, first_price, p, p_model, p_market, ev, rel, photo, close_key, close_out, selection)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+      INSERT INTO bets.predictions (sport, match, key, out, start, grp, title, event, league, book, price, first_price, p, p_model, p_market, ev, rel, photo, close_key, close_out, selection, one_sided)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
       ON CONFLICT (match, key, out) DO UPDATE SET
         book = EXCLUDED.book, price = EXCLUDED.price, p = EXCLUDED.p, p_model = EXCLUDED.p_model, p_market = EXCLUDED.p_market,
         ev = EXCLUDED.ev, rel = EXCLUDED.rel, title = EXCLUDED.title, photo = coalesce(EXCLUDED.photo, bets.predictions.photo),
-        close_key = coalesce(EXCLUDED.close_key, bets.predictions.close_key), close_out = coalesce(EXCLUDED.close_out, bets.predictions.close_out), selection = coalesce(EXCLUDED.selection, bets.predictions.selection), last_at = now()
+        close_key = coalesce(EXCLUDED.close_key, bets.predictions.close_key), close_out = coalesce(EXCLUDED.close_out, bets.predictions.close_out), selection = coalesce(EXCLUDED.selection, bets.predictions.selection),
+        one_sided = coalesce(EXCLUDED.one_sided, bets.predictions.one_sided), last_at = now()
       WHERE bets.predictions.status = 'pending' AND (bets.predictions.start IS NULL OR now() < bets.predictions.start)`,
-    [r.sport, r.match, r.key, r.out, r.start, r.grp, r.title, r.event, r.league, r.book, r.price, r.p, r.pModel, r.pMarket, r.ev, r.rel, r.photo, r.closeKey, r.closeOut, r.selection]);
+    [r.sport, r.match, r.key, r.out, r.start, r.grp, r.title, r.event, r.league, r.book, r.price, r.p, r.pModel, r.pMarket, r.ev, r.rel, r.photo, r.closeKey, r.closeOut, r.selection, r.oneSided]);
   }
   return { saved: rows.length };
 }
@@ -55,6 +57,21 @@ async function record(list) {
 // y luego las demás, cada una como mucho una vez cada 30 min: antes eran siempre las 800 más antiguas y, si no se podían resolver
 // todavía, tapaban a las nuevas hasta 4 días (con todas las líneas de un partido de baloncesto se llenaba el lote)
 const BATCH = 3000;
+// Cómo ha quedado una línea (la usan también las combinadas valoradas, combos.js): { status, text } o null si aún no se sabe
+async function verdictOf(ref, { resultOf, evaluate, dayOf, needsStats = () => false }) {
+  const R = await resultOf({ ...ref, date: dayOf(ref.start) });
+  if (!R) return null;
+  const r = { ...ref };
+  // Las de «Jugadores: remates y faltas» (fprop|…|<equipo>|<jugador>): sus estadísticas se piden aparte, sólo si salió a jugar
+  if (R.statsFor && r.key.startsWith('fprop|')) {
+    const [, , , team, id] = r.key.split('|');
+    if (R.playedIds?.has(`${team}|${id}`)) r.stats = await R.statsFor(team, id);
+  }
+  // Las de jugador de Winamax (remates, faltas, paradas): como las apuestas, por el nombre del jugador
+  if (R.statsOf && r.sport === 'football' && r.key.startsWith('wmx|') && r.selection && needsStats(r.key)) r.stats = await R.statsOf(r.selection);
+  return evaluate(r, R);
+}
+
 async function settle(resultOf, evaluate, dayOf, { needsStats = () => false } = {}) {
   const { rows } = await query(`SELECT id, sport, match, key, out, start, event, selection FROM bets.predictions
     WHERE status = 'pending' AND start < now() - interval '2 hours' AND (tried_at IS NULL OR tried_at < now() - interval '30 minutes')
@@ -63,15 +80,7 @@ async function settle(resultOf, evaluate, dayOf, { needsStats = () => false } = 
   const tried = [];
   for (const r of rows) {
     const ref = { sport: r.sport, match: r.match, key: r.key, out: r.out, start: r.start.toISOString(), event: r.event, selection: r.selection || undefined };
-    const R = await resultOf({ ...ref, date: dayOf(r.start) });
-    // Las de «Jugadores: remates y faltas» (fprop|…|<equipo>|<jugador>): sus estadísticas se piden aparte, sólo si salió a jugar
-    if (R?.statsFor && r.key.startsWith('fprop|')) {
-      const [, , , team, id] = r.key.split('|');
-      if (R.playedIds?.has(`${team}|${id}`)) ref.stats = await R.statsFor(team, id);
-    }
-    // Las de jugador de Winamax (remates, faltas, paradas): como las apuestas, por el nombre del jugador
-    if (R?.statsOf && r.sport === 'football' && r.key.startsWith('wmx|') && r.selection && needsStats(r.key)) ref.stats = await R.statsOf(r.selection);
-    const v = R ? evaluate(ref, R) : null;
+    const v = await verdictOf(ref, { resultOf, evaluate, dayOf, needsStats });
     if (v) {
       await query(`UPDATE bets.predictions SET status = $2, result = $3, settled_at = now() WHERE id = $1`, [r.id, v.status, v.text]);
       n++;
@@ -95,22 +104,62 @@ const QUEUE = `count(*) FILTER (WHERE status IN ('won', 'lost', 'void'))::int AS
   min(start) FILTER (WHERE status = 'pending' AND start < now() - interval '2 hours') AS oldest`;
 const queueOf = r => ({ resolved: r.resolved, upcoming: r.upcoming, playing: r.playing, waiting: r.waiting, unknown: r.unknown, oldestWaiting: r.oldest });
 
-// Las resueltas (como mucho de un año), compactas: la interfaz las agrupa como quiera
+// Las resueltas (como mucho de un año), compactas: la interfaz las agrupa como quiera. Las recomendadas van todas (el criterio es el de
+// isPick de src/lib/model-progress.ts); del resto de líneas de baloncesto, que son miles al día, una muestra al azar por semana, la misma
+// cada vez (extra: una recomendada que no entró en la muestra; no cuenta al medir todas las líneas, que saldrían inclinadas hacia ellas). Antes eran las 20.000 más recientes: unos días de baloncesto dejaban fuera las semanas anteriores y los demás deportes
+const WEEK_SAMPLE = 1500;
+const PICK_SQL = `(sport <> 'basket' OR (ev >= 0.02 AND coalesce(rel, 0) >= 55))`;
 async function report() {
   const { rows } = await query(`
-    SELECT sport, grp, league, book, price::float, first_price::float, close_price::float, p::float, p_model::float, p_market::float, ev::float, rel, status, start, first_at, title, event, result
-    FROM bets.predictions WHERE status IN ('won', 'lost', 'void') AND start > now() - interval '365 days'
-    ORDER BY start DESC LIMIT 20000`);
+    WITH done AS (
+      SELECT *, ${PICK_SQL} AS pick, row_number() OVER (PARTITION BY sport, date_trunc('week', start AT TIME ZONE 'Europe/Madrid') ORDER BY md5(id::text)) AS k
+      FROM bets.predictions WHERE status IN ('won', 'lost', 'void') AND start > now() - interval '365 days')
+    SELECT sport, grp, league, book, price::float, first_price::float, close_price::float, p::float, p_model::float, p_market::float, ev::float, rel, status, start, first_at, title, event, result, (sport = 'basket' AND k > ${WEEK_SAMPLE}) AS extra
+    FROM done WHERE pick OR k <= ${WEEK_SAMPLE}
+    ORDER BY start DESC LIMIT 60000`);
   const { rows: [c] } = await query(`SELECT count(*) FILTER (WHERE status = 'pending')::int AS pending, ${QUEUE}, min(first_at) AS since FROM bets.predictions`);
   const { rows: per } = await query(`SELECT sport, ${QUEUE} FROM bets.predictions GROUP BY sport`);
   return {
-    pending: c.pending, unknown: c.unknown, since: c.since,
+    pending: c.pending, unknown: c.unknown, since: c.since, sampled: rows.length < c.resolved ? { shown: rows.length, total: c.resolved } : null,
     queue: { ...queueOf(c), bySport: Object.fromEntries(per.map(r => [r.sport, queueOf(r)])) },
     rows: rows.map(r => ({
       sport: r.sport, group: r.grp, league: r.league, book: r.book, price: r.price, firstPrice: r.first_price, closePrice: r.close_price, p: r.p, pModel: r.p_model,
-      pMarket: r.p_market, ev: r.ev, rel: r.rel, status: r.status, start: r.start, firstAt: r.first_at, title: r.title, event: r.event, result: r.result
+      pMarket: r.p_market, ev: r.ev, rel: r.rel, status: r.status, start: r.start, firstAt: r.first_at, title: r.title, event: r.event, result: r.result, ...(r.extra ? { extra: true } : {})
     }))
   };
 }
 
-module.exports = { record, settle, report, clean };
+// Descarga para medir el modelo fuera del servidor (scripts/racha-casa.ts y los backtests): las líneas resueltas de un deporte, en CSV.
+// Son recomendaciones de la app, no apuestas: aquí no hay nada de ningún usuario. Por tandas, que en baloncesto son cientos de miles
+const COLS = ['sport', 'match', 'key', 'out', 'start', 'grp', 'event', 'league', 'book', 'price', 'first_price', 'close_price', 'p', 'p_model', 'p_market', 'ev', 'rel', 'one_sided', 'status', 'result', 'first_at', 'last_at'];
+// Entre comillas siempre que haga falta; un texto que empiece por = + - @ lo ejecutaría Excel como fórmula (un número negativo, no)
+const cell = v => {
+  if (v == null) return '';
+  let s = v instanceof Date ? v.toISOString() : String(v);
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+const PAGE = 5000;
+async function exportCsv(res, { sport, days }) {
+  if (!SPORTS.includes(sport)) throw fail('Deporte desconocido');
+  const d = Math.min(400, Math.max(1, Math.round(Number(days)) || 60));
+  let last = 0, head = false;
+  for (;;) {
+    const { rows } = await query(`SELECT id, ${COLS.join(', ')} FROM bets.predictions
+      WHERE id > $1 AND sport = $2 AND status IN ('won', 'lost', 'void') AND start > now() - make_interval(days => $3) ORDER BY id LIMIT ${PAGE}`, [last, sport, d]);
+    if (!head) {
+      head = true;
+      res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="predicciones-${sport}-${new Date().toISOString().slice(0, 10)}.csv"`, 'Cache-Control': 'no-store' });
+      res.write(COLS.join(',') + '\n');
+    }
+    if (rows.length && !res.write(rows.map(r => COLS.map(c => cell(r[c])).join(',')).join('\n') + '\n')) {
+      // Si quien descarga va lento se espera; si se ha ido, se deja
+      await new Promise(ok => { res.once('drain', ok); res.once('close', ok); });
+    }
+    if (rows.length < PAGE || res.destroyed) break;
+    last = rows[rows.length - 1].id;
+  }
+  res.end();
+}
+
+module.exports = { record, settle, verdictOf, report, clean, exportCsv, cell };

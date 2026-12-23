@@ -36,7 +36,7 @@ o aplazados llevan `cancelled: true` y no traen resultado.
 
 Un **Elo propio** recorriendo los combates por fecha: sólo cuentan los terminados con ganador (empates, anulados y
 pendientes no mueven nada; un luchador sustituido empieza de cero). K = `K0 + K1/(1+combates)`. Ajustes pequeños: el récord
-pesa `1/(1+combates)^1,5` (casi sólo en debutantes), −4 puntos por año desde los 35 (sólo WOW da la edad) y −1 punto por cada
+pesa `1/(1+combates)^1,5` (casi sólo en debutantes), la diferencia de edad (abajo) y −1 punto por cada
 12 días sin pelear pasados 18 meses. De él salen la probabilidad de victoria, la de cada **método** (KO/TKO, sumisión, decisión
 por luchador) y la de **llegar a decisión**; `pOver` da la probabilidad de que dure más de N minutos (asaltos de 5).
 
@@ -112,3 +112,20 @@ vacíos de ESPN no se guardan, el método vacío no se cachea una semana, la hor
 - La pestaña WOW del ranking sale casi vacía (pide ≥5 combates y WOW tiene pocos por luchador).
 - Si cambia de orden o desaparece un combate con recomendaciones abiertas, la pestaña abierta sigue pintándose hasta cerrarla.
 - Sin cuotas históricas gratuitas no se puede comprobar si las recomendaciones dan dinero a la larga.
+
+## Edad (22-12-2026)
+
+Fecha de nacimiento de la ficha de ESPN (`bios.js`; 2.689 de 2.777 luchadores la tienen). Con la edad de los dos, el logaritmo de la ventaja es
+0,9 × el del Elo + 0,0517 por año de diferencia: diez años menos llevan un 50 % a un 63 %. Ajustado con 3.457 combates de 2019 a junio de 2024 y
+comprobado con los 1.790 de después:
+
+| | Brier | log-loss | acierto |
+|---|---|---|---|
+| Sin edad | 0,2408 | 0,6741 | 57,1 % |
+| Con edad | 0,2304 | 0,6525 | 61,4 % |
+| UFC, con edad | 0,2294 | 0,6503 | 61,4 % |
+| PFL, con edad | 0,2346 | 0,6616 | 61,3 % |
+
+La mejora (t ≈ 7) sale en los cinco tramos de años por separado. En la comprobación, los favoritos de 60-80 % ganaron unos 5 puntos más de lo que
+decía: se queda algo prudente. Un peso mayor (0,07-0,09) iba mejor en la comprobación, pero no se elige con esos combates. El alcance bajaba la
+log-loss 0,0009 en la comprobación (t = 0,7): no se distingue del azar y no entra. Las casas rondan 0,62-0,63: sigue por detrás.

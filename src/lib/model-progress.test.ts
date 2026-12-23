@@ -1,6 +1,6 @@
 // Resumen semanal con objetivos (model-progress.ts): semanas seguidas, qué objetivo se cumple, la poca muestra y la racha
 import { describe, expect, it } from 'vitest';
-import { calibration, streak, weeklyProgress } from './model-progress';
+import { calibration, clvBySport, streak, weeklyProgress } from './model-progress';
 import type { PredictionRow } from './types';
 
 // Una recomendación de tenis (todas las de tenis con casa son recomendación) un día a mediodía
@@ -70,5 +70,27 @@ describe('calibration', () => {
     expect(c).toHaveLength(1);
     expect(c[0].from).toBeCloseTo(0.6, 10);
     expect(c[0].hit).toBeCloseTo(0.6, 10);
+  });
+});
+
+describe('clvBySport', () => {
+  it('cuenta por partido, no por línea, y con pocos partidos no dice nada', () => {
+    const few = many(60, '2026-12-09', () => ({ closePrice: 1.9 })); // el mismo partido 60 veces
+    expect(clvBySport(few)[0]).toMatchObject({ sport: 'tennis', n: 60, matches: 1, margin: null, verdict: 'unknown' });
+  });
+  it('con partidos de sobra y todos hacia el mismo lado, dice si hay ventaja', () => {
+    const up = many(30, '2026-12-09', i => ({ event: `p${i}`, closePrice: i % 2 ? 1.9 : 1.95 }));
+    expect(clvBySport(up)[0].verdict).toBe('up');
+    const down = many(30, '2026-12-09', i => ({ event: `p${i}`, closePrice: i % 2 ? 2.1 : 2.2 }));
+    expect(clvBySport(down)[0]).toMatchObject({ verdict: 'down', beat: 0 });
+    const noise = many(30, '2026-12-09', i => ({ event: `p${i}`, closePrice: i % 2 ? 1.9 : 2.12 }));
+    expect(clvBySport(noise)[0].verdict).toBe('unknown');
+  });
+});
+
+describe('extra', () => {
+  it('una recomendada fuera de la muestra cuenta para el beneficio y no para la calibración', () => {
+    const w = weeklyProgress([...many(100, '2026-12-09', () => ({})), ...many(50, '2026-12-09', () => ({ extra: true }))], '2026-12-18', 2)[0];
+    expect([w.picks.n, w.lines.n]).toEqual([150, 100]);
   });
 });

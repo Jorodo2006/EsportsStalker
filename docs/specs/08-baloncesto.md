@@ -691,3 +691,27 @@ cuartos y las semifinales de diciembre, repetir la prueba por papel.
 
 Debajo de "En las casas", la tabla del analizador enseña la cuota de cada casa por línea (Más y Menos), con la que paga
 más resaltada cuando las dos la tienen (`playerLines` guarda `books` con las cuotas de cada casa).
+
+## Recomendaciones en el servidor (22-12-2026)
+
+`server/services/basket/picks.js` ejecuta el mismo modelo que la interfaz (`src/lib/basket-day.ts`, cargado por `server/shared/modelo.js`).
+Antes cada navegador se bajaba los partidos de todos los equipos y calculaba miles de líneas, y sólo se guardaban si alguien abría la
+pantalla. Medido en Docker con 46 partidos: 1,2 s la primera vez y 34-48 ms después (sólo se recalcula lo que cambia), 51 KB comprimidos,
+99 MB de memoria.
+
+## Pesos frente a la casa, contados por partido (22-12-2026)
+
+Datos locales del 10-11 al 3-12-2026. Diferencia de log-loss entre dar al modelo un peso de 0,3 y no darle ninguno (negativa: el modelo
+aporta), con la t contada por partido:
+
+| Líneas | Periodo | Diferencia | t |
+|---|---|---|---|
+| Jugador, a dos lados | todo (69 partidos) | +0,00147 | 0,94 |
+| Jugador, a dos lados | hasta el 21-11 | +0,00384 | 1,91 |
+| Jugador, a dos lados | desde el 22-11 (21 partidos, 4.425 líneas) | −0,00421 | −2,30 |
+| Escaleras | todo (25.056 líneas) | +0,00065 | 0,78 |
+| Escaleras | desde el 22-11 | – | 0,10 |
+
+El modelo de ahora aporta en las líneas a dos lados y no en las escaleras. Con todo junto, el reajuste habría llevado el peso de las dos a 0 y
+quitado casi todas las recomendaciones de jugador: por eso las escaleras van aparte y sólo cuenta lo del modelo actual. Son pocos partidos:
+hay que repetirlo con los datos de producción (la descarga de *Acierto del modelo*).

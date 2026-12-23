@@ -1,14 +1,15 @@
 // Valorar una combinada, baloncesto: las selecciones de un ticket que no están entre las líneas calculadas (no hemos leído esa línea o
 // ese partido) se calculan aquí, como las recomendaciones (playerPicks y teamPicks de basket-picks.ts), con la línea del ticket añadida
 // a las cuotas del partido (withTicketOdds). El modelo saca la probabilidad de los partidos de cada jugador y de cada equipo; la cuota del
-// ticket hace de casa. Mismas claves de consulta que useBasketPicks: comparte lo que ya esté cargado
+// ticket hace de casa. Mismas claves de consulta que la ficha del partido: comparte lo que ya esté cargado
 import { useMemo } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { playerPicks, teamPicks } from '@/lib/basket-picks';
-import { teamOuts } from '@/lib/basket-absences';
+import { playerPicks } from '@/lib/basket-picks';
+import { teamPicksOf } from '@/lib/basket-day';
 import { basketPlanPick } from '@/lib/plan-sources';
-import { withTicketOdds, type TicketPrice } from '@/lib/ticket-odds';
+import { houseWinner, withTicketOdds, type TicketPrice } from '@/lib/ticket-odds';
 import { oddsMeta } from '@/lib/odds-live';
+import { OWN_REL } from '@/lib/combo-check';
 import { useBasketWeights } from '@/lib/basket-weights';
 import type { PlanPick } from '@/lib/plan';
 import type { BasketGame, BetRef } from '@/lib/types';
@@ -55,15 +56,19 @@ export function useTicketBasket(legs: TicketBasketLeg[]): { picks: PlanPick[]; l
     const out: PlanPick[] = [];
     games.forEach(({ game, legs: mine }, i) => {
       const odds = withTicketOdds(oddsQ[i]?.data, mine);
+      // El ganador, que el modelo no calcula: lo que dicen las casas
+      for (const l of mine) {
+        const w = l.key === 'moneyline|0||' ? houseWinner(oddsQ[i]?.data, l.out) : null;
+        const team = l.out === 'a' ? game.away : game.home;
+        if (w) out.push({ id: `house:${game.id}:${l.out}`, sport: 'basket', match: `basket:${game.id}`, event: `${game.away.name} @ ${game.home.name}`, league: String(game.league).toUpperCase(), title: `Gana ${team.name}`, start: game.date,
+          book: w.book, price: w.price, p: w.p, ev: w.p * w.price - 1, rel: OWN_REL, market: 'Ganador', selection: l.selection, side: l.out as 'a' | 'b', house: true, face: { name: team.name, logo: team.logo },
+          ref: { sport: 'basket', match: game.id, key: l.key, out: l.out, start: game.date } });
+      }
       const logsOf = (side: 'away' | 'home') => logsQ[sides.findIndex(t => t.game.id === game.id && t.side === side)]?.data;
       const la = logsOf('away'), lb = logsOf('home');
       for (const [side, data] of [['away', la], ['home', lb]] as const) if (data) out.push(...playerPicks(game, side, data, odds, injuries, { all: true }).map(basketPlanPick));
       const leagueData = pointsQ[leagues.indexOf(game.league)]?.data;
-      if (leagueData) {
-        const statusOf = (id: string, roster: string | null | undefined) => (game.league === 'nba' ? injuries.find(x => x.playerId === id)?.status : null) || roster;
-        const outsOf = la || lb ? (P: Parameters<NonNullable<Parameters<typeof teamPicks>[3]>>[0]) => ({ away: teamOuts(la, game.away.id, P.a, game.date, statusOf), home: teamOuts(lb, game.home.id, P.b, game.date, statusOf) }) : undefined;
-        out.push(...teamPicks(game, leagueData, odds, outsOf).map(basketPlanPick));
-      }
+      if (leagueData) out.push(...teamPicksOf(game, leagueData, odds, la, lb, injuries).map(basketPlanPick));
     });
     return out;
   }, [key, games, loading]); // eslint-disable-line react-hooks/exhaustive-deps

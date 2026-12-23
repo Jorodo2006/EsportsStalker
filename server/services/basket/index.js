@@ -9,6 +9,8 @@ const el = require('./euroleague');
 const { hits, queryOf } = require('../../shared/search');
 const { warmEvery } = require('../../shared/cached');
 const { basketNews, keyOf } = require('./news');
+const { basketPicks } = require('./picks');
+const client = require('../../shared/client');
 
 const LEAGUES = [
   { id: 'nba', name: 'NBA', country: 'EE. UU.', logo: 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png', src: espn },
@@ -69,6 +71,14 @@ async function search(raw) {
   return { matches, competitions };
 }
 
+// ?ids=nba:1,nba:2&days=2026-12-22: los partidos y los días de España en que se juegan
+function askedGames(q) {
+  const ids = String(q.ids || '').split(',').filter(x => /^[a-z]{2,12}:[\w-]{1,30}$/.test(x)).slice(0, 60);
+  const days = String(q.days || '').split(',').filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)).slice(0, 5);
+  if (!ids.length || !days.length) throw fail('Faltan los partidos');
+  return { ids, days };
+}
+
 const routes = [
   ['GET', '/api/basket/search', ({ query: q }) => search(q.q)],
   ['GET', '/api/basket/leagues', () => meta()],
@@ -98,6 +108,10 @@ const routes = [
   // Plantilla con los partidos de cada jugador, para el escáner de líneas
   ['GET', '/api/basket/team-logs/:league/:team', ({ params }) => league(params.league).src.teamLogs(params.league, params.team)],
   ['GET', '/api/basket/injuries', () => injuriesWithNews()],
+  // Las recomendaciones de unos partidos, calculadas aquí con el mismo modelo que la interfaz (picks.js). Piden cuenta (gateway/public.js)
+  ['GET', '/api/basket/picks', ({ query: q }) => picks.reply({ ...askedGames(q), book: q.book })],
+  // Quién vuelve de baja en esos partidos (pantalla Noticias): sin probabilidades ni cuotas, así que se ve sin cuenta
+  ['GET', '/api/basket/backs', async ({ query: q }) => (await picks.reply(askedGames(q))).backs],
   // id = "nba:401909912" o "euroleague:E2026_10" (el id del partido en la lista)
   ['GET', '/api/basket/boxscore/:id', ({ params }) => {
     const [lg, ...rest] = String(params.id).split(':');
@@ -200,8 +214,14 @@ async function injuriesWithNews() {
 }
 const plainName = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
 
+const picks = basketPicks({
+  teamLogs: (lg, id) => league(lg).src.teamLogs(lg, id), leagueGames: lg => league(lg).src.leagueGames(lg),
+  injuries: injuriesWithNews, gamesOf: between, dayOf: madridDay, call: client.call
+});
+
 migrate('basket', path.join(__dirname, 'migrations'))
   .then(() => cache.init())
   .then(() => news.start())
+  .then(() => picks.start())
   .then(() => start({ name: 'basket', port: Number(process.env.PORT) || 4004, routes, health: async () => (await query('SELECT 1'), true) }))
   .catch(e => { console.error(e); process.exit(1); });

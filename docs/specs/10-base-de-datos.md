@@ -395,3 +395,18 @@ Detectados al preparar este documento; las tareas relacionadas están en `tareas
 
 Las lecturas de Bet365 se guardan en `odds.imports` como las de las otras casas (`book = 'bet365'`, `page = 'oddspapi'`), con la
 `payload` ya convertida a las claves de la app, y duran 20 h en vez de 6/16 (`TTL_API_SQL` de `bridge.js`).
+
+## Migración 034 (22-12-2026)
+
+`bets.predictions.one_sided`: la línea es de una escalera (sólo «más»), con otro margen y otro peso en el reajuste. `mma.cache` guarda además `bio:<id>`
+(fecha de nacimiento de cada luchador), que como `hist:` no se borra con la limpieza.
+
+## Migración 035 (22-12-2026)
+
+`bets.combo_checks`: las valoraciones de *Valorar una combinada*, para medir si acierta. Sin `user_id` a propósito: no son apuestas de
+nadie. `digest` (las selecciones y la cuota) evita contar dos veces la misma; `p`, `p_low`, `p_high` y `p_product`, lo que dijo el modelo,
+su margen y lo que saldría multiplicando; `legs`, cada selección con su estado; `status`: `pending`, `won`, `lost`, `void` o `unknown`.
+
+`bets.ticket_learned` (migración 036): lo que se ha enseñado al lector de tickets. `kind` es `market` (la forma del texto sin jugador, equipo ni número
+y qué es, de `MEANINGS` de `learn.js`, o `none` si el modelo no lo calcula) o `team` (cómo llama la casa a un equipo). Única por tipo, deporte y texto. Sin
+quién lo enseñó: vale para todos.

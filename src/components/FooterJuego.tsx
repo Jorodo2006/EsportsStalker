@@ -54,6 +54,7 @@ function LegalLinks() {
   const link = 'text-zinc-400 transition hover:text-zinc-100';
   return (
     <nav aria-label="Información legal" className="flex flex-wrap gap-x-5 gap-y-2 pb-5 text-xs">
+      <a href="/partidos-hoy" className={link}>Partidos de hoy</a>
       <a href="/aviso-legal" className={link}>Aviso legal</a>
       <a href="/privacidad" className={link}>Privacidad</a>
       <a href="/cookies" className={link}>Cookies</a>

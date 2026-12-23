@@ -158,7 +158,7 @@ function MatchRow({ m, photoOf, odds, active, onClick, onOdd }: { m: TennisMatch
   const tap = !!onOdd;
   // Las cuotas van fuera del botón que abre el partido (un botón dentro de otro no vale); donde no son botones, abren el partido
   return (
-    <div className={cn('relative flex w-full items-center transition', active ? 'bg-zinc-800/60' : 'hover:bg-zinc-900/70')}>
+    <div data-partido className={cn('relative flex w-full items-center transition', active ? 'bg-zinc-800/60' : 'hover:bg-zinc-900/70')}>
       {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-amber-500" />}
       <button onClick={onClick} aria-current={active} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3.5 py-2 text-left">
         <span className="flex w-12 shrink-0 flex-col text-[12px] leading-[18px]">

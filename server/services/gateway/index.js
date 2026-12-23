@@ -7,6 +7,7 @@ const { URLS, call } = require('../../shared/client');
 
 const internal = require('../../shared/internal');
 const pub = require('./public');
+const hoy = require('./hoy');
 
 const PORT = Number(process.env.PORT) || 47365;
 
@@ -160,6 +161,16 @@ const server = http.createServer(async (req, res) => {
   }
   if (pathname === '/api/public/config') return json(res, 200, { ok: true, data: pub.publicConfig() });
   if (pathname === '/api/public/ads.txt') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }); return res.end(pub.adsTxt()); }
+  // Partidos de hoy y el mapa de la web (nginx los publica en /partidos-hoy y /sitemap.xml)
+  if (pathname === '/api/public/hoy') {
+    try { const page = await hoy.html(); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60' }); return res.end(page); }
+    catch (e) { console.error('[partidos-hoy]', e.message); res.writeHead(302, { Location: '/' }); return res.end(); }
+  }
+  if (pathname === '/api/public/sitemap.xml') {
+    const base = hoy.baseOf();
+    res.writeHead(base ? 200 : 404, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+    return res.end(base ? hoy.sitemapOf(base) : '');
+  }
   if (pathname === '/api/settings/public') {
     try { return json(res, 200, { ok: true, data: await publicSettings() }); }
     catch (e) { return json(res, 502, { ok: false, error: `No se pueden leer los ajustes (${e.message})` }); }

@@ -4,6 +4,7 @@ import { Activity, Dices, Flame, Gauge, TrendingDown } from 'lucide-react';
 import { useCurrency } from '@/lib/app-context';
 import { MIN_LUCK, byMonth, clvOf, combinedSeries, edgeOf, luckOf, runsOf, settledOf } from '@/lib/bet-stats';
 import { chip, Card, Empty, Stat } from '@/components/ui';
+import { useDraw } from '@/lib/motion';
 import { betProfit, cn, decimal, fmtDate, money, pct, tone } from '@/lib/format';
 import { profitString, useProfit } from '@/views/bets/Profit';
 import type { Bet } from '@/lib/types';
@@ -59,6 +60,7 @@ export function PerformanceKpis({ bets }: { bets: Bet[] }) {
 
 // Una barra por mes: verde si ese mes se ganó, roja si se perdió. Dice si el beneficio es constante o sale de un mes suelto
 export function MonthlyChart({ bets }: { bets: Bet[] }) {
+  const draw = useDraw();
   const cur = useCurrency();
   const profit = useProfit();
   const data = useMemo(() => byMonth(bets), [bets]);
@@ -75,7 +77,7 @@ export function MonthlyChart({ bets }: { bets: Bet[] }) {
               <ReferenceLine y={0} stroke="#5e6c68" />
               <Tooltip {...TIP} cursor={{ fill: 'rgba(255,255,255,0.04)' }}
                 formatter={(v, _n, p) => [`${profitString(profit(Number(v)))} · ROI ${pct(p.payload.roi)} · ${p.payload.count} apuestas`, 'Beneficio']} />
-              <Bar dataKey="profit" maxBarSize={36} radius={[4, 4, 4, 4]}>
+              <Bar dataKey="profit" maxBarSize={36} radius={[4, 4, 4, 4]} {...draw}>
                 {data.map(m => <Cell key={m.month} fill={m.profit >= 0 ? POS : NEG} />)}
               </Bar>
             </BarChart>
@@ -89,6 +91,7 @@ export function MonthlyChart({ bets }: { bets: Bet[] }) {
 // Todas las apps juntas: el beneficio acumulado de la cartera entera y, al lado, la parte de un deporte para compararlo. Una
 // línea por cada deporte a la vez no se distinguía (los acentos de LoL y tenis se confunden), así que se elige uno.
 export function CombinedChart({ all, app }: { all: Bet[]; app: string }) {
+  const draw = useDraw();
   const cur = useCurrency();
   const profit = useProfit();
   const used = useMemo(() => SPORTS.filter(s => all.some(b => (b.sport || 'lol') === s.id && b.status !== 'pending')), [all]);
@@ -121,8 +124,8 @@ export function CombinedChart({ all, app }: { all: Bet[]; app: string }) {
               <Tooltip {...TIP}
                 formatter={(v, name) => [profitString(profit(Number(v))), name === 'total' ? 'Total' : sport?.label ?? '']}
                 labelFormatter={(_, p) => p?.[0]?.payload.date ? `${fmtDate(p[0].payload.date)} · ${p[0].payload.event}` : 'Inicio'} />
-              <Line type="monotone" dataKey="total" stroke={TOTAL} strokeWidth={2} dot={false} isAnimationActive={false} />
-              {sport && <Line type="monotone" dataKey="part" stroke={sport.color} strokeWidth={2} dot={false} isAnimationActive={false} />}
+              <Line type="monotone" dataKey="total" stroke={TOTAL} strokeWidth={2} dot={false} {...draw} />
+              {sport && <Line type="monotone" dataKey="part" stroke={sport.color} strokeWidth={2} dot={false} {...draw} />}
             </LineChart>
           </ResponsiveContainer>
         </div>

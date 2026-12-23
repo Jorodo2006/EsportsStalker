@@ -247,3 +247,29 @@ test('dobles con super tie-break: ganador y dos primeros sets solos; juegos y te
   // Sin super tie-break, el total de juegos de un dobles sí se resuelve solo
   assert.equal(ev('total|0||20.5', 'over', { ...dobles, mtb: false, score: p => (p === 0 ? [12, 9] : null) }), 'won');
 });
+
+test('fútbol, tarjetas de un equipo o de una mitad: sólo si la cronología cuadra y sin rojas', () => {
+  const R = { sport: 'football', cards: [3, 2], reds: 0, cardsHalf: [[1, 0], [2, 2]], score: () => [1, 1], label: 'x' };
+  const st = (key, r = R) => evaluate({ key, out: 'over' }, r)?.status ?? null;
+  assert.strictEqual(st('team_cards|2|b|1.5'), 'won');
+  assert.strictEqual(st('team_cards|2|a|2.5'), 'lost');
+  assert.strictEqual(st('team_cards|0|a|2.5'), 'won');
+  assert.strictEqual(st('cards|1||1.5'), 'lost');
+  assert.strictEqual(st('team_cards|2|b|1.5', { ...R, cardsHalf: null }), null);
+  assert.strictEqual(st('team_cards|0|a|2.5', { ...R, reds: 1 }), null);
+  assert.strictEqual(st('team_corners|2|a|2.5', { ...R, corners: [5, 5] }), null);
+});
+
+test('fútbol, remates, faltas y paradas de un equipo o del partido', () => {
+  const R = { sport: 'football', counts: { shots: [15, 9], sot: [6, 3], fouls: [10, 14], saves: [2, 4] }, score: () => [2, 1], label: 'x' };
+  const st = (key, out = 'over', r = R) => evaluate({ key, out }, r)?.status ?? null;
+  assert.strictEqual(st('team_shots|0|b|11.5'), 'lost');
+  assert.strictEqual(st('team_shots|0|a|11.5'), 'won');
+  assert.strictEqual(st('shots|0||24.5'), 'lost');
+  assert.strictEqual(st('shots|0||24.5', 'under'), 'won');
+  assert.strictEqual(st('team_sot|0|a|5.5'), 'won');
+  assert.strictEqual(st('fouls|0||23.5'), 'won');
+  assert.strictEqual(st('team_saves|0|b|3.5'), 'won');
+  assert.strictEqual(st('team_shots|1|a|5.5'), null); // por mitades no hay datos
+  assert.strictEqual(st('team_shots|0|a|11.5', 'over', { ...R, counts: { ...R.counts, shots: null } }), null);
+});

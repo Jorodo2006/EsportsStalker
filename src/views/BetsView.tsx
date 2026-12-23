@@ -8,8 +8,9 @@ import { History } from '@/views/bets/History';
 import { AutoMark } from '@/views/bets/AutoMark';
 import { CombinedChart, MonthlyChart, PerformanceKpis } from '@/views/bets/Performance';
 import { Breakdown } from '@/views/bets/Breakdown';
-import { ProfitText, profitString, useProfit } from '@/views/bets/Profit';
+import { ProfitCount, ProfitText, profitString, useProfit } from '@/views/bets/Profit';
 import { useApp, useCurrency, useWallet } from '@/lib/app-context';
+import { useDraw } from '@/lib/motion';
 import { STATUS_LABEL, STATUS_TONE, betProfit, cn, decEs, fmtDate, money, odd, pct, summarize, tone } from '@/lib/format';
 import type { Bet, BetStatus, LegStatus } from '@/lib/types';
 import { Badge, Button, Card, Empty, Loading, PageHeader, Stat, Tabs } from '@/components/ui';
@@ -83,8 +84,8 @@ export default function BetsView() {
 
       <div className="mb-5 grid grid-cols-2 gap-3 max-md:[&>:last-child:nth-child(odd)]:col-span-2 md:grid-cols-3 2xl:grid-cols-5">
         <Stat label="Cartera (todas las apps)" icon={<Wallet size={15} />} value={money(w.balance, cur)}
-          sub={<>{money(w.inPlay, cur)} en juego · beneficio total <ProfitText value={w.profit} /></>} />
-        <Stat label={everything ? 'Beneficio de todo' : `Beneficio en ${APP_NAME[app].toLowerCase()}`} value={<ProfitText value={s.profit} unitsClass="text-sm" />} valueClass={tone(s.profit)}
+          sub={<>{money(w.inPlay, cur)} en juego · beneficio total <ProfitCount value={w.profit} of="todo" /></>} />
+        <Stat label={everything ? 'Beneficio de todo' : `Beneficio en ${APP_NAME[app].toLowerCase()}`} value={<ProfitCount value={s.profit} of={everything ? 'todo' : app} unitsClass="text-sm" />} valueClass={tone(s.profit)}
           sub={`${s.settled} apuestas resueltas`} />
         <Stat label="ROI / Yield" icon={<Percent size={15} />} value={pct(s.roi)} valueClass={tone(s.roi)}
           sub={s.pendingStake ? `${money(s.staked, cur)} en resueltas · ${money(s.pendingStake, cur)} pendientes` : `Apostado ${money(s.staked, cur)}`} />
@@ -150,6 +151,7 @@ function Pending({ bets, onEdit, onSettle, onShare }: {
 
 // label: de qué deporte es (o «todos los deportes»), en el título, para que se vea qué se está mirando
 function ProfitChart({ bets, label }: { bets: Bet[]; label: string }) {
+  const draw = useDraw();
   const cur = useCurrency();
   const profit = useProfit();
   const [range, setRange] = useState<'all' | '30' | '7'>('all');
@@ -185,7 +187,7 @@ function ProfitChart({ bets, label }: { bets: Bet[]; label: string }) {
                 labelStyle={{ color: '#d4d4d8' }}
                 formatter={v => [profitString(profit(Number(v))), 'Beneficio acumulado']}
                 labelFormatter={(_, p) => p?.[0] ? `${p[0].payload.date} · ${p[0].payload.event}` : ''} />
-              <Area type="monotone" dataKey="profit" stroke={color} strokeWidth={2} fill="url(#pg)" />
+              <Area type="monotone" dataKey="profit" stroke={color} strokeWidth={2} fill="url(#pg)" {...draw} />
             </AreaChart>
           </ResponsiveContainer>
         </div>

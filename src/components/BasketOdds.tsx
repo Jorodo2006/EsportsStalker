@@ -14,14 +14,10 @@ import { ODDS_FALLBACK, oddsMeta } from '@/lib/odds-live';
 import { oddsExplanation } from '@/lib/odds-window';
 import { askLogin, useMember } from './AuthGate';
 import { jobFailed, jobStage, waitJob } from '@/lib/odds-read';
+import { matchOfGame } from '@/lib/basket-day';
 import { SLOW_BOOKS, ageOf, ageText, isStale } from '@/lib/book-age';
 
-// El partido tal y como lo guardan el lector y el comparador: visitante (a) contra local (b)
-export const matchOfGame = (g: BasketGame) => ({
-  a: { name: g.away.name, code: g.away.abbr, alt: g.away.alt },
-  b: { name: g.home.name, code: g.home.abbr, alt: g.home.alt },
-  start: g.date, sport: 'basket' as const, league: g.league
-});
+export { matchOfGame };
 
 // Lo que necesita el comparador de cualquier deporte: el partido para el lector y cómo apuntarlo en el cupón
 export interface OddsTarget {

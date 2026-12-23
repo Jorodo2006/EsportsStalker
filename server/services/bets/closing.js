@@ -68,24 +68,40 @@ async function forBets() {
   return n;
 }
 
+// Las recomendadas primero (de ellas sale el CLV) y, dentro, las más recientes. Se recorren todas en cada pasada, por tandas: antes eran
+// las 300 más nuevas y las que aún no tenían cierre ocupaban la tanda hasta 6 h, con miles de líneas de baloncesto detrás esperando
+const PASSES = 20;
 async function forPredictions() {
-  // close_key/close_out: la línea en las casas cuando la clave del registro es otra (fprop|… de «Remates y faltas», migración 028)
-  const { rows } = await query(`SELECT id, sport, start, event, coalesce(close_key, key) AS key, coalesce(close_out, out) AS out, book FROM bets.predictions
-    WHERE NOT close_checked AND start < now() - interval '10 minutes' AND start > now() - interval '${DAYS} days'
-    ORDER BY start DESC LIMIT ${BATCH}`);
-  if (!rows.length) return 0;
-  const found = await ask(rows.map(r => ({ sport: r.sport, start: r.start, event: r.event, key: r.key, out: r.out })));
   let n = 0;
-  for (const [i, r] of rows.entries()) {
-    const c = chooseClose(found?.[i]?.books, r.book);
-    if (!c && Date.now() - +new Date(r.start) < GIVE_UP) continue;
-    await query(`UPDATE bets.predictions SET close_price = $2, close_book = $3, close_at = $4, close_checked = true WHERE id = $1`,
-      [r.id, c?.price ?? null, c?.book ?? null, c?.at ?? null]);
-    n++;
+  const seen = [];
+  for (let k = 0; k < PASSES; k++) {
+    const r = await predictionsBatch(seen);
+    n += r.n;
+    seen.push(...r.skipped);
+    if (r.size < BATCH) break;
   }
   // Las que ya no se buscarán (empezaron hace más de DAYS días): sin cierre
   await query(`UPDATE bets.predictions SET close_checked = true WHERE NOT close_checked AND start < now() - interval '${DAYS} days'`);
   return n;
+}
+async function predictionsBatch(seen) {
+  // close_key/close_out: la línea en las casas cuando la clave del registro es otra (fprop|… de «Remates y faltas», migración 028)
+  const { rows } = await query(`SELECT id, sport, start, event, coalesce(close_key, key) AS key, coalesce(close_out, out) AS out, book FROM bets.predictions
+    WHERE NOT close_checked AND start < now() - interval '10 minutes' AND start > now() - interval '${DAYS} days'
+      AND id <> ALL($1::bigint[])
+    ORDER BY (sport <> 'basket' OR (ev >= 0.02 AND coalesce(rel, 0) >= 55)) DESC, start DESC LIMIT ${BATCH}`, [seen]);
+  const skipped = [];
+  if (!rows.length) return { n: 0, size: 0, skipped };
+  const found = await ask(rows.map(r => ({ sport: r.sport, start: r.start, event: r.event, key: r.key, out: r.out })));
+  let n = 0;
+  for (const [i, r] of rows.entries()) {
+    const c = chooseClose(found?.[i]?.books, r.book);
+    if (!c && Date.now() - +new Date(r.start) < GIVE_UP) { skipped.push(r.id); continue; }
+    await query(`UPDATE bets.predictions SET close_price = $2, close_book = $3, close_at = $4, close_checked = true WHERE id = $1`,
+      [r.id, c?.price ?? null, c?.book ?? null, c?.at ?? null]);
+    n++;
+  }
+  return { n, size: rows.length, skipped };
 }
 
 async function run() {

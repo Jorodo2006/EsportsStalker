@@ -9,6 +9,7 @@ const client = require('../../shared/client');
 const store = require('./store');
 const { mentions } = require('../../shared/fighters');
 const predictions = require('./predictions');
+const combos = require('./combos');
 const closing = require('./closing');
 const ticket = require('./ticket');
 const canal = require('./canal/canal');
@@ -67,8 +68,16 @@ async function footballResult(ref) {
   const fa = Number(m.home.score), fb = Number(m.away.score);
   const st = id => d.stats?.[id] || {};
   const score = period => (period === 0 ? [fa, fb] : period === 1 ? half : period === 2 ? [fa - half[0], fb - half[1]] : null);
+  // Lo demás de equipo que sale en los tickets de bet365 (remates, a puerta, faltas y paradas)
+  const pairOf = k => { const v = [st(m.home.id)[k], st(m.away.id)[k]]; return v.every(x => typeof x === 'number') ? v : null; };
+  const counts = { shots: pairOf('totalShots'), sot: pairOf('shotsOnTarget'), fouls: pairOf('foulsCommitted'), saves: pairOf('saves') };
   const corners = [st(m.home.id).wonCorners, st(m.away.id).wonCorners];
   const cards = [sum([st(m.home.id).yellowCards, st(m.home.id).redCards]), sum([st(m.away.id).yellowCards, st(m.away.id).redCards])];
+  // Por mitades, de la cronología: sólo si cuadra con el total de la ficha y sin rojas, que cada casa cuenta a su manera
+  const cardsHalf = [[0, 0], [0, 0]];
+  for (const e of d.timeline || []) if (e.kind === 'yellow') cardsHalf[base(e) <= 45 ? 0 : 1][e.team === m.home.id ? 0 : 1]++;
+  const reds = sum([st(m.home.id).redCards, st(m.away.id).redCards]);
+  const cardsOk = !reds && [0, 1].every(i => cardsHalf[0][i] + cardsHalf[1][i] === cards[i]);
   // Quién jugó, marcó o vio tarjeta, por nombre (para los mercados de jugador de Winamax)
   const played = new Set((d.lineups || []).flatMap(r => r.players.filter(p => p.starter || p.subIn).map(p => norm(p.name))));
   const scored = new Map(), carded = new Set();
@@ -93,8 +102,8 @@ async function footballResult(ref) {
   const playedIds = new Set((d.lineups || []).flatMap(r => r.players.filter(p => p.starter || p.subIn).map(p => `${r.team}|${p.id}`)));
   const statsFor = (team, id) => client.call('football', 'GET', `/api/football/player-stats?match=${encodeURIComponent(ref.match)}&team=${team}&player=${id}`).catch(() => null);
   return {
-    sport: 'football', label: `${m.home.name} ${fa}-${fb} ${m.away.name}`, score, unit: 'goles', played, scored, carded, statsOf, playedIds, lineupTeams, statsFor, start: m.date,
-    corners: corners.every(v => v != null) ? corners : null, cards: Object.keys(st(m.home.id)).length ? cards : null
+    sport: 'football', label: `${m.home.name} ${fa}-${fb} ${m.away.name}`, score, unit: 'goles', played, scored, carded, statsOf, playedIds, lineupTeams, statsFor, start: m.date, counts,
+    corners: corners.every(v => v != null) ? corners : null, cards: Object.keys(st(m.home.id)).length ? cards : null, reds, cardsHalf: Object.keys(st(m.home.id)).length && cardsOk ? cardsHalf : null
   };
 }
 
@@ -189,9 +198,9 @@ function evaluateMma(type, kind, line, out, R) {
 const FOOTBALL_COUNT = [
   [/^realiza (\d+) o más remates a puerta$/i, 'shotsOnTarget', 'remates a puerta'], [/^realiza (\d+) o más remates$/i, 'totalShots', 'remates'],
   [/^realiza (\d+) o más paradas$/i, 'saves', 'paradas'], [/^comete (\d+) o más faltas$/i, 'foulsCommitted', 'faltas cometidas'],
-  [/^recibe (\d+) o más faltas$/i, 'foulsSuffered', 'faltas recibidas']
+  [/^recibe (\d+) o más faltas$/i, 'foulsSuffered', 'faltas recibidas'], [/^da (\d+) o más asistencias$/i, 'goalAssists', 'asistencias'], [/^marca o asiste()$/i, 'goalAssists', 'goles y asistencias']
 ];
-const footballCountOf = title => { for (const [re, key, label] of FOOTBALL_COUNT) { const m = re.exec(String(title).trim()); if (m) return { n: Number(m[1]), key, label }; } return null; };
+const footballCountOf = title => { for (const [re, key, label] of FOOTBALL_COUNT) { const m = re.exec(String(title).trim()); if (m) return { n: Number(m[1]) || 1, key, label, goals: /^marca/i.test(m[0]) }; } return null; };
 
 // «Jugadores: remates y faltas» (server/services/football/props.js): fprop|<estadística>|<N>|<equipo>|<jugador>, «hace N o más».
 // La probabilidad del modelo cuenta la de no jugar, así que si la alineación está y no salió, es perdida (no nula, como en las casas)
@@ -208,8 +217,11 @@ function evaluateFootballPlayer(title, who, R, stats) {
   const n = norm(who);
   if (!n || !R.played.has(n)) return null;
   const c = footballCountOf(title);
-  if (c) return stats && typeof stats[c.key] === 'number' ? { status: stats[c.key] >= c.n ? 'won' : 'lost', text: `${who}: ${stats[c.key]} ${c.label}` } : null;
   const goals = R.scored.get(n) || 0;
+  if (c) {
+    const v = stats && typeof stats[c.key] === 'number' ? stats[c.key] + (c.goals ? goals : 0) : null;
+    return v == null ? null : { status: v >= c.n ? 'won' : 'lost', text: `${who}: ${v} ${c.label}` };
+  }
   const t = String(title).trim();
   let m;
   if (/^goleador$/i.test(t)) return { status: goals >= 1 ? 'won' : 'lost', text: `${who}: ${goals} gol${goals === 1 ? '' : 'es'}` };
@@ -289,6 +301,22 @@ function evaluate(ref, R) {
     if (!pair || period !== 0 || !(n >= 1) || (out !== 'yes' && out !== 'no')) return null;
     const both = pair[0] >= n && pair[1] >= n;
     return { status: both === (out === 'yes') ? 'won' : 'lost', text: `Tarjetas: ${pair[0]} y ${pair[1]}` };
+  }
+  // Tarjetas de un equipo o de una mitad (tickets de bet365): team_cards|2|b|1.5, cards|1||2.5. Los córneres por mitad no se saben
+  if (type === 'team_cards' || type === 'team_corners' || (type === 'cards' && period)) {
+    const what = type.endsWith('cards') ? 'cards' : 'corners';
+    const pair = period === 0 ? (what === 'cards' && R.reds ? null : R[what]) : what === 'cards' && (period === 1 || period === 2) ? R.cardsHalf?.[period - 1] : null;
+    if (!pair || !isFinite(line) || (type.startsWith('team_') && side !== 'a' && side !== 'b')) return null;
+    const v = side === 'a' ? pair[0] : side === 'b' ? pair[1] : pair[0] + pair[1];
+    return v == null ? null : { status: overUnder(v, line, out), text: `${es(v)} ${what === 'cards' ? 'tarjetas' : 'córners'}` };
+  }
+  // Remates, a puerta, faltas y paradas de un equipo o del partido: team_shots|0|b|11.5, fouls|0||24.5. Por mitades no se saben
+  const cm = /^(team_)?(shots|sot|fouls|saves)$/.exec(type);
+  if (cm) {
+    const pair = R.counts?.[cm[2]];
+    if (!pair || period !== 0 || !isFinite(line) || (cm[1] && side !== 'a' && side !== 'b')) return null;
+    const v = !cm[1] ? pair[0] + pair[1] : pair[side === 'a' ? 0 : 1];
+    return { status: overUnder(v, line, out), text: `${es(v)} ${{ shots: 'remates', sot: 'remates a puerta', fouls: 'faltas', saves: 'paradas' }[cm[2]]}` };
   }
   if (type === 'corners' || type === 'cards') {
     const pair = R[type];
@@ -456,6 +484,12 @@ async function run() {
     await predictions.settle(resultOf, evaluate, madridDay, { needsStats: key => !!footballCountOf(key.split('|')[1]) });
   } catch (e) {
     console.error('Resolver recomendaciones:', e.message);
+  }
+  // Las combinadas valoradas, para saber si las buenas lo eran (combos.js)
+  try {
+    await combos.settle(ref => predictions.verdictOf(ref, { resultOf, evaluate, dayOf: madridDay, needsStats: key => !!footballCountOf(key.split('|')[1]) }));
+  } catch (e) {
+    console.error('Resolver combinadas valoradas:', e.message);
   }
   // La cuota de cierre de lo que ya ha empezado, para el CLV (closing.js). No falla nunca: lo apunta en el log
   try { await closing.run(); } finally { running = false; }

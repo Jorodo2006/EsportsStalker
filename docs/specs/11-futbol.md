@@ -20,6 +20,7 @@ gratuita y sin clave, la misma que usan la NBA y el tenis.
 | Conference League | `conference` | `uefa.europa.conf` |
 | Segunda División | `segunda` | `esp.2` |
 | Copa del Rey | `copa` | `esp.copa_del_rey` |
+| Supercopa de Italia | `supercopait` | `ita.super_cup` |
 | A-League (Australia) | `aleague` | `aus.1` |
 | Nations League | `nations` | `uefa.nations` |
 | Amistosos internacionales | `amistosos` | `fifa.friendly` |
@@ -86,6 +87,7 @@ ahí cada liga nueva). Ninguna de las dos se ha podido comprobar con la casa: si
 | `GET /api/football/days?from=&n=` | Partidos y en juego por día, para la tira |
 | `GET /api/football/live` | Partidos en juego |
 | `GET /api/football/match?id=<liga>:<evento>` | Ficha del partido |
+| `GET /api/football/picks/match?id=&date=&book=` | Las líneas de un partido para su plan (pide cuenta): `rows` (las leídas y, de los mercados de siempre, las del modelo solo) y `players` |
 | `GET /api/football/player-stats?match=<liga>:<evento>&team=&player=` | Estadísticas de un jugador en el partido (API core de ESPN: `sports.core.api.espn.com/…/competitors/<equipo>/roster/<jugador>/statistics/0`), `{ nombre: valor }`. La ficha (`summary`) sólo trae goles, tiros y tarjetas; la core trae entradas, intercepciones, regates, duelos, pases, xG y paradas. 404 si no jugó |
 | `GET /api/football/standings/:league` | Clasificación (grupos y filas) |
 
@@ -369,3 +371,43 @@ entradas no están: ESPN no da las de cada jugador y no hay otra fuente gratuita
   goles «más» (sin significación con tan pocos partidos); el modelo solo, peor que la mezcla. Los remates y faltas sólo tienen 2
   partidos resueltos y las líneas de jugador y córneres de las casas empiezan a guardarse ahora: hay que repetirlo en unas semanas.
 
+## Tarjetas, sólo para valorar un ticket (`ticketCardPicks` de `picks.js`, 22-12-2026)
+
+Las tarjetas siguen sin recomendarse. Sólo se calculan cuando salen en un ticket que se pasa por *Valorar una combinada*: del partido
+(`cards|<mitad>||<línea>`) o de un equipo (`team_cards|<mitad>|<a o b>|<línea>`), con la mitad 0 (partido), 1 o 2.
+
+- La media sale de `totals.js`; en una copa, de la liga que comparten los dos equipos.
+- Por mitades, el 35 % cae en la 1.ª y el 65 % en la 2.ª (`CARDS_HALF`; 213 partidos de 2026 de las cinco grandes ligas y la Champions).
+  Con esa media, más de 1,5 de un equipo en la 2.ª mitad: decía 37,5 % y pasó el 36,4 %; más de 2,5, 14,4 % y 13,8 %.
+- Las de los dos equipos van algo ligadas: 0,32 en 2.237 partidos enteros y 0,09 sólo en la 2.ª mitad (`combo-corr.ts`).
+- «Ambos equipos con N o más» (`cards_both|0||N`, `bothOver`): ligadas a 0,3. En 469 partidos que no se usaron para elegirlo, 2 o más
+  cada uno: decía 41,8 % y pasó el 45,8 % (sin ligar, 37,5 %); 3 o más, 16,7 % y 16,4 %.
+- Fiabilidad 35 (`CARD_REL`): dependen del árbitro, así que una combinada con tarjetas nunca sale «Buena».
+- Se resuelven con la cronología (`settle.js`), sólo si cuadra con el total de la ficha y sin rojas; si no, a mano.
+
+## Estadísticas sólo para valorar tickets (`ticket-stats.js`, 22-12-2026)
+
+Remates, remates a puerta, faltas, córners y paradas de un equipo o del partido, y tarjeta, gol, asistencia y «marca o asiste» de un jugador. No se
+recomiendan: no se han comparado nunca con las cuotas de las casas. Salen de los resúmenes guardados (`season.js`), sin pedir nada más a ESPN. Las
+paradas son los tiros a puerta del rival menos sus goles (en 80 porterías, igual que ESPN en 66 y a una como mucho en 78).
+
+`docker compose exec football node services/football/backtest-tickets.js` (7 s): 1.370 partidos, ajuste hasta el 2-11-2026 y prueba después.
+
+| | modelo | media de la liga | decía 70 % |
+|---|---|---|---|
+| Remates de un equipo | 0,4953 | 0,5712 | 74 % |
+| A puerta de un equipo | 0,5704 | 0,6109 | 72 % |
+| Faltas de un equipo | 0,5419 | 0,5760 | 70 % |
+| Córners de un equipo | 0,5823 | 0,6198 | 72 % |
+| Paradas | 0,5862 | 0,6061 | 73 % |
+| Remates del partido | 0,4905 | 0,5023 | 77 % |
+| A puerta del partido | 0,5800 | 0,5915 | 77 % |
+| Faltas del partido | 0,5556 | 0,5859 | 70 % |
+| Córners del partido | 0,6761 | 0,6799 | 69 % (decía 65) |
+
+(log-loss: menos es mejor). De jugador, siendo titular: gol 0,2761 frente a 0,3155 (decía 46 %, pasó el 46 %), marca o asiste 0,3889 frente a 0,4367
+(decía 47 %, pasó el 40 %: por arriba exagera), asistencia 0,2482 frente a 0,2646, tarjeta 0,4471 frente a 0,4513 (casi nada: la decide el
+árbitro). El gol y la asistencia parten de lo que remata el jugador (`role`), no de la media de la liga.
+
+Los totales del partido se quedan algo cortos. La media esperada cuadra (27,8 remates y 28,1 reales en noviembre), pero en diciembre se ha rematado más
+(27,9 y 28,8): no se corrige para no ajustarlo a la prueba. Si sigue en enero, mirarlo.

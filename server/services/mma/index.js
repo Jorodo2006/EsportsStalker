@@ -10,6 +10,7 @@ const { madridDay, addDays, compact, withCardDays } = require('./dates');
 const espn = require('./espn');
 const wow = require('./wow');
 const hist = require('./history');
+const { withAge } = require('./bios');
 const { picksFor, scannable, focusOf } = require('./picks');
 const { rules } = require('../../shared/focus');
 const { ticketLegs, byMatch } = require('../../shared/ticket-lines');
@@ -86,7 +87,8 @@ async function search(raw) {
 async function ctxFor(f) {
   const { ratings } = await hist.all();
   const at = new Date(f.date).getTime();
-  return { a: hist.fighterCtx(ratings, f.a, at), b: hist.fighterCtx(ratings, f.b, at) };
+  const [a, b] = await Promise.all([withAge(f.a, f.date), withAge(f.b, f.date)]);
+  return { a: hist.fighterCtx(ratings, a, at), b: hist.fighterCtx(ratings, b, at) };
 }
 // La interfaz manda el día de la hora del combate, que en una cartelera de madrugada no es el de su cartelera: se mira también al lado
 const fightOf = async (date, id) => {
@@ -201,7 +203,7 @@ warmEvery('mma', 4 * 60e3, () => { const t = madridDay(Date.now()); return Promi
 warmEvery('mma-historial', 5 * 3600e3, () => hist.all(), 15000);
 
 migrate('mma', path.join(__dirname, 'migrations'))
-  .then(() => query(`DELETE FROM mma.cache WHERE key NOT LIKE 'hist:%' AND t < now() - interval '30 days'`))
+  .then(() => query(`DELETE FROM mma.cache WHERE key NOT LIKE 'hist:%' AND key NOT LIKE 'bio:%' AND t < now() - interval '30 days'`))
   .then(() => start({ name: 'mma', port: Number(process.env.PORT) || 4007, routes, health: async () => (await query('SELECT 1'), true) }))
   .then(() => news.start())
   .catch(e => { console.error(e); process.exit(1); });

@@ -21,7 +21,8 @@ import { BasketLineScanner } from '@/components/BasketLineScanner';
 import { BasketPlayerGameDialog } from '@/components/BasketPlayerGame';
 import { BasketFlow } from '@/components/BasketFlow';
 import { TrendsTable, basketMarkets, basketTrendData } from '@/components/Trends';
-import { BasketDayPicks, BasketPicksBoard, useBasketPicks } from '@/components/BasketPicks';
+import { BasketDayPicks, BasketPicksBoard } from '@/components/BasketPicks';
+import { useBasketBacks } from '@/lib/use-basket-picks';
 import { GamePoints } from '@/components/BasketPoints';
 import { RangeFilters, useUpcomingGames } from '@/components/BasketRange';
 import { restText, useRest } from '@/components/BasketContext';
@@ -29,6 +30,7 @@ import { BasketTeamSheet, TeamsCompare } from '@/components/BasketTeamSheet';
 import type { BasketPick } from '@/lib/basket-picks';
 import { useTeamThemes } from '@/lib/team-colors';
 import { Badge, Button, Empty, ErrorBox, Loading, td, th } from '@/components/ui';
+import { BasketMatchPlan } from '@/components/MatchPlan';
 import { AdSlot } from '@/components/AdSlot';
 import { useMedia } from '@/lib/use-media';
 import { sized, fallbackTo } from '@/lib/img';
@@ -116,7 +118,7 @@ export default function BasketMatches() {
     return (
       <div className="flex min-w-0 flex-col gap-5">{modes}
         <DayStrip value={date} onChange={setDate} />
-        <BasketNewsDay games={all} injuries={injuries.data ?? []} outsOf={outsOf} />
+        <BasketNewsDay games={all} outsOf={outsOf} />
       </div>
     );
   }
@@ -179,20 +181,20 @@ function PicksPage({ onOpen }: { onOpen: (p: BasketPick) => void }) {
       <RangeFilters u={u} />
       {u.loading ? <Loading label="Cargando partidos…" /> : u.error ? <ErrorBox error={u.error} /> : !u.games.length
         ? <Empty icon={<CalendarX size={26} />}>No quedan partidos por empezar en ese intervalo. Prueba con otro día.</Empty>
-        : <BasketPicksBoard games={u.games} injuries={u.injuries} onOpen={onOpen} />}
+        : <BasketPicksBoard games={u.games} onOpen={onOpen} />}
     </div>
   );
 }
 
 function DayBand({ onOpen, onAll }: { onOpen: (p: BasketPick) => void; onAll: () => void }) {
   const u = useUpcomingGames();
-  return <BasketDayPicks games={u.games} injuries={u.injuries} onOpen={onOpen} onAll={onAll} />;
+  return <BasketDayPicks games={u.games} onOpen={onOpen} onAll={onAll} />;
 }
 
 // El día de la tira va al centro: la semana que se pide empieza 3 días antes
 const addWeekStart = (d: string) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 3); return x.toISOString().slice(0, 10); };
 
-type Tab = 'stats' | 'odds' | 'picks' | 'news' | 'points' | 'lines' | 'h2h' | 'teams' | 'rosters' | 'value';
+type Tab = 'stats' | 'odds' | 'picks' | 'plan' | 'news' | 'points' | 'lines' | 'h2h' | 'teams' | 'rosters' | 'value';
 
 // Ficha del partido (como la de LoL): estadísticas en juego o terminado, recomendaciones y cuotas antes de empezar.
 // from: la recomendación con la que se abrió, para ir directo a su análisis
@@ -245,7 +247,7 @@ function GameDetail({ game, injuries, from, onClose }: { game: BasketGame; injur
         centerSub={st === 'pre' ? new Date(game.date).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) : st === 'live' ? game.status : 'Final'}>
         <SheetTabs value={tab} onChange={setTab} items={[
           ['stats', 'Estadísticas'],
-          ...(st === 'pre' ? [['picks', 'Recomendaciones']] as [Tab, string][] : []),
+          ...(st === 'pre' ? [['picks', 'Recomendaciones'], ['plan', 'Plan']] as [Tab, string][] : []),
           ...(st === 'post' ? [] : [['odds', 'Cuotas']] as [Tab, string][]),
           ['news', 'Noticias'], ['points', 'Puntos'],
           ...(st === 'pre' ? [['lines', 'Líneas']] as [Tab, string][] : []),
@@ -255,7 +257,8 @@ function GameDetail({ game, injuries, from, onClose }: { game: BasketGame; injur
       {st === 'pre' && <RestStrip game={game} />}
       {tab === 'stats' ? <GameStats game={game} onPick={pick} focus={focus} /> : tab === 'odds' ? <BasketOdds game={game} />
         : tab === 'news' ? <MatchNews sport="basket" teams={[game.away, game.home].map(t => ({ key: `${game.league}:${t.id}`, name: t.name, logo: t.logo }))} />
-        : tab === 'picks' ? <BasketPicksBoard games={[game]} injuries={injuries} onOpen={openPick} onOdds={() => setTab('odds')} />
+        : tab === 'picks' ? <BasketPicksBoard games={[game]} onOpen={openPick} onOdds={() => setTab('odds')} />
+        : tab === 'plan' ? (st === 'pre' ? <BasketMatchPlan game={game} /> : <Empty>El partido ya ha empezado: el plan es para antes.</Empty>)
         : tab === 'points' ? <GamePoints key={teamPick?.id} game={game} odds={odds.data} initial={teamPick?.period && teamPick.pointKind ? { period: teamPick.period, kind: teamPick.pointKind, line: teamPick.line } : undefined} />
           : tab === 'lines' ? <BasketLineScanner games={[game]} injuries={injuries} onPick={p => { setPlayer(p); setTab('value'); }} />
           : tab === 'h2h' ? <BasketTrends game={game} odds={odds.data} />
@@ -566,20 +569,17 @@ function Series({ series }: { series: { date: string; status: string; score: { a
   );
 }
 
-// Noticias y bajas del día con quién vuelve según sus partidos: el mismo cálculo que las recomendaciones (useBasketPicks, gameCtx),
+// Noticias y bajas del día con quién vuelve según sus partidos: el mismo cálculo que las recomendaciones (gameCtx, en el servidor),
 // con todas las líneas que tienen las casas y no sólo las de valor. Que las casas le pongan líneas dice que se le espera
-function BasketNewsDay({ games, injuries, outsOf }: { games: BasketGame[]; injuries: BasketInjury[]; outsOf: (teamId: string) => NonNullable<NewsDayGame['outs']> }) {
+function BasketNewsDay({ games, outsOf }: { games: BasketGame[]; outsOf: (teamId: string) => NonNullable<NewsDayGame['outs']> }) {
   const pre = useMemo(() => games.filter(g => g.state === 'pre'), [games]);
-  const q = useBasketPicks(pre, injuries);
-  const backsOf = (g: BasketGame) => {
-    const seen = new Set<string>();
-    return q.lines.filter(p => p.game.id === g.id && p.back?.k === 1 && p.who && !seen.has(p.who.id) && seen.add(p.who.id)).map(p => ({
-      name: p.who!.name, team: p.who!.teamId === g.away.id ? g.away.name : g.home.name, photo: p.who!.headshot ?? null,
-      why: `vuelve tras ${p.back!.missed} partidos${p.back!.debut ? ', su primero esta temporada' : ''}`
-    }));
-  };
+  const q = useBasketBacks(pre);
+  const backsOf = (g: BasketGame) => (q.data ?? []).filter(b => b.game === g.id).map(b => ({
+    name: b.name, team: b.teamId === g.away.id ? g.away.name : g.home.name, photo: b.photo,
+    why: `vuelve tras ${b.missed} partidos${b.debut ? ', su primero esta temporada' : ''}`
+  }));
   return (
-    <NewsDay sport="basket" backsLoading={!!pre.length && (q.oddsLoading || q.loaded < q.total)} games={games.map(g => ({
+    <NewsDay sport="basket" backsLoading={q.isLoading} games={games.map(g => ({
       id: g.id, title: `${g.away.name} @ ${g.home.name}`, when: new Date(g.date).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
       teams: [g.away, g.home].map(t => ({ key: `${g.league}:${t.id}`, name: t.name, logo: t.logo })),
       outs: g.league === 'nba' ? [...outsOf(g.away.id), ...outsOf(g.home.id)] : [],

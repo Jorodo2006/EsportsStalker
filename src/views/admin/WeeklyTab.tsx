@@ -6,8 +6,9 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronLeft, ChevronRight, Minus, X } from 'lucide-react';
+import { useDraw } from '@/lib/motion';
 import { cn, decimal, pct, tone } from '@/lib/format';
-import { calibration, GOALS, rowsOfWeek, streak, weeklyProgress, type Goal, type GoalState, type WeekProgress } from '@/lib/model-progress';
+import { calibration, CLV_MATCHES, clvBySport, GOALS, rowsOfWeek, streak, weeklyProgress, type Goal, type GoalState, type WeekProgress } from '@/lib/model-progress';
 import type { PredictionRow } from '@/lib/types';
 import { FOCUS, focusAt, focusName, nextMonday, type Focus, type FocusPlan } from '@/lib/focus';
 import { Badge, Button, Empty, ErrorBox, Loading, seg, segWrap } from '@/components/ui';
@@ -100,6 +101,7 @@ function FocusPanel({ plan }: { plan: FocusPlan }) {
 }
 
 function Weekly({ rows, plan }: { rows: PredictionRow[]; plan: FocusPlan }) {
+  const draw = useDraw();
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
   const ws = useMemo(() => weeklyProgress(rows, today, WEEKS), [rows, today]);
   // De entrada, la última semana terminada con algo resuelto (la de hoy está a medias); si no hay, la de hoy
@@ -149,7 +151,7 @@ function Weekly({ rows, plan }: { rows: PredictionRow[]; plan: FocusPlan }) {
               <XAxis dataKey="d" stroke={AXIS} fontSize={10} tickLine={false} axisLine={false} minTickGap={8} />
               <YAxis domain={[0, GOALS.length]} allowDecimals={false} stroke={AXIS} fontSize={11} tickLine={false} axisLine={false} width={36} />
               <Tooltip {...TIP} cursor={{ fill: 'rgba(255,255,255,0.04)' }} formatter={(v, _n, it) => [`${v} de ${(it.payload as { judged: number }).judged} con muestra`, 'Cumplidos']} />
-              <Bar dataKey="met" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
+              <Bar dataKey="met" radius={[4, 4, 0, 0]} maxBarSize={28} {...draw}>
                 {ws.map((_, k) => <Cell key={k} fill={ACC} fillOpacity={k === pick ? 1 : 0.45} cursor="pointer" />)}
               </Bar>
             </BarChart>
@@ -165,13 +167,15 @@ function Weekly({ rows, plan }: { rows: PredictionRow[]; plan: FocusPlan }) {
               <YAxis stroke={AXIS} fontSize={11} tickLine={false} axisLine={false} width={48} tickFormatter={v => decimal(Number(v), 0)} />
               <ReferenceLine y={0} stroke="#52525b" />
               <Tooltip {...TIP} cursor={{ fill: 'rgba(255,255,255,0.04)' }} formatter={(v, _n, it) => [`${units(Number(v))} en ${(it.payload as { n: number }).n}`, 'Beneficio']} />
-              <Bar dataKey="pl" radius={2} maxBarSize={28} isAnimationActive={false}>
+              <Bar dataKey="pl" radius={2} maxBarSize={28} {...draw}>
                 {ws.map((x, k) => <Cell key={k} fill={x.picks.pl >= 0 ? POS : NEG} fillOpacity={k === pick ? 1 : 0.5} cursor="pointer" />)}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
         </ChartPanel>
       </div>
+
+      <ClvPanel rows={rows} />
 
       <SportsTable w={w} />
 
@@ -196,6 +200,7 @@ function ChartPanel({ title, aside, children, h = 'h-52' }: { title: ReactNode; 
 
 // Un objetivo: la cifra de la semana elegida, si se cumple y su evolución en las últimas semanas con la raya del objetivo
 function GoalCard({ g, w, ws, onPick }: { g: Goal; w: WeekProgress; ws: WeekProgress[]; onPick: (k: number) => void }) {
+  const draw = useDraw();
   const s = w.goals[g.id];
   const scale = g.unit === 'mil' ? 1 : 100;
   const data = ws.map((x, k) => ({ k, d: shortWeek(x.week), v: x.goals[g.id].value == null || x.goals[g.id].ok == null ? null : x.goals[g.id].value! * scale }));
@@ -211,13 +216,42 @@ function GoalCard({ g, w, ws, onPick }: { g: Goal; w: WeekProgress; ws: WeekProg
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 4, right: 4, left: 4, bottom: 0 }} onClick={e => { const k = Number(e?.activeTooltipIndex); if (Number.isFinite(k)) onPick(k); }}>
             <ReferenceLine y={g.target * scale} stroke={AXIS} strokeDasharray="3 3" />
-            <Line dataKey="v" type="monotone" stroke={ACC} strokeWidth={2} dot={{ r: 2, fill: ACC }} connectNulls isAnimationActive={false} />
+            <Line dataKey="v" type="monotone" stroke={ACC} strokeWidth={2} dot={{ r: 2, fill: ACC }} connectNulls {...draw} />
             <Tooltip {...TIP} formatter={v => [goalValue(g, Number(v) / scale), g.label]} />
           </LineChart>
         </ResponsiveContainer>
       </div>
       <div className="mt-1 text-nota leading-4 text-zinc-400">Objetivo: {g.text}</div>
     </section>
+  );
+}
+
+// El objetivo principal, por deporte y con todas las semanas juntas: ¿el mercado va hacia lo que se recomienda?
+const CLV_TEXT = { up: 'Sí: bate al cierre', down: 'No: la cuota sube después', unknown: 'Aún no se puede decir' } as const;
+function ClvPanel({ rows }: { rows: PredictionRow[] }) {
+  const list = useMemo(() => clvBySport(rows, Date.now() - WEEKS * 7 * 864e5), [rows]);
+  return (
+    <Panel title="¿Hay ventaja? La cuota de cierre por deporte" aside={`últimas ${WEEKS} semanas`}>
+      {!list.length ? <Empty>Todavía no hay recomendaciones con cuota de cierre.</Empty> : (
+        <ul className="divide-y divide-zinc-800">
+          {list.map(s => (
+            <li key={s.sport} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 px-4 py-2.5">
+              <span className="w-24 text-fila font-semibold text-zinc-50">{SPORT_NAME[s.sport] ?? s.sport}</span>
+              <span className={cn('w-16 text-right font-score text-fila font-semibold tnum', s.verdict === 'unknown' ? 'text-zinc-300' : tone(s.clv))}>{signedPct(s.clv)}</span>
+              <span className={cn('text-fila', s.verdict === 'up' ? 'text-emerald-300' : s.verdict === 'down' ? 'text-rose-300' : 'text-zinc-400')}>{CLV_TEXT[s.verdict]}</span>
+              <span className="w-full text-nota text-zinc-500 tnum sm:ml-auto sm:w-auto">
+                {s.margin == null || s.matches < CLV_MATCHES ? '' : `±${pct(s.margin)} · `}mejor que el cierre en el {pct(s.beat)} de {s.n.toLocaleString('es-ES')} ({s.matches} {s.matches === 1 ? 'partido' : 'partidos'})
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="border-t border-zinc-800 px-4 py-2.5 text-nota leading-5 text-zinc-500">
+        La cuota al recomendar frente a la de justo antes de empezar. Es el objetivo principal porque avisa mucho antes que el beneficio. Se cuenta
+        por partido y con menos de {CLV_MATCHES} partidos no se dice nada. Batir al cierre es buena señal, pero para ganar dinero hay que batirlo por
+        más que el margen de la casa, que suele ser del 5 al 7 %.
+      </p>
+    </Panel>
   );
 }
 
@@ -250,6 +284,7 @@ function SportsTable({ w }: { w: WeekProgress }) {
 
 // «Ver más detalle»: lo mismo con más gráficos, para quien quiera entrar en el porqué
 function Detail({ rows, ws, w, plan }: { rows: PredictionRow[]; ws: WeekProgress[]; w: WeekProgress; plan: FocusPlan }) {
+  const draw = useDraw();
   const data = useMemo(() => {
     let acc = 0;
     return ws.map(x => {
@@ -280,7 +315,7 @@ function Detail({ rows, ws, w, plan }: { rows: PredictionRow[]; ws: WeekProgress
               <YAxis {...axis} fontSize={11} width={48} tickFormatter={v => decimal(Number(v), 0)} />
               <ReferenceLine y={0} stroke="#52525b" />
               <Tooltip {...TIP} formatter={v => [units(Number(v)), 'Acumulado']} />
-              <Area dataKey="acc" type="monotone" stroke={ACC} strokeWidth={2} fill={ACC} fillOpacity={0.08} dot={false} isAnimationActive={false} />
+              <Area dataKey="acc" type="monotone" stroke={ACC} strokeWidth={2} fill={ACC} fillOpacity={0.08} dot={false} {...draw} />
             </AreaChart>
           </ResponsiveContainer>
         </ChartPanel>
@@ -293,8 +328,8 @@ function Detail({ rows, ws, w, plan }: { rows: PredictionRow[]; ws: WeekProgress
               <YAxis {...axis} fontSize={11} width={40} domain={['auto', 'auto']} tickFormatter={v => `${v}`} />
               <Tooltip {...TIP} formatter={(v, n) => [`${decimal(Number(v))} %`, n === 'hit' ? 'Acierta' : 'Decía']} />
               <Legend iconType="plainline" wrapperStyle={{ fontSize: 11, color: '#d4d4d8' }} formatter={n => (n === 'hit' ? 'Acierta' : 'Decía')} />
-              <Line dataKey="said" type="monotone" stroke={AXIS} strokeDasharray="4 4" strokeWidth={2} dot={false} connectNulls isAnimationActive={false} />
-              <Line dataKey="hit" type="monotone" stroke={ACC} strokeWidth={2} dot={{ r: 3, fill: ACC }} connectNulls isAnimationActive={false} />
+              <Line dataKey="said" type="monotone" stroke={AXIS} strokeDasharray="4 4" strokeWidth={2} dot={false} connectNulls {...draw} />
+              <Line dataKey="hit" type="monotone" stroke={ACC} strokeWidth={2} dot={{ r: 3, fill: ACC }} connectNulls {...draw} />
             </LineChart>
           </ResponsiveContainer>
         </ChartPanel>
@@ -307,7 +342,7 @@ function Detail({ rows, ws, w, plan }: { rows: PredictionRow[]; ws: WeekProgress
               <YAxis {...axis} fontSize={11} width={40} tickFormatter={tick} />
               <ReferenceLine y={0} stroke="#52525b" />
               <Tooltip {...TIP} cursor={{ fill: 'rgba(255,255,255,0.04)' }} formatter={v => [`${decimal(Number(v))} milésimas`, 'Ventaja']} />
-              <Bar dataKey="edge" radius={2} maxBarSize={28} isAnimationActive={false}>
+              <Bar dataKey="edge" radius={2} maxBarSize={28} {...draw}>
                 {data.map((x, k) => <Cell key={k} fill={(x.edge ?? 0) >= 0 ? POS : NEG} />)}
               </Bar>
             </BarChart>
@@ -322,7 +357,7 @@ function Detail({ rows, ws, w, plan }: { rows: PredictionRow[]; ws: WeekProgress
               <YAxis {...axis} fontSize={11} width={40} tickFormatter={tick} />
               <ReferenceLine y={0} stroke="#52525b" />
               <Tooltip {...TIP} cursor={{ fill: 'rgba(255,255,255,0.04)' }} formatter={v => [`${decimal(Number(v))} %`, 'CLV']} />
-              <Bar dataKey="clv" radius={2} maxBarSize={28} isAnimationActive={false}>
+              <Bar dataKey="clv" radius={2} maxBarSize={28} {...draw}>
                 {data.map((x, k) => <Cell key={k} fill={(x.clv ?? 0) >= 0 ? POS : NEG} />)}
               </Bar>
             </BarChart>
@@ -339,8 +374,8 @@ function Detail({ rows, ws, w, plan }: { rows: PredictionRow[]; ws: WeekProgress
                 <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 100, y: 100 }]} stroke={AXIS} strokeDasharray="3 3" />
                 <Tooltip {...TIP} labelFormatter={v => `Decía ${v} %`} formatter={(v, n) => [`${decimal(Number(v))} %`, n === 'all' ? `Acierta (${WEEKS} semanas)` : 'Acierta (esta semana)']} />
                 <Legend iconType="plainline" wrapperStyle={{ fontSize: 11, color: '#d4d4d8' }} formatter={n => (n === 'all' ? `${WEEKS} semanas` : 'Esta semana')} />
-                <Line dataKey="all" type="monotone" stroke={AXIS} strokeWidth={2} dot={{ r: 3, fill: AXIS }} isAnimationActive={false} />
-                <Line dataKey="week" type="monotone" stroke={ACC} strokeWidth={2} dot={{ r: 4, fill: ACC }} connectNulls isAnimationActive={false} />
+                <Line dataKey="all" type="monotone" stroke={AXIS} strokeWidth={2} dot={{ r: 3, fill: AXIS }} {...draw} />
+                <Line dataKey="week" type="monotone" stroke={ACC} strokeWidth={2} dot={{ r: 4, fill: ACC }} connectNulls {...draw} />
               </LineChart>
             </ResponsiveContainer>
           )}
@@ -355,7 +390,7 @@ function Detail({ rows, ws, w, plan }: { rows: PredictionRow[]; ws: WeekProgress
               <ReferenceLine y={0} stroke="#52525b" />
               <ReferenceLine y={2} stroke={POS} strokeDasharray="3 3" />
               <Tooltip {...TIP} formatter={v => [`${decimal(Number(v))} %`, 'ROI']} />
-              <Line dataKey="roi" type="monotone" stroke={ACC} strokeWidth={2} dot={{ r: 3, fill: ACC }} connectNulls isAnimationActive={false} />
+              <Line dataKey="roi" type="monotone" stroke={ACC} strokeWidth={2} dot={{ r: 3, fill: ACC }} connectNulls {...draw} />
             </LineChart>
           </ResponsiveContainer>
         </ChartPanel>

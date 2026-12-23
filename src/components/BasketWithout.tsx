@@ -4,12 +4,11 @@
 import { useState } from 'react';
 import { ChevronDown, Newspaper, Plus } from 'lucide-react';
 import { cn, odd } from '@/lib/format';
-import { BASKET_MARKETS, playerOut } from '@/lib/basket-model';
+import { BASKET_MARKETS } from '@/lib/basket-model';
 import { hasValue, pickVerdict, type BasketPick } from '@/lib/basket-picks';
 import { VERDICT_LABEL } from '@/lib/value';
-import { keyAbsentee, withoutSplits, type WithoutRow } from '@/lib/basket-without';
+import type { Absent } from '@/lib/basket-day';
 import { ageOf } from '@/lib/slip-live';
-import type { BasketGame, BasketInjury, BasketSide, BasketTeamLogs, MatchOdds } from '@/lib/types';
 import { Badge } from './ui';
 import { OpenHint, PickAvatar, p0, signed } from './PickParts';
 import { BookTag } from './BookIcon';
@@ -18,52 +17,11 @@ const OPEN_KEY = 'basket-without-open';
 const dec1 = (v: number) => v.toFixed(1).replace('.', ',');
 const decLine = (v: number) => String(v).replace('.', ',');
 
-// La línea de la casa de ese jugador y estadística: la más igualada (la principal) y su mejor cuota al «más»
-function bookLine(odds: MatchOdds | undefined, name: string, label: string) {
-  const prefix = `player|${label}|${name.toLowerCase()}|`;
-  let best: { line: number; price: number; book: string; gap: number } | null = null;
-  for (const m of odds?.markets ?? []) {
-    if (!m.key.startsWith(prefix) || m.line == null) continue;
-    const over = m.outcomes.find(o => o.id === 'over'), under = m.outcomes.find(o => o.id === 'under');
-    const top = Object.entries(over?.prices ?? {}).sort((a, b) => b[1] - a[1])[0];
-    if (!top) continue;
-    const u = Math.max(0, ...Object.values(under?.prices ?? {}));
-    const gap = u ? Math.abs(top[1] - u) : 9;
-    if (!best || gap < best.gap) best = { line: m.line, price: top[1], book: top[0], gap };
-  }
-  return best;
-}
-
-interface Absent { game: BasketGame; team: BasketSide; teamName: string; name: string; injury: BasketInjury | null; rows: (WithoutRow & { headshot?: string })[] }
 const SHOWN = 4;
 
-// Las bajas importantes de los partidos (antes de empezar) con sus compañeros que cambian
-export function absencesOf(games: BasketGame[], injuries: BasketInjury[], logsOf: (g: BasketGame, side: 'away' | 'home') => BasketTeamLogs | undefined): Absent[] {
-  const out: Absent[] = [];
-  for (const g of games) {
-    if (g.state !== 'pre') continue;
-    for (const side of ['away', 'home'] as const) {
-      const data = logsOf(g, side);
-      if (!data) continue;
-      const team = g[side];
-      for (const p of data.players) {
-        // El parte de ESPN (con las de las noticias) en la NBA; en el resto, el estado de la plantilla
-        const inj = g.league === 'nba' ? injuries.find(i => i.playerId === p.id && i.teamId === team.id) ?? null : null;
-        if (!playerOut(inj?.status ?? (g.league === 'nba' ? null : p.injury), 0)) continue;
-        const key = keyAbsentee(data, p.id, g.date);
-        if (!key) continue;
-        // Los que tampoco juegan hoy no cuentan como compañeros que ganan minutos
-        const alsoOut = (id: string) => { const x = data.players.find(q => q.id === id); const i = g.league === 'nba' ? injuries.find(j => j.playerId === id) : null; return playerOut(i?.status ?? (g.league === 'nba' ? null : x?.injury), 0); };
-        const rows = withoutSplits(data, p.id, g.date, alsoOut).slice(0, 12);
-        if (rows.length) out.push({ game: g, team, teamName: team.name, name: p.name, injury: inj, rows: rows.map(r => ({ ...r, headshot: data.players.find(q => q.id === r.playerId)?.headshot })) });
-      }
-    }
-  }
-  return out;
-}
-
-export function BasketWithout({ absents, picks, lines, oddsOf, onAdd, onOpen, oneGame }: {
-  absents: Absent[]; picks: BasketPick[]; lines: BasketPick[]; oddsOf: (g: BasketGame) => MatchOdds | undefined;
+// absents los calcula el servidor (absentsOf de lib/basket-day.ts); picks: las de la pantalla, que ya llevan la noticia en la fiabilidad
+export function BasketWithout({ absents, picks, onAdd, onOpen, oneGame }: {
+  absents: Absent[]; picks: BasketPick[];
   onAdd: (p: BasketPick) => void; onOpen: (p: BasketPick) => void; oneGame: boolean;
 }) {
   // En la pantalla de recomendaciones va plegado (con varios partidos ocupaba más que las recomendaciones); en la ficha de un partido,
@@ -94,19 +52,13 @@ export function BasketWithout({ absents, picks, lines, oddsOf, onAdd, onOpen, on
               </span>
             </div>
             <div className="mt-2 flex flex-col">
-              {[...a.rows].sort((x, y) => +!!bookLine(oddsOf(a.game), y.name, BASKET_MARKETS[y.market].label) - +!!bookLine(oddsOf(a.game), x.name, BASKET_MARKETS[x.market].label)).slice(0, SHOWN).map(r => {
+              {[...a.rows].sort((x, y) => +!!y.line - +!!x.line).slice(0, SHOWN).map(r => {
                 const label = BASKET_MARKETS[r.market].label;
-                const line = bookLine(oddsOf(a.game), r.name, label);
+                const line = r.line;
                 const up = r.withoutAvg > r.withAvg;
-                // El análisis de Sharpex de la línea principal de la casa: primero el lado hacia el que cambia sin él (si sube, el «más»;
-                // si baja, el «menos») y, si ese no se calcula, el otro. En la NBA, con una baja reciente el «menos» no se recomienda
-                // (noFreshUnder) y sale el «más» de esa línea. Primero las recomendaciones (llevan la noticia en la fiabilidad), luego el
-                // resto de líneas calculadas: así toda cuota de la casa se puede llevar al cupón y abrir su análisis
-                const want = up ? 'over' : 'under', other = up ? 'under' : 'over';
-                const is = (x: BasketPick, s: string) => !!line && x.who?.id === r.playerId && x.marketKey === r.market && x.side === s && x.line === line.line;
-                const pick = line ? picks.find(x => is(x, want)) ?? lines.find(x => is(x, want)) ?? picks.find(x => is(x, other)) ?? lines.find(x => is(x, other)) : undefined;
+                const pick = r.pick ? picks.find(x => x.id === r.pick!.id) ?? r.pick : null;
                 const verdict = pick ? pickVerdict(pick) : null;
-                const face = <PickAvatar photo={r.headshot} name={r.name} badge={a.team.logo} />;
+                const face = <PickAvatar photo={r.headshot} name={r.name} badge={a.game[a.side].logo} />;
                 const who = (
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-score text-[15px] font-semibold leading-[18px] text-zinc-50 transition group-hover:text-amber-300">{r.name}</span>

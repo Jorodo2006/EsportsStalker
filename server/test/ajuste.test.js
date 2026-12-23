@@ -112,3 +112,27 @@ test('el reajuste del día: generales siempre, un mercado sólo con muestra prop
   assert.strictEqual(by.fb_match.applied, true);
   assert.strictEqual(by['player:Rebotes'].w, 0.35);
 });
+
+test('las escaleras (sólo «más») llevan su propio peso, con el margen quitado como en la interfaz', async () => {
+  const { modelo } = require('../shared/modelo');
+  assert.equal(T.LADDER_POWER, (await modelo('value')).LADDER_POWER);
+  assert.deepStrictEqual(T.kindsOfRow('basket', 'player|Puntos|x|19.5', true), ['player:Escaleras']);
+  const row = (key, out, over = {}) => ({ sport: 'basket', match: 'nba:1', key, out, start: '2026-12-01T00:00:00Z', price: '2.00', one_sided: null, p: '0.45', p_model: '0.5', p_market: '0.48', status: 'won', ...over });
+  const a = 'player|Puntos|x|19.5', b = 'player|Puntos|y|9.5';
+  const xs = T.tuningRows([row(a, 'over'), row(b, 'over'), row(b, 'under'), row(b, 'over', { one_sided: true })]);
+  assert.deepStrictEqual(xs.map(x => x.kinds[0]), ['player:Escaleras', 'player', 'player', 'player:Escaleras']);
+  assert.ok(Math.abs(xs[0].f - Math.pow(0.5, 1.24)) < 1e-9); // lo guardado antes llevaba un margen fijo
+  assert.equal(xs[1].f, 0.48);
+});
+
+test('una mejora que viene de un solo partido no cambia el peso', () => {
+  // 20 partidos de 40 líneas: en 19 el modelo y la casa dicen lo mismo y en uno, con todas acertadas, el modelo decía más
+  const rows = Array.from({ length: 800 }, (_, i) => { const g = Math.floor(i / 40); return g ? { g, m: 0.5, f: 0.5, y: i % 2 } : { g, m: 0.75, f: 0.5, y: 1 }; });
+  const r = T.fitWeight([...rows, ...rows, ...rows, ...rows], rows, 0.3, T.RULES);
+  assert.equal(r.applied, false);
+  assert.match(r.reason, /puede ser suerte/);
+  assert.ok(T.gainT(rows, 0.3, 0.35) < 1.5);
+  // La misma ventaja en todos los partidos sí lo cambia
+  const all = rows.map((x, i) => ({ g: x.g, m: 0.75, f: 0.5, y: i % 4 ? 1 : 0 }));
+  assert.equal(T.fitWeight([...all, ...all, ...all, ...all], all, 0.3, T.RULES).applied, true);
+});

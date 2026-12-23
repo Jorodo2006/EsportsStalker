@@ -169,14 +169,14 @@ export function PlanSetup({ inp, set, custom, setCustom, balance, target, toRetu
       </Step>
       )}
 
-      <Step n={3} title="Cuándo empiezan" aside={<span className="text-[11px] text-zinc-500">{anyLoading ? 'buscando…' : `${total} partido${total === 1 ? '' : 's'}`}</span>}>
+      <Step n={4} title="Cuándo empiezan" aside={<span className="text-[11px] text-zinc-500">{anyLoading ? 'buscando…' : `${total} partido${total === 1 ? '' : 's'}`}</span>}>
         <div className={cn(segWrap, 'w-full')}>
           {WINDOWS.map(h => <button key={h} type="button" aria-pressed={inp.hours === h} className={cn(seg(inp.hours === h), 'flex-1')} onClick={() => set({ hours: h })}>{hoursLabel(h)}</button>)}
         </div>
         <p className="text-xs text-zinc-500">Partidos que empiezan en las próximas {inp.hours} horas. {inp.hours === 48 ? 'Más allá todavía no hay cuotas.' : 'Cuanto menos tiempo, más al día van las cuotas.'}</p>
       </Step>
 
-      <Step n={4} title="Deportes y competiciones">
+      <Step n={5} title="Deportes y competiciones">
         <div className="flex flex-wrap gap-1.5">
           {PLAN_SPORTS.map(s => {
             const on = inp.sports.includes(s.id);

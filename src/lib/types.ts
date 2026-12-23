@@ -81,6 +81,7 @@ export interface FootballComboLeg {
 }
 
 export interface PredictionIn {
+  oneSided?: boolean; // línea de escalera de baloncesto (la casa sólo tiene el «más»)
   sport: Sport; match: string; key: string; out: string; start: string; group: string; title: string; event: string; league: string;
   book?: string; price: number; p: number; pModel?: number | null; pMarket?: number | null; ev: number; rel?: number;
   photo?: string; // la foto del jugador o el escudo, para la notificación del aviso de valor
@@ -147,6 +148,7 @@ export interface PredictionRow {
   // closePrice: la cuota de cierre de la casa (la última antes de empezar, del histórico; bets/closing.js); null si no se leyó cerca
   sport: Sport; group: string; league: string; book: string; price: number; firstPrice: number; closePrice: number | null; firstAt?: string; p: number; pModel: number | null;
   pMarket: number | null; ev: number; rel: number | null; status: 'won' | 'lost' | 'void'; start: string; title: string; event: string; result: string | null;
+  extra?: boolean; // recomendada de baloncesto fuera de la muestra al azar: no cuenta al medir todas las líneas
 }
 // Lo que falta por resolver, por lo que le pasa: por jugar, en juego (menos de 2 h), acabadas esperando resultado y sin poder
 // resolver en 4 días (fuera de las cuentas). oldestWaiting: el partido más antiguo de las que esperan resultado
@@ -156,15 +158,30 @@ export interface Bet365Key { sports: string[]; limit?: number; used?: number; to
 export interface Bet365Read { sport: string; tournaments: number[]; reason: 'morning' | 'midday' | 'afternoon' | 'evening' | 'night' | 'prematch' | 'manual'; fixtures: number; matched: number; error: string | null; missed?: string[]; at: string }
 // unknown: mercados de jugador de fútbol de la última semana que no se supo convertir (sus nombres en OddsPapi no se conocían)
 export interface Bet365Status { keys: Bet365Key[]; reads: Bet365Read[]; unknown?: string[] }
-export interface PredictionReport { pending: number; unknown: number; since: string | null; queue: PredictionQueue & { bySport: Partial<Record<Sport, PredictionQueue>> }; rows: PredictionRow[] }
+export interface PredictionReport { pending: number; unknown: number; since: string | null; sampled?: { shown: number; total: number } | null; queue: PredictionQueue & { bySport: Partial<Record<Sport, PredictionQueue>> }; rows: PredictionRow[] }
 
 // fromSlip: la combinada viene del boleto (se vacía al guardarla)
 export type BetDraft = Partial<Bet> & { fromSlip?: boolean };
 // Lo leído de la captura de un ticket: el borrador y, por selección, si se ha enlazado a su partido (y si no, por qué)
 export interface TicketScan {
   book: string; kind: 'single' | 'combo' | 'builder'; draft: BetDraft; warnings: string[];
-  legs: { linked: boolean; text: string; game: string | null; why: string | null }[];
+  // sub, near y match: lo de debajo, el partido como lo pone la casa y el nuestro, para preguntar lo que no se entiende (learn.js)
+  legs: { linked: boolean; text: string; game: string | null; why: string | null; sub?: string; near?: string | null; match?: string | null; none?: boolean }[];
 }
+
+// Lo que se pregunta cuando no se entiende una selección (server/services/bets/learn.js), lo que vuelve y lo aprendido
+export interface ComboHelp { games: { sport: Sport; id: string; event: string; league: string; start: string }[]; meanings: Partial<Record<Sport, { id: string; label: string }[]>> }
+export interface ComboTaught { sport: Sport; match: string; event: string; league: string; start: string; market: string | null; selection: string; ref: BetRef | null; none?: boolean; learned: string[] }
+export interface ComboLesson { id: number; sport: Sport; kind: 'market' | 'team'; says: string; means: string }
+
+// Una valoración de «Valorar una combinada» como se guarda para medirla (server/services/bets/combos.js) y su resumen. said: las que
+// tenían que salir según el modelo; product: multiplicando sin contar con que van ligadas; units: a 1 unidad cada una
+export interface ComboSave {
+  replace?: number | null; book: string; kind: string; level: string; p: number; low: number; high: number; product: number; odds: number;
+  legs: { sport: string; match: string; key: string; out: string; selection: string; start: string; event: string; title: string; p: number; rel: number; odds: number }[];
+}
+export interface ComboTally { n: number; won: number; said: number; product: number; priced: number; units: number }
+export interface ComboReport { levels: (ComboTally & { level: 'good' | 'fair' | 'bad' | 'unknown' })[]; linked: ComboTally; pending: number; out: number }
 
 // Ranking de apostadores (server/services/bets/ranking.js): sólo perfiles públicos y apuestas comprobadas. Cada apuesta cuenta
 // 1 unidad apostada (stake plano): units, lo ganado así; yield, units entre n; hit, las que ganan algo. Nunca hay dinero
@@ -361,7 +378,7 @@ export interface AutoStatus {
 export type BackendStatus = { gateway: boolean; bets: boolean; esports: boolean; odds: boolean; basket?: boolean; tennis?: boolean; football?: boolean; mma?: boolean; challenger?: boolean };
 
 // ---------- Fútbol (servicio football: ESPN) ----------
-export type FootballLeagueId = 'laliga' | 'champions' | 'premier' | 'seriea' | 'bundesliga' | 'ligue1' | 'europa' | 'conference' | 'segunda' | 'copa' | 'aleague' | 'nations' | 'amistosos' | 'wchampions' | 'ligaf' | 'wsl';
+export type FootballLeagueId = 'laliga' | 'champions' | 'premier' | 'seriea' | 'bundesliga' | 'ligue1' | 'europa' | 'conference' | 'segunda' | 'copa' | 'supercopait' | 'aleague' | 'nations' | 'amistosos' | 'wchampions' | 'ligaf' | 'wsl';
 // Una noticia unida a los equipos de un partido (server/shared/news.js). seen_at: cuándo la vio Sharpex. teams: claves de los
 // equipos (fútbol: id de ESPN; baloncesto: «nba:19»).
 // tags: baja, duda, vuelve, sancion, rotacion, alineacion, entrenador
@@ -786,6 +803,14 @@ export interface Api {
     authEvents(p?: { kind?: string; limit?: number; before?: string }): Promise<AuthEventRow[]>;
     // Acierto del modelo: las recomendaciones resueltas de todos los deportes
     predictions(): Promise<PredictionReport>;
+    // «Valorar una combinada»: enlazar una selección escrita a mano, guardar la valoración (sin quién la hizo) y si acierta al valorar
+    comboLink(q: { text: string; match?: string; event?: string; date?: string }): Promise<{ event: string; league: string; market: string; selection: string; ref: BetRef }>;
+    comboHelp(): Promise<ComboHelp>;
+    comboTeach(q: { text?: string; sub?: string; near?: string | null; match: string; means?: string; written?: string }): Promise<ComboTaught>;
+    comboLearned(): Promise<ComboLesson[]>;
+    comboForget(id: number): Promise<{ ok: boolean }>;
+    comboSave(c: ComboSave): Promise<{ id: number }>;
+    comboReport(): Promise<ComboReport>;
     // Cupo de cada clave de OddsPapi (por los deportes que la usan, nunca la clave) y últimas lecturas de Bet365
     bet365(): Promise<Bet365Status>;
     canal: {
@@ -922,6 +947,7 @@ export interface Api {
     picksDay(date: string, book?: string): Promise<FootballDayPick[]>;
     picksLines(date: string, book?: string, all?: boolean): Promise<FootballLineRow[]>; // all: también las que el escáner deja fuera
     picksPrice(legs: TicketLeg[]): Promise<FootballLineRow[]>; // las de esos partidos, con la cuota del ticket en lo que no está leído
+    picksMatch(id: string, date: string, book?: string): Promise<{ rows: FootballLineRow[]; players: FootballComboLeg[] }>; // las líneas de un partido, para su plan (pide cuenta)
     picksCombos(date: string, book?: string): Promise<FootballComboLeg[]>; // las líneas de jugador del día, para las combinadas (pide cuenta)
   };
   mma: {
@@ -985,6 +1011,9 @@ export interface Api {
     colors(league: BasketLeagueId): Promise<Record<string, BasketTeamColor>>;
     teamLogs(league: BasketLeagueId, teamId: string): Promise<BasketTeamLogs>;
     injuries(): Promise<BasketInjury[]>;
+    backs(ids: string[], days: string[]): Promise<import('./basket-day').BasketPicksReply['backs']>;
+    // Las recomendaciones de unos partidos, calculadas en el servidor; days, los días de España en que se juegan (lib/use-basket-picks.ts)
+    picks(ids: string[], days: string[], book: string): Promise<import('./basket-day').BasketPicksReply>;
     boxscore(gameId: string): Promise<BasketBox>;
     // El partido de un jugador por cuartos y sus tiros (sólo NBA y WNBA)
     playerGame(gameId: string, playerId: string): Promise<BasketPlayerGame>;

@@ -16,6 +16,13 @@ export interface PlanPick {
   ref?: BetRef;
   // La cara (PickAvatar): el jugador, el luchador o el escudo de la apuesta
   face?: PickFaceData;
+  // Lo que dice el modelo solo, sin mezclar con la casa: es lo que vale si la selección no trae cuota («Crear apuesta»)
+  pm?: number;
+  // La probabilidad es la de las casas sin su margen, porque el modelo no calcula ese mercado (sólo en Valorar una combinada)
+  house?: boolean;
+  // El equipo de la selección o de su jugador, como en las claves (a: local en fútbol, visitante en baloncesto): para saber cuánto va
+  // ligada con otras del mismo partido (combo-corr.ts)
+  side?: 'a' | 'b' | null;
   // Una línea de explicación debajo (las combinadas de jugadores: su equipo y las veces que lo hizo)
   note?: string;
 }

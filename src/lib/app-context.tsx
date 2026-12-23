@@ -2,7 +2,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BetDraft, MatchEvent, Settings, SlipLeg, Sport } from './types';
-import { wallet } from './format';
+import { odd, wallet } from './format';
+import { flyToSlip } from './motion';
 import { listenOdds } from './odds-live';
 import { askLogin, useMember, useUser } from '@/components/AuthGate';
 import { backTo, currentRoute, navigate, startHistory } from './history';
@@ -202,6 +203,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // La hora a la que se vio la cuota, para decir en el cupón de cuándo es
       setSlip(s => [...s, { sport: route.app, ...l, ...(l.live ? { live: { ...l.live, at: l.live.at ?? Date.now() } } : {}) }]);
       toast(`Añadida al cupón (${slip.length + 1})`);
+      flyToSlip(l.odds > 1 ? odd(l.odds) : '+1');
     },
     removeFromSlip: i => setSlip(s => s.filter((_, j) => j !== i)),
     keepInSlip: keep => setSlip(s => s.filter(keep)),

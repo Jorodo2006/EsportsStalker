@@ -5,6 +5,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useQuery } from '@tanstack/react-query';
+import { Download } from 'lucide-react';
+import { useDraw } from '@/lib/motion';
 import { cn, odd, pct, tone } from '@/lib/format';
 import { tooFar } from '@/lib/value';
 import { isPick } from '@/lib/model-progress';
@@ -94,11 +96,11 @@ export default function ModelTab() {
   const rows = useMemo(() => {
     const since = range === 'all' ? 0 : Date.now() - Number(range) * 864e5;
     return (q.data?.rows ?? []).filter(r => (sport === 'all' || r.sport === sport) && (league === 'all' || r.league === league)
-      && +new Date(r.start) >= since && (scope === 'lines' || isPick(r)));
+      && +new Date(r.start) >= since && (scope === 'lines' ? !r.extra : isPick(r)));
   }, [q.data, sport, league, range, scope]);
   // El resumen semanal va siempre por semanas: no le afecta el periodo
   const weekRows = useMemo(() => (q.data?.rows ?? []).filter(r => (sport === 'all' || r.sport === sport) && (league === 'all' || r.league === league)
-    && (scope === 'lines' || isPick(r))), [q.data, sport, league, scope]);
+    && (scope === 'lines' ? !r.extra : isPick(r))), [q.data, sport, league, scope]);
   // Sólo los deportes que ya tienen alguna resuelta, y las competiciones del elegido de la que más a la que menos
   const sports = useMemo(() => SPORT_ORDER.filter(s => (q.data?.rows ?? []).some(r => r.sport === s)), [q.data]);
   const leagues = useMemo(() => {
@@ -120,6 +122,12 @@ export default function ModelTab() {
         <Tabs value={scope} onChange={setScope} items={[{ value: 'picks', label: 'Recomendadas' }, { value: 'lines', label: 'Todas las líneas' }]} />
         {data.since && <span className="text-xs text-zinc-500 lg:ml-auto">Registro desde el {new Date(data.since).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}</span>}
       </div>
+      {(data.sampled && scope === 'lines' || sport !== 'all') && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-zinc-500">
+          {data.sampled && scope === 'lines' && <span>De las líneas no recomendadas de baloncesto se enseña una muestra al azar de 1.500 por semana ({data.sampled.shown.toLocaleString('es-ES')} de {data.sampled.total.toLocaleString('es-ES')} en total).</span>}
+          {sport !== 'all' && <a href={`/api/admin/predictions/export?sport=${sport}&days=90`} download className="flex items-center gap-1.5 text-amber-400 hover:underline sm:ml-auto"><Download size={13} />Descargar las de {SPORT_NAME[sport].toLowerCase()} de los últimos 90 días (CSV)</a>}
+        </div>
+      )}
       {leagues.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 border-t border-zinc-800/70 pt-3" role="group" aria-label="Competición">
           {[{ v: 'all', label: 'Todas' }, ...leagues.map(l => ({ v: l, label: leagueName(l) }))].map(x => (
@@ -464,6 +472,7 @@ function RecentResolved({ rows }: { rows: PredictionRow[] }) {
 // Beneficio acumulado a 1 unidad por recomendación, día a día, frente a lo que esperaba el modelo (la suma de sus EV). Si la línea
 // real va muy por debajo de la esperada durante semanas, el modelo es optimista
 function ProfitCurve({ rows }: { rows: PredictionRow[] }) {
+  const draw = useDraw();
   const data = useMemo(() => {
     const byDay = new Map<string, { pl: number; ev: number }>();
     for (const r of rows) {
@@ -496,8 +505,8 @@ function ProfitCurve({ rows }: { rows: PredictionRow[] }) {
             <ReferenceLine y={0} stroke="#52525b" />
             <Tooltip contentStyle={{ background: '#18181b', border: '1px solid #3f3f46', borderRadius: 6, fontSize: 12 }} labelStyle={{ color: '#d4d4d8' }}
               formatter={(v, name) => [units(Number(v)), name === 'pl' ? 'Real' : 'Esperado']} />
-            <Area dataKey="ev" type="monotone" stroke="#85948f" strokeDasharray="4 4" fill="none" dot={false} isAnimationActive={false} />
-            <Area dataKey="pl" type="monotone" stroke="var(--acc-400)" strokeWidth={2} fill="var(--acc-400)" fillOpacity={0.08} dot={false} isAnimationActive={false} />
+            <Area dataKey="ev" type="monotone" stroke="#85948f" strokeDasharray="4 4" fill="none" dot={false} {...draw} />
+            <Area dataKey="pl" type="monotone" stroke="var(--acc-400)" strokeWidth={2} fill="var(--acc-400)" fillOpacity={0.08} dot={false} {...draw} />
           </AreaChart>
         </ResponsiveContainer>
       </div>
@@ -621,12 +630,12 @@ function WeeklySummary({ rows, sport }: { rows: PredictionRow[]; sport: SportF }
 
 // ¿Se está reentrenando de verdad? (tuningHealth): que se ejecute cada día y que tenga líneas de las que aprender
 const shortDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'short' });
-function HealthLine({ h, what = 'las recomendaciones de baloncesto' }: { h: TuningHealth; what?: string }) {
+function HealthLine({ h, what }: { h: TuningHealth; what?: string }) {
   if (h.ok) return <p className="rounded-md bg-emerald-500/10 px-3 py-2 text-[13px] leading-5 text-emerald-200" role="status">Funcionando: se ha ejecutado {h.lastRun ? `el ${shortDay(h.lastRun)}` : ''} y hay líneas guardadas de los últimos días para aprender.</p>;
   return (
     <div className="flex flex-col gap-1 rounded-md bg-rose-500/10 px-3 py-2 text-[13px] leading-5 text-rose-200" role="status">
       {h.stale && <p>No se ejecuta desde {h.lastRun ? `el ${shortDay(h.lastRun)}` : 'nunca'}: mira que el servicio bets esté en marcha (lo intenta cada hora y lo hace una vez al día).</p>}
-      {h.emptyDays.length > 2 && <p>Sin líneas guardadas: {h.emptyDays.map(shortDay).join(', ')}. Se guardan cuando alguien abre {what}; si no hubo partidos esos días, es normal.</p>}
+      {h.emptyDays.length > 2 && <p>Sin líneas guardadas: {h.emptyDays.map(shortDay).join(', ')}. {what ? `Se guardan cuando alguien abre ${what}` : 'Las guarda solo el servicio basket cada 5 min, con las cuotas ya leídas'}; si no hubo partidos esos días, es normal.</p>}
       {h.lowSample && <p>El último intento no tenía muestra suficiente para decidir: el peso se queda como estaba hasta que haya más líneas resueltas.</p>}
     </div>
   );
@@ -675,7 +684,7 @@ function Tuning({ sport }: { sport: 'basket' | 'football' }) {
           Cada día, con lo que se ha resuelto, prueba cuánto debe pesar el modelo frente a la casa: ajusta con lo de hasta hace una semana y lo comprueba con la última semana, que no ha usado. Sólo cambia si ahí acierta mejor (pérdida logarítmica más baja), y como mucho 0,05 al día, para no aprenderse de memoria unos días buenos.
           {sport === 'basket' ? ' Cada mercado con muestra propia (unas 800 líneas resueltas) se reajusta también por separado; mientras no cambie, usa el general.' : ' Aprende de las recomendaciones que se abren en la ficha de cada partido.'}
         </Lead>
-        <HealthLine h={tuningHealth(main, feed, new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }))} what={sport === 'basket' ? 'las recomendaciones de baloncesto' : 'las recomendaciones de un partido de fútbol'} />
+        <HealthLine h={tuningHealth(main, feed, new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }))} what={sport === 'basket' ? undefined : 'las recomendaciones de un partido de fútbol'} />
         <div className={cn('grid grid-cols-1 gap-2', cards.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
           {cards.map(([k, w]) => (
             <div key={k} className="rounded-md border border-zinc-800 px-3 py-2">

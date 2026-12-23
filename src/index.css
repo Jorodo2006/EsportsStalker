@@ -134,11 +134,20 @@ input[type=number]::-webkit-inner-spin-button { opacity: .4; }
 :focus-visible { outline: 1px solid var(--acc-500); outline-offset: 1px; }
 .tnum { font-variant-numeric: tabular-nums; }
 /* El destello de una cifra del marcador que acaba de cambiar (Score de sport.tsx): el color del deporte, que se apaga en 1,6 s */
+/* La cifra que cambia sube un poco desde abajo al tiempo que se ilumina */
+@keyframes cifra { from { transform: translateY(.35em); opacity: .2; } to { transform: none; opacity: 1; } }
+/* La cuota que va al cupón al pulsarla (flyToSlip de src/lib/motion.ts) */
+.vuela { position: fixed; z-index: 70; pointer-events: none; border-radius: 6px; padding: 4px 10px; font-size: 13px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--acc-500); color: var(--color-zinc-950); }
+/* Abrir y cerrar un partido (src/lib/motion.ts): fundido corto de la pantalla y la tarjeta pulsada pasa a ser la cabecera de la ficha */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
+::view-transition-group(partido) { animation-duration: .28s; animation-timing-function: cubic-bezier(.2, 0, 0, 1); }
+::view-transition-old(partido), ::view-transition-new(partido) { height: 100%; object-fit: cover; object-position: top; overflow: clip; border-radius: 12px; }
+.vt-partido { view-transition-name: partido; }
 @keyframes destello {
   from { background-color: color-mix(in oklab, var(--acc-400) 38%, transparent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--acc-400) 38%, transparent); }
   to { background-color: transparent; box-shadow: 0 0 0 4px transparent; }
 }
-.destello { animation: destello 1.6s ease-out; border-radius: 3px; }
+.destello { display: inline-block; animation: cifra .28s cubic-bezier(.2, 0, 0, 1), destello 1.6s ease-out; border-radius: 3px; }
 @media (prefers-reduced-motion: reduce) { .destello { animation: none; } }
 /* Cifras alineadas en columna donde antes iba la letra de máquina */
 .font-mono, .font-score { font-variant-numeric: tabular-nums; }

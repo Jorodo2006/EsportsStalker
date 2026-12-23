@@ -4,6 +4,7 @@
 // guarda: se lee y se olvida. Un solo lector a la vez (cada captura tarda ~1 s y usa bastante memoria) y se cierra si nadie lo
 // usa en unos minutos, para no dejar esa memoria ocupada.
 const path = require('path');
+const image = require('./ticket-image');
 
 const IDLE = 3 * 60e3;
 let worker = null, closing = null, chain = Promise.resolve();
@@ -31,19 +32,29 @@ function imageOf(dataUrl) {
   return buf;
 }
 
-// → el texto de la imagen. De una en una: las que lleguen a la vez esperan su turno. psm es cómo parte Tesseract la página
-// (6, un bloque, va bien con los tickets; 4, por columnas) y threshold, cómo pasa la imagen a blanco y negro (0, Otsu de toda la
-// imagen; 1 y 2, por zonas). El cupón de bet365 se lee con varias (scan.js): cada una se come unas líneas distintas junto a la
-// casilla «Cantidad»
-function read(dataUrl, { psm = '6', threshold = '0' } = {}) {
+// Una captura lista para leerla de varias maneras: open(imagen)(how) → su texto. De una en una: las que lleguen a la vez esperan su turno.
+// letter: se limpia (ticket-image.js) y se lee con la letra a tantos píxeles de alto; sin él, la imagen tal cual llega. psm es cómo parte
+// Tesseract la página (6, un bloque, va bien con los tickets; 4, por columnas) y threshold, cómo pasa la imagen a blanco y negro (0, Otsu
+// de toda la imagen; 1 y 2, por zonas)
+function open(dataUrl) {
   const buf = imageOf(dataUrl);
-  const job = chain.then(async () => {
-    const w = await getWorker();
-    await w.setParameters({ tessedit_pageseg_mode: String(psm), thresholding_method: String(threshold) });
-    return (await w.recognize(buf)).data.text;
-  });
-  chain = job.catch(() => {});
-  return job;
+  let gray, part;
+  return ({ letter = 0, psm = '6', threshold = '0' } = {}) => {
+    const job = chain.then(async () => {
+      let img = null;
+      if (letter) {
+        // Si no se puede abrir (un WebP, una imagen rota), se lee tal cual
+        try { if (gray === undefined) { gray = image.grayOf(buf); part = gray && (image.letterOf(gray) || 14 / 800); } img = gray && image.cleanAt(gray, part, letter); }
+        catch { gray = null; }
+      }
+      const w = await getWorker();
+      await w.setParameters({ tessedit_pageseg_mode: String(psm), thresholding_method: String(threshold) });
+      const page = (await w.recognize(img ? image.pgm(img) : buf, {}, { text: true, blocks: !!img })).data;
+      return img ? image.textOf(page, img) : page.text;
+    });
+    chain = job.catch(() => {});
+    return job;
+  };
 }
 
-module.exports = { read, imageOf };
+module.exports = { open, imageOf };

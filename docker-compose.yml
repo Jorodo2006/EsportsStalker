@@ -123,7 +123,10 @@ services:
 
   gateway:
     <<: *servicio
-    build: ./server
+    build:
+      context: ./server
+      additional_contexts:
+        modelo: ./src/lib
     pull_policy: build
     command: ["node", "services/gateway/index.js"]
     ports:

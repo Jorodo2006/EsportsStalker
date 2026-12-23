@@ -4,7 +4,8 @@
 //  · Descalibrado: dice de media un X % y acierta claramente otra cosa (|z| ≥ 3 en 28 días; en 7 días, ≥ 3,5, para pillar antes
 //    una rotura de golpe, como una clave de mercado cambiada que hace que todo salga perdido)
 //  · Cuotas en contra: la cuota de cierre baja de media (CLV negativo): el mercado se mueve contra lo recomendado antes del partido
-//  · Sin líneas: baloncesto o fútbol, que guardaban líneas, llevan 2 días sin guardar ninguna (la pantalla falla o nadie la abre). En
+//  · Sin líneas: baloncesto o fútbol, que guardaban líneas, llevan 2 días sin guardar ninguna (baloncesto las guarda solo el servicio basket,
+//    basket/picks.js: si faltan, falla él o no llegan cuotas; en fútbol falla la pantalla o nadie la abre). En
 //    tenis y MMA no: hay semanas sin torneos ni veladas y el fin de temporada avisaría en falso cada día
 //  · Sin resolver: muchas líneas de partidos ya acabados siguen pendientes o salen «sin poder resolver» (claves o nombres que no casan)
 //  · Reajuste parado: el reajuste diario (tuning.js) no se ha ejecutado hoy ni ayer

@@ -54,7 +54,7 @@ export const modeloOf = (pk: TennisPick, partido: string, cara?: PickFaceData): 
 function one(sport: Exclude<PlanSport, 'basket'>, matchId: string, start: string, event: string, league: string, pk: TennisPick, face: PickFaceData): PlanPick {
   return {
     id: `${sport}:${matchId}:${pk.id}`, sport, match: `${sport}:${matchId}`, event, league, title: pk.title, start, book: pk.book,
-    price: pk.price, p: pk.p, ev: pk.ev, rel: pk.rel.score, market: pk.market, selection: pk.selection, face,
+    price: pk.price, p: pk.p, ev: pk.ev, rel: pk.rel.score, market: pk.market, selection: pk.selection, face, side: sideOf(pk), pm: pk.pModel,
     ...refOf(sport, matchId, start, pk.id)
   };
 }
@@ -82,7 +82,7 @@ export const fromMmaLines = (rows: MmaLineRow[]): PlanPick[] => unique(rows.map(
 
 const BASKET_LEAGUE: Record<BasketLeagueId, string> = { nba: 'NBA', wnba: 'WNBA', euroleague: 'Euroliga', eurocup: 'EuroCup', nbl: 'NBL' };
 
-// Baloncesto: las recomendaciones que calcula el navegador (useBasketPicks), jugadores y puntos de equipo. El ref de las de jugador
+// Baloncesto: las recomendaciones que calcula el servicio basket (useBasketPicks), jugadores y puntos de equipo. El ref de las de jugador
 // lleva la clave del cupón (playerKeyOf); las de puntos, la de bets.predictions (basketPrediction), con la que también se siguen
 export function basketPlanPick(pk: BasketPick): PlanPick {
   const g = pk.game;
@@ -90,7 +90,8 @@ export function basketPlanPick(pk: BasketPick): PlanPick {
   return {
     id: `basket:${g.id}:${pk.id}`, sport: 'basket', match: `basket:${g.id}`, event: `${g.away.name} @ ${g.home.name}`, league: BASKET_LEAGUE[g.league] ?? g.league,
     title: pk.title, start: g.date, book: pk.book ?? '', price: pk.price, p: pk.p, ev: pk.ev, rel: pk.rel.score,
-    market: pk.market, selection: pk.selection, face: basketFace(pk),
+    market: pk.market, selection: pk.selection, face: basketFace(pk), pm: pk.pModel,
+    side: pk.who ? (pk.who.teamId === g.away.id ? 'a' : pk.who.teamId === g.home.id ? 'b' : null) : pk.pointKind === 'away' ? 'a' : pk.pointKind === 'home' ? 'b' : null,
     ...(key ? { ref: { sport: 'basket' as const, match: g.id, key, out: pk.side, start: g.date } } : {})
   };
 }

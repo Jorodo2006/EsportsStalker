@@ -1,0 +1,83 @@
+// Las recomendaciones de baloncesto en el servidor (services/basket/picks.js), que ejecuta el modelo de src/lib: que sus ficheros se
+// carguen sin compilar, que guarde las líneas sin que nadie abra la pantalla, que no repita las que no cambian y que un fallo no lo pare
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { modelo } = require('../shared/modelo');
+const { basketPicks } = require('../services/basket/picks');
+
+const NOW = Date.parse('2026-12-22T12:00:00Z'), DAY = 864e5;
+const iso = d => new Date(NOW - d * DAY).toISOString();
+const side = (id, abbr) => ({ id, abbr, name: `Equipo ${abbr}`, logo: '', score: null, record: '' });
+const game = (n, over = {}) => ({ id: `nba:${n}`, league: 'nba', date: iso(-0.5), state: 'pre', status: '', clock: '', home: side('1', 'AAA'), away: side('2', 'BBB'), ...over });
+const log = (team, i) => ({ id: `g${team}${i}`, date: iso(2 * i + 2), season: 2027, type: 'reg', home: i % 2 === 0, opp: 'CCC', team, teamId: team, result: 'W', score: '', min: 34, pts: 22 + (i % 7), reb: 7 + (i % 3), ast: 5, stl: 1, blk: 0, tov: 2, fg3m: 2 });
+const logs = team => ({ currentSeason: 2027, players: [{ id: `p${team}`, name: `Jugador ${team}`, pos: 'G', jersey: '1', headshot: '', injury: null, games: Array.from({ length: 30 }, (_, i) => log(team, i)) }] });
+const odds = (price = 1.9) => ({ books: ['Betway'], sources: { Betway: { ok: true, msg: '', ts: NOW - 60e3 } }, markets: ['1', '2'].map(t => ({
+  key: `player|Puntos|jugador ${t}|23.5`, market: 'Puntos', period: 98, line: 23.5,
+  outcomes: [{ id: 'over', name: 'Más', prices: { Betway: price } }, { id: 'under', name: 'Menos', prices: { Betway: 1.9 } }]
+})) });
+
+function setup({ games = [game(1)], price = () => 1.9, teamLogs = async (_, t) => logs(t) } = {}) {
+  const saved = [], clock = { t: NOW };
+  const svc = basketPicks({
+    teamLogs, leagueGames: async () => ({ games: [] }), injuries: async () => [], gamesOf: async () => games,
+    dayOf: t => new Date(t).toISOString().slice(0, 10), now: () => clock.t,
+    call: async (service, _m, path, body) => {
+      if (path === '/internal/model-weights') return { player: 0.3, team: 0.25, markets: {}, teamKinds: {} };
+      if (service === 'odds') return odds(price());
+      saved.push(...body.list);
+      return { saved: body.list.length };
+    }
+  });
+  return { svc, saved, clock };
+}
+
+test('guarda las líneas de los partidos por jugar sin que nadie abra la pantalla, y no repite las que no cambian', async () => {
+  let price = 1.9;
+  const { svc, saved, clock } = setup({ price: () => price });
+  const r = await svc.record();
+  assert.equal(r.failed, 0);
+  assert.equal(saved.length, 4); // más y menos de los dos jugadores
+  assert.ok(saved.every(x => x.sport === 'basket' && x.match === 'nba:1' && x.p > 0 && x.p < 1 && x.pMarket > 0));
+  assert.equal(saved[0].key, 'player|Puntos|jugador 2|23.5');
+  await svc.record();
+  assert.equal(saved.length, 4);
+  price = 2.1; clock.t += 60e3;
+  await svc.record();
+  assert.ok(saved.length > 4, 'con otra cuota se guardan otra vez');
+});
+
+test('los partidos empezados o a más de 48 h no se guardan', async () => {
+  const { svc, saved } = setup({ games: [game(1, { state: 'in', date: iso(0.05) }), game(2, { date: iso(-3) })] });
+  assert.equal((await svc.record()).games, 0);
+  assert.equal(saved.length, 0);
+});
+
+test('si falla la fuente de un equipo salen las del otro, y a la siguiente se vuelve a intentar', async () => {
+  let down = true;
+  const { svc, clock } = setup({ teamLogs: async (_, t) => { if (down && t === '1') throw new Error('ESPN caído'); return logs(t); } });
+  const ask = () => svc.reply({ ids: ['nba:1'], days: ['2026-12-23'] });
+  const err = console.error; console.error = () => {};
+  const a = await ask();
+  console.error = err;
+  assert.equal(a.considered, 2);
+  down = false; clock.t += 10e3;
+  assert.equal((await ask()).considered, 4);
+});
+
+test('la respuesta da la misma probabilidad que el modelo de la interfaz y va sin repetir el partido', async () => {
+  const { svc } = setup();
+  const r = await svc.reply({ ids: ['nba:1', 'nba:99'], days: ['2026-12-23'] });
+  const { playerPicks } = await modelo('basket-picks');
+  const [mine] = playerPicks(game(1), 'home', logs('1'), odds(), []);
+  const same = r.picks.find(p => p.id === mine.id);
+  assert.equal(same.game, 'nba:1');
+  assert.ok(Math.abs(same.p - mine.p) < 1e-4 && Math.abs(same.ev - mine.ev) < 1e-4);
+  assert.deepEqual(r.games, { 'nba:1': { read: NOW - 60e3, any: true, book: true } });
+});
+
+test('con una casa elegida que no tiene cuotas, se dice', async () => {
+  const { svc } = setup();
+  const r = await svc.reply({ ids: ['nba:1'], days: ['2026-12-23'], book: 'Winamax' });
+  assert.equal(r.considered, 0);
+  assert.deepEqual([r.games['nba:1'].any, r.games['nba:1'].book], [true, false]);
+});

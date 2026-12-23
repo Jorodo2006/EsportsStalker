@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import type { PlanPick, PlanSport } from '@/lib/plan';
 import { fromBasket, fromFootballLines, fromMmaLines, fromTennisBoard, windowDays } from '@/lib/plan-sources';
-import { useBasketPicks } from '@/components/BasketPicks';
+import { useBasketPicks } from '@/lib/use-basket-picks';
 import type { PickBook } from '@/lib/basket-picks';
 import { bookQuery } from '@/lib/pick-book';
 
@@ -11,9 +11,8 @@ const SERVER: PlanSport[] = ['tennis', 'football', 'mma'];
 const HOUR = 3600_000;
 
 // Todas las líneas calculadas de tenis, fútbol, MMA y baloncesto de hoy, mañana y pasado (hora de España), en la forma común del
-// plan. Sólo se lee lo que ya hay guardado: no se lanzan lecturas de cuotas. Sólo se piden los deportes elegidos; el baloncesto,
-// que se calcula en el navegador con los partidos de cada jugador, es lo que más pesa. book: sólo con las cuotas de esa casa (las de
-// tenis, fútbol y MMA las calcula el servidor con ?book=; las de baloncesto, useBasketPicks con onlyBook). every: también las líneas
+// plan. Sólo se lee lo que ya hay guardado: no se lanzan lecturas de cuotas. Sólo se piden los deportes elegidos.
+// book: sólo con las cuotas de esa casa (lo calcula el servidor con ?book=). every: también las líneas
 // que el escáner y el plan dejan fuera (cuota muy baja, lejos de la casa): las pide Valorar una combinada, que tiene que encontrar
 // cualquier selección de un ticket
 export function usePlanPool(chosen: PlanSport[], book: PickBook = 'all', every = false): { pool: PlanPick[]; sports: Record<PlanSport, SportState>; updatedAt: number | null } {
@@ -40,7 +39,6 @@ export function usePlanPool(chosen: PlanSport[], book: PickBook = 'all', every =
   const gamesQ = useQueries({
     queries: days.map(day => ({ queryKey: ['basket', 'games', day], queryFn: () => window.api.basket.games(day), enabled: basketOn, staleTime: 60_000 }))
   });
-  const injuriesQ = useQuery({ queryKey: ['basket', 'injuries'], queryFn: () => window.api.basket.injuries(), enabled: basketOn, staleTime: 10 * 60_000 });
   const gamesKey = gamesQ.map(q => q.dataUpdatedAt).join();
   const games = useMemo(() => {
     if (!basketOn) return [];
@@ -52,9 +50,9 @@ export function usePlanPool(chosen: PlanSport[], book: PickBook = 'all', every =
       return true;
     });
   }, [basketOn, gamesKey, now]); // eslint-disable-line react-hooks/exhaustive-deps
-  const basket = useBasketPicks(games, injuriesQ.data ?? [], book);
+  const basket = useBasketPicks(games, book);
   const basketPool = useMemo(() => fromBasket(basket.picks), [basket.picks]);
-  const basketLoading = basketOn && (gamesQ.some(q => q.isLoading) || basket.oddsLoading || basket.loaded < basket.total);
+  const basketLoading = basketOn && (gamesQ.some(q => q.isLoading) || basket.loading);
 
   // results cambia de identidad en cada render; las firmas de lo que importa evitan recalcular el reparto sin motivo
   const sig = results.map(r => `${r.dataUpdatedAt}:${r.status}`).join('|');

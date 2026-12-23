@@ -2,11 +2,13 @@
 // jugador de ESPN: la racha de 10 a esa línea y ese lado antes del partido, frente a lo que decían el modelo y la casa, con el peso
 // óptimo del modelo y el beneficio a 1 unidad (error por partido). La medida de «Pon tú la cuota» (docs/specs/08-baloncesto.md).
 //
-// Datos, en una carpeta: preds.json y los partidos de los 30 equipos (tl_<id>.json). Sólo lectura:
+// Datos, en una carpeta: el CSV de Administración → Acierto del modelo → «Descargar» (predicciones-basket-….csv, el de producción) o
+// preds.json, y los partidos de los 30 equipos (tl_<id>.json). Sólo lectura:
 //   docker compose exec -T db psql -U lolet -d lolet -At -c "SET default_transaction_read_only = on; SELECT json_agg(t) FROM (SELECT match, key, out, start, league, price, p, p_model, p_market, status, close_price FROM bets.predictions WHERE sport='basket' AND key LIKE 'player|%' AND status IN ('won','lost') AND p_market IS NOT NULL) t" | grep -v '^SET$' > <carpeta>/preds.json
 //   for t in <ids de los equipos>; do curl -s http://127.0.0.1:47365/api/basket/team-logs/nba/$t > <carpeta>/tl_$t.json; done
 //   npx esbuild scripts/racha-casa.ts --bundle --platform=node --outfile=<temporal>/rc.cjs && node <temporal>/rc.cjs <carpeta>
 import { readFileSync, readdirSync } from 'node:fs';
+import { readCsv } from './csv';
 import { BASKET_MARKETS } from '../src/lib/basket-model';
 const S = process.argv[2];
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+(jr|sr|ii|iii|iv)\.?$/, '').replace(/[^a-z ]/g, '').trim();
@@ -16,7 +18,8 @@ for (const f of readdirSync(S).filter(f => /^tl_\d+\.json$/.test(f))) {
   for (const p of d.players) games.set(norm(p.name), p.games.filter((g: any) => g.type === 'reg' || g.type === 'post'));
 }
 const byLabel = new Map(Object.values(BASKET_MARKETS).map(m => [m.label, m.f]));
-const preds = JSON.parse(readFileSync(`${S}/preds.json`, 'utf8')) as any[];
+const csv = readdirSync(S).filter(f => /^predicciones-basket-.*\.csv$/.test(f)).sort().at(-1);
+const preds = (csv ? readCsv(readFileSync(`${S}/${csv}`, 'utf8')).filter(x => x.key.startsWith('player|') && x.status !== 'void' && x.p_market != null) : JSON.parse(readFileSync(`${S}/preds.json`, 'utf8'))) as any[];
 type R = { d: number; y: number; pm: number; q: number; p: number; price: number; match: string; out: string; clv: number | null };
 const rows: R[] = [];
 let noName = 0, noMarket = 0;
