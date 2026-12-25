@@ -28,7 +28,8 @@ const ROSTER_MS = 12 * 3600e3;
 
 // leagues: las de ESPN (su id, como esp.1); upcoming: los equipos de los partidos de ayer a dentro de unos días, con su liga y
 // su próximo partido ({ id, name, short, alts, women, league, match: { id, date } })
-function footballNews({ leagues, upcoming }) {
+// finished: los partidos terminados de los últimos días, para que caduquen las bajas de un partido ya jugado
+function footballNews({ leagues, upcoming, finished }) {
   const espnOf = Object.fromEntries(leagues.map(l => [l.id, l.espn]));
   let known = new Map(); // id del equipo → el de upcoming (liga, nombre y partido)
   const teams = async () => { const list = await upcoming(); known = new Map(list.map(t => [String(t.id), t])); return list; };
@@ -45,7 +46,7 @@ function footballNews({ leagues, upcoming }) {
     return v;
   }
   return newsStore({
-    schema: 'football', rss: RSS, upcoming: teams, match: MATCH,
+    schema: 'football', rss: RSS, upcoming: teams, match: MATCH, finished,
     espn: leagues.map(lg => ({ url: `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.espn}/news?limit=50` })),
     playersOf: async keys => (await Promise.all(keys.map(k => rosterOf(String(k)).catch(() => [])))).flat(),
     onNew: rows => client.call('bets', 'POST', '/internal/alerts/news', {

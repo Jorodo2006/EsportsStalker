@@ -78,6 +78,16 @@ describe('backsFromNews', () => {
     expect(backsFromNews(list, ['83'], now)).toEqual([]);
   });
 
+  it('una baja de un partido ya jugado (past) no cuenta, ni deja ver una vuelta de antes', () => {
+    const list = [
+      item('Spurs holding Victor Wembanyama out of Monday night game', ['nba:24'], ['baja'], 20, ['Victor Wembanyama'], [{ name: 'Victor Wembanyama', team: 'nba:24', status: 'out', past: true }]),
+      item('Wembanyama returns to practice', ['nba:24'], ['vuelve'], 40, [], [{ name: 'Victor Wembanyama', team: 'nba:24', status: 'back' }])
+    ];
+    expect(outsFromNews(list, ['nba:24'], now)).toEqual([]);
+    expect(backsFromNews(list, ['nba:24'], now)).toEqual([]);
+    expect(keyNews(list.slice(0, 1), ['nba:24'], 'Victor Wembanyama', now)).toBeNull();
+  });
+
   it('las bajas de las noticias: no juega o sancionado, con lo último que se dice', () => {
     const list = [
       item('Kimmich, tres partidos de sanción', ['132'], ['sancion'], 5, [], [{ name: 'Joshua Kimmich', team: '132', status: 'suspended' }]),

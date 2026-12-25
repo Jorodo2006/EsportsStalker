@@ -576,7 +576,12 @@ async function upcomingTeams() {
   return [...seen.values()];
 }
 
-const news = footballNews({ leagues: LEAGUES, upcoming: upcomingTeams });
+// Los terminados de los últimos 5 días (lo que miran las noticias), sin los aplazados
+async function finishedMatches() {
+  const t = madridDay(Date.now());
+  return (await between(addDays(t, -5), t)).filter(m => m.state === 'post' && !m.off).map(m => ({ date: m.date, keys: [m.home, m.away].filter(x => x?.id).map(x => String(x.id)) }));
+}
+const news = footballNews({ leagues: LEAGUES, upcoming: upcomingTeams, finished: finishedMatches });
 
 // Partidos de ayer a mañana y directos siempre preparados: el primero que entra no espera a ESPN (shared/cached.js)
 warmEvery('football', 4 * 60e3, () => { const t = madridDay(Date.now()); return Promise.all([between(addDays(t, -1), addDays(t, 1)), live()]); });

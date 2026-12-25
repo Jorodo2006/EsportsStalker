@@ -169,6 +169,34 @@ test('lo que dice la frase es del jugador que está cerca, y si otra frase lo ni
   assert.deepStrictEqual(st('Oviedo fan handed suspended prison sentence for racist abuse toward Mbappé', [{ name: 'Kylian Mbappé', team: '86' }]), []);
 });
 
+test('una baja para un partido ya jugado no vale para el siguiente', () => {
+  const { freshOuts, playedOf, playerStatuses } = require('../shared/news');
+  const nba = k => k.startsWith('nba:');
+  // Las dos noticias reales del 25-12-2026: Spurs-Bucks y Knicks-Cavaliers del lunes 21 por la noche, y el siguiente, el viernes 25
+  const wemby = { title: 'Spurs holding Victor Wembanyama out of Monday night game vs. Bucks', summary: "Victor Wembanyama won't play for the Spurs in their Monday night game against the Bucks.", published: '2026-12-21T19:17:27Z' };
+  const brunson = { title: "Knicks' Jalen Brunson misses first game of season with left wrist soreness", summary: 'Jalen Brunson missed his first game of the season Monday night, sitting out with wrist soreness as the Knicks faced the Cavaliers.', published: '2026-12-22T01:13:50Z' };
+  wemby.outs = playerStatuses(`${wemby.title}. ${wemby.summary}`, [{ name: 'Victor Wembanyama', team: 'nba:24' }]);
+  brunson.outs = playerStatuses(`${brunson.title}. ${brunson.summary}`, [{ name: 'Jalen Brunson', team: 'nba:18' }]);
+  assert.deepStrictEqual([wemby.outs[0].status, brunson.outs[0].status], ['out', 'out']);
+  const past = (n, games, report = nba) => freshOuts(n, playedOf(games), report).map(o => (o.past ? 'past' : o.status));
+  const monday = [{ date: '2026-12-22T01:00:00Z', keys: ['nba:24', 'nba:15'] }, { date: '2026-12-22T00:00:00Z', keys: ['nba:18', 'nba:5'] }];
+  assert.deepStrictEqual([past(wemby, monday), past(brunson, monday)], [['past'], ['past']]); // la de Brunson salió con el partido en juego
+  // Antes de que se juegue, sí es baja; y un partido anterior a la noticia no la caduca
+  assert.deepStrictEqual(past(wemby, []), ['out']);
+  assert.deepStrictEqual(past(wemby, [{ date: '2026-12-20T01:00:00Z', keys: ['nba:24'] }]), ['out']);
+  // El partido de otro equipo, tampoco
+  assert.deepStrictEqual(past(wemby, [{ date: '2026-12-22T01:00:00Z', keys: ['nba:1'] }]), ['out']);
+  // «Vuelve» no caduca
+  assert.deepStrictEqual(past({ ...wemby, outs: [{ name: 'Victor Wembanyama', team: 'nba:24', status: 'back' }] }, monday), ['back']);
+  // Fútbol, sin parte oficial: varias semanas o partidos sigue valiendo, una lesión pasa a «lesionado» y lo demás caduca
+  const fut = (title, status = 'out') => past({ title, summary: '', published: '2026-12-18T10:00:00Z', outs: [{ name: 'X', team: '83', status }] }, [{ date: '2026-12-19T20:00:00Z', keys: ['83'] }], () => false);
+  assert.deepStrictEqual(fut('Pedri, baja tres semanas por lesión'), ['out']);
+  assert.deepStrictEqual(fut('Kimmich, sancionado tres partidos', 'suspended'), ['suspended']);
+  assert.deepStrictEqual(fut('Lewandowski, baja ante el Athletic por una lesión muscular'), ['injured']);
+  assert.deepStrictEqual(fut('Araújo, sancionado ante el Athletic', 'suspended'), ['past']);
+  assert.deepStrictEqual(fut('Yamal, baja ante el Athletic por descanso'), ['past']);
+});
+
 test('MMA: lo que se dice es del luchador de delante, no de su rival; ESPN da los luchadores por su id y avisa de todo el combate', () => {
   const { playerStatuses } = require('../shared/news');
   const ps = [{ name: 'Carlos Ulberg', team: '4695736' }, { name: 'Navajo Stirling', team: '5216713' }];

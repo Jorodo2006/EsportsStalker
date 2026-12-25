@@ -410,7 +410,8 @@ export interface ModelWatch { checks: ModelWatchCheck[]; groups: ModelWatchGroup
 export interface NewsBasis { title: string; source: string; url: string; published: string; seen_at: string }
 // Lo que dice una noticia de un jugador (shared/news.js, playerStatuses)
 export type PlayerNewsStatus = 'out' | 'doubt' | 'injured' | 'suspended' | 'back';
-export interface PlayerNews { name: string; team: string; status: PlayerNewsStatus }
+// past: lo decía de un partido que su equipo ya ha jugado (freshOuts del servidor): no vale para el siguiente
+export interface PlayerNews { name: string; team: string; status: PlayerNewsStatus; past?: boolean }
 export interface NewsItem {
   id: string; source: string; url: string; title: string; summary: string; published: string; seen_at: string;
   teams: string[]; players: string[]; tags: string[]; outs: PlayerNews[];

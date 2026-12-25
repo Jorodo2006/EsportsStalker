@@ -187,7 +187,13 @@ async function upcomingTeams() {
     }
   return [...seen.values()];
 }
-const news = basketNews({ upcoming: upcomingTeams, rosterOf: (lg, id) => league(lg).src.roster(lg, id) });
+// Los terminados de los últimos 5 días (lo que miran las noticias). Uno aplazado no se ha jugado
+async function finishedGames() {
+  const t = madridDay(Date.now());
+  return (await between(addDays(t, -5), t)).filter(g => g.state === 'post' && !/aplaz|cancel|suspend|postpon/i.test(g.status || ''))
+    .map(g => ({ date: g.date, keys: [g.home, g.away].filter(x => x?.id).map(x => keyOf(g.league, x.id)) }));
+}
+const news = basketNews({ upcoming: upcomingTeams, rosterOf: (lg, id) => league(lg).src.roster(lg, id), finished: finishedGames });
 
 // Las bajas de la NBA: las de ESPN y, delante de ellas, las que acaba de dar la prensa (una noticia de las últimas 36 h que dice
 // que no juega o está sancionado, de alguien que ESPN aún no da como baja). Así el modelo las tiene en cuenta como cualquier baja

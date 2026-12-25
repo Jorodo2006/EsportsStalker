@@ -23,7 +23,8 @@ const keyOf = (league, id) => `${league}:${id}`;
 
 // upcoming: los equipos de los partidos de ayer a dentro de unos días ({ key, id, name, alts, match }); rosterOf: (liga, id) =>
 // su plantilla ({ id, name })
-function basketNews({ upcoming, rosterOf }) {
+// finished: los partidos terminados de los últimos días, para que caduquen las bajas de un partido ya jugado
+function basketNews({ upcoming, rosterOf, finished }) {
   let known = new Map();
   const teams = async () => { const list = await upcoming(); known = new Map(list.map(t => [t.key, t])); return list; };
   const playersOf = async keys => (await Promise.all(keys.map(async k => {
@@ -31,7 +32,9 @@ function basketNews({ upcoming, rosterOf }) {
     return (await rosterOf(lg, id).catch(() => [])).map(p => ({ name: p.name, team: k }));
   }))).flat();
   return newsStore({
-    schema: 'basket', rss: RSS, upcoming: teams, match: MATCH, playersOf,
+    schema: 'basket', rss: RSS, upcoming: teams, match: MATCH, playersOf, finished,
+    // De la NBA hay parte de lesiones (ESPN): una vez jugado el partido, manda el parte
+    report: k => String(k).startsWith('nba:'),
     espn: ['nba', 'wnba'].map(lg => ({ url: `https://site.api.espn.com/apis/site/v2/sports/basketball/${lg}/news?limit=50`, keyOf: id => keyOf(lg, id) })),
     onNew: rows => client.call('bets', 'POST', '/internal/alerts/news', {
       sport: 'basket',

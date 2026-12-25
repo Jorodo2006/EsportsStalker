@@ -119,6 +119,37 @@ function playerStatuses(text, players, opts = {}) {
   return [...out].filter(([k]) => !denied.has(k)).map(([, v]) => v);
 }
 
+// ---------- bajas de un partido que ya se ha jugado ----------
+// «Won't play Monday night» vale para el partido del lunes, no para el del viernes. Sin esto, la baja seguía puesta 36 h en el modelo
+// de baloncesto y 4 días en la pantalla Noticias: el 25-12-2026 Wembanyama y Brunson salían como baja habiendo jugado ya
+const GAME_MS = 2.5 * 3600e3; // lo que dura un partido: una noticia de mientras se juega habla de ése
+// Lo que dura más de un partido. «First game of season» no es una baja de temporada
+const LONG = /\b(indefinitely|season ending|out for (?:the )?season|rest of the season|remainder of the season|(?:weeks?|months?)|semanas?|mes(?:es)?|adios a la temporada|lo que (?:queda|resta) de (?:la )?temporada|(?:dos|tres|cuatro|cinco|seis|two|three|four|five|six|[2-9]|1\d) (?:partidos|games?|matches))\b/;
+const HURT = /\b(lesion|lesionado|lesionada|lesiones|rotura|se rompe|injury|injured|surgery|operado|operada|hamstring|acl)\b/;
+// Los outs de una noticia con lo que ya no vale marcado con past (no juega, sancionado o en duda). played: las horas (ms) a las que
+// empezaron los partidos ya terminados de cada equipo ({ clave: [ms] }). report(clave): si hay un parte oficial de ese equipo (la NBA,
+// el de ESPN), manda el parte y la noticia caduca siempre; sin él, la que habla de semanas o de varios partidos sigue valiendo, y una
+// baja por lesión pasa a «lesionado» (no se sabe si ya está para jugar, así que no es una baja pero tampoco se olvida)
+function freshOuts(n, played = {}, report = () => false) {
+  const t = +new Date(n.published);
+  const text = ` ${plain(`${n.title} ${n.summary || ''}`)} `;
+  return (n.outs || []).map(o => {
+    if (!['out', 'suspended', 'doubt'].includes(o.status)) return o;
+    if (!(played[o.team] || []).some(start => start + GAME_MS > t)) return o;
+    if (!report(o.team)) {
+      if (LONG.test(text)) return o;
+      if (o.status !== 'suspended' && HURT.test(text)) return { ...o, status: 'injured' };
+    }
+    return { ...o, past: true };
+  });
+}
+// games: partidos ya terminados ({ date, keys: [clave de cada equipo] }) → lo que pide freshOuts
+function playedOf(games) {
+  const out = {};
+  for (const g of games) for (const k of g.keys) (out[k] ||= []).push(+new Date(g.date));
+  return out;
+}
+
 // Cómo se busca un equipo en un texto. opts.common: palabras que solas no dicen de qué equipo es; opts.nick: apodos de la prensa
 // por el nombre del equipo sin acentos; opts.lastWord: también la última palabra del nombre («Lakers»)
 function namesOf(team, opts = {}) {
@@ -188,9 +219,21 @@ async function fetchText(url) {
 // schema: el esquema del servicio; rss: [{ name, url }]; espn: [{ url, keyOf }]; upcoming: () => los equipos de los próximos
 // partidos ({ key?, id, name, short, alts, women? }); match: opciones de teamsIn; playersOf: (claves de equipo) => sus jugadores
 // ({ name, team }), para saber de quién habla; onNew: las noticias nuevas que dicen que alguien no juega, duda, está lesionado,
-// sancionado o vuelve (para avisar al momento)
-function newsStore({ schema, rss = [], espn = [], upcoming, match = {}, playersOf = async () => [], statusOpts = {}, onNew = async () => {} }) {
+// sancionado o vuelve (para avisar al momento); finished: () => los partidos terminados de los últimos 5 días ({ date, keys }) y
+// report: qué equipos tienen parte oficial, para que caduquen las bajas de un partido ya jugado (freshOuts)
+function newsStore({ schema, rss = [], espn = [], upcoming, match = {}, playersOf = async () => [], statusOpts = {}, onNew = async () => {}, finished = null, report }) {
   const table = `${schema}.news`;
+  // Los partidos terminados de los últimos días cambian poco: se piden cada 5 min. Si la fuente falla, los últimos que se tenían
+  let memo = { t: 0, v: {} };
+  async function played() {
+    if (!finished) return {};
+    if (Date.now() - memo.t > 5 * 60e3) {
+      const v = finished().then(playedOf).catch(e => { console.error(`[${schema}] partidos terminados:`, e.message); return old; });
+      const old = memo.v;
+      memo = { t: Date.now(), v };
+    }
+    return memo.v;
+  }
   // Los jugadores de los que habla y cómo están (los de ESPN ya vienen nombrados; también se buscan en la plantilla)
   async function withOuts(rows) {
     for (const r of rows) {
@@ -241,19 +284,21 @@ function newsStore({ schema, rss = [], espn = [], upcoming, match = {}, playersO
     if (!ids.length) return [];
     const { rows } = await query(`SELECT id, source, url, title, summary, published, seen_at, teams, players, tags, outs FROM ${table}
       WHERE teams && $1 AND published > now() - make_interval(days => $2) ORDER BY published DESC LIMIT 200`, [ids, days]);
-    return rows.map(r => ({ ...r, teams: r.teams.filter(t => ids.includes(t)) }));
+    const done = await played();
+    return rows.map(r => ({ ...r, teams: r.teams.filter(t => ids.includes(t)), outs: freshOuts(r, done, report) }));
   }
   // Cómo está cada jugador de esos equipos según la noticia más reciente que habla de él (de las últimas `hours` horas)
   async function statusOfPlayers(keys, hours = 48) {
-    const { rows } = await query(`SELECT source, url, title, published, seen_at, outs FROM ${table}
+    const { rows } = await query(`SELECT source, url, title, summary, published, seen_at, outs FROM ${table}
       WHERE teams && $1 AND jsonb_array_length(outs) > 0 AND published > now() - make_interval(hours => $2) ORDER BY published DESC`, [keys.map(String), hours]);
-    const out = new Map();
-    for (const r of rows) for (const o of r.outs) {
+    const out = new Map(), done = await played();
+    for (const r of rows) for (const o of freshOuts(r, done, report)) {
       if (!keys.map(String).includes(o.team)) continue;
       const k = `${o.team}|${plain(o.name)}`;
       if (!out.has(k)) out.set(k, { ...o, news: { title: r.title, source: r.source, url: r.url, published: r.published, seen_at: r.seen_at } });
     }
-    return [...out.values()];
+    // Lo último que se dijo era de un partido ya jugado: no dice nada del siguiente
+    return [...out.values()].filter(o => !o.past);
   }
   function start() {
     const loop = (fn, every, delay) => { setTimeout(() => { fn().catch(() => {}); setInterval(() => fn().catch(() => {}), every); }, delay); };
@@ -277,4 +322,4 @@ function keyNews(list, keys, player = '', now = Date.now()) {
   return { n: hits.length, player: own.length > 0, top: { title: top.title, source: top.source, url: top.url, published: top.published, tags: top.tags.filter(t => KEY_TAGS.includes(t)) } };
 }
 
-module.exports = { newsStore, rssItems, tagsOf, teamsIn, namesOf, rowOf, espnRows, keyNews, playerStatuses, KEY_TAGS, plain };
+module.exports = { newsStore, rssItems, tagsOf, teamsIn, namesOf, rowOf, espnRows, keyNews, playerStatuses, freshOuts, playedOf, KEY_TAGS, plain };

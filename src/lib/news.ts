@@ -36,15 +36,17 @@ export interface KeyNews {
 // Las noticias que pueden cambiar quién juega de las últimas 48 h de esos equipos. Primero la que dice cómo está el jugador de la
 // recomendación (outs), luego la que lo nombra, y si no, la más nueva del equipo. null si no hay
 export function keyNews(list: NewsItem[], keys: string[], player = '', now = Date.now()): KeyNews | null {
-  const recent = list.filter(n => n.teams.some(t => keys.includes(t)) && now - +new Date(n.published) < 48 * 3600e3);
-  const told = player ? recent.find(n => (n.outs ?? []).some(o => samePlayer(o.name, player))) : undefined;
-  const hits = recent.filter(n => n.tags.some(t => KEY_TAGS.includes(t)) || (n.outs ?? []).length);
+  // Una noticia que sólo habla de bajas de un partido ya jugado (past) no cambia nada del siguiente
+  const old = (n: NewsItem) => !!n.outs?.length && n.outs.every(o => o.past);
+  const recent = list.filter(n => n.teams.some(t => keys.includes(t)) && now - +new Date(n.published) < 48 * 3600e3 && !old(n));
+  const told = player ? recent.find(n => (n.outs ?? []).some(o => !o.past && samePlayer(o.name, player))) : undefined;
+  const hits = recent.filter(n => n.tags.some(t => KEY_TAGS.includes(t)) || (n.outs ?? []).some(o => !o.past));
   if (!told && !hits.length) return null;
   const p = plain(player), last = p.split(' ').filter(w => w.length >= 4).at(-1);
   const names = (n: NewsItem) => ` ${plain(`${n.title} ${n.summary} ${n.players.join(' ')}`)} `;
   const mentions = (n: NewsItem) => !!p && (names(n).includes(` ${p} `) || (!!last && names(n).includes(` ${last} `)));
   const top = told ?? hits.find(mentions) ?? hits[0];
-  const o = told ? told.outs.find(x => samePlayer(x.name, player)) : undefined;
+  const o = told ? told.outs.find(x => !x.past && samePlayer(x.name, player)) : undefined;
   return {
     n: Math.max(hits.length, 1), player: !!told || mentions(top), status: o?.status, name: o?.name,
     top: { title: top.title, source: top.source, url: top.url, published: top.published, tags: top.tags.filter(t => KEY_TAGS.includes(t)) }
@@ -85,7 +87,7 @@ function playersFromNews(list: NewsItem[], keys: string[], want: PlayerNewsStatu
       const k = o.name.toLowerCase();
       if (seen.has(k) || (o.team && !mine.has(o.team))) continue;
       seen.add(k);
-      if (want.includes(o.status)) out.push({ name: o.name, team: o.team, title: n.title, url: n.url, source: n.source, published: n.published, status: o.status });
+      if (!o.past && want.includes(o.status)) out.push({ name: o.name, team: o.team, title: n.title, url: n.url, source: n.source, published: n.published, status: o.status });
     }
   }
   return out;

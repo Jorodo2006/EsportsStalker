@@ -55,7 +55,7 @@ function NewsRow({ n, teams }: { n: NewsItem; teams: NewsTeam[] }) {
         </div>
         <div className="text-[14px] font-medium leading-snug text-zinc-100 group-hover:underline">{n.title}</div>
         {n.summary && <div className="line-clamp-2 text-[13px] text-zinc-400">{n.summary}</div>}
-        {!!n.outs?.length && <div className="flex flex-wrap gap-1.5">{n.outs.map(o => <Badge key={o.name} tone={PLAYER_STATUS[o.status].tone}>{o.name}: {PLAYER_STATUS[o.status].label}</Badge>)}</div>}
+        {!!n.outs?.length && <div className="flex flex-wrap gap-1.5">{n.outs.map(o => <Badge key={o.name} tone={o.past ? 'neutral' : PLAYER_STATUS[o.status].tone}>{o.name}: {PLAYER_STATUS[o.status].label}{o.past ? ' (partido ya jugado)' : ''}</Badge>)}</div>}
         {!!n.players.length && !n.outs?.length && <div className="text-xs text-zinc-500">{n.players.join(', ')}</div>}
         <div className="flex items-center gap-1.5 text-xs text-zinc-500">
           <span>{n.source}</span><span>·</span><span title={new Date(n.published).toLocaleString('es-ES')}>{ageOf(+new Date(n.published))}</span>
