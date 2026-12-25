@@ -15,6 +15,7 @@ const ls = require('./livescore');
 const ptl = require('./protennislive');
 const { espnDoubles } = require('./doubles');
 const { hits, queryOf } = require('../../shared/search');
+const { decided } = require('./cruces');
 const internal = require('../../shared/internal');
 const fotos = require('./fotos');
 const sofascore = require('./sofascore');
@@ -133,7 +134,7 @@ async function doublesBetween(from, to) {
     ...Object.keys(TOURS).map(t => boardsOf(t, days.map(ymd)).then(bs => espnDoubles(bs, t, fmt)).catch(e => { console.error(`[tennis] dobles ${t}:`, e.message); return []; })),
     ls.challengerDoubles(days.map(ymd)).catch(e => { console.error('[tennis] dobles Challenger:', e.message); return []; })
   ]);
-  return lists.flat().filter(m => { const t = new Date(m.date).getTime(); return t >= a && t < b; }).sort((x, y) => new Date(x.date) - new Date(y.date));
+  return decided(lists.flat()).filter(m => { const t = new Date(m.date).getTime(); return t >= a && t < b; }).sort((x, y) => new Date(x.date) - new Date(y.date));
 }
 const doublesOn = day => doublesBetween(day, day);
 
@@ -157,7 +158,7 @@ async function between(from, to) {
   const days = []; for (let d = addDays(from, -1); d <= to; d = addDays(d, 1)) days.push(ymd(d));
   const lists = await Promise.all(Object.keys(TOURS).map(t => matches(t, days).catch(e => { console.error(`[tennis] ${t}:`, e.message); return []; })));
   const all = lists.flat();
-  const list = all.filter(m => { const t = new Date(m.date).getTime(); return t >= a && t < b; }).sort((x, y) => new Date(x.date) - new Date(y.date));
+  const list = decided(all).filter(m => { const t = new Date(m.date).getTime(); return t >= a && t < b; }).sort((x, y) => new Date(x.date) - new Date(y.date));
   return checkRivals(list, all, days);
 }
 

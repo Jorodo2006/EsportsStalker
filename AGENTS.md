@@ -327,6 +327,7 @@ Más detalle en [`docs/specs/01-arquitectura.md`](docs/specs/01-arquitectura.md)
   aviso: «Qualifying Final» se quedó sin traducir y pasaba por cuadro final. La que ESPN no trae sale de LiveScore; la de los
   Challenger, de los PDF de ProTennisLive (`protennislive.js`, `ptlpdf.js`): no bajes de 5 min por torneo (es lo que dura su caché)
   ni de 8 s entre peticiones, que responde 429; y si cambian sus PDF, ajusta la lectura con `server/test/ptl.test.js`.
+- **Cruces de tenis sin jugadores** (`decided` de `server/services/tennis/cruces.js`): los «TBD - TBD» que ESPN publica días antes no salen ni cuentan en ningún sitio; con uno de los dos conocido, sí.
 - **Dobles de tenis** (`server/services/tennis/doubles.js`, `GET /api/tennis/doubles`, ids `dbl:…`; `docs/specs/09-tenis.md`):
   - Van en su propia ruta y no en `/api/tennis/games` a propósito, porque lo que lee esa da por hecho un jugador por lado: lecturas programadas, modelo, motor de los Challenger, buscador. `/days` los cuenta aparte (`doubles`), y sólo los suma la tira de días con el interruptor *Dobles* encendido (lo está de entrada).
   - Sin modelo ni recomendaciones. Sus cuotas sólo se leen a mano (`doubles` en el partido del trabajo).
