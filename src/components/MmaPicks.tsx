@@ -20,7 +20,7 @@ import { TvBand, TvFrame, TvHeader, TvStat } from './viz';
 import { PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
 import { useMember } from './AuthGate';
-import { BookSelect, FromAlert, PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, PickAvatar, type TierDef } from './PickParts';
+import { NoValueToday, BookSelect, FromAlert, PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, PickAvatar, type TierDef } from './PickParts';
 import { BookTag } from './BookIcon';
 import { bookQuery, usePickBook } from '@/lib/pick-book';
 import type { PickBook } from '@/lib/basket-picks';
@@ -207,8 +207,10 @@ function MmaDayPicksInner({ date, onOpen, page }: { date: string; onOpen: (id: s
     return <div className="flex flex-col gap-2.5">{bookBar}{q.isLoading ? <Loading label="Calculando las recomendaciones…" /> : q.error ? <ErrorBox error={q.error} />
       : <Empty>{book === 'all' ? 'Ese día no hay combates con recomendaciones todavía. Salen cuando las casas dan sus cuotas, desde 48 h antes del combate.' : `Ese día no hay combates con cuotas de ${book} todavía. Elige «Todas» en Casa para ver las de las demás casas.`}</Empty>}</div>;
   }
-  const list = all ? data : data.slice(0, 5);
-  const row = (d: MmaDayPick) => (
+  // Al lado de la lista, sólo lo que tiene valor; en la pantalla Recomendaciones, la más fiable de cada combate, que puede pagar poco
+  const good = data.flatMap(d => { const p = page ? d.top : d.value; return p ? [{ ...d, top: p }] : []; });
+  const list = all ? good : good.slice(0, 5);
+  const row = (d: MmaDayPick & { top: MmaPick }) => (
     <button key={d.id} onClick={() => onOpen(d.id)} title={`${d.top.market}: ${d.top.selection}. ${d.top.why}`} className="group flex w-full cursor-pointer items-center gap-3 border-b border-zinc-800 px-4 py-2.5 text-left transition last:border-0 hover:bg-white/[.04]">
       {(() => { const s = d.top.side ?? d.top.who ?? null; return s ? <PickAvatar photo={d[s].photo} name={d[s].name} badge={d[s].flag} /> : <PickAvatar pair={[d.a.flag, d.b.flag]} />; })()}
       <span className="min-w-0 flex-1">
@@ -222,11 +224,12 @@ function MmaDayPicksInner({ date, onOpen, page }: { date: string; onOpen: (id: s
   );
   const frame = (
     <TvFrame>
-      <TvBand aside={book !== 'all' ? `sólo ${book}` : undefined}>Recomendaciones del día</TvBand>
+      <TvBand aside={book !== 'all' ? `sólo ${book}` : undefined}>{page ? 'La más fiable de cada combate' : 'Recomendaciones del día'}</TvBand>
+      {!good.length && <NoValueToday what="combates" />}
       {list.map(row)}
-      {data.length > 5 && (
+      {good.length > 5 && (
         <button onClick={() => setAll(v => !v)} className="w-full cursor-pointer border-t border-zinc-800 px-4 py-2 text-left text-[13px] text-amber-400 hover:underline">
-          {all ? 'Ver menos' : `Ver las ${data.length}`}
+          {all ? 'Ver menos' : `Ver las ${good.length}`}
         </button>
       )}
       <button onClick={() => setLines(v => !v)} aria-expanded={lines} className={cn('w-full cursor-pointer border-t border-zinc-800 px-4 py-2 text-left text-xs transition hover:text-zinc-100', lines ? 'text-zinc-100' : 'text-zinc-400')}>

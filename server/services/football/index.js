@@ -496,11 +496,11 @@ const routes = [
     const out = [];
     for (const m of list) {
       const r = await picksFor(m, BY_ID[m.league].espn, { news: await newsOf(m), book }).catch(e => { console.error('[football] recomendaciones:', m.id, e.message); return null; });
-      if (r?.ready && r.top) out.push({ id: m.id, league: m.league, leagueName: m.leagueName, date: m.date, home: m.home, away: m.away, top: r.top, hard: r.hard[0] ?? null });
+      if (r?.ready && (r.top || r.value)) out.push({ id: m.id, league: m.league, leagueName: m.leagueName, date: m.date, home: m.home, away: m.away, top: r.top, value: r.value, hard: r.hard[0] ?? null });
     }
     // En el orden del foco de la semana (shared/focus.js): de más probable o, con «Más beneficio», de más valor
     const F = rules((await weightsNow()).focus);
-    out.sort((x, y) => F.dayOrder(x.top, y.top));
+    out.sort((x, y) => F.dayOrder(x.top ?? x.value, y.top ?? y.value));
     if (dayPicks.size > 30) dayPicks.clear();
     dayPicks.set(ck, { t: Date.now(), v: out });
     return out;

@@ -49,6 +49,11 @@ export const OpenHint = ({ text = 'Pulsa para ver el partido', big }: { text?: s
 export const p0 = (v: number) => `${Math.round(v * 100)} %`;
 export const signed = (v: number) => `${v > 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1).replace('.', ',')} %`;
 
+// «Recomendaciones del día» sin ninguna con valor positivo (fútbol y MMA)
+export const NoValueToday = ({ what }: { what: 'partidos' | 'combates' }) => (
+  <p className="px-4 py-3 text-[13px] leading-snug text-zinc-400">Ahora mismo ninguna apuesta de los {what} de este día tiene valor: a las cuotas que hay, a la larga se perdería. Cambia si se mueven las cuotas.</p>
+);
+
 const label = 'block text-nota leading-3 text-zinc-500';
 
 // Probabilidad y valor, una columna cada una. good: tiene valor de verdad (hasValue), en el color de la marca

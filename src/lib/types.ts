@@ -600,7 +600,7 @@ export interface MmaPicks {
 }
 // Una línea del escáner: el combate y lo que el modelo calcula de ella
 export interface MmaLineRow { id: string; org: MmaOrg; orgName: string; date: string; a: MmaFighter; b: MmaFighter; pick: MmaPick }
-export interface MmaDayPick { id: string; org: MmaOrg; orgName: string; date: string; a: MmaFighter; b: MmaFighter; top: MmaPick; hard: MmaPick | null }
+export interface MmaDayPick { id: string; org: MmaOrg; orgName: string; date: string; a: MmaFighter; b: MmaFighter; top: MmaPick | null; value: MmaPick | null; hard: MmaPick | null }
 // Buscador (GET /api/search): partidos de ayer a dentro de una semana y competiciones de los cuatro deportes. team: encaja por
 // equipo o jugador (no sólo por la competición). event: en LoL, el partido entero para abrirlo
 export interface SearchMatch {
@@ -609,7 +609,8 @@ export interface SearchMatch {
 }
 export interface SearchCompetition { sport: Sport; id: string; name: string; sub: string; next: string | null }
 export interface SearchResults { matches: SearchMatch[]; competitions: SearchCompetition[] }
-export interface FootballDayPick { id: string; league: FootballLeagueId; leagueName: string; date: string; home: FootballTeam; away: FootballTeam; top: FootballPick; hard: FootballPick | null }
+// top: la más fiable del partido, que puede pagar poco (valor negativo); value: la mejor con valor positivo, para «Recomendaciones del día»
+export interface FootballDayPick { id: string; league: FootballLeagueId; leagueName: string; date: string; home: FootballTeam; away: FootballTeam; top: FootballPick | null; value: FootballPick | null; hard: FootballPick | null }
 // Una línea del escáner: el partido y lo que el modelo calcula de ella
 export interface FootballLineRow { id: string; league: FootballLeagueId; leagueName: string; date: string; home: FootballTeam; away: FootballTeam; pick: FootballPick }
 export type TennisPicks = ({ ready: true } & TennisMatchPicks) | { ready: false; reason: 'started' | 'finished' | 'noodds' };

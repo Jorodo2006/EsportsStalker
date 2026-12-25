@@ -141,11 +141,11 @@ const routes = [
     const out = [];
     for (const f of list) {
       const r = await picksFor(f, await ctxFor(f), { book }).catch(e => { console.error('[mma] recomendaciones:', f.id, e.message); return null; });
-      if (r?.ready && r.top) out.push({ id: f.id, org: f.org, orgName: f.orgName, date: f.date, a: f.a, b: f.b, top: r.top, hard: r.hard[0] ?? null });
+      if (r?.ready && (r.top || r.value)) out.push({ id: f.id, org: f.org, orgName: f.orgName, date: f.date, a: f.a, b: f.b, top: r.top, value: r.value, hard: r.hard[0] ?? null });
     }
     // En el orden del foco de la semana (shared/focus.js): de más probable o, con «Más beneficio», de más valor
     const F = rules(await focusOf());
-    out.sort((x, y) => F.dayOrder(x.top, y.top));
+    out.sort((x, y) => F.dayOrder(x.top ?? x.value, y.top ?? y.value));
     if (dayPicks.size > 30) dayPicks.clear();
     dayPicks.set(ck, { t: Date.now(), v: out });
     return out;

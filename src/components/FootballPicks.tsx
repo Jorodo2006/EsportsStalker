@@ -20,7 +20,7 @@ import { PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
 import { targetOfFootball } from '@/lib/odds-targets';
 import { RefreshOdds } from './RefreshOdds';
-import { BookSelect, FromAlert, PickLine, PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, PickAvatar, type TierDef } from './PickParts';
+import { NoValueToday, BookSelect, FromAlert, PickLine, PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, PickAvatar, type TierDef } from './PickParts';
 import { BookTag } from './BookIcon';
 import { bookQuery, usePickBook } from '@/lib/pick-book';
 import { useAlertFocus } from '@/lib/alert-focus';
@@ -182,7 +182,7 @@ function LineScanner({ date, onOpen, book }: { date: string; onOpen: (id: string
   const kinds = [...new Set(rows.map(r => kindOf(r.pick.family)))].sort();
   const shown = rows.filter(r => (!kind || kindOf(r.pick.family) === kind) && r.pick.price >= minPrice && (!onlyValue || verdictOf(r.pick.ev, r.pick.rel.score) === 'BET'));
   const news = useTeamNews('football', [...new Set(rows.flatMap(r => newsKeys(r)))]).data;
-  const asDay = (r: FootballLineRow): FootballDayPick => ({ id: r.id, league: r.league, leagueName: r.leagueName, date: r.date, home: r.home, away: r.away, top: r.pick, hard: null });
+  const asDay = (r: FootballLineRow): FootballDayPick => ({ id: r.id, league: r.league, leagueName: r.leagueName, date: r.date, home: r.home, away: r.away, top: r.pick, value: null, hard: null });
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-2">
@@ -227,7 +227,7 @@ function FootballPicksPageInner({ days, onOpen }: { days: { value: string; label
   // Con «Todas», la misma consulta que la columna de la lista de partidos (footballDayQuery)
   const q = useQuery({ queryKey: book === 'all' ? ['football', 'picks-day', date] : ['football', 'picks-day', date, book], queryFn: () => window.api.football.picksDay(date, bookQuery(book)), staleTime: 3 * 60e3, refetchInterval: 5 * 60e3, retry: false });
   const data = q.data ?? [];
-  const tops = data.slice().sort((x, y) => y.top.p - x.top.p);
+  const tops = data.filter(d => d.top).sort((x, y) => y.top!.p - x.top!.p);
   const hard = data.filter(d => d.hard).sort((x, y) => y.hard!.ev - x.hard!.ev);
   const add = (d: FootballDayPick, p: FootballPick) => addPick(d, p);
   const news = useTeamNews('football', data.flatMap(newsKeys)).data;
@@ -255,10 +255,10 @@ function FootballPicksPageInner({ days, onOpen }: { days: { value: string; label
           <TvFrame>
             <TvHeader title={<PicksTitle />} sub={`${data.length} ${data.length === 1 ? 'partido' : 'partidos'} con cuotas${book !== 'all' ? ` de ${book}` : ''}`}>
               <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:flex sm:flex-wrap sm:gap-y-1">
-                <TvStat label="Con valor" value={[...tops.map(d => d.top), ...hard.map(d => d.hard!)].filter(p => verdictOf(p.ev, p.rel.score) === 'BET').length} sub="valor 2 % o más" />
+                <TvStat label="Con valor" value={[...tops.map(d => d.top!), ...hard.map(d => d.hard!)].filter(p => verdictOf(p.ev, p.rel.score) === 'BET').length} sub="valor 2 % o más" />
               </div>
             </TvHeader>
-            <TierTabs tiers={DAY_TIERS} lists={{ top: tops.map(d => ({ d, p: d.top })), hard: hard.map(d => ({ d, p: d.hard! })) }} remember="football-picks-day-tier" empty="Ninguna que merezca la pena."
+            <TierTabs tiers={DAY_TIERS} lists={{ top: tops.map(d => ({ d, p: d.top! })), hard: hard.map(d => ({ d, p: d.hard! })) }} remember="football-picks-day-tier" empty="Ninguna que merezca la pena."
               keyOf={x => `${x.d.id}|${x.p.id}`} row={x => <BoardRow d={x.d} p={x.p} onOpen={onOpen} onAdd={add} news={news} />} />
             <p className="border-t border-white/10 px-3 py-1.5 text-[11px] text-zinc-400">
               Es una estimación, no una garantía: mezcla un modelo de goles con las casas, y las casas pesan más. En la ficha de cada partido están todas sus recomendaciones.
@@ -280,8 +280,10 @@ function FootballDayPicksInner({ date, onOpen, onAll }: { date: string; onOpen: 
   const q = useQuery(footballDayQuery(date));
   const data = q.data ?? [];
   if (!data.length) return null;
-  const list = all ? data : data.slice(0, 5);
-  const row = (d: FootballDayPick) => (
+  // Sólo lo que tiene valor: antes iba la más fiable de cada partido, con valores de −0,9 % a −5,4 %
+  const good = data.flatMap(d => (d.value ? [{ ...d, top: d.value }] : [])).sort((x, y) => y.top.p - x.top.p);
+  const list = all ? good : good.slice(0, 5);
+  const row = (d: FootballDayPick & { top: FootballPick }) => (
     <button key={d.id} onClick={() => onOpen(d.id)} title={`${d.top.market}: ${d.top.selection}. ${d.top.why}`} className="flex w-full cursor-pointer items-center gap-3 border-b border-zinc-800 px-4 py-2.5 text-left transition last:border-0 hover:bg-zinc-800/40">
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[13px] font-semibold leading-[17px] text-zinc-50">{d.top.title}</span>
@@ -295,10 +297,11 @@ function FootballDayPicksInner({ date, onOpen, onAll }: { date: string; onOpen: 
   return (
     <TvFrame>
       <TvBand>Recomendaciones del día</TvBand>
+      {!good.length && <NoValueToday what="partidos" />}
       {list.map(row)}
-      {data.length > 5 && (
+      {good.length > 5 && (
         <button onClick={() => setAll(v => !v)} className="w-full cursor-pointer border-t border-zinc-800 px-4 py-2 text-left text-[13px] text-amber-400 hover:underline">
-          {all ? 'Ver menos' : `Ver las ${data.length}`}
+          {all ? 'Ver menos' : `Ver las ${good.length}`}
         </button>
       )}
       {onAll && <button onClick={onAll} className="w-full cursor-pointer border-t border-zinc-800 py-2 text-xs text-zinc-400 transition hover:text-zinc-100">Ver todas las recomendaciones</button>}

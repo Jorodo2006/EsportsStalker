@@ -48,6 +48,11 @@ function rules(focus) {
   };
 }
 
+// La mejor línea con valor positivo de un partido, para «Recomendaciones del día» de fútbol y MMA (antes salía la más fiable, que
+// podía llevar valor negativo). list: las que ya son sensatas. Desde medio punto: menos se enseñaría como «+0 %»
+const MIN_VALUE = 0.005, MIN_VALUE_P = 0.3;
+const bestValue = (list, score) => list.filter(q => q.ev >= MIN_VALUE && q.p >= MIN_VALUE_P).sort((a, b) => score(b) - score(a))[0] ?? null;
+
 // El foco de ahora para los servicios: lo pide a bets (/internal/model-weights lo trae) una vez cada 10 min; si no responde, el último
 function focusNow(client) {
   let cache = { t: 0, v: 'balanced' };
@@ -61,4 +66,4 @@ function focusNow(client) {
   };
 }
 
-module.exports = { FOCUS, mondayOf, focusAt, cleanFocus, rules, focusNow, madridDay };
+module.exports = { bestValue, FOCUS, mondayOf, focusAt, cleanFocus, rules, focusNow, madridDay };

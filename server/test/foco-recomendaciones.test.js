@@ -58,3 +58,14 @@ test('MMA: Equilibrado deja la mejor opción como estaba y «Más beneficio» la
   assert.strictEqual(same.top?.id, before.top?.id);
   assert.ok(value.top == null || (value.top.ev >= 0.02 && value.top.rel.score >= 55));
 });
+
+test('recomendaciones del día: sólo con valor positivo, y ninguna si no hay', () => {
+  const { bestValue } = require('../shared/focus');
+  const score = rules('balanced').score;
+  const q = (id, p, ev) => ({ id, p, ev, rel: { score: 70 } });
+  // La más probable paga poco: no sale; de las que tienen valor, la de más puntuación
+  assert.strictEqual(bestValue([q('segura', 0.8, -0.03), q('media', 0.55, 0.02), q('difícil', 0.35, 0.04)], score).id, 'media');
+  assert.strictEqual(bestValue([q('segura', 0.8, -0.009), q('cero', 0.7, 0), q('casi', 0.7, 0.002)], score), null);
+  // Una muy improbable no es una recomendación del día por mucho valor que diga
+  assert.strictEqual(bestValue([q('lotería', 0.1, 0.3)], score), null);
+});

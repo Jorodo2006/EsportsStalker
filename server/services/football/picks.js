@@ -13,7 +13,7 @@ const Season = require('./season');
 const T = require('./totals');
 const TS = require('./ticket-stats');
 const { lineupOf } = require('./props');
-const { FOCUS, rules } = require('../../shared/focus');
+const { FOCUS, bestValue, rules } = require('../../shared/focus');
 const Props = require('./props');
 
 const { clamp } = M;
@@ -416,6 +416,7 @@ async function picksFor(match, espn, opts = {}) {
   const score = q => F.score(q, /^1\.ª parte/.test(q.family) ? -0.04 : 0);
   const easyPool = picks.filter(q => q.p >= 0.6 && q.price >= MIN_PRICE && decent(q));
   const top = picks.filter(q => q.p >= F.minP && q.price >= MIN_PRICE && decent(q)).sort((a, b) => score(b) - score(a)).find(F.topOk) ?? null;
+  const value = bestValue(picks.filter(q => q.price >= MIN_PRICE && decent(q)), score);
   const used = new Set(top ? [top.family] : []);
   const easy = pickDistinct(easyPool.filter(q => q !== top).sort(F.easyOrder), 3, used);
   const hardPool = picks.filter(q => sane(q) && q.p >= 0.15 && q.p <= 0.45 && q.price >= 2.2 && q.price <= MAX_PRICE_HARD && q.ev >= -0.12 && q.rel.score >= 35 && (!q.side || q.side === fav || q.ev >= 0.03))
@@ -434,7 +435,7 @@ async function picksFor(match, espn, opts = {}) {
   return {
     ready: true, oddsAge: age,
     match: { home: x.h, draw: x.d, away: x.a, pMarketHome, goalsHome: e.lh, goalsAway: e.la, weight: w, fav, pFav },
-    top: withWhy(top), easy: easy.map(withWhy), hard: hard.map(withWhy), considered: picks.length, warnings, basis,
+    top: withWhy(top), value: withWhy(value), easy: easy.map(withWhy), hard: hard.map(withWhy), considered: picks.length, warnings, basis,
     ...(opts.all ? { all: picks.map(withWhy) } : {})
   };
 }
