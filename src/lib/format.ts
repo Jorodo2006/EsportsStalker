@@ -20,6 +20,8 @@ export function shortDay(t: string | number | Date, now = Date.now()) {
   const part = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('es-ES', { ...tz, ...o }).replace('.', '');
   return `${part({ weekday: 'short' })} ${part({ day: 'numeric' })}${far ? ` ${part({ month: 'short' })}` : ''}`;
 }
+// Para los ejes de las gráficas: con espacio que no parte la línea, porque Recharts bajaba el «€» a una segunda línea
+export const moneyTick = (x: number, currency = '€') => money(x, currency).replace(/ /g, '\u00a0');
 export const pct = (x: number) => `${((Number(x) || 0) * 100).toLocaleString('es-ES', { maximumFractionDigits: 1 })}%`;
 // Coma decimal en todo, como en el dinero y los porcentajes (antes las cuotas y las líneas iban con punto y el resto con
 // coma: «2.10» al lado de «4,5 puntos»)

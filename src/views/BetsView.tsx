@@ -11,7 +11,7 @@ import { Breakdown } from '@/views/bets/Breakdown';
 import { ProfitCount, ProfitText, profitString, useProfit } from '@/views/bets/Profit';
 import { useApp, useCurrency, useWallet } from '@/lib/app-context';
 import { useDraw } from '@/lib/motion';
-import { STATUS_LABEL, STATUS_TONE, betProfit, cn, decEs, fmtDate, money, odd, pct, summarize, tone } from '@/lib/format';
+import { STATUS_LABEL, STATUS_TONE, betProfit, cn, decEs, fmtDate, money, moneyTick, odd, pct, summarize, tone } from '@/lib/format';
 import type { Bet, BetStatus, LegStatus } from '@/lib/types';
 import { Badge, Button, Card, Empty, Loading, PageHeader, Stat, Tabs } from '@/components/ui';
 
@@ -181,7 +181,7 @@ function ProfitChart({ bets, label }: { bets: Bet[]; label: string }) {
               </defs>
               <CartesianGrid stroke="#2b3034" vertical={false} />
               <XAxis dataKey="k" tickFormatter={k => data[k]?.date ?? ''} stroke="#85948f" fontSize={11} tickLine={false} axisLine={false} minTickGap={30} />
-              <YAxis stroke="#85948f" fontSize={11} tickLine={false} axisLine={false} width={70} tickFormatter={v => money(v, cur)} />
+              <YAxis stroke="#85948f" fontSize={11} tickLine={false} axisLine={false} width={70} tickFormatter={v => moneyTick(v, cur)} />
               <ReferenceLine y={0} stroke="#5e6c68" strokeDasharray="4 4" />
               <Tooltip
                 contentStyle={{ background: '#18181b', border: '1px solid #3f3f46', borderRadius: 6, fontSize: 12 }} itemStyle={{ color: '#fafafa', fontWeight: 600 }}

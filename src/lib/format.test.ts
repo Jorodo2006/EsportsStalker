@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cn, decEs, decimal, k, odd, units, shortDay, stakeOf } from './format';
+import { cn, decEs, decimal, k, odd, units, moneyTick, shortDay, stakeOf } from './format';
 
 // Coma decimal en todo lo que se enseña: cuotas, líneas y cifras (antes «2.10» convivía con «4,5 puntos»)
 describe('formato decimal', () => {
@@ -37,6 +37,8 @@ describe('cn', () => {
     expect(cn('text-sm', 'text-nota')).toBe('text-nota');
   });
 });
+
+describe('moneyTick', () => it('no lleva espacios por los que partir', () => expect(moneyTick(-1234.5)).toBe('-1.234,50\u00a0€'.replace('1.234', (1234).toLocaleString('es-ES')))));
 
 describe('shortDay', () => {
   const now = Date.parse('2026-12-25T11:00:00Z');

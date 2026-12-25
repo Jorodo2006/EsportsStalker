@@ -5,7 +5,7 @@ import { useCurrency } from '@/lib/app-context';
 import { MIN_LUCK, byMonth, clvOf, combinedSeries, edgeOf, luckOf, runsOf, settledOf } from '@/lib/bet-stats';
 import { chip, Card, Empty, Stat } from '@/components/ui';
 import { useDraw } from '@/lib/motion';
-import { betProfit, cn, decimal, fmtDate, money, pct, tone } from '@/lib/format';
+import { betProfit, cn, decimal, fmtDate, money, moneyTick, pct, tone } from '@/lib/format';
 import { profitString, useProfit } from '@/views/bets/Profit';
 import type { Bet } from '@/lib/types';
 
@@ -73,7 +73,7 @@ export function MonthlyChart({ bets }: { bets: Bet[] }) {
             <BarChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis dataKey="label" stroke={AXIS} fontSize={11} tickLine={false} axisLine={false} />
-              <YAxis stroke={AXIS} fontSize={11} tickLine={false} axisLine={false} width={70} tickFormatter={v => money(v, cur)} />
+              <YAxis stroke={AXIS} fontSize={11} tickLine={false} axisLine={false} width={70} tickFormatter={v => moneyTick(v, cur)} />
               <ReferenceLine y={0} stroke="#5e6c68" />
               <Tooltip {...TIP} cursor={{ fill: 'rgba(255,255,255,0.04)' }}
                 formatter={(v, _n, p) => [`${profitString(profit(Number(v)))} · ROI ${pct(p.payload.roi)} · ${p.payload.count} apuestas`, 'Beneficio']} />
@@ -119,7 +119,7 @@ export function CombinedChart({ all, app }: { all: Bet[]; app: string }) {
             <LineChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis dataKey="k" tickFormatter={k => data[k]?.date ? fmtDate(data[k].date) : ''} stroke={AXIS} fontSize={11} tickLine={false} axisLine={false} minTickGap={30} />
-              <YAxis stroke={AXIS} fontSize={11} tickLine={false} axisLine={false} width={70} tickFormatter={v => money(v, cur)} />
+              <YAxis stroke={AXIS} fontSize={11} tickLine={false} axisLine={false} width={70} tickFormatter={v => moneyTick(v, cur)} />
               <ReferenceLine y={0} stroke="#5e6c68" strokeDasharray="4 4" />
               <Tooltip {...TIP}
                 formatter={(v, name) => [profitString(profit(Number(v))), name === 'total' ? 'Total' : sport?.label ?? '']}
