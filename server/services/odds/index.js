@@ -101,6 +101,8 @@ migrate('odds', path.join(__dirname, 'migrations'))
     bet365.setUpcoming(scheduler.upcoming);
     bet365.setAfterImport(odds.afterImport);
     bet365.start();
+    // Las flechas de los próximos partidos, ya calculadas para el primero que los abra (recent-cache.js)
+    setTimeout(() => bridge.warmRecent().catch(e => console.warn('Cambios de cuotas al arrancar:', e.message)), 5000).unref();
     surebets.watch(odds.getMatchOdds, bridge.fresh); // cada 15 min, con aviso de las nuevas
   })
   .catch(e => { console.error(e); process.exit(1); });

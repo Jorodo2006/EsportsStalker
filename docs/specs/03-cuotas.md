@@ -51,7 +51,8 @@ programadas, de LoL, baloncesto y tenis). Todo lo leído se guarda en PostgreSQL
   ha quitado. `match_start` separa las revanchas (misma pareja con el inicio a más de 12 h). `POST /api/odds/history`
   con `{ match }` devuelve los tramos de un partido, del más antiguo al más nuevo (lo usa el motor de los Challenger); con
   `recent: true`, sólo el precio de antes y el de ahora de lo que ha cambiado en 24 h (`lastMoves` de `moves.js`), que es lo que
-  pide la web: entero, un partido de la NBA pesaba 1,9 MB.
+  pide la web: entero, un partido de la NBA pesaba 1,9 MB. Eso último se deja calculado en memoria
+  tras cada lectura que cambia cuotas y al arrancar (`recent-cache.js`): leerlo del disco al abrir el partido tardaba hasta 2,6 s.
 - **Generación de la extensión.** `npm run extension` (`scripts/extension.js`) copia la extensión a `extension-chrome/`,
   pone el puerto y genera `lector.js` a partir de `marcador.js`.
 

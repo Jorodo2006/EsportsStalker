@@ -3,6 +3,7 @@
 // OddsPapi (oddspapi-sync.js, addApi), sin trabajos del lector.
 // Todo se guarda en PostgreSQL (esquema odds); el gateway publica estas rutas en 127.0.0.1:47365.
 const { lastMoves, movesOf } = require('./moves');
+const { recentCache } = require('./recent-cache');
 const { isOtherMatch } = require('./otro-partido');
 const fs = require('fs');
 const path = require('path');
@@ -162,6 +163,7 @@ async function recordPrices(matchKey, book, rows) {
   await query(`INSERT INTO odds.price_history (match_key, book, match_start, ${cols.join(', ')})
     SELECT $1, $2, $3, * FROM jsonb_to_recordset($4::jsonb) AS x(market_key text, market text, outcome_id text, outcome text, line float, price float)`,
   [matchKey, book, start, JSON.stringify(changed.map(r => Object.fromEntries(cols.map(c => [c, r[c] ?? null]))))]);
+  arrows.changed(matchKey, start);
   return movesOf(prev, changed);
 }
 
@@ -178,9 +180,21 @@ async function priceHistory(m) {
 async function recentMoves(m) {
   const key = keyOf(m);
   const start = m.start || (await query('SELECT start FROM odds.matches WHERE key = $1', [key])).rows[0]?.start || null;
-  const { rows } = await query(`SELECT book, market_key, outcome_id, price, ts FROM odds.price_history
-    WHERE ${sameMatch} AND match_key = $2 ORDER BY ts, id`, [start, key]);
-  return lastMoves(rows.map(r => ({ ...r, ts: ms(r.ts) })));
+  return arrows.get(key, start);
+}
+const arrows = recentCache({
+  same: SAME_MATCH * 1000,
+  load: async (key, start) => {
+    const { rows } = await query(`SELECT book, market_key, outcome_id, price, ts FROM odds.price_history
+      WHERE ${sameMatch} AND match_key = $2 ORDER BY ts, id`, [start, key]);
+    return lastMoves(rows.map(r => ({ ...r, ts: ms(r.ts) })));
+  }
+});
+// Al arrancar (cada despliegue), los de los próximos partidos, de uno en uno para no cargar la base de datos
+async function warmRecent(limit = 80) {
+  const { rows } = await query(`SELECT key, start FROM odds.matches WHERE start BETWEEN now() - interval '3 hours' AND now() + interval '48 hours'
+    ORDER BY start LIMIT $1`, [limit]);
+  for (const r of rows) if (!arrows.has(r.key)) await arrows.get(r.key, r.start);
 }
 
 // Fotos de las páginas de las casas (para ajustar los lectores): ficheros captura-<casa>-<nombre>.json
@@ -297,6 +311,6 @@ async function importUrls(urls) {
 
 module.exports = {
   fresh,
-  BOOKS, keyOf, noteMatch, add, addApi, forMatch, lastJob, setMoneyline, moneylines, recordPrices, priceHistory, recentMoves, saveSnapshot,
+  BOOKS, keyOf, noteMatch, add, addApi, forMatch, lastJob, setMoneyline, moneylines, recordPrices, priceHistory, recentMoves, warmRecent, saveSnapshot,
   newJob, getJob, pickJob, nextJob, jobProgress, cleanup, importUrls, lastPoll: () => lastPoll
 };
