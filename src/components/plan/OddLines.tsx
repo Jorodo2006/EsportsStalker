@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ageMinutes } from '@/lib/surebets';
-import { cn, decEs, decimal, fmtTime, odd, pct } from '@/lib/format';
+import { cn, decEs, decimal, fmtTime, odd, pct, shortDay } from '@/lib/format';
 import type { OddLine, OddLineMatch } from '@/lib/types';
 import { Badge, chip, Empty, ErrorBox, Loading, panelCls, PlayNotice, ScrollRow } from '@/components/ui';
 import { BookIcon } from '@/components/BookIcon';
@@ -16,7 +16,7 @@ const SPORTS = ['all', 'basket', 'football', 'tennis'] as const;
 type SportF = (typeof SPORTS)[number];
 const dayTime = (iso: string) => {
   const d = new Date(iso);
-  return `${d.toDateString() === new Date().toDateString() ? 'Hoy' : d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })} ${fmtTime(iso)}`;
+  return `${d.toDateString() === new Date().toDateString() ? 'Hoy' : shortDay(d)} ${fmtTime(iso)}`;
 };
 
 export function OddLines() {

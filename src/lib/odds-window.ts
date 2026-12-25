@@ -5,6 +5,7 @@
 // - Challenger: sólo el cuadro final, desde 12 h antes. Las previas y los dobles del tenis no se leen solos (los dobles no llegan
 //   al programador: van en /api/tennis/doubles)
 import type { Settings, Sport } from './types';
+import { shortDay } from './format';
 
 const FAR_HOURS = 48, CROWDED_NEAR_HOURS = 3, CHALLENGER_HOURS = 12;
 const CROWDED: Sport[] = ['tennis', 'football', 'mma'];
@@ -20,7 +21,7 @@ export function aheadHours(k: OddsKind, s?: Partial<Settings> | null): number | 
   return CROWDED.includes(k.sport) ? Math.min(hours, CROWDED_NEAR_HOURS) : hours;
 }
 
-const when = (t: number) => new Date(t).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+const when = (t: number) => `${shortDay(t)}, ${new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}`;
 
 // Desde cuándo se leen (ms), o null si no se leen solas
 export function autoFrom(start: string | undefined, k: OddsKind, s?: Partial<Settings> | null) {

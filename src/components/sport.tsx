@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarDays, CalendarX, ChevronDown, ChevronLeft, ChevronRight, Lightbulb, Newspaper } from 'lucide-react';
-import { cn, odd } from '@/lib/format';
+import { cn, odd, shortDay } from '@/lib/format';
 import { Button, Empty, TeamLogo, chip, oddBtn, panelCls } from './ui';
 import { useApp } from '@/lib/app-context';
 import { countScreen } from '@/lib/usage';
@@ -36,14 +36,13 @@ export function Score({ value, className, title }: { value: ReactNode; className
 export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoDay(d); };
 export const today = () => isoDay(new Date());
-// "Hoy", "Ayer", "Mañana" o "sáb 7"
+// "Hoy", "Ayer", "Mañana", "sáb 7" o, a una semana o más, "sáb 7 feb"
 export const dayName = (iso: string) => {
   const now = today();
   if (iso === now) return 'Hoy';
   if (iso === addDays(now, -1)) return 'Ayer';
   if (iso === addDays(now, 1)) return 'Mañana';
-  const d = new Date(iso + 'T12:00:00');
-  return `${d.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '')} ${d.getDate()}`;
+  return shortDay(iso + 'T12:00:00');
 };
 
 // ---------- lista vacía ----------

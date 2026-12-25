@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cn, decEs, decimal, k, odd, units, stakeOf } from './format';
+import { cn, decEs, decimal, k, odd, units, shortDay, stakeOf } from './format';
 
 // Coma decimal en todo lo que se enseña: cuotas, líneas y cifras (antes «2.10» convivía con «4,5 puntos»)
 describe('formato decimal', () => {
@@ -36,6 +36,17 @@ describe('cn', () => {
     expect(cn('text-fila', 'text-xs')).toBe('text-xs');
     expect(cn('text-sm', 'text-nota')).toBe('text-nota');
   });
+});
+
+describe('shortDay', () => {
+  const now = Date.parse('2026-12-25T11:00:00Z');
+  it('a menos de una semana, sin mes; desde una semana, con él (también hacia atrás)', () => {
+    expect(shortDay('2026-12-31T20:00:00Z', now)).toBe('jue 31');
+    expect(shortDay('2027-01-01T20:00:00Z', now)).toBe('vie 1 ene');
+    expect(shortDay('2026-12-19T20:00:00Z', now)).toBe('sáb 19');
+    expect(shortDay('2026-12-18T20:00:00Z', now)).toBe('vie 18 dic');
+  });
+  it('cuenta los días en hora de España', () => expect(shortDay('2026-12-30T23:30:00Z', now)).toBe('jue 31'));
 });
 
 describe('stakeOf', () => {

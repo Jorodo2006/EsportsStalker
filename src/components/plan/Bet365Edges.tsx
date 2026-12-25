@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '@/lib/app-context';
 import { ageText } from '@/lib/book-age';
-import { cn, decEs, fmtTime, odd, pct } from '@/lib/format';
+import { cn, decEs, fmtTime, odd, pct, shortDay } from '@/lib/format';
 import type { Bet365EdgeMatch } from '@/lib/types';
 import { Button, chip, Empty, ErrorBox, Loading, panelCls, PlayNotice, ScrollRow } from '@/components/ui';
 import { BookIcon, BookTag } from '@/components/BookIcon';
@@ -17,7 +17,7 @@ const SPORTS = ['all', 'football', 'basket', 'tennis'] as const;
 type SportF = (typeof SPORTS)[number];
 const dayTime = (iso: string) => {
   const d = new Date(iso), today = new Date();
-  return `${d.toDateString() === today.toDateString() ? 'Hoy' : d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })} ${fmtTime(iso)}`;
+  return `${d.toDateString() === today.toDateString() ? 'Hoy' : shortDay(d)} ${fmtTime(iso)}`;
 };
 const signedPct = (v: number) => `${v > 0 ? '+' : '−'}${pct(Math.abs(v))}`;
 

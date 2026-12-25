@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { sectionId, useApp, type AppId } from '@/lib/app-context';
-import { cn } from '@/lib/format';
+import { cn, shortDay } from '@/lib/format';
 import { madridDay } from '@/lib/route';
 import type { SearchCompetition, SearchMatch } from '@/lib/types';
 import { Dialog, ErrorBox } from './ui';
@@ -19,7 +19,7 @@ function when(iso: string) {
   const d = madridDay(iso), today = madridDay(new Date().toISOString());
   const diff = Math.round((+new Date(d) - +new Date(today)) / 864e5);
   const time = new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
-  const day = diff === 0 ? 'Hoy' : diff === 1 ? 'Mañana' : diff === -1 ? 'Ayer' : new Date(iso).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', timeZone: 'Europe/Madrid' });
+  const day = diff === 0 ? 'Hoy' : diff === 1 ? 'Mañana' : diff === -1 ? 'Ayer' : shortDay(iso);
   return `${day} ${time}`;
 }
 

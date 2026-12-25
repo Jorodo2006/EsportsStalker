@@ -7,7 +7,7 @@ import { useMemo } from 'react';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { Star } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
-import { cn } from '@/lib/format';
+import { cn, shortDay } from '@/lib/format';
 import type { Favorite, SearchMatch, Settings, Sport } from '@/lib/types';
 import { useOpenMatch } from './Search';
 import { Card, TeamLogo } from './ui';
@@ -71,7 +71,7 @@ function when(m: SearchMatch) {
   const d = new Date(m.date);
   const day = d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }), today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
   const time = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
-  return <span className="text-zinc-300">{day === today ? 'Hoy' : d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', timeZone: 'Europe/Madrid' })} {time}</span>;
+  return <span className="text-zinc-300">{day === today ? 'Hoy' : shortDay(d)} {time}</span>;
 }
 
 // Arriba de Partidos: los favoritos del deporte que se está viendo, con su partido. Sin favoritos de ese deporte no sale

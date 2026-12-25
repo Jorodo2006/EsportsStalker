@@ -4,7 +4,7 @@ import { RefreshCw } from 'lucide-react';
 import { useApp, useCurrency } from '@/lib/app-context';
 import { ageMinutes, bestStakes } from '@/lib/surebets';
 import { jobFailed, jobStage, waitJob } from '@/lib/odds-read';
-import { cn, decEs, fmtTime, money, odd, pct } from '@/lib/format';
+import { cn, decEs, fmtTime, money, odd, pct, shortDay } from '@/lib/format';
 import { Badge, Button, chip, Empty, ErrorBox, Field, Input, Loading, panelCls, PlayNotice, ScrollRow } from '@/components/ui';
 import type { SurebetMatch, Surebet } from '@/lib/types';
 import { CheckButtons } from '@/components/plan/CheckButtons';
@@ -27,7 +27,7 @@ const OLD_MIN = 30; // una lectura de más de media hora puede haber cambiado
 const dayTime = (iso: string) => {
   const d = new Date(iso), today = new Date();
   const same = d.toDateString() === today.toDateString();
-  return `${same ? 'Hoy' : d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })} ${fmtTime(iso)}`;
+  return `${same ? 'Hoy' : shortDay(d)} ${fmtTime(iso)}`;
 };
 
 export function Surebets() {

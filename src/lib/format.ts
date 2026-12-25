@@ -12,6 +12,14 @@ export function money(x: number, currency = '€', sign = false) {
   const s = v.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `${sign && v > 0 ? '+' : ''}${s} ${currency}`;
 }
+// «sáb 7» o, a una semana o más de hoy, «sáb 7 feb»: sin el mes, un partido de dentro de un mes parecía de esta semana. En hora de España
+export function shortDay(t: string | number | Date, now = Date.now()) {
+  const tz = { timeZone: 'Europe/Madrid' } as const, d = new Date(t);
+  const day = (x: Date) => +new Date(x.toLocaleDateString('sv-SE', tz));
+  const far = Math.abs(day(d) - day(new Date(now))) >= 7 * 864e5;
+  const part = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('es-ES', { ...tz, ...o }).replace('.', '');
+  return `${part({ weekday: 'short' })} ${part({ day: 'numeric' })}${far ? ` ${part({ month: 'short' })}` : ''}`;
+}
 export const pct = (x: number) => `${((Number(x) || 0) * 100).toLocaleString('es-ES', { maximumFractionDigits: 1 })}%`;
 // Coma decimal en todo, como en el dinero y los porcentajes (antes las cuotas y las líneas iban con punto y el resto con
 // coma: «2.10» al lado de «4,5 puntos»)
