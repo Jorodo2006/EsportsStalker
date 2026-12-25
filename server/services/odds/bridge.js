@@ -2,7 +2,7 @@
 // la extensión o el marcador de Chrome, y lleva los trabajos de lectura. Bet365 no se deja leer desde Docker: llega por
 // OddsPapi (oddspapi-sync.js, addApi), sin trabajos del lector.
 // Todo se guarda en PostgreSQL (esquema odds); el gateway publica estas rutas en 127.0.0.1:47365.
-const { movesOf } = require('./moves');
+const { lastMoves, movesOf } = require('./moves');
 const { isOtherMatch } = require('./otro-partido');
 const fs = require('fs');
 const path = require('path');
@@ -174,6 +174,15 @@ async function priceHistory(m) {
   return rows.map(r => ({ ...r, ts: ms(r.ts), last_seen: ms(r.last_seen) }));
 }
 
+// Sólo los cambios de las últimas 24 h (las flechas de las tablas): las mismas filas, sin las columnas que no se usan
+async function recentMoves(m) {
+  const key = keyOf(m);
+  const start = m.start || (await query('SELECT start FROM odds.matches WHERE key = $1', [key])).rows[0]?.start || null;
+  const { rows } = await query(`SELECT book, market_key, outcome_id, price, ts FROM odds.price_history
+    WHERE ${sameMatch} AND match_key = $2 ORDER BY ts, id`, [start, key]);
+  return lastMoves(rows.map(r => ({ ...r, ts: ms(r.ts) })));
+}
+
 // Fotos de las páginas de las casas (para ajustar los lectores): ficheros captura-<casa>-<nombre>.json
 function saveSnapshot(s) {
   if (!CAPTURAS || !BOOKS.includes(s?.book)) return;
@@ -288,6 +297,6 @@ async function importUrls(urls) {
 
 module.exports = {
   fresh,
-  BOOKS, keyOf, noteMatch, add, addApi, forMatch, lastJob, setMoneyline, moneylines, recordPrices, priceHistory, saveSnapshot,
+  BOOKS, keyOf, noteMatch, add, addApi, forMatch, lastJob, setMoneyline, moneylines, recordPrices, priceHistory, recentMoves, saveSnapshot,
   newJob, getJob, pickJob, nextJob, jobProgress, cleanup, importUrls, lastPoll: () => lastPoll
 };

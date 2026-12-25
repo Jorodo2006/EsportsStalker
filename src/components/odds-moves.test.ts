@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { movesOf } from './BasketOdds';
 
 const row = (book: string, price: number, hoursAgo: number, outcome = 'over') =>
-  ({ book, market_key: 'player|Puntos|ziaire williams|9.5', outcome_id: outcome, line: 9.5, price, ts: Date.now() - hoursAgo * 3600e3, last_seen: Date.now() });
+  ({ book, market_key: 'player|Puntos|ziaire williams|9.5', outcome_id: outcome, price, ts: Date.now() - hoursAgo * 3600e3 });
 const K = (book: string, outcome = 'over') => `${book}|player|Puntos|ziaire williams|9.5|${outcome}`;
 
 describe('movesOf', () => {

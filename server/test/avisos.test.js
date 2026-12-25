@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { movesOf } = require('../services/odds/moves');
+const { lastMoves, movesOf } = require('../services/odds/moves');
 const { targetsOf, moveText, mentionsTeam, cleanWatch, cleanPrefs, isValue, urlOf, sureItems } = require('../services/bets/alerts');
 const { cleanSub, failureOf } = require('../services/bets/push');
 
@@ -11,6 +11,16 @@ const prev = new Map([
   ['wmx|Algo raro|\u0000x', { price: 3 }],
   ['moneyline|0||\u0000x', { price: 12 }]
 ]);
+
+test('histórico ligero: de cada cuota que ha cambiado en 24 h, sólo la de antes y la de ahora', () => {
+  const now = Date.parse('2026-12-25T12:00:00Z'), row = (outcome_id, price, h, book = 'winamax') => ({ book, market_key: 'total|0||220.5', outcome_id, price, ts: now - h * 3600e3 });
+  const out = lastMoves([
+    row('over', 1.7, 60), row('over', 1.8, 30), row('over', 1.9, 5), row('over', 1.9, 1), // la repetida no es un cambio
+    row('under', 2.1, 60), row('under', 2, 30), // cambió hace más de 24 h
+    row('over', 1.85, 3, 'betway') // sin cambios
+  ].sort((a, b) => a.ts - b.ts), now);
+  assert.deepStrictEqual(out, [row('over', 1.8, 30), row('over', 1.9, 5)]);
+});
 
 test('movimientos: sólo los fuertes de mercados que se siguen, sin cuotas muy altas', () => {
   const m = movesOf(prev, [

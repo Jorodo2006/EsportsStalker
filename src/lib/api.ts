@@ -234,7 +234,7 @@ export const api: Api = {
   odds: {
     match: (m, opts) => call('POST', '/api/odds/match', { match: matchOf(m), quiet: !!opts?.quiet }),
     board: events => call('POST', '/api/odds/board', { events }),
-    history: m => call('POST', '/api/odds/history', { match: matchOf(m) }),
+    history: m => call('POST', '/api/odds/history', { match: matchOf(m), recent: true }),
     // Botón "Actualizar cuotas": crea el trabajo; lo recoge el lector de Docker en unos segundos
     auto: (m, focus) => call('POST', '/api/odds/jobs', { match: matchOf(m), ...(focus ? { focus } : {}) }),
     job: id => get(`/api/odds/jobs/${part(id)}`),

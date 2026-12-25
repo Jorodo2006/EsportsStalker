@@ -305,8 +305,8 @@ export interface MarketLine {
   outcomes: MarketOutcome[];
 }
 
-// Una cuota de una casa desde ts hasta last_seen (book en minúsculas: "betway"; market_key y outcome_id, los del comparador)
-export interface PriceHistoryRow { book: string; market_key: string; outcome_id: string; line: number | null; price: number; ts: number; last_seen: number }
+// Una cuota de una casa desde ts (book en minúsculas: "betway"; market_key y outcome_id, los del comparador)
+export interface PriceHistoryRow { book: string; market_key: string; outcome_id: string; price: number; ts: number }
 
 export interface MatchOdds {
   books: string[];
@@ -918,7 +918,7 @@ export interface Api {
     auto(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string; event?: string; game?: Exclude<EsportGame, 'lol'> }, focus?: string): Promise<AutoJob>;
     job(id: string): Promise<AutoJob>; // cómo va una lectura
     autoStatus(): Promise<AutoStatus>;
-    // Histórico de cuotas del partido (odds.price_history): una fila cada vez que cambia una cuota de una casa
+    // Cuotas del partido que han cambiado en las últimas 24 h: de cada una, el precio de antes y el de ahora (odds.price_history)
     history(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string; game?: Exclude<EsportGame, 'lol'> }): Promise<PriceHistoryRow[]>;
     // Surebets entre Winamax, Betway y Bet365 con las cuotas ya leídas (pide cuenta)
     surebets(force?: boolean): Promise<SurebetScan>; // force: sin la caché de 2 min del servidor

@@ -49,7 +49,8 @@ const routes = [
   ['GET', '/api/odds/jobs/:id', async ({ params }) => { const j = await bridge.getJob(params.id); if (!j) throw fail('No existe esa lectura', 404); return j; }],
   // Pegar del marcador: lo que el marcador copió al portapapeles cuando Chrome no le dejó enviarlo
   ['POST', '/api/odds/paste', async ({ body }) => { if (body?.match) await bridge.noteMatch(body.match); return receive(body?.data); }],
-  ['POST', '/api/odds/history', ({ body }) => bridge.priceHistory(matchOf(body))],
+  // recent: sólo los cambios de las últimas 24 h, lo que pide la web; sin él, el histórico entero (motor de los Challenger)
+  ['POST', '/api/odds/history', ({ body }) => (body?.recent ? bridge.recentMoves(matchOf(body)) : bridge.priceHistory(matchOf(body)))],
   ['GET', '/api/odds/auto/status', () => scheduler.status()],
   // Surebets entre Winamax y Betway con las cuotas ya leídas (surebets.js). Pide cuenta (gateway/public.js)
   ['GET', '/api/odds/surebets', ({ query: q }) => surebets.scan(odds.getMatchOdds, bridge.fresh, q.fresh === '1')],

@@ -22,4 +22,21 @@ function movesOf(prev, rows) {
   return out;
 }
 
-module.exports = { movesOf, MOVE, WATCHED };
+// Lo que necesitan las flechas ▲▼ de las tablas (movesOf de src/components/BasketOdds.tsx), y nada más: de cada cuota que ha cambiado
+// en las últimas 24 h, el precio de antes y el de ahora. El histórico entero de un partido de la NBA pesaba 1,9 MB
+const RECENT = 24 * 3600e3;
+function lastMoves(rows, now = Date.now()) {
+  const all = new Map();
+  for (const r of rows) {
+    const k = `${r.book}|${r.market_key}|${r.outcome_id}`, s = all.get(k);
+    if (!s) all.set(k, { last: r, from: null, to: null });
+    else {
+      if (Math.abs(s.last.price - r.price) >= 0.005) { s.from = s.last; s.to = r; }
+      s.last = r;
+    }
+  }
+  const slim = (r, price = r.price) => ({ book: r.book, market_key: r.market_key, outcome_id: r.outcome_id, price, ts: r.ts });
+  return [...all.values()].filter(s => s.to && now - s.to.ts <= RECENT).flatMap(s => [slim(s.from), slim(s.to, s.last.price)]);
+}
+
+module.exports = { lastMoves, movesOf, MOVE, WATCHED };
