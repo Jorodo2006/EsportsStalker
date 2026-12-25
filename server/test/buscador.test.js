@@ -26,3 +26,23 @@ test('consultas demasiado cortas o vacías no buscan', () => {
   assert.equal(queryOf(undefined), null);
   assert.equal(queryOf('  Liga F '), 'liga f');
 });
+
+test('jugadores: encuentra el equipo de un jugador, sin pedir nada al buscar y sin perder lo que había si la fuente falla', async () => {
+  const { playerIndex } = require('../shared/search');
+  let list = [{ key: 'nba:24' }, { key: 'nba:18' }], asked = 0, broken = false;
+  const names = { 'nba:24': ['Victor Wembanyama', 'Stephon Castle'], 'nba:18': ['Jalen Brunson'] };
+  const ix = playerIndex({ name: 'prueba', teams: async () => list, rosterOf: async t => { asked++; if (broken) throw new Error('caída'); return names[t.key]; }, gap: 0, ttl: 0 });
+  assert.equal(ix.find('wembanyama', ['nba:24']), ''); // todavía sin plantillas
+  await ix.fill();
+  assert.equal(ix.find('wemb', ['nba:24', 'nba:18']), 'Victor Wembanyama');
+  assert.equal(ix.find('jalen bru', ['nba:18']), 'Jalen Brunson');
+  assert.equal(ix.find('wembanyama', ['nba:18']), '');
+  assert.equal(ix.find('we', ['nba:24']), '');
+  assert.equal(asked, 2);
+  broken = true;
+  await ix.fill();
+  assert.equal(ix.find('wembanyama', ['nba:24']), 'Victor Wembanyama');
+  list = [{ key: 'nba:18' }]; // ya no juega pronto
+  await ix.fill();
+  assert.equal(ix.find('wembanyama', ['nba:24']), '');
+});

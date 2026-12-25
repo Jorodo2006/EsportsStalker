@@ -87,7 +87,7 @@ async function search(q) {
   const parts = await Promise.all(SEARCH.map(svc => call(svc, 'GET', `/api/${svc}/search?q=${encodeURIComponent(qs)}`, undefined, 8000)
     .catch(e => { console.error(`[buscador] ${svc}:`, e.message); return { matches: [], competitions: [] }; })));
   const now = Date.now();
-  const rank = m => (m.state === 'in' ? 0 : 1e13) + (m.team ? 0 : 1e12) + (+new Date(m.date) >= now - 3 * 3600e3 ? +new Date(m.date) - now : 1e11 + (now - +new Date(m.date)));
+  const rank = m => (m.state === 'in' ? 0 : 1e13) + (m.team ? 0 : m.player ? 5e11 : 1e12) + (+new Date(m.date) >= now - 3 * 3600e3 ? +new Date(m.date) - now : 1e11 + (now - +new Date(m.date)));
   const matches = parts.flatMap(p => p.matches || []).sort((a, b) => rank(a) - rank(b)).slice(0, 15);
   const competitions = parts.flatMap(p => p.competitions || []).slice(0, 8);
   return { matches, competitions };

@@ -14,8 +14,8 @@ const { rules } = require('../../shared/focus');
 const { MENU, menuText } = require('./menu');
 const { ticketLegs, byMatch } = require('../../shared/ticket-lines');
 const Props = require('./props');
-const { hits, queryOf } = require('../../shared/search');
-const { footballNews } = require('./news');
+const { hits, playerIndex, queryOf } = require('../../shared/search');
+const { footballNews, squadOf } = require('./news');
 const season = require('./season');
 
 // En este orden salen en la lista de partidos
@@ -394,9 +394,12 @@ async function search(raw) {
   // Los partidos, por los equipos y el nombre de la competición; el país ("España") sólo encuentra competiciones, o saldrían
   // todos los partidos de sus ligas por delante de los de la selección
   const comp = lg => [lg.name, ...(lg.women ? ['femenino', 'femenina'] : [])];
-  const matches = list.filter(m => hits(q, [...side(m.home), ...side(m.away)]) || hits(q, comp(BY_ID[m.league]))).map(m => ({
+  const inTeams = m => hits(q, [...side(m.home), ...side(m.away)]);
+  // Por un jugador sólo si no encaja el equipo
+  const playerIn = m => (inTeams(m) ? '' : players.find(q, [String(m.home.id), String(m.away.id)]));
+  const matches = list.map(m => ({ m, player: playerIn(m) })).filter(({ m, player }) => player || inTeams(m) || hits(q, comp(BY_ID[m.league]))).map(({ m, player }) => ({
     sport: 'football', id: m.id, home: m.home.name, away: m.away.name, league: m.leagueName, stage: m.stage, date: m.date, state: m.state,
-    status: m.status, score: m.state === 'pre' ? null : `${m.home.score ?? 0}-${m.away.score ?? 0}`, team: hits(q, [...side(m.home), ...side(m.away)])
+    status: m.status, score: m.state === 'pre' ? null : `${m.home.score ?? 0}-${m.away.score ?? 0}`, team: inTeams(m), ...(player ? { player } : {})
   }));
   const competitions = LEAGUES.filter(l => hits(q, [...comp(l), l.country])).map(l => ({
     sport: 'football', id: l.id, name: l.name, sub: l.country, next: list.filter(m => m.league === l.id && m.state !== 'post')[0]?.date || null
@@ -583,6 +586,9 @@ async function finishedMatches() {
 }
 const news = footballNews({ leagues: LEAGUES, upcoming: upcomingTeams, finished: finishedMatches });
 
+// Los jugadores de los equipos con partido cercano, para el buscador (shared/search.js)
+const players = playerIndex({ name: 'football', teams: async () => (await upcomingTeams()).map(t => ({ ...t, key: String(t.id) })), rosterOf: t => squadOf(BY_ID[t.league].espn, t.id) });
+
 // Partidos de ayer a mañana y directos siempre preparados: el primero que entra no espera a ESPN (shared/cached.js)
 warmEvery('football', 4 * 60e3, () => { const t = madridDay(Date.now()); return Promise.all([between(addDays(t, -1), addDays(t, 1)), live()]); });
 
@@ -591,7 +597,7 @@ migrate('football', path.join(__dirname, 'migrations'))
   // y los resultados de meses pasados (hist:, para el modelo) y las estadísticas de los partidos terminados (pst:, season.js)
   // no cambian: se quedan
   .then(() => query(`DELETE FROM football.cache WHERE key NOT LIKE 'hist:%' AND key NOT LIKE 'pst:%' AND t < now() - CASE WHEN key LIKE 'photo:%' THEN interval '60 days' ELSE interval '7 days' END`))
-  .then(() => news.start())
+  .then(() => { news.start(); players.start(); })
   // Estadísticas de la temporada: lo que falte, en segundo plano, al arrancar y cada 30 min
   .then(() => { const go = () => season.fill(LEAGUES).catch(e => console.warn('[football] temporada:', e.message)); setTimeout(go, 60e3); setInterval(go, 30 * 60e3); })
   .then(() => start({ name: 'football', port: Number(process.env.PORT) || 4006, routes, health: async () => (await query('SELECT 1'), true) }))

@@ -26,6 +26,13 @@ const MATCH = { common: COMMON, nick: NICK, women: true };
 const teamsIn = (text, teams) => teamsInAny(text, teams, MATCH);
 const ROSTER_MS = 12 * 3600e3;
 
+// La plantilla de un equipo (ESPN): sus nombres. league: el id de ESPN (esp.1). La usan las noticias y el buscador
+async function squadOf(league, id) {
+  const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${league}/teams/${id}/roster`, { signal: AbortSignal.timeout(15e3) });
+  const j = r.ok ? await r.json() : {};
+  return (j.athletes || []).map(a => a.displayName || a.fullName).filter(Boolean);
+}
+
 // leagues: las de ESPN (su id, como esp.1); upcoming: los equipos de los partidos de ayer a dentro de unos días, con su liga y
 // su próximo partido ({ id, name, short, alts, women, league, match: { id, date } })
 // finished: los partidos terminados de los últimos días, para que caduquen las bajas de un partido ya jugado
@@ -39,9 +46,7 @@ function footballNews({ leagues, upcoming, finished }) {
     if (hit && Date.now() - hit.t < ROSTER_MS) return hit.v;
     const t = known.get(id);
     if (!t || !espnOf[t.league]) return [];
-    const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${espnOf[t.league]}/teams/${id}/roster`, { signal: AbortSignal.timeout(15e3) });
-    const j = r.ok ? await r.json() : {};
-    const v = (j.athletes || []).map(a => ({ name: a.displayName || a.fullName, team: id })).filter(p => p.name);
+    const v = (await squadOf(espnOf[t.league], id)).map(name => ({ name, team: id }));
     rosters.set(id, { t: Date.now(), v });
     return v;
   }
@@ -59,4 +64,4 @@ function footballNews({ leagues, upcoming, finished }) {
   });
 }
 
-module.exports = { footballNews, teamsIn };
+module.exports = { footballNews, squadOf, teamsIn };

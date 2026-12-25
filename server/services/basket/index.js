@@ -6,7 +6,7 @@ const { migrate, query } = require('../../shared/db');
 const cache = require('./cache');
 const espn = require('./espn');
 const el = require('./euroleague');
-const { hits, queryOf } = require('../../shared/search');
+const { hits, playerIndex, queryOf } = require('../../shared/search');
 const { warmEvery } = require('../../shared/cached');
 const { basketNews, keyOf } = require('./news');
 const { basketPicks } = require('./picks');
@@ -61,9 +61,12 @@ async function search(raw) {
   const games = await between(addDays(t, -1), addDays(t, 7));
   const name = id => LEAGUES.find(l => l.id === id)?.name || id;
   const side = x => [x.name, x.abbr, ...(x.alt || [])];
-  const matches = games.filter(g => hits(q, [...side(g.home), ...side(g.away)]) || hits(q, [name(g.league)])).map(g => ({
+  const inTeams = g => hits(q, [...side(g.home), ...side(g.away)]);
+  // Por un jugador sólo si no encaja el equipo ("wembanyama" → los partidos de los Spurs)
+  const playerIn = g => (inTeams(g) ? '' : players.find(q, [keyOf(g.league, g.home.id), keyOf(g.league, g.away.id)]));
+  const matches = games.map(g => ({ g, player: playerIn(g) })).filter(({ g, player }) => player || inTeams(g) || hits(q, [name(g.league)])).map(({ g, player }) => ({
     sport: 'basket', id: g.id, home: g.home.name, away: g.away.name, league: name(g.league), stage: g.round || '', date: g.date, state: g.state,
-    status: g.status, score: g.state === 'pre' ? null : `${g.home.score ?? 0}-${g.away.score ?? 0}`, team: hits(q, [...side(g.home), ...side(g.away)])
+    status: g.status, score: g.state === 'pre' ? null : `${g.home.score ?? 0}-${g.away.score ?? 0}`, team: inTeams(g), ...(player ? { player } : {})
   }));
   const competitions = LEAGUES.filter(l => hits(q, [l.name, l.id])).map(l => ({
     sport: 'basket', id: l.id, name: l.name, sub: l.country, next: games.filter(g => g.league === l.id && g.state !== 'post')[0]?.date || null
@@ -220,6 +223,12 @@ async function injuriesWithNews() {
 }
 const plainName = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
 
+// Los jugadores de los equipos con partido cercano, para el buscador (shared/search.js)
+const players = playerIndex({
+  name: 'basket', teams: upcomingTeams,
+  rosterOf: async t => { const [lg, id] = t.key.split(':'); return (await league(lg).src.roster(lg, id)).map(p => p.name).filter(Boolean); }
+});
+
 const picks = basketPicks({
   teamLogs: (lg, id) => league(lg).src.teamLogs(lg, id), leagueGames: lg => league(lg).src.leagueGames(lg),
   injuries: injuriesWithNews, gamesOf: between, dayOf: madridDay, call: client.call
@@ -227,7 +236,7 @@ const picks = basketPicks({
 
 migrate('basket', path.join(__dirname, 'migrations'))
   .then(() => cache.init())
-  .then(() => news.start())
+  .then(() => { news.start(); players.start(); })
   .then(() => picks.start())
   .then(() => start({ name: 'basket', port: Number(process.env.PORT) || 4004, routes, health: async () => (await query('SELECT 1'), true) }))
   .catch(e => { console.error(e); process.exit(1); });

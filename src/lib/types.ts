@@ -605,7 +605,8 @@ export interface MmaDayPick { id: string; org: MmaOrg; orgName: string; date: st
 // equipo o jugador (no sólo por la competición). event: en LoL, el partido entero para abrirlo
 export interface SearchMatch {
   sport: Sport; id: string; home: string; away: string; league: string; stage: string; date: string; state: 'pre' | 'in' | 'post';
-  status: string; score: string | null; team: boolean; event?: MatchEvent;
+  // player: en baloncesto y fútbol, el jugador de uno de los dos equipos por el que se ha encontrado
+  status: string; score: string | null; team: boolean; player?: string; event?: MatchEvent;
 }
 export interface SearchCompetition { sport: Sport; id: string; name: string; sub: string; next: string | null }
 export interface SearchResults { matches: SearchMatch[]; competitions: SearchCompetition[] }

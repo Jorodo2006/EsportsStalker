@@ -113,7 +113,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
       </label>
     }>
       {q.length < 2 ? (
-        <p className="text-sm text-zinc-400">Busca en los cinco deportes: "Barcelona", "Sabalenka", "Lakers", "T1", "Liga F"… Salen los partidos de ayer a dentro de una semana.</p>
+        <p className="text-sm text-zinc-400">Busca en los cinco deportes: "Barcelona", "Sabalenka", "Lakers", "Wembanyama", "Liga F"… Salen los partidos de ayer a dentro de una semana. En esports, sólo por equipo o competición.</p>
       ) : res.error ? <ErrorBox error={res.error} />
         : res.isLoading ? <p className="text-sm text-zinc-400">Buscando…</p>
         : !rows.length ? <p className="text-sm text-zinc-400">Nada con "{q}" entre ayer y la semana que viene.</p>
@@ -125,7 +125,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
                 {tag(m.sport)}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-zinc-50">{m.home} <span className="text-zinc-500">-</span> {m.away}</span>
-                  <span className="block truncate text-xs text-zinc-500">{[m.league, m.stage].filter(Boolean).join(' · ')}</span>
+                  <span className="block truncate text-xs text-zinc-500">{[m.player && `Equipo de ${m.player}`, m.league, m.stage].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span className={cn('shrink-0 text-right text-xs tnum', m.state === 'in' ? 'text-directo' : 'text-zinc-400')}>
                   {m.state === 'in' ? <>En juego{m.score ? ` · ${m.score}` : ''}</> : m.state === 'post' ? <>Final{m.score ? ` · ${m.score}` : ''}</> : when(m.date)}
