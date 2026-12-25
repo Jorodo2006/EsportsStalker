@@ -1,4 +1,5 @@
 // Direcciones de la app (src/lib/route.ts): de la dirección a la pantalla y vuelta, sin perder nada por el camino
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { hrefOf, listDay, localDay, madridDay, parseRoute, titleOf, type Route } from './route';
 
@@ -81,11 +82,28 @@ describe('parseRoute y hrefOf', () => {
     expect(parse('/privacidad', 'basket')).toEqual({ app: 'basket', view: 'legal', param: 'privacidad' });
   });
 
-  it('la raíz y lo que no se reconoce llevan a los partidos del deporte guardado', () => {
+  it('la raíz lleva a los partidos del deporte guardado', () => {
     expect(parse('/', 'football')).toEqual({ app: 'football', view: 'matches' });
-    expect(parse('/no-existe', 'tennis')).toEqual({ app: 'tennis', view: 'matches' });
-    expect(parse('/futbol/no-existe?dia=2026-11-20')).toEqual({ app: 'football', view: 'matches' });
-    expect(parse('/futbol/partido')).toEqual({ app: 'football', view: 'matches' });
+    expect(parse('/index.html', 'football')).toEqual({ app: 'football', view: 'matches' });
+  });
+
+  it('lo que no se reconoce es una página que no existe, con su dirección tal cual', () => {
+    for (const s of ['/no-existe', '/futbol/no-existe', '/futbol/partido', '/plan/x']) { expect(parse(s).view, s).toBe('notfound'); roundTrip(s); }
+    expect(parse('/futbol/no-existe', 'tennis').app).toBe('football');
+    expect(titleOf(parse('/no-existe'))).toBe('Página no encontrada · Sharpex');
+  });
+
+  // nginx contesta 404 a lo que no está en su lista: si se añade una pantalla sólo en route.ts, recargarla daría 404
+  it('nginx y la app reconocen las mismas direcciones', () => {
+    const conf = readFileSync('web/nginx.conf', 'utf8');
+    const known = [...conf.matchAll(/location ~ (\S+) \{ rewrite/g)].map(m => new RegExp(m[1]));
+    expect(known.length).toBeGreaterThan(3);
+    const sports = ['lol', 'baloncesto', 'tenis', 'futbol', 'mma'], second = ['', '/jugadores', '/clasificacion', '/luchadores', '/apuestas', '/partido', '/partido/laliga:1', '/partido/a/b', '/jugadores/1', '/nada'];
+    const others = ['plan', 'surebets', 'bet365-paga-mas', 'lineas-raras', 'ranking', 'ranking/hugo', 'ranking/hugo/x', 'amigos', 'cuenta', 'ajustes', 'admin', 'admin/fuentes', 'admin/uso',
+      'admin/modelo', 'admin/semanal', 'admin/nada', 'telegram', 'telegram/a-mano', 'telegram/registro', 'telegram/ajustes', 'telegram/nada', 'aviso-legal', 'privacidad', 'cookies', 'nada', 'plan/x', 'wp-login.php'];
+    for (const p of [...sports.flatMap(s => second.map(x => `/${s}${x}`)), ...others.map(x => `/${x}`)]) {
+      expect(known.some(r => r.test(p)), p).toBe(parse(p).view !== 'notfound');
+    }
   });
 
   it('un ?dia= mal escrito se ignora', () => {

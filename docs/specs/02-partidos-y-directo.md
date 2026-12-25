@@ -39,7 +39,9 @@ Código: `server/services/esports/lolesports.js` (con caché por TTL en memoria 
 ## Direcciones y atrás del navegador (los cinco deportes)
 
 Cada pantalla tiene su dirección, así que atrás y adelante del navegador funcionan, recargar no saca del partido y los
-enlaces se pueden compartir. nginx (`try_files $uri /index.html`) y Vite devuelven la app para cualquier camino.
+enlaces se pueden compartir. nginx tiene la lista de las direcciones que existen (`web/nginx.conf`, la misma que
+`route.ts`; `route.test.ts` comprueba que coinciden) y contesta a las demás con estado 404 y la pantalla «Página no encontrada».
+Vite, en desarrollo, enseña esa pantalla sin el estado 404.
 
 | Dirección | Pantalla |
 |---|---|

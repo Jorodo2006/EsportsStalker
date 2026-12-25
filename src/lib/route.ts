@@ -1,15 +1,17 @@
 // Direcciones de la app: cada pantalla tiene la suya (/futbol, /futbol/partido/laliga:123?dia=…, /tenis/jugadores, /amigos…),
 // para que funcionen atrás y adelante del navegador, recargar sin perder el partido y compartir enlaces. Aquí sólo se pasa
-// de dirección a pantalla y al revés, sin tocar el historial (eso es src/lib/history.ts). nginx y Vite ya devuelven
-// index.html para cualquier camino, así que el servidor no sabe nada de esto.
+// de dirección a pantalla y al revés, sin tocar el historial (eso es src/lib/history.ts). nginx tiene la
+// lista de las que existen (web/nginx.conf) para contestar 404 a las demás: si añades una, ponla en los dos sitios (route.test.ts lo
+// comprueba). Vite devuelve index.html para cualquier camino.
 import type { Sport } from './types';
 
 // settings: los ajustes de la app, sólo del administrador; admin: la administración de cuentas, también sólo suya; account: la
 // cuenta de cada uno (contraseña, cartera, avisos); plan: el plan de apuestas, común a los deportes; surebets: surebets y «Bet365
 // paga más» (param 'bet365') y las líneas raras (param 'lineas'), también comunes; ranking: el ranking de apostadores y, con param, el
 // perfil público de uno (/ranking/<usuario>); telegram: el canal de Telegram, sólo de administradores, con su pestaña en param
-// (/telegram/registro); legal: aviso legal, privacidad y cookies (con su dirección propia, LEGAL_PATHS)
-export type View = 'matches' | 'players' | 'bets' | 'plan' | 'surebets' | 'ranking' | 'friends' | 'settings' | 'admin' | 'telegram' | 'account' | 'legal';
+// (/telegram/registro); legal: aviso legal, privacidad y cookies (con su dirección propia, LEGAL_PATHS);
+// notfound: una dirección que no existe, con el camino en param para que siga escrito igual
+export type View = 'matches' | 'players' | 'bets' | 'plan' | 'surebets' | 'ranking' | 'friends' | 'settings' | 'admin' | 'telegram' | 'account' | 'legal' | 'notfound';
 export type LegalPage = 'aviso-legal' | 'privacidad' | 'cookies';
 export const LEGAL_PATHS: LegalPage[] = ['aviso-legal', 'privacidad', 'cookies'];
 
@@ -45,9 +47,11 @@ const dec = (s: string) => { try { return decodeURIComponent(s); } catch { retur
 const enc = (s: string) => encodeURIComponent(s).replace(/%3A/gi, ':');
 
 // De la dirección a la pantalla. fallback: el deporte para las pantallas que no lo llevan en la dirección. Lo que no se
-// reconoce lleva a los partidos de ese deporte
+// reconoce es una página que no existe (antes llevaba a los partidos sin decir nada)
 export function parseRoute(pathname: string, search: string, fallback: Sport): Route {
   const seg = pathname.split('/').filter(Boolean).map(dec);
+  const lost: Route = { app: fallback, view: 'notfound', param: pathname };
+  if (!seg.length || (seg.length === 1 && seg[0] === 'index.html')) return { app: fallback, view: 'matches' };
   const q = new URLSearchParams(search);
   const dia = q.get('dia');
   const day = dia && DAY.test(dia) ? dia : undefined;
@@ -60,20 +64,23 @@ export function parseRoute(pathname: string, search: string, fallback: Sport): R
   if (seg.length === 1 && VIEW_OF[seg[0]]) return { app: fallback, view: VIEW_OF[seg[0]] };
   if (seg.length === 2 && seg[0] === 'ranking' && seg[1]) return { app: fallback, view: 'ranking', param: seg[1] };
   const app = SPORT_OF[seg[0]];
-  if (!app) return { app: fallback, view: 'matches' };
+  if (!app) return lost;
   const [, what, id] = seg;
+  if (!what) return { app, view: 'matches', ...(day ? { day } : {}) };
   if (what === 'partido' && id) return { app, view: 'matches', match: id, ...(day ? { day } : {}) };
+  if (seg.length > 2) return { ...lost, app };
   // "jugadores" vale en todos los deportes (un enlace viejo o escrito a mano), y cada uno además el nombre de su menú
   if (what === SECOND[app] || what === 'jugadores') {
     const equipo = app === 'lol' ? q.get('equipo') : null;
     return { app, view: 'players', ...(equipo ? { param: equipo } : {}) };
   }
   if (what === 'apuestas') return { app, view: 'bets' };
-  return { app, view: 'matches', ...(day && !what ? { day } : {}) };
+  return { ...lost, app };
 }
 
 // De la pantalla a la dirección (camino y ?búsqueda)
 export function hrefOf(r: Route): string {
+  if (r.view === 'notfound') return r.param || '/';
   if (r.view === 'legal') return `/${r.param && (LEGAL_PATHS as string[]).includes(r.param) ? r.param : 'aviso-legal'}`;
   if (r.view === 'surebets' && r.param === 'bet365') return '/bet365-paga-mas';
   if (r.view === 'surebets' && r.param === 'lineas') return '/lineas-raras';
@@ -95,7 +102,7 @@ const LEGAL_NAME: Record<LegalPage, string> = { 'aviso-legal': 'Aviso legal', pr
 
 // Título de la pestaña: es lo que sale en la lista que se abre manteniendo pulsado atrás
 export function titleOf(r: Route): string {
-  const page = r.view === 'legal' ? LEGAL_NAME[(r.param as LegalPage)] ?? LEGAL_NAME['aviso-legal']
+  const page = r.view === 'notfound' ? 'Página no encontrada' : r.view === 'legal' ? LEGAL_NAME[(r.param as LegalPage)] ?? LEGAL_NAME['aviso-legal']
     : r.view === 'friends' ? 'Amigos' : r.view === 'account' ? 'Tu cuenta' : r.view === 'settings' ? 'Ajustes'
       : r.view === 'plan' ? 'Plan de apuestas' : r.view === 'surebets' ? (r.param === 'bet365' ? 'Bet365 paga más' : r.param === 'lineas' ? 'Líneas raras' : 'Surebets') : r.view === 'admin' ? 'Administración' : r.view === 'telegram' ? 'Telegram'
       : r.view === 'ranking' ? (r.param ? `${r.param} · Ranking` : 'Ranking de apostadores')

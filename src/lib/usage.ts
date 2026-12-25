@@ -5,8 +5,8 @@ import type { Route } from '@/lib/route';
 export type Screen = 'partidos' | 'ficha' | 'recomendaciones' | 'noticias' | 'combinadas' | 'jugadores' | 'apuestas' | 'plan' | 'surebets' | 'bet365'
   | 'lineas' | 'ranking' | 'perfil' | 'amigos' | 'cuenta' | 'ajustes' | 'admin' | 'legal';
 
-// La pantalla de una dirección. Pura (pruebas en usage.test.ts)
-export function screenOf(r: Pick<Route, 'view' | 'param' | 'match'>): Screen {
+// La pantalla de una dirección, o null si no se cuenta (una página que no existe). Pura (pruebas en usage.test.ts)
+export function screenOf(r: Pick<Route, 'view' | 'param' | 'match'>): Screen | null {
   switch (r.view) {
     case 'matches': return r.match ? 'ficha' : 'partidos';
     case 'players': return 'jugadores';
@@ -18,6 +18,7 @@ export function screenOf(r: Pick<Route, 'view' | 'param' | 'match'>): Screen {
     case 'account': return 'cuenta';
     case 'settings': return 'ajustes';
     case 'admin': case 'telegram': return 'admin';
+    case 'notfound': return null;
     default: return 'legal';
   }
 }

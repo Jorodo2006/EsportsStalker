@@ -40,7 +40,7 @@ import AccountView from '@/views/AccountView';
 import LegalView from '@/views/LegalView';
 import { askLogin, useMember, useUser } from '@/components/AuthGate';
 import { JoinPrompt } from '@/components/MemberOnly';
-import { Button, Loading, PageHeader } from '@/components/ui';
+import { Button, Card, Loading, PageHeader } from '@/components/ui';
 import { ScreenGuard } from '@/components/ScreenGuard';
 import { Notifier } from '@/components/Notifier';
 import { SearchDialog, useSearchShortcut } from '@/components/Search';
@@ -106,7 +106,7 @@ export default function App() {
   const screen = screenOf({ view, param: viewParam, match: route.match ?? (openMatch ? 'lol' : undefined) });
   // Las pantallas comunes (plan, ranking, cuenta…) van sin deporte
   const screenSport = view === 'matches' || view === 'players' || view === 'bets' ? app : '';
-  useEffect(() => { if (!starting) countScreen(screen, screenSport); }, [screen, screenSport, starting]);
+  useEffect(() => { if (!starting && screen) countScreen(screen, screenSport); }, [screen, screenSport, starting]);
   // Partidos en juego de cada app: aviso rojo del selector y lista "En directo" de la derecha (src/lib/live.ts)
   const { lol: lolLive, basket: basketLive, tennis: tennisLive, football: footballLive, mma: mmaLive, counts: live } = useLive();
   // Cada sección empieza arriba (si no, se hereda el desplazamiento de la anterior)
@@ -223,15 +223,16 @@ export default function App() {
               {view === 'telegram' && isAdmin && <TelegramView />}
               {view === 'account' && (member ? <AccountView /> : <GuestScreen title="Tu cuenta" what="tu cuenta" />)}
               {view === 'legal' && <LegalView />}
+              {view === 'notfound' && <NotFound />}
               </ScreenGuard>
             </div>
             {wide && (
               <aside className="sticky top-5 flex max-h-[calc(100dvh-2.5rem)] w-[300px] shrink-0 flex-col gap-4 overflow-y-auto no-scrollbar">
                 <Coupon docked />
                 <SavedPicksPanel docked />
-                <AdSlot size="rect" />
+                {view !== 'notfound' && <AdSlot size="rect" />}
                 <LiveNow items={liveItems} onAll={() => go('matches')} />
-                <AdSlot size="half" />
+                {view !== 'notfound' && <AdSlot size="half" />}
               </aside>
             )}
           </div>
@@ -371,6 +372,20 @@ function SidebarJoin() {
 // Las pantallas de cada usuario, a quien navega sin cuenta
 function GuestScreen({ title, what }: { title: string; what: string }) {
   return <><PageHeader title={title} /><JoinPrompt what={what} /></>;
+}
+
+// Una dirección que no existe (nginx contesta con estado 404 y esta misma app). Sin anuncios: AdSense no los admite en páginas de error
+function NotFound() {
+  const { go } = useApp();
+  return (
+    <>
+      <PageHeader title="Página no encontrada" />
+      <Card>
+        <p className="text-sm text-zinc-300">Esta dirección no existe en Sharpex. Puede que el enlace esté mal escrito o que la página haya cambiado de sitio.</p>
+        <div className="mt-4"><Button onClick={() => go('matches')}>Ver los partidos</Button></div>
+      </Card>
+    </>
+  );
 }
 
 // Cartera común a las cinco apps en el menú lateral: el saldo en grande y, debajo, cada cifra con su nombre (antes el
