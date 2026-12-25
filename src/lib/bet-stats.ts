@@ -1,4 +1,4 @@
-import { betProfit } from '@/lib/format';
+import { betProfit, decisiveOf } from '@/lib/format';
 import type { Bet } from '@/lib/types';
 
 // Cifras de rendimiento de Mis apuestas (BetsView): si se gana de verdad o es suerte, cuánto se ha llegado a perder desde el
@@ -12,7 +12,7 @@ export function settledOf(bets: Bet[]) {
 // Acierto frente al necesario: con cuota 2,00 hay que acertar la mitad para no perder; la media de 1/cuota es el acierto con el
 // que se queda a cero. Acertar más que eso es lo que da beneficio a la larga. Los cash out no son acierto ni fallo: fuera.
 export function edgeOf(bets: Bet[]) {
-  const list = settledOf(bets).filter(b => b.status !== 'cashout' && b.odds > 1);
+  const list = decisiveOf(bets);
   const n = list.length;
   const wins = list.filter(b => betProfit(b) > 0).length;
   const breakEven = n ? list.reduce((s, b) => s + 1 / b.odds, 0) / n : 0;

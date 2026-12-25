@@ -89,7 +89,8 @@ export default function BetsView() {
           sub={`${s.settled} apuestas resueltas`} />
         <Stat label="ROI / Yield" icon={<Percent size={15} />} value={pct(s.roi)} valueClass={tone(s.roi)}
           sub={s.pendingStake ? `${money(s.staked, cur)} en resueltas · ${money(s.pendingStake, cur)} pendientes` : `Apostado ${money(s.staked, cur)}`} />
-        <Stat label="Acierto" icon={<Target size={15} />} value={pct(s.hit)} sub={`${s.won} de ${s.settled} · cuota media ${odd(s.avgOdds)}`} />
+        <Stat label="Acierto" icon={<Target size={15} />} value={s.decided ? pct(s.hit) : '—'}
+          sub={`${s.hits} de ${s.decided}${s.cashouts ? `, sin contar ${s.cashouts} cash out` : ''} · cuota media ${odd(s.avgOdds)}`} />
         <Stat label="Pendientes" value={s.pendingCount} sub={`${money(s.pendingStake, cur)} en juego · retorno ${money(s.pendingReturn, cur)}`} />
       </div>
 

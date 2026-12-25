@@ -86,18 +86,24 @@ export function wallet(list: Bet[], initial = 0) {
   return { balance: initial + s.profit - s.pendingStake, profit: s.profit, inPlay: s.pendingStake, pendingReturn: s.pendingReturn, total: initial + s.profit };
 }
 
+// Las que cuentan para el acierto: ni las nulas ni los cash out, que no son acierto ni fallo. La misma lista en todas las tarjetas de Mis
+// apuestas: antes una contaba los cash out con beneficio como acierto y otra no, y salían dos aciertos distintos (33,8 % y 30,7 %)
+export const decisiveOf = (list: Bet[]) => list.filter(b => b.status !== 'pending' && b.status !== 'void' && b.status !== 'cashout' && b.odds > 1);
+
 export function summarize(list: Bet[]) {
   const settled = list.filter(b => b.status !== 'pending' && b.status !== 'void');
   const staked = settled.reduce((s, b) => s + b.stake, 0);
   const profit = settled.reduce((s, b) => s + betProfit(b), 0);
-  const won = settled.filter(b => betProfit(b) > 0).length;
+  const decisive = decisiveOf(list);
+  const hits = decisive.filter(b => betProfit(b) > 0).length;
   const pending = list.filter(b => b.status === 'pending');
   return {
     count: list.length,
     settled: settled.length,
-    staked, profit, won,
+    // hits de decided son los aciertos; cashouts, los que se quedan fuera
+    staked, profit, hits, decided: decisive.length, cashouts: settled.filter(b => b.status === 'cashout').length,
     roi: staked ? profit / staked : 0,
-    hit: settled.length ? won / settled.length : 0,
+    hit: decisive.length ? hits / decisive.length : 0,
     avgOdds: settled.length ? settled.reduce((s, b) => s + b.odds, 0) / settled.length : 0,
     pendingCount: pending.length,
     pendingStake: pending.reduce((s, b) => s + b.stake, 0),

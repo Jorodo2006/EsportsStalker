@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { byMonth, clvOf, closeOdds, combinedSeries, edgeOf, luckOf, marketKind, normalCdf, oddsBand, runsOf } from '@/lib/bet-stats';
+import { summarize } from '@/lib/format';
 import type { Bet, BetStatus } from '@/lib/types';
 
 let id = 0;
@@ -16,6 +17,17 @@ describe('edgeOf', () => {
   });
   it('deja fuera los cash out', () => {
     expect(edgeOf([bet('cashout', 2, 10, '2026-11-01', { cashout: 15 })]).n).toBe(0);
+  });
+});
+
+describe('el acierto es el mismo en las dos tarjetas de Mis apuestas', () => {
+  it('summarize y edgeOf cuentan las mismas, sin nulas ni cash out', () => {
+    const list = [bet('won'), bet('lost'), bet('lost'), bet('void'), bet('pending'), bet('cashout', 2, 10, '2026-11-01', { cashout: 15 }), bet('cashout', 2, 10, '2026-11-01', { cashout: 4 })];
+    const s = summarize(list), e = edgeOf(list);
+    expect(s.hit).toBeCloseTo(1 / 3);
+    expect(e.hit).toBe(s.hit);
+    expect([s.hits, s.decided, s.cashouts]).toEqual([1, 3, 2]);
+    expect(s.settled).toBe(5); // el beneficio y el ROI sí cuentan los cash out
   });
 });
 
