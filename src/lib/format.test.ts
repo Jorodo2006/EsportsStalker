@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cn, decEs, decimal, k, odd, units } from './format';
+import { cn, decEs, decimal, k, odd, units, stakeOf } from './format';
 
 // Coma decimal en todo lo que se enseña: cuotas, líneas y cifras (antes «2.10» convivía con «4,5 puntos»)
 describe('formato decimal', () => {
@@ -35,5 +35,15 @@ describe('cn', () => {
   it('dos tamaños siguen pisándose: gana el último', () => {
     expect(cn('text-fila', 'text-xs')).toBe('text-xs');
     expect(cn('text-sm', 'text-nota')).toBe('text-nota');
+  });
+});
+
+describe('stakeOf', () => {
+  it('acepta coma o punto y dos decimales', () => {
+    expect(['5', '12,5', '12.50', ' 7 ', '0,01', '10,'].map(v => stakeOf(v))).toEqual([5, 12.5, 12.5, 7, 0.01, 10].map(n => ({ n, error: null })));
+  });
+  it('vacío no es un error: esa apuesta se queda en el cupón', () => expect(stakeOf('')).toEqual({ n: 0, error: null }));
+  it('lo que no vale cuenta 0 y dice por qué', () => {
+    for (const v of ['-5', '0', '0,00', 'abc', '5abc', '1.234,50', '2,555', '1e3', ',', '9999999']) { const r = stakeOf(v); expect(r.n, v).toBe(0); expect(r.error, v).toBeTruthy(); }
   });
 });

@@ -268,7 +268,7 @@ export function BetFormDialog() {
               {legs
                 ? <Field label="Cuota total"><Input type="number" step="0.01" min="1.01" required placeholder="La de la casa" value={total} onChange={e => setTotal(e.target.value)} /></Field>
                 : <Field label="Cuota (decimal)"><Input type="number" step="0.01" min="1.01" required value={f.odds || ''} onChange={set('odds')} /></Field>}
-              <Field label={`Stake (${currency})`}><Input type="number" step="0.01" min="0" required value={f.stake || ''} onChange={set('stake')} /></Field>
+              <Field label={`Stake (${currency})`}><Input type="number" step="0.01" min="0.01" required value={f.stake || ''} onChange={set('stake')} /></Field>
             </div>
             <Field label="Estado">
               {legs ? (

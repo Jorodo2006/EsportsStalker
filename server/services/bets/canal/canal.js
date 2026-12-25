@@ -455,6 +455,8 @@ async function registrar(userId, body = {}) {
   const { oficial } = await ajustes();
   const autor = String(userId);
   const borrador = (dueno, bet, copia) => borradorDe(dueno, bet, s, { autor, copia }).catch(e => console.error('canal:', e.message));
+  // La copia de la cuenta oficial lleva el stake del canal; el importe sólo cuenta si se apunta en la de quien la sube
+  if (!oficial || oficial === autor || personal === true) store.checkNewStake(apuesta);
   if (!oficial || oficial === autor) {
     const bet = await store.saveBet(userId, apuesta);
     borrador(userId, bet, false);

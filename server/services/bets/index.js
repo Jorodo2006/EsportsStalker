@@ -171,6 +171,7 @@ const routes = [
       soonSettle();
       return bet;
     }
+    if (!body?.id || !(await store.getOwnBet(u.id, body.id))) store.checkNewStake(body);
     const bet = await store.saveBet(u.id, body || {});
     soonSettle();
     // Si ya tenía pronóstico, se rehace o sale su resultado. Sin esperar, que no frene el guardado

@@ -8,11 +8,11 @@
 // allí con el stake de Telegram y no en la suya, salvo con «Contar en mis estadísticas» (entonces, también en la suya con
 // su importe; sin él no hace falta importe). Los dos se apagan después de cada registro
 import { localDay } from '@/lib/route';
-import { useEffect, useState } from 'react';
+import { useId, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ChevronDown, Pencil, RefreshCw, Send, Ticket, Trash2, User, X } from 'lucide-react';
 import { useApp, useCurrency, useWallet } from '@/lib/app-context';
-import { cn, decEs, money, odd, stakeCanalDe } from '@/lib/format';
+import { cn, decEs, money, odd, stakeCanalDe, stakeOf } from '@/lib/format';
 import type { AutoJob, BetDraft, MatchOdds, SlipLeg, SlipLive } from '@/lib/types';
 import { ageOf, applyOdds, isStale, matchKeyOf } from '@/lib/slip-live';
 import { jobStage, waitJob } from '@/lib/odds-read';
@@ -24,7 +24,7 @@ import { BookTag } from './BookIcon';
 
 const QUICK = [5, 10, 25, 50];
 const SPORT_TAG: Record<string, string> = { lol: 'Esports', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
-const num = (v: string) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) && n > 0 ? n : 0; };
+const num = (v: string) => stakeOf(v).n;
 // El día de la apuesta en la hora del navegador (España), no en UTC: con toISOString, una apuesta apuntada entre las 0 y la 1 (las 2 en
 // verano) quedaba con la fecha del día anterior, y el resumen del día del canal de Telegram, que iba por la fecha, no la contaba
 const today = () => localDay();
@@ -86,6 +86,8 @@ export function Coupon({ docked }: { docked?: boolean }) {
   const anyStale = live.some(l => isStale(l.live!.at));
   // Sólo a la cuenta oficial: va con el stake de Telegram y el importe no hace falta
   const sinImporte = aOficial && !personal;
+  // Con un importe mal escrito no se registra nada, aunque los demás estén bien: se saltaba esa apuesta sin decirlo
+  const badStake = !sinImporte && (m === 'combo' ? !!stakeOf(comboStake).error : slip.some(l => stakeOf(stakes[keyOf(l)] || '').error));
 
   // Vuelve a leer las cuotas de los partidos del cupón (con cuenta, el lector las trae al momento; sin cuenta, las de la última
   // lectura automática) y las pone en cada selección, diciendo cuáles han cambiado y cuáles ya no están
@@ -116,6 +118,7 @@ export function Coupon({ docked }: { docked?: boolean }) {
 
   async function place() {
     if (!member) { askLogin({ mode: 'register', why: 'Para apuntar tus apuestas y llevar tu cartera hace falta una cuenta. El cupón se queda como está.' }); return; }
+    if (badStake) return;
     setSaving(true);
     const canal = isAdmin && toCanal;
     try {
@@ -268,8 +271,9 @@ export function Coupon({ docked }: { docked?: boolean }) {
                 : `Se apunta en ${oficialNombre} con el stake de Telegram. No cuenta en tus estadísticas y el importe no hace falta.`}</div>
             </div>
           )}
+          {badStake && <p role="alert" className="text-xs text-rose-300">{m === 'combo' ? 'Corrige el importe para poder registrar la combinada.' : 'Hay un importe mal escrito: corrígelo o bórralo para poder registrar.'}</p>}
           <div className="flex gap-1.5">
-            <Button className="h-10 flex-1" disabled={saving || (!total && !sinImporte)} onClick={place}>{m === 'combo' ? 'Registrar combinada' : 'Registrar apuestas'}</Button>
+            <Button className="h-10 flex-1" disabled={saving || badStake || (!total && !sinImporte)} onClick={place}>{m === 'combo' ? 'Registrar combinada' : 'Registrar apuestas'}</Button>
             {m === 'combo' && <Button variant="secondary" className="h-10 w-10" size="icon" title="Abrir en el formulario (más opciones)"
               onClick={() => openBet({ legs: slip.map(({ bookmaker: _, live: __, ...l }) => l), stake: num(comboStake) || undefined, bookmaker: books.length === 1 ? books[0] : '', fromSlip: true })}><Pencil size={15} /></Button>}
             <Button variant="secondary" className="h-10 w-10" size="icon" title="Vaciar el cupón" onClick={clearSlip}><Trash2 size={15} /></Button>
@@ -328,10 +332,14 @@ function EmptyCoupon({ balance }: { balance: string }) {
 }
 
 function StakeInput({ value, onChange, cur }: { value: string; onChange: (v: string) => void; cur: string }) {
+  const error = stakeOf(value).error, id = useId();
   return (
-    <label className="flex h-8 w-28 items-center gap-1 rounded-md border border-zinc-700 bg-zinc-950 px-2.5 transition focus-within:border-zinc-500">
-      <input inputMode="decimal" placeholder="Importe" value={value} onChange={e => onChange(e.target.value)} className="w-full bg-transparent text-right font-mono text-sm tnum outline-none placeholder:text-zinc-600" />
+    <div className="flex flex-col items-end gap-1">
+    <label className={cn('flex h-8 w-28 items-center gap-1 rounded-md border bg-zinc-950 px-2.5 transition', error ? 'border-rose-500/70' : 'border-zinc-700 focus-within:border-zinc-500')}>
+      <input inputMode="decimal" placeholder="Importe" aria-label="Importe" aria-invalid={!!error} aria-describedby={error ? id : undefined} value={value} onChange={e => onChange(e.target.value)} className="w-full bg-transparent text-right font-mono text-sm tnum outline-none placeholder:text-zinc-600" />
       <span className="font-mono text-xs text-zinc-500">{cur}</span>
     </label>
+    {error && <span id={id} className="text-right text-[11px] leading-tight text-rose-300">{error}</span>}
+    </div>
   );
 }

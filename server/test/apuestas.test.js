@@ -83,3 +83,10 @@ test('firma de cabeceras de usuario: sin secreto todo vale; con secreto sólo lo
   assert.equal(internal.verify('1', '0', 'x'), false);
   delete process.env.INTERNAL_SECRET;
 });
+
+test('importe de una apuesta nueva: más de 0 y dos decimales como mucho', () => {
+  const { checkNewStake } = require('../services/bets/store');
+  for (const stake of [5, 0.01, 10.1, 0.29, 1.15, '12,50', '7.5', 999999.99]) assert.doesNotThrow(() => checkNewStake({ stake }), String(stake));
+  for (const stake of [0, -5, '-5', 'abc', '5abc', '', null, undefined, NaN, Infinity, 1.234, '2,555']) assert.throws(() => checkNewStake({ stake }), e => e.status === 400, String(stake));
+  assert.throws(() => checkNewStake(null), e => e.status === 400);
+});

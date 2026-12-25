@@ -43,6 +43,21 @@ export function stakeCanalDe(v: string): number | null {
   return Number.isFinite(n) && n > 0 && n <= 5 ? n : null;
 }
 
+// El importe de una apuesta escrito a mano: más de 0, con dos decimales como mucho, coma o punto. n: lo que vale (0 si está vacío o no
+// vale); error: por qué no vale, o null. Antes «-5» y «abc» contaban como vacío sin decir nada y «5abc», como 5. El servidor lo
+// comprueba igual en las apuestas nuevas (checkNewStake de store.js)
+export const MAX_STAKE = 1e6;
+export function stakeOf(v: string): { n: number; error: string | null } {
+  const t = v.trim().replace(',', '.');
+  if (!t) return { n: 0, error: null };
+  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(t)) return { n: 0, error: 'Escribe un número, por ejemplo 12,50' };
+  const n = Number(t);
+  if (n <= 0) return { n: 0, error: 'Tiene que ser más de 0' };
+  if (/\.\d{3,}$/.test(t)) return { n: 0, error: 'Dos decimales como mucho' };
+  if (n > MAX_STAKE) return { n: 0, error: 'Es demasiado' };
+  return { n, error: null };
+}
+
 export const STATUS_LABEL: Record<BetStatus, string> = {
   pending: 'Pendiente', won: 'Ganada', lost: 'Perdida', void: 'Nula',
   cashout: 'Cash out', halfwon: 'Medio ganada', halflost: 'Medio perdida'

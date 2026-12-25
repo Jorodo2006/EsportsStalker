@@ -279,6 +279,15 @@ async function writeBet(c, userId, b, onlyNew, opts = {}) {
 }
 
 // Devuelve lo que queda guardado (sin el «resuelta por la app» que no valga: keepSettled)
+// El importe de una apuesta nueva: más de 0 y con dos decimales como mucho (stakeOf de src/lib/format.ts). Sólo en las nuevas: las de
+// antes y las importadas pueden llevar 0 o más decimales y tienen que poder editarse y resolverse
+function checkNewStake(b) {
+  const raw = String(b?.stake ?? '').trim().replace(',', '.');
+  const n = Number(raw);
+  if (raw === '' || !Number.isFinite(n) || n <= 0) throw fail('El importe tiene que ser un número mayor que 0');
+  if (Math.abs(Math.round(n * 100) - n * 100) > 1e-6) throw fail('El importe lleva dos decimales como mucho');
+}
+
 async function saveBet(userId, bet, opts = {}) {
   const clean = normalizeBet(bet);
   return tx(c => writeBet(c, userId, clean, false, opts));
@@ -439,4 +448,4 @@ function normalizeCombo(b, legs, money, text, oddsOf) {
   };
 }
 
-module.exports = { USER_KEYS, cleanAmount, cleanFavorites, cleanSavedPicks,getOwnBet, getSettings, setSettings, claimExisting, getBet, listBets, canalBets, saveBet, deleteBet, importBets, normalizeBet, DEFAULT_SETTINGS, OBSOLETE, SECRET_KEYS, decisive, keepSettled, settledByApp };
+module.exports = { USER_KEYS, cleanAmount, cleanFavorites, cleanSavedPicks,getOwnBet, checkNewStake, getSettings, setSettings, claimExisting, getBet, listBets, canalBets, saveBet, deleteBet, importBets, normalizeBet, DEFAULT_SETTINGS, OBSOLETE, SECRET_KEYS, decisive, keepSettled, settledByApp };
