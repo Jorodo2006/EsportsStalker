@@ -9,7 +9,7 @@ import { useApp } from '@/lib/app-context';
 import { cn, odd } from '@/lib/format';
 import { injuryEs } from '@/lib/basket-labels';
 import { parseLine } from '@/lib/basket-model';
-import { PICK_BOOKS, PICK_GROUPS, arrangePicks, bestPicks, farAbove, farNote, hasValue, pickVerdict, playerKeyOf, type BasketPick, type PickBook, type PickFilters, type PickGroup } from '@/lib/basket-picks';
+import { PICK_BOOKS, PICK_GROUPS, arrangePicks, bestPicks, farAbove, farLeftOut, farNote, hasValue, pickVerdict, playerKeyOf, type BasketPick, type MoreValue, type PickBook, type PickFilters, type PickGroup } from '@/lib/basket-picks';
 import { VERDICT_LABEL } from '@/lib/value';
 import type { BasketGame, BasketSide } from '@/lib/types';
 import { sized } from '@/lib/img';
@@ -142,7 +142,7 @@ function PickTabs({ lists, ...props }: { lists: Record<Tier, BasketPick[]>; oneG
   return <TierTabs tiers={TIERS} lists={lists} remember="basket-picks-tier" page={PAGE} keyOf={p => p.id} row={p => <PickRow pick={p} {...props} />} />;
 }
 
-function TopPick({ pick, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; oneGame: boolean; onOpen: (p: BasketPick) => void; onAdd: (p: BasketPick) => void; newsOf?: NewsOf }) {
+function TopPick({ pick, over, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; over: MoreValue | null; oneGame: boolean; onOpen: (p: BasketPick) => void; onAdd: (p: BasketPick) => void; newsOf?: NewsOf }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-3 px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
       <button onClick={() => onOpen(pick)} title={tip(pick)} className="group col-span-2 flex min-w-0 cursor-pointer items-start gap-3.5 text-left md:col-span-1">
@@ -174,7 +174,7 @@ function TopPick({ pick, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; o
         </button>
         <SaveStar pick={basketPlanPick(pick)} className="h-[58px]" />
       </div>
-      <PickWhy p={pick.p} ev={pick.ev} rel={pick.rel.score} by="value" className="col-span-2 md:col-span-4" />
+      <PickWhy p={pick.p} ev={pick.ev} rel={pick.rel.score} by="value" over={over} className="col-span-2 md:col-span-4" />
       {newsOf && <NewsHint k={newsOf(pick)} className="col-span-2 md:col-span-4" />}
     </div>
   );
@@ -294,7 +294,7 @@ function BasketPicksBoardInner({ games, onOpen, onOdds }: { games: BasketGame[];
         <Returning list={q.returning} oneGame={oneGame} onOpen={onOpen} onAdd={add} />
 
         <TvBand>La mejor opción</TvBand>
-        {A.top ? <TopPick pick={A.top} {...props} /> : (
+        {A.top ? <TopPick pick={A.top} over={A.over} {...props} /> : (
           <p className="px-4 py-3 text-fila text-zinc-300">{!q.considered ? (q.loading ? 'Calculando…' : 'Las casas todavía no tienen líneas de jugadores ni totales que el modelo sepa calcular.') : 'Ninguna sale rentable con estos filtros. Abajo tienes las que menos pierden; prueba a bajar la cuota mínima o a quitar filtros.'}</p>
         )}
 
@@ -326,6 +326,7 @@ function BasketDayPicksInner({ games, onOpen, onAll }: { games: BasketGame[]; on
   const minOdds = MIN_ODDS.includes(prefs.minOdds) ? prefs.minOdds : DEFAULT_MIN_ODDS;
   const focus = useModelFocus();
   const list = useMemo(() => bestPicks(picks, minOdds, 4, focus), [picks, minOdds, focus]);
+  const left = useMemo(() => farLeftOut(picks, minOdds, list), [picks, minOdds, list]);
   if (!list.length) return null;
   return (
     <TvFrame>
@@ -342,6 +343,7 @@ function BasketDayPicksInner({ games, onOpen, onAll }: { games: BasketGame[]; on
           <span className="col-span-2 col-start-2"><OpenHint pick={p} /></span>
         </button>
       ))}
+      {left > 0 && <p className="border-b border-white/10 px-3 py-2 text-nota leading-[15px] text-zinc-400">{left === 1 ? 'Hay 1 con más valor que no sale' : `Hay ${left} con más valor que no salen`} aquí a propósito: el modelo se aleja mucho de la casa y puede ser un error del cálculo. {left === 1 ? 'Está' : 'Están'} en Recomendaciones, con su aviso.</p>}
       <button onClick={onAll} className="w-full cursor-pointer py-1.5 text-xs text-zinc-400 hover:text-zinc-100">Ver todas las recomendaciones</button>
     </TvFrame>
   );

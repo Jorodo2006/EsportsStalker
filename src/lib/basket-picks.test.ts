@@ -1,7 +1,13 @@
 // Recomendaciones de baloncesto con una sola casa: la cuota y la probabilidad de la casa salen sólo de ella, y lo que no tiene no sale
 import { describe, expect, it } from 'vitest';
-import { onlyBook } from './basket-picks';
+import { arrangePicks, bestPicks, farLeftOut, onlyBook, type BasketPick } from './basket-picks';
 import type { MatchOdds } from './types';
+
+// Una línea con lo justo para ordenar
+const pick = (id: string, p: number, ev: number, pModel: number, pMarket: number, rel = 70) => ({
+  id, kind: 'player', p, ev, pModel, pMarket, price: (1 + ev) / p, rel: { score: rel }, group: 'pts', side: 'over', line: 10.5, marketKey: 'pts', who: { id, name: id }, game: { id: 'nba:1' }
+}) as unknown as BasketPick;
+const ALL = { group: 'all', side: 'all', line: null, minOdds: 1.2, onlyValue: false } as const;
 
 const odds: MatchOdds = {
   books: ['Winamax', 'Betway'],
@@ -32,5 +38,24 @@ describe('onlyBook', () => {
   });
   it('con las dos, tal cual (el mismo objeto: no se recalcula nada)', () => {
     expect(onlyBook(odds, 'all')).toBe(odds);
+  });
+});
+
+describe('la mejor opción y la que más valor tiene', () => {
+  const near = pick('cerca', 0.52, 0.024, 0.55, 0.51), far = pick('lejos', 0.45, 0.154, 0.62, 0.38);
+  it('la que se aleja mucho de la casa no se destaca, y se dice', () => {
+    const a = arrangePicks([near, far], ALL);
+    expect(a.top?.id).toBe('cerca');
+    expect(a.over).toEqual({ ev: 0.154, far: true });
+    expect(a.mid.map(x => x.id)).toEqual(['lejos']);
+  });
+  it('si la destacada es la de más valor, no hay nada que explicar', () => {
+    expect(arrangePicks([near, pick('otra', 0.5, 0.01, 0.52, 0.5)], ALL).over).toBeNull();
+  });
+  it('en la banda de las próximas 24 h cuenta las que se quedan fuera', () => {
+    const shown = bestPicks([near, far], 1.2, 4);
+    expect(shown.map(x => x.id)).toEqual(['cerca']);
+    expect(farLeftOut([near, far], 1.2, shown)).toBe(1);
+    expect(farLeftOut([near], 1.2, shown)).toBe(0);
   });
 });

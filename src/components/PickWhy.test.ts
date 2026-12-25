@@ -10,6 +10,13 @@ describe('pickWhyText', () => {
     expect(t).toContain('se esperan +9 €');
     expect(t).toContain('La fiabilidad (55/100)');
   });
+  it('si debajo hay otra con más valor, dice por qué no es la destacada', () => {
+    const t = pickWhyText(0.5, 0.024, 70, 'value', { ev: 0.154, far: true });
+    expect(t).toContain('+15,4');
+    expect(t).toContain('a propósito');
+    expect(t).toContain('mucho más que la casa');
+    expect(pickWhyText(0.5, 0.024, 70, 'value', null)).not.toContain('a propósito');
+  });
   it('la más fiable que paga poco lo dice', () => {
     const t = pickWhyText(0.63, 0.63 * 1.56 - 1, 72, 'reliability');
     expect(t).toContain('la más fiable del cálculo (72/100)');

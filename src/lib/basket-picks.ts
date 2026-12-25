@@ -201,17 +201,26 @@ function diversify(list: BasketPick[], perOwner = 2) {
   });
 }
 
+// La de más valor de las listas si supera a la destacada, para decir por qué no es ella la mejor opción: que el modelo se aleje mucho
+// de la casa (far), que es lo normal, o que se quede corta de probabilidad o fiabilidad. Medio punto de margen: menos no se ve
+export interface MoreValue { ev: number; far: boolean }
+export function moreValue(top: BasketPick, list: BasketPick[]): MoreValue | null {
+  const x = list.slice().sort((a, b) => b.ev - a.ev)[0];
+  return x && x.ev > top.ev + 0.005 ? { ev: x.ev, far: farAbove(x) } : null;
+}
+// Cuántas líneas con más valor que las de la banda se quedan fuera por alejarse mucho de la casa
+export const farLeftOut = (all: BasketPick[], minOdds: number, shown: BasketPick[]) =>
+  shown.length ? diversify(all.filter(x => x.price >= minOdds && farAbove(x) && x.ev > Math.min(...shown.map(s => s.ev)) && pickVerdict(x) !== 'PASS' && x.p >= HARD).sort((a, b) => b.ev - a.ev), 1).length : 0;
+
 const EASY = 0.58, MID = 0.42, HARD = 0.15;
 export function arrangePicks(all: BasketPick[], f: PickFilters, focus: Focus = 'balanced') {
   const shown = all.filter(x => x.price >= f.minOdds && (f.group === 'all' || x.group === f.group) && (f.side === 'all' || x.side === f.side) && (f.line == null || x.line === f.line) && (!f.onlyValue || hasValue(x)));
   // Si ninguna sale rentable se dice, en vez de presentar como buena la que menos pierde
   const top = shown.filter(x => worthTop(x, f.group, focus)).sort((a, b) => score(b, focus) - score(a, focus))[0] ?? null;
   const rest = shown.filter(x => x !== top).sort(focus === 'hit' ? (a, b) => b.p - a.p || b.ev - a.ev : (a, b) => b.ev - a.ev || b.p - a.p);
+  const easy = diversify(rest.filter(x => x.p >= EASY)), mid = diversify(rest.filter(x => x.p >= MID && x.p < EASY)), hard = diversify(rest.filter(x => x.p >= HARD && x.p < MID));
   return {
-    top,
-    easy: diversify(rest.filter(x => x.p >= EASY)),
-    mid: diversify(rest.filter(x => x.p >= MID && x.p < EASY)),
-    hard: diversify(rest.filter(x => x.p >= HARD && x.p < MID)),
+    top, easy, mid, hard, over: top && moreValue(top, [...easy, ...mid, ...hard]),
     count: shown.length, withValue: shown.filter(hasValue).length, bestEv: shown.length ? Math.max(...shown.map(x => x.ev)) : null
   };
 }
