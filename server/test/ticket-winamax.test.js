@@ -128,3 +128,47 @@ Apostar 5,00 €`);
   t.legs[1].text = 'Hándicap (handicap) - Toronto Raptors 4,5';
   assert.strictEqual(readOk(t), false);
 });
+
+// «MyMatch» recortada: sólo la tarjeta, con la cuota de todas arriba (los textos son los de una captura real, leída de tres maneras)
+const NYK = [nba('nba:9', team('San Antonio Spurs', 'SA'), team('New York Knicks', 'NY'))];
+const MM = `MATCH 2,05
+New York Knicks - San Antonio Spurs ——X
+* Número de asistencias del jugador — Xx
+(logros) - Mikal Bridges Más de 2,5
+* Total de triples del jugador (logros) - — x
+06 Anunoby Más de 1,5
+Apuesta Freebets Dv co`;
+const MM_RAW = `— MATCH 2,05
+7) New York Knicks - San Antonio Spurs *
+(5) € Número de asistencias del jugador — x.
+
+(logros) - Mikal Bridges Más de 2,5
+(5) O Total de triples del jugador (logros) -— x
+06 Anunoby Más de 1,5
+Apuesta Freebets Av | 205 |`;
+const MM_KEYS = ['player|Asistencias|mikal bridges|2.5', 'player|Triples anotados|og anunoby|1.5'];
+test('MyMatch de Winamax recortada: una cuota para todas y cada selección con su jugador limpio', () => {
+  for (const text of [MM, MM_RAW, MM.replace('MATCH', 'Mare'), MM.replace('MATCH', 'MYMATCH')]) {
+    const t = parseTicket(text), l = linkTicket(t, NYK, NOW);
+    assert.deepStrictEqual([t.book, t.kind, t.odds, readOk(t)], ['Winamax', 'builder', 2.05, true], text);
+    assert.deepStrictEqual(l.draft.legs.map(x => x.ref?.key), MM_KEYS);
+  }
+  // Sin la cabecera: falta la cuota, pero las selecciones salen igual
+  const t = parseTicket(MM.replace(/^.*\n/, ''));
+  assert.deepStrictEqual([t.book, t.kind, t.odds, readOk(t)], ['Winamax', 'builder', null, false]);
+  assert.deepStrictEqual(linkTicket(t, NYK, NOW).draft.legs.map(x => x.ref?.key), MM_KEYS);
+});
+test('MyMatch de Winamax dentro del cupón entero, con otra selección de otro partido', () => {
+  const t = parseTicket(`2 selecciones
+Simple Combinada (2)
+${MM.split('\n').slice(0, 6).join('\n')}
+7) Washington Wizards - Toronto Raptors X
+Número de puntos del jugador 1,33
+(logros) - Anthony Davis - Más de
+19,5
+2 € 5 € 10 € All-in
+Ganancias potenciales 13,65 €
+Apostar 5,00 €`);
+  assert.deepStrictEqual([t.kind, t.odds, readOk(t)], ['combo', 2.73, true]);
+  assert.deepStrictEqual(linkTicket(t, [...NYK, ...GAMES], NOW).draft.legs.map(x => [x.ref?.key, x.odds]), [[MM_KEYS[0], 0], [MM_KEYS[1], 0], ['player|Puntos|anthony davis|19.5', 1.33]]);
+});

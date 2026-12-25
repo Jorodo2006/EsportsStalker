@@ -250,6 +250,9 @@ solas con el resultado del partido.
     («195» es 19,5 y «117», 1,17) y, si falta una sola cuota, sale de la total. La total es ganancias entre importe (el Combo Booster la
     sube). Se relee hasta que hay tantas tarjetas como dice y cuadran con la total (`wmxOk`). Un partido del que sólo se reconoce un
     equipo no se enlaza si el rival es otro. En un cupón, de Winamax o de bet365, se buscan los partidos de los seis días siguientes.
+  - La **MyMatch de Winamax** (su «Crear apuesta»; `MYMATCH`, `card.mm`): «MYMATCH 2,05», el partido y las selecciones, cada una con su ✕ y sin
+    cuota propia. Va como un bloque de «Crear apuesta» (`builders`), suelta o dentro de un cupón con otras. Se lee también recortada, sin
+    «Apostar» ni nada más: por la cabecera, aunque salga mal («Mare 2,05»), o por el «(logros)» de sus títulos; sin la cuota, sólo se pregunta ésa.
   - Los títulos de Winamax («Total del jugador (puntos + rebotes) (logros) - X - Más de N») pasan por `titledMarket` y se comprobaron
     en baloncesto con 21.504 selecciones de 29 partidos leídos de la casa, comparando la clave con la de `odds.js`: ninguna sale con otro mercado.
     Antes las de jugador pasaban por el total del partido, los córneres y las tarjetas por goles, un set por el partido y «gana por KO» por el

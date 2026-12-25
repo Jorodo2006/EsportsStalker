@@ -474,7 +474,13 @@ function fromSlip(text) {
 // jugador 1,33» / «(logros) - Anthony Davis - Más de» / «19,5»). Al final el importe, la cuota total en un recuadro que casi nunca se lee,
 // los botones «2 € 5 € 10 €», las ganancias y «Apostar 3,00 €». El ticket ya hecho no dice nada de esto
 const WMX_SLIP = /combo booster|\ball-?in\b|\bsimple\b[^\n]{0,12}\bcombinada\b|\b2\s?€\s+5\s?€\s+10\s?€/i;
-const isWinamaxSlip = text => WMX_SLIP.test(String(text || '')) && !/\bref:|\bimporte\b|crear apuesta|mostrar opc/i.test(String(text || ''));
+// «MyMatch», la «Crear apuesta» de Winamax: arriba su nombre con la cuota de todas («MYMATCH 2,05»), el partido y las selecciones, cada una con su
+// ✕ y sin cuota propia. Se suele recortar sólo la tarjeta, sin «Apostar» ni nada más: se reconoce por esa cabecera o por el «(logros)» de sus títulos
+const MYMATCH = /^\W*(?:\p{L}{1,2}\s?)?(?:my\s?)?match\b\W*(?:(\d{1,3}[.,]\d{2})\W*)?$/iu;
+const isWinamaxSlip = text => { const s = String(text || ''); return (WMX_SLIP.test(s) || /jugador[^\n]*\n?[^\n]*\(logros\)/i.test(s) && !/ganancias|cuota total/i.test(s) || s.split(/\r?\n/).some(l => MYMATCH.test(l))) && !/\bref:|\bimporte\b|crear apuesta|mostrar opc/i.test(s); };
+// Dónde empieza otra selección de una MyMatch
+const MM_TITLE = /^(?:n[uú]mero|total|resultado|ganador|vencedor|h[aá]ndicap|ambos|goleador|marca|realiza|comete|recibe|da \d|el jugador|doble oportunidad|gana|\d\S{0,3} (?:mitad|parte|cuarto|set)|primera|segunda)(?!\p{L})/iu;
+const OU_END = /\b(?:m[aá]s|menos) de \d{1,3}(?:[.,]\d)?$/i;
 const WMX_MARKET = /n[uú]mero|total|resultado|ganador|vencedor|h[aá]ndicap|jugador|ambos|goleador|marca|doble oportunidad|logros|\b(m[aá]s|menos) de\b|puntos|goles|mitad|parte|cuarto|\bset\b|juegos|c[oó]rner|tarjeta|remate|\bequipo\b|\bs[ií]\b|\bno\b|empate|\bgana\b|combate|asalto|m[eé]todo/i;
 const WMX_NOISE = /combo booster|^\W*\d+ selecci|^\W*simple\b|\bcombinada\b|^\W*sistema\b|\d\s?€\s+\d+\s?€|all-?in|cuotas? (han|ha) cambiado|aceptar/i;
 // La ✕ de quitar la selección, como la lee el OCR
@@ -486,7 +492,13 @@ function fromWinamaxSlip(text) {
   const count = Number((/(\d+)\s+selecci/i.exec(flat) || /combinada\s*\((\d+)\)/i.exec(flat) || [])[1]) || null;
   const stake = (m = /\bapostar\s+(\d[\d.,]*)\s*€/i.exec(flat)) && money(m[1]) > 0 ? money(m[1]) : null;
   const payout = (m = /ganancias potenciales\D{0,20}(\d[\d.,]*)\s*€/i.exec(flat)) && money(m[1]) > 0 ? money(m[1]) : null;
-  for (let l of src) {
+  // Suelta, sin nada del cupón alrededor, una tarjeta con selecciones sin cuota es una MyMatch aunque su cabecera no se lea
+  const alone = !WMX_SLIP.test(flat);
+  let head = null;
+  for (const [i, line] of src.entries()) {
+    let l = line;
+    // La cabecera, aunque su nombre salga mal («Mare 2,05»), si es lo primero y debajo va el partido
+    if ((m = MYMATCH.exec(l)) || (!card && (m = /^\W*\S{1,8}\s+(\d{1,3}[.,]\d{2})\W*$/.exec(l)) && /\p{L}{3}.*\s-\s+\p{Lu}/u.test(src[i + 1] || ''))) { head = { odds: m[1] ? num(m[1]) : null }; card = null; continue; }
     if (WMX_NOISE.test(l)) continue;
     if (/^\W*ganan|\bapostar\b/i.test(l) || (card?.odds && /^\W*\d[\d.,]*\s*€/.test(l))) { if (cards.length) break; continue; }
     // Delante, el balón o el escudo del jugador («7)», «[5]», «(5]», «_.»); detrás, la ✕
@@ -495,10 +507,18 @@ function fromWinamaxSlip(text) {
     if (/^\W*\p{L}{1,2}\W*$/u.test(l) && !/^\W*(s[ií]|no)\W*$/i.test(l)) continue;
     const cross = CROSS.test(l), bare = l.replace(CROSS, '').replace(/^-\s+(?=\p{Lu})/u, '').replace(/[\s-]+$/, '').trim();
     const versus = /^\p{L}.*\s-\s+\p{Lu}/u.test(bare) && !/\d{1,3}[.,]\d|\(|\s-$/.test(bare) && !WMX_MARKET.test(bare);
-    if (versus && (cross || !card || card.body.length)) { card = { game: bare, body: [], odds: null }; cards.push(card); continue; }
+    if (versus && (cross || !card || card.body.length)) { card = { game: bare, body: [], odds: head?.odds ?? null, mm: head || alone ? [] : null }; head = null; cards.push(card); continue; }
     if (!card) continue;
     // El partido sigue en la línea de debajo («Oklahoma City Thunder - Detroit» / «Pistons»)
     if (!card.body.length && !WMX_MARKET.test(bare) && !/\d[.,]\d{2}\b/.test(bare) && /^\p{L}/u.test(bare)) { card.game += ` ${bare}`; continue; }
+    if (card.mm) {
+      // Lo que queda de la ✕ y del círculo que une las selecciones, fuera. La última ya entera: lo de detrás («Apuesta Freebets») no es de ella
+      const x = l.replace(CROSS, '').replace(/^[oO0©°]\s+(?=\p{Lu})/u, '').trim(), last = card.mm.at(-1);
+      if (MM_TITLE.test(x) && (!last || OU_END.test(last) || cross || /\s-\s+\S/.test(last))) card.mm.push(x);
+      else if (last && !OU_END.test(last) && !/apuesta|freebet/i.test(x) && (/\p{L}{2}/u.test(x) || /(\bde|[-+])$/i.test(last))) card.mm[card.mm.length - 1] = `${last} ${x}`;
+      card.body = card.mm;
+      continue;
+    }
     if (!card.odds && (m = /(?:^|\s)[\[(|]?(\d{1,3}[.,]\d{2})[\])|]?\s*$/.exec(l))) { card.odds = num(m[1]); l = l.slice(0, m.index).trim(); }
     // La cuota sin la coma («117») o a medias («33», «1»): en la primera línea del mercado nunca hay una cifra suelta al final
     if (!card.odds && !card.body.length && (m = /^(.*\p{L}{3}\S*)\s+(\d{1,3})(?:\s*[\[(]\s?\d{0,2}[\])]?)?\s*$/u.exec(l)) && !/\s(?:de|a|en)$/i.test(m[1])) {
@@ -509,8 +529,19 @@ function fromWinamaxSlip(text) {
     if (!/\p{L}{2}/u.test(l) && card.body.length && card.odds && !/(\bde|[-(+])$/i.test(card.body.at(-1))) continue;
     if (/[\p{L}\d]/u.test(l)) card.body.push(l);
   }
-  const lines = [], legs = [];
+  const lines = [], legs = [], builders = [];
   for (const c of cards) {
+    if (c.mm) {
+      if (!c.mm.length) continue;
+      const at = lines.push(c.game) - 1, one = c.mm.length === 1;
+      for (const x of c.mm) {
+        // «OG Anunoby» sale como «06 Anunoby», y a «Más de 25» le falta la coma en las de jugador
+        const body = x.replace(/\s+/g, ' ').replace(/ 0[6G] (?=\p{Lu}\p{Ll})/u, ' OG ').replace(/(\p{L})- (?=\p{Lu})/gu, '$1-').replace(/(jugador.*\b(?:m[aá]s|menos) de \d{1,2})5$/i, '$1,5');
+        legs.push({ text: body, sub: '', odds: one ? c.odds : null, at: lines.push(body) - 1, ...(one ? {} : { builder: true, builderAt: at }) });
+      }
+      if (!one) builders.push({ odds: c.odds, legs: c.mm.length, at });
+      continue;
+    }
     // «Más de 195»: el OCR se ha comido la coma, que en las líneas de jugador siempre es medio punto
     const body = c.body.join(' ').replace(/\s+/g, ' ')
       // Restos de la cuota o del dorsal en medio, el guion partido entre dos líneas («Gilgeous- Alexander»), «2 0 más» y la I leída como l («lliman»)
@@ -523,13 +554,15 @@ function fromWinamaxSlip(text) {
     legs.push({ text: body, sub: '', odds: c.odds, at: lines.length - 1 });
   }
   // Si falta la cuota de una sola, sale de la total y de las demás
-  const all = stake && payout ? payout / stake : null, blank = legs.filter(l => !l.odds);
-  if (all && blank.length === 1 && legs.length === count) { const o = round2(all / legs.reduce((p, l) => p * (l.odds || 1), 1)); if (o > 1) blank[0].odds = o; }
-  const prod = legs.length && legs.every(l => l.odds) ? legs.reduce((p, l) => p * l.odds, 1) : null;
+  const all = stake && payout ? payout / stake : null, own = legs.filter(l => !l.builder), blank = own.filter(l => !l.odds);
+  if (all && builders.length === 1 && !builders[0].odds && !own.length) builders[0].odds = round2(all);
+  if (all && !builders.length && blank.length === 1 && legs.length === count) { const o = round2(all / legs.reduce((p, l) => p * (l.odds || 1), 1)); if (o > 1) blank[0].odds = o; }
+  const priced = [...own, ...builders];
+  const prod = priced.length && priced.every(l => l.odds) ? priced.reduce((p, l) => p * l.odds, 1) : null;
   // La total: lo que se gana entre lo que se apuesta (con el Combo Booster es más que multiplicar) o, sin el importe, el producto
   const paid = all;
   const odds = paid && (!prod || Math.abs(paid - prod) / prod > 0.02) ? paid : prod ?? paid;
-  return { lines, legs, count, prod, paid, stake: stake ?? (payout && prod ? round2(payout / prod) : null), payout, odds: odds ? round2(odds) : null };
+  return { lines, legs, builders, count, prod, paid, stake: stake ?? (payout && prod ? round2(payout / prod) : null), payout, odds: odds ? round2(odds) : null };
 }
 
 // Texto del OCR → lo que dice el ticket (sin enlazar). legs: { text, odds, at } con la línea donde empieza cada selección
@@ -537,7 +570,7 @@ function fromWinamaxSlip(text) {
 function parseTicket(text, { slip: isSlip = false, now = Date.now() } = {}) {
   text = String(text || '').replace(/(?<!\p{L})M(?:e|ce)(?=\p{Lu}\p{Ll})/gu, 'Mc'); // «MeCain», «MceCain»
   const wmx = !isSlip && isWinamaxSlip(text) ? fromWinamaxSlip(text) : null;
-  if (wmx) return { book: 'Winamax', kind: wmx.legs.length > 1 ? 'combo' : 'single', stake: wmx.stake, payout: wmx.payout, odds: wmx.odds, placedAt: null, cashout: null, legs: wmx.legs, lines: wmx.lines, days: {}, warnings: [],
+  if (wmx) return { book: 'Winamax', kind: wmx.builders.length === 1 && wmx.legs.every(l => l.builder) ? 'builder' : wmx.legs.length > 1 ? 'combo' : 'single', stake: wmx.stake, payout: wmx.payout, odds: wmx.odds, placedAt: null, cashout: null, legs: wmx.legs, lines: wmx.lines, days: {}, warnings: [], ...(wmx.builders.length ? { builders: wmx.builders } : {}),
     winamaxSlip: { count: wmx.count, prod: wmx.prod, paid: wmx.paid } };
   const slip = isSlip || isSlipText(text) ? fromSlip(text) : null;
   // «Menosde5», «Másde0.5»: el OCR a veces se come los espacios
@@ -791,7 +824,7 @@ function slipOk(t) {
 }
 // ¿Está entera cualquier otra captura? Con su cuota, su importe y, en una combinada, la cuota de cada selección. Si no, se lee de más maneras
 // El cupón de Winamax: tantas selecciones como dice arriba, todas con cuota y su «Más de 19,5» entero, y el producto cuadra con lo que se gana
-const wmxOk = t => { const w = t.winamaxSlip; return t.legs.length > 0 && (!w.count || w.count === t.legs.length) && t.legs.every(l => l.odds && !/\b(m[aá]s|menos)( de)?$/i.test(l.text) && !/h[aá]ndicap.*[^+\d.,-]\d{1,2}(?:[.,]\d)?$/i.test(l.text) && !/-$/.test(l.text)) && (!w.paid || w.paid > w.prod * 0.98); };
+const wmxOk = t => { const w = t.winamaxSlip; return t.legs.length > 0 && (!w.count || w.count === t.legs.length || w.count === t.legs.filter(l => !l.builder).length + (t.builders?.length ?? 0)) && !t.builders?.some(b => !b.odds) && t.legs.every(l => (l.odds || l.builder) && !/\b(m[aá]s|menos)( de)?$/i.test(l.text) && !/h[aá]ndicap.*[^+\d.,-]\d{1,2}(?:[.,]\d)?$/i.test(l.text) && !/-$/.test(l.text)) && (!w.paid || w.paid > w.prod * 0.98); };
 const readOk = t => t.winamaxSlip ? wmxOk(t) : t.legs.length > 0 && !!t.odds && !!t.stake && t.legs.every(l => l.odds || l.builder || t.legs.length === 1 || t.kind === 'builder') && !t.legs.some(l => /\d\s*\+$/.test(l.text));
 // Cuánto se ha sacado de una lectura: el cupón de bet365 se lee de varias maneras (scan.js) y se queda la mejor
 const ticketScore = t => ((t.winamaxSlip ? wmxOk(t) : slipOk(t)) ? 100 : 0) + t.legs.length * 10 + t.legs.filter(l => l.odds || l.builder).length * 2 + (t.odds ? 3 : 0) + (t.slipTotal ? 1 : 0) + (t.stake ? 1 : 0);
