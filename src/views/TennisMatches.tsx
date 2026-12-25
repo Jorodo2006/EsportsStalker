@@ -2,7 +2,7 @@
 // (cada torneo en su panel, con sus rondas) y, en pantallas anchas, al lado el partido elegido. Al abrir uno, su ficha:
 // marcador por sets, recomendaciones, cuotas de Winamax, Betway y Bet365 y la forma de los dos jugadores. Como en el baloncesto,
 // el selector de arriba cambia a las recomendaciones de todos los partidos.
-import { useCardOdd } from '@/lib/card-odds';
+import { useCardOdd, useSlipSides } from '@/lib/card-odds';
 import { Fragment, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ArrowLeft, Plus } from 'lucide-react';
@@ -48,7 +48,7 @@ function loadPref<T>(key: string, def: T): T { try { const v = localStorage.getI
 function savePref(key: string, v: unknown) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* sin almacenamiento */ } }
 
 export default function TennisMatches() {
-  const addOdd = useCardOdd();
+  const addOdd = useCardOdd(), slipSides = useSlipSides('tennis');
   const { openGame, closeMatch } = useApp();
   const [date, setDate] = useRouteDay();
   const [filter, setFilter] = useState<StateFilter>('all');
@@ -161,7 +161,7 @@ export default function TennisMatches() {
                 {byTour.map(([k, list], i) => (
                   <Fragment key={k}>
                     <TournamentGroup id={sectionId(k)} matches={list} open={!closed.includes(k)} onToggle={() => toggle(k)}
-                      odds={showOdds ? board.data : undefined} selected={sel?.id} onPick={pick} onOdd={(m, side) => addOdd(targetOfMatch(m), side)} />
+                      odds={showOdds ? board.data : undefined} selected={sel?.id} onPick={pick} slipSides={slipSides} onOdd={(m, side) => addOdd(targetOfMatch(m), side)} />
                     {!twoCols && i === 2 && <AdSlot size={md ? 'banner' : 'mobile'} />}
                   </Fragment>
                 ))}

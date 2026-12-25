@@ -6,7 +6,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import { cn, decEs, fmtTime, odd, pct } from '@/lib/format';
-import type { AutoJob, BasketGame, EsportGame, MarketLine, PriceHistoryRow, Sport, TeamRef } from '@/lib/types';
+import type { AutoJob, BasketGame, EsportGame, MarketLine, PriceHistoryRow, SlipLeg, Sport, TeamRef } from '@/lib/types';
+import { inSlip } from '@/lib/slip-has';
 import { BookHead, BookIcon, bookKey } from './BookIcon';
 import { LEAGUE_NAME } from './BasketAnalyzer';
 import { Button, Empty, ErrorBox, Loading, chip, oddBtn, panelCls } from './ui';
@@ -50,7 +51,7 @@ const typeOf = (m: MarketLine) => m.key.split('|')[0];
 export const BasketOdds = ({ game }: { game: BasketGame }) => <SportOdds target={targetOfGame(game)} />;
 
 export function SportOdds({ target }: { target: OddsTarget }) {
-  const { addToSlip, toast, settings } = useApp();
+  const { addToSlip, slip, toast, settings } = useApp();
   const qc = useQueryClient();
   const { data, isLoading, error, dataUpdatedAt, isFetching } = useMatchOdds(target);
   const member = useMember();
@@ -67,12 +68,13 @@ export function SportOdds({ target }: { target: OddsTarget }) {
   // Bet365 (OddsPapi) leída hace más de 3 h: sus cuotas salen apagadas y no cuentan como la mejor (lib/book-age.ts)
   const stale = books.filter(b => isStale(data, b));
   // Con su ref (partido, clave del mercado y selección): el servidor la resolverá sola cuando acabe el partido
-  const pick = (market: string, sel: string, bk: string, price: number, key: string, out: string) =>
-    addToSlip({
-      sport: target.sport, league: target.league, event: target.event, market, selection: sel, bookmaker: bk, odds: price, status: 'pending',
-      ref: { sport: target.sport, match: target.id, key, out, ...(target.match.start ? { start: target.match.start } : {}) },
-      live: { match: target.match, key, out }
-    });
+  const legOf = (market: string, sel: string, bk: string, price: number, key: string, out: string): SlipLeg => ({
+    sport: target.sport, league: target.league, event: target.event, market, selection: sel, bookmaker: bk, odds: price, status: 'pending',
+    ref: { sport: target.sport, match: target.id, key, out, ...(target.match.start ? { start: target.match.start } : {}) },
+    live: { match: target.match, key, out }
+  });
+  const pick: PickOdd = (...x) => addToSlip(legOf(...x));
+  const picked: IsPicked = (...x) => !!slip.length && inSlip(slip, legOf(...x));
 
   const groups = useMemo(() => {
     const out = new Map<string, MarketLine[]>();
@@ -139,16 +141,20 @@ export function SportOdds({ target }: { target: OddsTarget }) {
         </div>
         {!!stale.length && <p className="text-xs text-amber-300/90">Las cuotas de {stale.join(' y ')} son de {ageText(ageOf(data, stale[0])!)}: salen apagadas y no cuentan como la mejor, porque pueden haber cambiado. Bet365 se lee unas pocas veces al día.</p>}
         <div className="grid grid-cols-1 gap-3 2xl:grid-cols-2">
-          {groups.map(([group, lines]) => <OddsCard key={group} group={group} lines={lines} books={books} stale={stale} moves={moves} onPick={pick} />)}
+          {groups.map(([group, lines]) => <OddsCard key={group} group={group} lines={lines} books={books} stale={stale} moves={moves} onPick={pick} picked={picked} />)}
         </div>
       </>}
     </div>
   );
 }
 
-// Una tarjeta de mercado: filas de selecciones y una columna por casa. Clic: al cupón
-function OddsCard({ group, lines, books, stale, moves, onPick }: {
-  group: string; lines: MarketLine[]; books: string[]; stale: string[]; moves: Map<string, Move>; onPick: (market: string, sel: string, bk: string, price: number, key: string, out: string) => void;
+type OddArgs = [market: string, sel: string, bk: string, price: number, key: string, out: string];
+type PickOdd = (...x: OddArgs) => void;
+type IsPicked = (...x: OddArgs) => boolean;
+
+// Una tarjeta de mercado: filas de selecciones y una columna por casa. Clic: al cupón; las que ya están en él salen rellenas
+function OddsCard({ group, lines, books, stale, moves, onPick, picked }: {
+  group: string; lines: MarketLine[]; books: string[]; stale: string[]; moves: Map<string, Move>; onPick: PickOdd; picked: IsPicked;
 }) {
   // Las casas que cuentan para la mejor cuota y la probabilidad: sin las de lectura vieja
   const live = books.filter(b => !stale.includes(b));
@@ -181,12 +187,13 @@ function OddsCard({ group, lines, books, stale, moves, onPick }: {
                 // La flecha sólo si la cuota que se ve es la última del histórico (si no, el movimiento es de otra)
                 const mv = moves.get(`${bookKey(bk)}|${l.key}|${o.id}`);
                 const move = p && mv && Math.abs(mv.now - p) < 0.005 ? mv : null;
+                const on = !!p && picked(group, o.label, bk, p, l.key, o.id);
                 return (
-                  <button key={bk} disabled={!p} onClick={() => p && onPick(group, o.label, bk, p, l.key, o.id)}
-                    title={p ? `${bk}: ${o.label}.${move ? ` Antes ${odd(move.before)}, cambió ${ago(move.at)}.` : ''}${stale.includes(bk) ? ' Leída hace más de 3 h: puede haber cambiado.' : ''} Clic para añadirla al cupón (otra vez para quitarla)` : undefined}
-                    className={cn(oddBtn(!!p && !stale.includes(bk) && p === bests[i] && l.outcomes.some(x => Object.keys(x.prices).length > 1)), 'relative h-8 w-[72px] text-[13px]', !p && 'bg-transparent text-zinc-700 hover:bg-transparent', !!p && stale.includes(bk) && 'opacity-45')}>
+                  <button key={bk} disabled={!p} aria-pressed={p ? on : undefined} onClick={() => p && onPick(group, o.label, bk, p, l.key, o.id)}
+                    title={p ? `${bk}: ${o.label}.${move ? ` Antes ${odd(move.before)}, cambió ${ago(move.at)}.` : ''}${stale.includes(bk) ? ' Leída hace más de 3 h: puede haber cambiado.' : ''} ${on ? 'Está en tu cupón: clic para quitarla' : 'Clic para añadirla al cupón'}` : undefined}
+                    className={cn(oddBtn(!!p && !stale.includes(bk) && p === bests[i] && l.outcomes.some(x => Object.keys(x.prices).length > 1), on), 'relative h-8 w-[72px] text-[13px]', !p && 'bg-transparent text-zinc-700 hover:bg-transparent', !!p && !on && stale.includes(bk) && 'opacity-45')}>
                     {p ? odd(p) : '–'}
-                    {move && <span aria-label={move.now > move.before ? 'ha subido' : 'ha bajado'} className={cn('absolute right-1 top-0.5 text-[8px] leading-none', move.now > move.before ? 'text-emerald-400' : 'text-rose-400')}>{move.now > move.before ? '▲' : '▼'}</span>}
+                    {move && <span aria-label={move.now > move.before ? 'ha subido' : 'ha bajado'} className={cn('absolute right-1 top-0.5 text-[8px] leading-none', on ? 'text-zinc-950' : move.now > move.before ? 'text-emerald-400' : 'text-rose-400')}>{move.now > move.before ? '▲' : '▼'}</span>}
                   </button>
                 );
               })}

@@ -1,6 +1,6 @@
 // Baloncesto · Partidos: igual que en LoL. Tira de días (hora de España), filtro por estado, partidos agrupados por
 // competición (en pantallas anchas, las más fiables del día al lado) y, al pulsar uno, su ficha completa: marcador grande, estadísticas, cuotas, plantillas y valor de jugador.
-import { useCardOdd } from '@/lib/card-odds';
+import { useCardOdd, useSlipSides } from '@/lib/card-odds';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, CalendarX, ChevronRight, Plus } from 'lucide-react';
@@ -57,7 +57,7 @@ function saveSet(key: string, s: Set<string>) { try { localStorage.setItem(key, 
 export default function BasketMatches() {
   // Para saber desde cuándo se leen las cuotas (lib/odds-window.ts) y decirlo en las tarjetas que aún no tienen
   const { settings, openGame, closeMatch } = useApp();
-  const addOdd = useCardOdd();
+  const addOdd = useCardOdd(), slipSides = useSlipSides('basket');
   const [date, setDate] = useRouteDay();
   const [filter, setFilter] = useState<StateFilter>('all');
   // Se entra siempre en Partidos (lo primero son los partidos); Recomendaciones es la otra pestaña
@@ -128,7 +128,7 @@ export default function BasketMatches() {
     const st = stateOf(g), done = st === 'post';
     const sa = Number(g.away.score), sh = Number(g.home.score);
     return (
-      <MatchCard key={g.id} state={st} onClick={() => openGame(g.id, date)} onOdd={s => addOdd(targetOfGame(g), s)} odds={showOdds ? board.data?.[g.id] : null} noOdds={showOdds && board.data ? cardNote(g.date, { sport: 'basket' }, settings) : null} featured={featured}
+      <MatchCard key={g.id} state={st} inSlip={slipSides(g.id)} onClick={() => openGame(g.id, date)} onOdd={s => addOdd(targetOfGame(g), s)} odds={showOdds ? board.data?.[g.id] : null} noOdds={showOdds && board.data ? cardNote(g.date, { sport: 'basket' }, settings) : null} featured={featured}
         competition={featured ? LEAGUE_NAME[g.league] : undefined}
         time={st === 'pre' ? esTime(g.date) : st === 'live' ? 'En juego' : 'Final'}
         status={st === 'live' ? g.status : undefined}

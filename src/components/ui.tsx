@@ -20,8 +20,9 @@ export const chip = (on: boolean) => cn('inline-flex h-9 shrink-0 cursor-pointer
 export const segWrap = 'inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-zinc-900 p-0.5 ring-1 ring-inset ring-zinc-800 no-scrollbar';
 export const seg = (on: boolean) => cn('shrink-0 cursor-pointer whitespace-nowrap rounded-md px-3 py-2 text-fila sm:py-1.5 font-medium transition disabled:cursor-default disabled:opacity-35',
   on ? 'bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:text-zinc-100');
-export const oddBtn = (best?: boolean) => cn('cursor-pointer rounded-md font-mono font-semibold tnum transition disabled:cursor-default',
-  best ? 'bg-amber-500/10 text-amber-300 ring-1 ring-inset ring-amber-500/35 hover:bg-amber-500/20' : 'bg-zinc-800 text-zinc-100 hover:bg-zinc-700');
+// inSlip: ya está en el cupón, rellena del acento (lleva además aria-pressed donde se usa)
+export const oddBtn = (best?: boolean, inSlip?: boolean) => cn('cursor-pointer rounded-md font-mono font-semibold tnum transition disabled:cursor-default',
+  inSlip ? 'bg-amber-500 text-zinc-950 hover:bg-amber-400' : best ? 'bg-amber-500/10 text-amber-300 ring-1 ring-inset ring-amber-500/35 hover:bg-amber-500/20' : 'bg-zinc-800 text-zinc-100 hover:bg-zinc-700');
 
 // success, danger e info son los de ganada, perdida y nula (el color de su etiqueta en Mis apuestas)
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'info';

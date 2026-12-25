@@ -79,9 +79,9 @@ function roundsOf(list: TennisMatch[]) {
     .sort((x, y) => first(x[1]) - first(y[1]));
 }
 
-export function TournamentGroup({ id, matches, open, onToggle, odds, selected, onPick, onOdd }: {
+export function TournamentGroup({ id, matches, open, onToggle, odds, selected, onPick, onOdd, slipSides }: {
   id: string; matches: TennisMatch[]; open: boolean; onToggle: () => void; odds?: Record<string, Odds>; selected?: string | null; onPick: (m: TennisMatch) => void;
-  onOdd?: (m: TennisMatch, side: 'a' | 'b') => void;
+  onOdd?: (m: TennisMatch, side: 'a' | 'b') => void; slipSides?: (match: string) => string[]; // los que ya están en el cupón
 }) {
   const m0 = matches[0];
   const surface = useSurface(m0);
@@ -110,7 +110,7 @@ export function TournamentGroup({ id, matches, open, onToggle, odds, selected, o
         <div key={round}>
           {round && <div className="border-t border-zinc-800 bg-zinc-900/50 px-3.5 py-1 text-[11px] font-medium text-zinc-400">{round}</div>}
           <div className="divide-y divide-zinc-800/70 border-t border-zinc-800">
-            {list.map(m => <MatchRow key={m.id} m={m} photoOf={photoOf} odds={odds?.[m.id]} active={selected === m.id} onClick={() => onPick(m)} onOdd={onOdd && (s => onOdd(m, s))} />)}
+            {list.map(m => <MatchRow key={m.id} m={m} photoOf={photoOf} odds={odds?.[m.id]} active={selected === m.id} inSlip={slipSides?.(m.id)} onClick={() => onPick(m)} onOdd={onOdd && (s => onOdd(m, s))} />)}
           </div>
         </div>
       ))}
@@ -121,7 +121,7 @@ export function TournamentGroup({ id, matches, open, onToggle, odds, selected, o
 // ---------- Partido en la lista ----------
 // onOdd: la cuota de cada jugador es un botón que la añade al cupón, en el móvil y en el ordenador (antes en el ordenador abría
 // el partido, y la misma cuota hacía dos cosas según la pantalla); el resto de la fila abre el partido
-function MatchRow({ m, photoOf, odds, active, onClick, onOdd }: { m: TennisMatch; photoOf: TennisPhotoOf; odds: Odds; active: boolean; onClick: () => void; onOdd?: (side: 'a' | 'b') => void }) {
+function MatchRow({ m, photoOf, odds, active, inSlip, onClick, onOdd }: { m: TennisMatch; inSlip?: string[]; photoOf: TennisPhotoOf; odds: Odds; active: boolean; onClick: () => void; onOdd?: (side: 'a' | 'b') => void }) {
   const st = stOf(m);
   const n = Math.max(m.a.sets.length, m.b.sets.length);
   const pts = st === 'live' ? m.points ?? null : null;
@@ -150,8 +150,9 @@ function MatchRow({ m, photoOf, odds, active, onClick, onOdd }: { m: TennisMatch
   const oddCell = (side: 'a' | 'b') => {
     const o = odds?.[side];
     if (onOdd && o) {
-      return <button type="button" onClick={() => onOdd(side)} aria-label={`Añadir al cupón: ${side === 'a' ? m.a.name : m.b.name} a ${odd(o)}`} title={fav === side ? 'Añadir al cupón · la del favorito' : 'Añadir al cupón'}
-        className={cn(oddBtn(fav === side), 'h-6 w-12 shrink-0 text-[12px] active:scale-[.96] lg:h-5 lg:w-11 lg:text-[11.5px]')}>{odd(o)}</button>;
+      const on = !!inSlip?.includes(side);
+      return <button type="button" onClick={() => onOdd(side)} aria-pressed={on} aria-label={`${on ? 'Quitar del' : 'Añadir al'} cupón: ${side === 'a' ? m.a.name : m.b.name} a ${odd(o)}`} title={on ? 'Está en tu cupón: pulsa para quitarla' : fav === side ? 'Añadir al cupón · la del favorito' : 'Añadir al cupón'}
+        className={cn(oddBtn(fav === side, on), 'h-6 w-12 shrink-0 text-[12px] active:scale-[.96] lg:h-5 lg:w-11 lg:text-[11.5px]')}>{odd(o)}</button>;
     }
     return <span className={cn('w-10 shrink-0 text-right font-score text-[12px] tnum', fav === side ? 'font-semibold text-amber-300' : 'text-zinc-400')}>{o ? odd(o) : ''}</span>;
   };

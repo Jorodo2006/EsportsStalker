@@ -4,9 +4,17 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useApp } from '@/lib/app-context';
 import { oddsMeta } from '@/lib/odds-live';
+import { sidesInSlip } from '@/lib/slip-has';
+import type { Sport } from '@/lib/types';
 import type { OddsTarget } from '@/components/BasketOdds';
 
 export type CardSide = 'a' | 'x' | 'b';
+
+// Los lados de un partido que ya están en el cupón, para marcarlos en su tarjeta
+export function useSlipSides(sport: Sport) {
+  const { slip } = useApp();
+  return (match: string) => sidesInSlip(slip, sport, match);
+}
 
 // Misma clave de caché que la pestaña Cuotas de cada deporte (la de LoL es ['odds', id])
 export function useCardOdd() {

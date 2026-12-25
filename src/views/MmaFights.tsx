@@ -2,7 +2,7 @@
 // días en España: MmaCardStrip, lib/mma-cards.ts). Filtro por estado y organización (UFC, PFL, WOW), combates
 // agrupados por evento con el principal arriba y, al pulsar uno, su ficha: comparativa de los luchadores con lo que dice el
 // modelo, recomendaciones, cuotas de Winamax, Betway y Bet365 y noticias. Como fútbol y baloncesto, con Partidos / Recomendaciones / Noticias.
-import { useCardOdd } from '@/lib/card-odds';
+import { useCardOdd, useSlipSides } from '@/lib/card-odds';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Plus } from 'lucide-react';
@@ -41,7 +41,7 @@ const newsSide = (x: MmaFighter) => ({ key: String(x.id), name: x.name, logo: x.
 export default function MmaFights() {
   // Para saber desde cuándo se leen las cuotas (lib/odds-window.ts) y decirlo en las tarjetas que aún no tienen
   const { settings, openGame, closeMatch } = useApp();
-  const addOdd = useCardOdd();
+  const addOdd = useCardOdd(), slipSides = useSlipSides('mma');
   const [date, setDate] = useRouteDay();
   const [filter, setFilter] = useState<StateFilter>('all');
   // Se entra siempre en Partidos, como en los demás deportes
@@ -141,7 +141,7 @@ export default function MmaFights() {
     const st = stateOf(g), r = g.result;
     const side = (f: MmaFighter, w: 'a' | 'b') => ({ name: f.name, alt: surname(f.name), logo: f.flag, win: !!r && r.winner === w, lose: st === 'post' && !!r && r.winner != null && r.winner !== w });
     return (
-      <MatchCard key={g.id} state={st} onClick={() => openFight(g.id)} onOdd={s => addOdd(targetOfFight(g), s)} odds={showOdds && !g.cancelled ? board.data?.[g.id] : null} noOdds={showOdds && board.data && !g.cancelled ? cardNote(g.date, { sport: 'mma' }, settings) : null} featured={featured}
+      <MatchCard key={g.id} state={st} inSlip={slipSides(g.id)} onClick={() => openFight(g.id)} onOdd={s => addOdd(targetOfFight(g), s)} odds={showOdds && !g.cancelled ? board.data?.[g.id] : null} noOdds={showOdds && board.data && !g.cancelled ? cardNote(g.date, { sport: 'mma' }, settings) : null} featured={featured}
         competition={featured ? g.event : undefined} tag={g.cardPos === 1 ? 'Principal' : g.cardPos === 2 ? 'Co-principal' : undefined}
         time={g.cancelled ? 'Cancelado' : st === 'pre' ? whenOf(g) : st === 'live' ? 'En juego' : 'Final'}
         status={st === 'post' ? [resultShort(g), weightEs(g.weightClass)].filter(Boolean).join(' · ') : st === 'live' ? g.status : [weightEs(g.weightClass), g.rounds >= 5 ? '5 asaltos' : ''].filter(Boolean).join(' · ')}

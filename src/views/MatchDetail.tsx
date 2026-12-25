@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, BarChart3, ChevronDown, ChevronsDownUp, ChevronsUpDown, Loader2, Plus, RefreshCw } from 'lucide-react';
 import { useApp, useRefreshMs } from '@/lib/app-context';
 import { cn, decEs, decimal, fmtDay, fmtTime, groupBy, k, odd, pct, summarize } from '@/lib/format';
-import type { AutoJob, EventDetails, LiveSide, MarketLine, MatchEvent, TeamForm, TeamRef } from '@/lib/types';
+import type { AutoJob, EventDetails, LiveSide, MarketLine, MatchEvent, SlipLeg, TeamForm, TeamRef } from '@/lib/types';
+import { inSlip } from '@/lib/slip-has';
 import { MIN_GAMES, analyzeLine, estimate, findPlayer, mapWinA, parseStat } from '@/lib/edge';
 import { BET_EV, SIDE_LABEL, VERDICT_LABEL, type SideValue, type ValueData } from '@/lib/value';
 import { ReliabilityMeter, ValuePanel, VerdictBadge } from '@/components/ValuePanel';
@@ -105,6 +106,7 @@ const normBook = (b: string) => b.toLowerCase().replace(/[^a-z0-9]/g, '');
 const SECTION_ORDER: Section[] = ['match', 'map1', 'map2', 'map3', 'map4', 'map5', 'players', 'other', 'special'];
 // add = true: va directa al boleto de combinada (clic derecho o Mayús+clic)
 type Pick = (market: string, sel: string, bk: string, price: number, add?: boolean, ref?: { key: string; out: string }) => void;
+type Picked = (market: string, sel: string, bk: string, ref?: { key: string; out: string }) => boolean; // ya está en el cupón
 
 // Barra de las casas: estado de cada una y el botón que trae las cuotas con la extensión de Chrome
 function BooksBar({ a, b, game, books, sources, updatedAt, fetching, onPaste }: {
@@ -176,7 +178,7 @@ function BooksBar({ a, b, game, books, sources, updatedAt, fetching, onPaste }: 
 }
 
 function OddsPanel({ match, eventName }: { match: MatchEvent; eventName: string }) {
-  const { addToSlip, settings, toast } = useApp();
+  const { addToSlip, slip, settings, toast } = useApp();
   const refreshMs = useRefreshMs();
   const [a, b] = match.teams;
   const [section, setSection] = useState<Section>('all');
@@ -241,13 +243,14 @@ function OddsPanel({ match, eventName }: { match: MatchEvent; eventName: string 
   const hasAlt = visible.some(m => !m.main && groupsWithMain.has(m.group) && !isPlayerLine(m));
   // Cualquier cuota va al cupón (allí se pone el stake y se registra como simple o combinada)
   // El ganador y el hándicap del partido entero llevan su ref para que el servidor los resuelva solo; lo de cada mapa, a mano
-  const pick: Pick = (market, sel, bk, price, _add, r) =>
-    addToSlip({
-      sport: 'lol', league: match.game ? leagueTag(match) : match.league, event: eventName, market, selection: sel, bookmaker: bk, odds: price, status: 'pending',
-      ...(r && /^(moneyline|spread)\|0\|/.test(r.key) ? { ref: { sport: 'lol' as const, match: match.id, key: r.key, out: r.out, start: match.startTime } } : {}),
-      // Con la clave del comparador, el cupón puede volver a leer la cuota (la misma consulta que esta pestaña)
-      ...(r ? { live: { match: { a: { name: a.name, code: a.code }, b: { name: b.name, code: b.code }, start: match.startTime, ...(match.game ? { game: match.game } : {}) }, key: r.key, out: r.out } } : {})
-    });
+  const legOf = (market: string, sel: string, bk: string, price: number, r?: { key: string; out: string }): SlipLeg => ({
+    sport: 'lol', league: match.game ? leagueTag(match) : match.league, event: eventName, market, selection: sel, bookmaker: bk, odds: price, status: 'pending',
+    ...(r && /^(moneyline|spread)\|0\|/.test(r.key) ? { ref: { sport: 'lol' as const, match: match.id, key: r.key, out: r.out, start: match.startTime } } : {}),
+    // Con la clave del comparador, el cupón puede volver a leer la cuota (la misma consulta que esta pestaña)
+    ...(r ? { live: { match: { a: { name: a.name, code: a.code }, b: { name: b.name, code: b.code }, start: match.startTime, ...(match.game ? { game: match.game } : {}) }, key: r.key, out: r.out } } : {})
+  });
+  const pick: Pick = (market, sel, bk, price, _add, r) => addToSlip(legOf(market, sel, bk, price, r));
+  const picked: Picked = (market, sel, bk, r) => !!slip.length && inSlip(slip, legOf(market, sel, bk, 0, r));
 
   if (match.state === 'completed') return <Empty>El partido ha terminado: ya no hay cuotas</Empty>;
 
@@ -297,10 +300,10 @@ function OddsPanel({ match, eventName }: { match: MatchEvent; eventName: string 
             return (
               <section key={s} className="space-y-3">
                 {section === 'all' && <h3 className="label-data flex items-center gap-2 pt-2 text-zinc-400"><span className="h-px w-4 bg-amber-500" />{SECTION_LABEL(s)}</h3>}
-                {s === 'players' && <PlayerLines markets={ms.filter(isPlayerLine)} books={books} value={value} onPick={pick} open={!closed.has('__jugadores')} onToggle={() => toggle('__jugadores')} />}
+                {s === 'players' && <PlayerLines markets={ms.filter(isPlayerLine)} books={books} value={value} onPick={pick} picked={picked} open={!closed.has('__jugadores')} onToggle={() => toggle('__jugadores')} />}
                 <div className="grid grid-cols-1 items-start gap-3 2xl:grid-cols-2">
                   {[...groupBy(ms.filter(m => !isPlayerLine(m)), m => m.group)].map(([group, lines]) => (
-                    <MarketCard key={group} title={shortGroup(group)} group={group} lines={lines} books={books} moves={moves} onPick={pick}
+                    <MarketCard key={group} title={shortGroup(group)} group={group} lines={lines} books={books} moves={moves} onPick={pick} picked={picked}
                       open={!closed.has(shortGroup(group))} onToggle={() => toggle(shortGroup(group))} />
                   ))}
                 </div>
@@ -324,22 +327,22 @@ function bestOf(prices: Record<string, number>, books: string[]) {
   return { bk, p, n };
 }
 
-function OddButton({ price, best, onClick, title, className, move }: { price?: number; best?: boolean; onClick?: (add: boolean) => void; title?: string; className?: string; move?: Move | null }) {
+function OddButton({ price, best, on, onClick, title, className, move }: { price?: number; best?: boolean; on?: boolean; onClick?: (add: boolean) => void; title?: string; className?: string; move?: Move | null }) {
   if (!price) return <span className={cn('grid h-8 place-items-center font-mono text-xs text-zinc-700', className)}>–</span>;
   return (
-    <button onClick={e => onClick?.(e.shiftKey)} onContextMenu={e => { e.preventDefault(); onClick?.(true); }}
-      title={title && title + (move ? ` · antes ${odd(move.before)}, cambió ${ago(move.at)}` : '') + ' · clic derecho: añadir a combinada'}
-      className={cn(oddBtn(best), 'relative h-9 text-[13px] lg:h-8', className)}>
+    <button aria-pressed={!!on} onClick={e => onClick?.(e.shiftKey)} onContextMenu={e => { e.preventDefault(); onClick?.(true); }}
+      title={title && title + (move ? ` · antes ${odd(move.before)}, cambió ${ago(move.at)}` : '') + (on ? ' · está en tu cupón: clic para quitarla' : ' · clic derecho: añadir a combinada')}
+      className={cn(oddBtn(best, on), 'relative h-9 text-[13px] lg:h-8', className)}>
       {odd(price)}
-      {move && <span aria-label={move.now > move.before ? 'ha subido' : 'ha bajado'} className={cn('absolute right-1 top-0.5 text-[8px] leading-none', move.now > move.before ? 'text-emerald-400' : 'text-rose-400')}>{move.now > move.before ? '▲' : '▼'}</span>}
+      {move && <span aria-label={move.now > move.before ? 'ha subido' : 'ha bajado'} className={cn('absolute right-1 top-0.5 text-[8px] leading-none', on ? 'text-zinc-950' : move.now > move.before ? 'text-emerald-400' : 'text-rose-400')}>{move.now > move.before ? '▲' : '▼'}</span>}
     </button>
   );
 }
 
 // Un mercado: selecciones en filas y una columna fija por casa (con su icono); la mejor cuota con el acento.
 // Se pliega pulsando la cabecera y los mercados largos se recortan.
-function MarketCard({ title, group, lines, books, moves, onPick, open, onToggle }: {
-  title: string; group: string; lines: MarketLine[]; books: string[]; moves: Map<string, Move>; onPick: Pick; open: boolean; onToggle: () => void;
+function MarketCard({ title, group, lines, books, moves, onPick, picked, open, onToggle }: {
+  title: string; group: string; lines: MarketLine[]; books: string[]; moves: Map<string, Move>; onPick: Pick; picked: Picked; open: boolean; onToggle: () => void;
 }) {
   const [all, setAll] = useState(false);
   const limit = 4;
@@ -368,7 +371,7 @@ function MarketCard({ title, group, lines, books, moves, onPick, open, onToggle 
                     <span className="min-w-0 flex-1 text-[13px] leading-snug text-zinc-200 sm:pl-3 lg:truncate" title={o.label}>{o.label}</span>
                     <span className="hidden w-11 text-right font-mono text-[11px] tabular-nums text-zinc-400 sm:inline">{sum ? pct(inv[oi] / sum) : '–'}</span>
                     {books.map(bk => (
-                      <OddButton key={bk} className="w-16 sm:w-[72px]" price={o.prices[bk]} best={bests[oi].n > 1 && o.prices[bk] === bests[oi].p}
+                      <OddButton key={bk} className="w-16 sm:w-[72px]" price={o.prices[bk]} best={bests[oi].n > 1 && o.prices[bk] === bests[oi].p} on={picked(group, o.label, bk, { key: l.key, out: o.id })}
                         move={(() => { const mv = moves.get(`${bookKey(bk)}|${l.key}|${o.id}`); return mv && Math.abs(mv.now - o.prices[bk]) < 0.005 ? mv : null; })()}
                         title={`${bk}: registrar apuesta`} onClick={add => onPick(group, o.label, bk, o.prices[bk], add, { key: l.key, out: o.id })} />
                     ))}
@@ -424,8 +427,8 @@ function lineValue(m: MarketLine, name: string, books: string[], ctx: ValueCtx):
 // Líneas de jugador (kills, asistencias, muertes): una tabla por estadística con Más / Menos de cada casa,
 // la probabilidad estimada con las stats de los jugadores, el valor de la mejor cuota, la fiabilidad y el veredicto.
 // Al pulsar una fila se abre el mismo panel de valor que en la sección NBA.
-function PlayerLines({ markets, books, value, onPick, open, onToggle }: {
-  markets: MarketLine[]; books: string[]; value: ValueCtx; onPick: Pick; open: boolean; onToggle: () => void;
+function PlayerLines({ markets, books, value, onPick, picked, open, onToggle }: {
+  markets: MarketLine[]; books: string[]; value: ValueCtx; onPick: Pick; picked: Picked; open: boolean; onToggle: () => void;
 }) {
   const { settings } = useApp();
   const { data: bets = [] } = useQuery({ queryKey: ['bets'], queryFn: () => window.api.bets.list() });
@@ -520,11 +523,11 @@ function PlayerLines({ markets, books, value, onPick, open, onToggle }: {
                   </> : <td colSpan={3} className="cursor-help px-2 py-1 text-center text-xs text-zinc-700" title={v.reason}>–</td>}
                   {cols.map(bk => [
                     <td key={bk + 'o'} className="border-l border-zinc-800/60 py-1 pl-2 pr-1" onClick={e => e.stopPropagation()}>
-                      <OddButton className={cn('w-16', ring('over', bk))} price={over?.prices[bk]} best={!!bo && bo.n > 1 && over?.prices[bk] === bo.p}
+                      <OddButton className={cn('w-16', ring('over', bk))} price={over?.prices[bk]} best={!!bo && bo.n > 1 && over?.prices[bk] === bo.p} on={!!over && picked(m.group, over.label, bk)}
                         title={`${bk}: ${over?.label}`} onClick={add => over && onPick(m.group, over.label, bk, over.prices[bk], add)} />
                     </td>,
                     <td key={bk + 'u'} className="py-1 pl-1 pr-2" onClick={e => e.stopPropagation()}>
-                      <OddButton className={cn('w-16', ring('under', bk))} price={under?.prices[bk]} best={!!bu && bu.n > 1 && under?.prices[bk] === bu.p}
+                      <OddButton className={cn('w-16', ring('under', bk))} price={under?.prices[bk]} best={!!bu && bu.n > 1 && under?.prices[bk] === bu.p} on={!!under && picked(m.group, under.label, bk)}
                         title={`${bk}: ${under?.label}`} onClick={add => under && onPick(m.group, under.label, bk, under.prices[bk], add)} />
                     </td>
                   ])}

@@ -333,12 +333,13 @@ const oddsTag = (t: RowTeam) => (t.short && t.short.length <= 4 ? t.short : t.na
 // items-stretch: un <button> flex alinea al principio por defecto y la cabecera crecía con el texto en vez de recortarlo
 // noOdds: lo que se dice en lugar de las cuotas cuando todavía no hay ("Cuotas desde el dom 15, 18:00"), de cardNote en
 // lib/odds-window.ts; así el usuario sabe que no es un fallo
+// inSlip: los lados que ya están en el cupón (salen rellenos).
 // onOdd: cada cuota es un botón que la añade al cupón, en el móvil y en el ordenador; el resto de la tarjeta abre el partido.
 // Antes, desde `lg`, la cuota abría el partido: la misma ficha hacía dos cosas según la pantalla. La resaltada es la del
 // favorito (la más baja), y lo explica OddsLegend encima de la lista
-export function MatchCard({ state, time, status, a, b, odds, noOdds, active, onClick, onOdd, tag, competition, featured }: {
+export function MatchCard({ state, time, status, a, b, odds, noOdds, active, onClick, onOdd, inSlip, tag, competition, featured }: {
   state: MatchState; time: string; status?: string; a: RowTeam; b: RowTeam; odds?: { a: number; b: number; x?: number } | null; noOdds?: string | null;
-  active?: boolean; onClick: () => void; onOdd?: (side: 'a' | 'x' | 'b') => void; tag?: string; competition?: string; featured?: boolean;
+  active?: boolean; onClick: () => void; onOdd?: (side: 'a' | 'x' | 'b') => void; inSlip?: string[]; tag?: string; competition?: string; featured?: boolean;
 }) {
   const pick = onOdd;
   const games = state === 'live' && (a.games != null || b.games != null), points = state === 'live' && (a.points != null || b.points != null);
@@ -359,10 +360,11 @@ export function MatchCard({ state, time, status, a, b, odds, noOdds, active, onC
   const three = !!odds && odds.x != null;
   const who = (side: 'a' | 'x' | 'b') => (side === 'x' ? 'Empate' : side === 'a' ? a.name : b.name);
   const oddChip = (o: number, tag: string, side: 'a' | 'x' | 'b') => {
-    const cls = cn(oddBtn(!!o && o === best), 'flex h-10 min-w-0 items-center justify-between text-sm', three ? 'gap-1 px-2' : 'gap-1.5 px-2.5', !o && 'bg-zinc-900 text-zinc-600');
+    const on = !!inSlip?.includes(side);
+    const cls = cn(oddBtn(!!o && o === best, !!o && on), 'flex h-10 min-w-0 items-center justify-between text-sm', three ? 'gap-1 px-2' : 'gap-1.5 px-2.5', !o && 'bg-zinc-900 text-zinc-600');
     const inner = <><span className={cn('min-w-0 truncate font-medium opacity-70', three ? 'text-nota' : 'text-xs')}>{tag}</span><span>{o ? odd(o) : '–'}</span></>;
     return pick && o
-      ? <button type="button" onClick={() => pick(side)} aria-label={`Añadir al cupón: ${who(side)} a ${odd(o)}`} title={`${who(side)}: añadir al cupón${o === best ? ' · la del favorito' : ''}`} className={cn(cls, 'active:scale-[.97]')}>{inner}</button>
+      ? <button type="button" onClick={() => pick(side)} aria-pressed={on} aria-label={`${on ? 'Quitar del' : 'Añadir al'} cupón: ${who(side)} a ${odd(o)}`} title={`${who(side)}: ${on ? 'está en tu cupón, pulsa para quitarla' : 'añadir al cupón'}${o === best ? ' · la del favorito' : ''}`} className={cn(cls, 'active:scale-[.97]')}>{inner}</button>
       : <span className={cls}>{inner}</span>;
   };
   const info = [competition, status].filter(Boolean).join(' · ');

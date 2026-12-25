@@ -354,6 +354,7 @@ Más detalle en [`docs/specs/01-arquitectura.md`](docs/specs/01-arquitectura.md)
   500 px. Si tocas `web/nginx.conf`, las cabeceras de seguridad van en `web/cabeceras.conf`. Las cachés de las fuentes sirven lo
   caducado hace poco mientras lo renuevan y hay un precalentado cada 4 minutos (`server/shared/cached.js`): una caché nueva de
   tenis o fútbol, con `cachedJSON`; y no alargues `STALE` en datos de directo.
+- **Cuotas ya en el cupón** (`src/lib/slip-has.ts`, con pruebas): en las tablas de cuotas, las tarjetas y las filas de tenis salen rellenas del acento (`oddBtn(best, inSlip)` y `aria-pressed`). `sameLeg` decide qué es la misma selección, y es también lo que usa `addToSlip` para quitarla al pulsarla otra vez: no las separes.
 - **Cupón al día** (`src/lib/slip-live.ts`, con sus pruebas): cada selección lleva `live` (el partido como lo pide el comparador,
   la clave del mercado y la selección; sólo vive en el cupón, no se guarda en la apuesta). Al entrar se compara con la última
   lectura y «Actualizar cuotas» lanza el lector; si la línea ya no está, se avisa. Si añades otro sitio que mande cuotas al cupón,

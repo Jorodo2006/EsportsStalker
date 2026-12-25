@@ -7,6 +7,7 @@ import { flyToSlip } from './motion';
 import { listenOdds } from './odds-live';
 import { askLogin, useMember, useUser } from '@/components/AuthGate';
 import { backTo, currentRoute, navigate, startHistory } from './history';
+import { sameLeg } from './slip-has';
 import { listDay, localDay, parseRoute, titleOf, type Route, type View } from './route';
 import { busiestSport } from './live';
 
@@ -198,7 +199,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     slip,
     // Cupón: pulsar una cuota la añade; pulsarla otra vez la quita (como en las casas)
     addToSlip(l) {
-      const same = (x: SlipLeg) => x.event === l.event && x.market === l.market && x.selection === l.selection;
+      const same = (x: SlipLeg) => sameLeg(x, l);
       if (slip.some(same)) { setSlip(s => s.filter(x => !same(x))); toast('Quitada del cupón'); return; }
       // La hora a la que se vio la cuota, para decir en el cupón de cuándo es
       setSlip(s => [...s, { sport: route.app, ...l, ...(l.live ? { live: { ...l.live, at: l.live.at ?? Date.now() } } : {}) }]);

@@ -3,7 +3,7 @@
 // lado. El selector de arriba cambia a la pantalla Recomendaciones. Al pulsar un partido, su ficha: marcador grande con los
 // goleadores, resumen (goles, tarjetas y cambios), cuotas de Winamax, Betway y Bet365, estadísticas, alineaciones, forma, cara a cara
 // y clasificación.
-import { useCardOdd } from '@/lib/card-odds';
+import { useCardOdd, useSlipSides } from '@/lib/card-odds';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Plus } from 'lucide-react';
@@ -46,7 +46,7 @@ function saveFlag(key: string, v: boolean) { try { localStorage.setItem(key, v ?
 export default function FootballMatches() {
   // Para saber desde cuándo se leen las cuotas (lib/odds-window.ts) y decirlo en las tarjetas que aún no tienen
   const { settings, openGame, closeMatch } = useApp();
-  const addOdd = useCardOdd();
+  const addOdd = useCardOdd(), slipSides = useSlipSides('football');
   const [date, setDate] = useRouteDay();
   const [filter, setFilter] = useState<StateFilter>('all');
   // El partido abierto va en la dirección (/futbol/partido/<id>): atrás del navegador lo cierra
@@ -131,7 +131,7 @@ export default function FootballMatches() {
     const st = stateOf(g), done = st === 'post' && !g.off;
     const hs = g.home.score ?? 0, as = g.away.score ?? 0;
     return (
-      <MatchCard key={g.id} state={st} onClick={() => openGame(g.id, date)} onOdd={s => addOdd(targetOfFootball(g), s)} featured={featured} odds={showOdds ? board.data?.[g.id] : null} noOdds={showOdds && board.data && !g.off ? cardNote(g.date, { sport: 'football' }, settings) : null}
+      <MatchCard key={g.id} state={st} inSlip={slipSides(g.id)} onClick={() => openGame(g.id, date)} onOdd={s => addOdd(targetOfFootball(g), s)} featured={featured} odds={showOdds ? board.data?.[g.id] : null} noOdds={showOdds && board.data && !g.off ? cardNote(g.date, { sport: 'football' }, settings) : null}
         competition={featured ? g.leagueName : undefined}
         time={st === 'pre' ? esTime(g.date) : st === 'live' ? 'En juego' : g.off ? g.status : 'Final'}
         status={st === 'live' ? g.status : g.stage || undefined}

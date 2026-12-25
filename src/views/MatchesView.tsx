@@ -2,7 +2,7 @@
 // LoL viene de lolesports; los otros tres, de Liquipedia (una sola página de partidos por juego, sin días anteriores ni siguientes). Título, tira de días, filtro por estado, cuotas de
 // ganador opcionales, los partidos en juego destacados arriba y el resto en tarjetas agrupadas por liga.
 // Al abrir uno se ve su ficha completa (marcador, cuotas y partida en vivo).
-import { useCardOdd } from '@/lib/card-odds';
+import { useCardOdd, useSlipSides } from '@/lib/card-odds';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
@@ -28,7 +28,7 @@ function savePref(key: string, v: unknown) { try { localStorage.setItem(key, JSO
 
 export default function MatchesView() {
   const { settings, saveSettings, openMatch: opened, setOpenMatch } = useApp();
-  const addOdd = useCardOdd();
+  const addOdd = useCardOdd(), slipSides = useSlipSides('lol');
   const refreshMs = useRefreshMs();
   const [page, setPage] = useState<string | null>(null);
   const [date, setDate] = useRouteDay();
@@ -109,7 +109,7 @@ export default function MatchesView() {
   const card = (m: MatchEvent, featured?: boolean) => {
     const [a, b] = m.teams, st = stateOf(m);
     return (
-      <MatchCard key={m.id} state={st} onClick={() => setOpenMatch(m)} onOdd={s => addOdd({ id: m.id, done: false, sport: 'lol', league: leagueTag(m), event: `${m.teams[0].code || m.teams[0].name} vs ${m.teams[1].code || m.teams[1].name}`, match: { a: m.teams[0], b: m.teams[1], start: m.startTime, sport: 'lol', ...(m.game ? { game: m.game } : {}) } }, s)} odds={showOdds ? board.data?.[m.id] : null}
+      <MatchCard key={m.id} state={st} inSlip={slipSides(m.id)} onClick={() => setOpenMatch(m)} onOdd={s => addOdd({ id: m.id, done: false, sport: 'lol', league: leagueTag(m), event: `${m.teams[0].code || m.teams[0].name} vs ${m.teams[1].code || m.teams[1].name}`, match: { a: m.teams[0], b: m.teams[1], start: m.startTime, sport: 'lol', ...(m.game ? { game: m.game } : {}) } }, s)} odds={showOdds ? board.data?.[m.id] : null}
         // Las lecturas programadas son de LoL: en los otros juegos las cuotas salen al abrir el partido y pulsar «Actualizar cuotas»
         noOdds={showOdds && board.data ? (m.game ? 'Cuotas al abrir el partido' : cardNote(m.startTime, { sport: 'lol' }, settings)) : null} featured={featured}
         competition={featured ? m.league : undefined} status={featured ? m.blockName : undefined}
