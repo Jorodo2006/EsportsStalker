@@ -77,6 +77,8 @@ export function Coupon({ docked }: { docked?: boolean }) {
   // Dos selecciones del mismo mercado y partido no se pueden combinar
   const clash = slip.some((l, i) => slip.some((x, j) => j !== i && x.event === l.event && x.market === l.market));
   const canCombo = slip.length >= 2 && !clash;
+  // Por qué no se puede pulsar «Combinada»: escrito debajo, porque en el móvil no hay ratón que pasar por encima
+  const noCombo = canCombo ? '' : clash ? 'Para combinar, quita una: hay dos selecciones del mismo mercado y partido.' : 'Para una combinada, añade al menos dos selecciones.';
   const m = mode === 'combo' && canCombo ? 'combo' : 'single';
   const total = m === 'combo' ? num(comboStake) : slip.reduce((s, l) => s + num(stakes[keyOf(l)] || ''), 0);
   const win = m === 'combo' ? num(comboStake) * comboOdds(slip) : slip.reduce((s, l) => s + num(stakes[keyOf(l)] || '') * l.odds, 0);
@@ -171,10 +173,11 @@ export function Coupon({ docked }: { docked?: boolean }) {
         <div className="mx-3 my-2.5 grid grid-cols-2 gap-0.5 rounded-lg bg-zinc-900 p-0.5 ring-1 ring-inset ring-zinc-800">
           {([['single', `Simples (${slip.length})`], ['combo', 'Combinada']] as const).map(([v, label]) => (
             <button key={v} onClick={() => setMode(v)} disabled={v === 'combo' && !canCombo}
-              title={v === 'combo' && clash ? 'Hay dos selecciones del mismo mercado y partido' : v === 'combo' && slip.length < 2 ? 'Añade al menos dos selecciones' : undefined}
+              aria-describedby={v === 'combo' && noCombo ? 'cupon-combinada' : undefined}
               className={cn(seg(m === v), 'py-1')}>{label}</button>
           ))}
         </div>
+        {noCombo && <p id="cupon-combinada" className={cn('mx-3 mb-2 -mt-1 text-[11px] leading-snug', clash ? 'text-amber-300' : 'text-zinc-500')}>{noCombo}</p>}
 
         {!!live.length && (
           <div className="mx-3 mb-2 flex items-center gap-2">
