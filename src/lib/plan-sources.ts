@@ -55,7 +55,7 @@ function one(sport: Exclude<PlanSport, 'basket'>, matchId: string, start: string
   return {
     id: `${sport}:${matchId}:${pk.id}`, sport, match: `${sport}:${matchId}`, event, league, title: pk.title, start, book: pk.book,
     price: pk.price, p: pk.p, ev: pk.ev, rel: pk.rel.score, market: pk.market, selection: pk.selection, face, side: sideOf(pk), pm: pk.pModel,
-    ...refOf(sport, matchId, start, pk.id)
+    ...(pk.story || pk.why ? { why: pk.story || pk.why } : {}), ...refOf(sport, matchId, start, pk.id)
   };
 }
 const unique = (list: PlanPick[]) => [...new Map(list.map(p => [p.id, p])).values()];

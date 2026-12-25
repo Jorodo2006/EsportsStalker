@@ -19,6 +19,7 @@ import { prepareTicketImage } from '@/components/TicketScan';
 import { ComboAsk, ComboLearned, type Question } from './ComboAsk';
 import { ComboEdit, oddOf } from './ComboEdit';
 import { ComboTrack, OtherBooks } from './ComboExtras';
+import { ComboWhy } from './ComboWhy';
 import { usePlanPool } from './usePlanPool';
 import { useTicketBasket } from './useTicketBasket';
 
@@ -177,6 +178,7 @@ function Result({ r: read, onAgain }: { r: TicketScan; onAgain: () => void }) {
             {c.p != null && <span className="text-sm text-zinc-300">probabilidad <b className="text-zinc-50 tnum">{pct(c.p)}</b> {c.range && c.p > 0 && <span className="tnum"> (entre {pct(c.range[0])} y {pct(c.range[1])})</span>}{c.fair != null && <> · justa <b className="text-zinc-50 tnum">{odd(c.fair)}</b></>}{c.ev != null && <> · valor <b className={cn('tnum', evCls(c.ev))}>{evText(c.ev)}</b></>}</span>}
           </div>
           <p className="text-[13px] text-zinc-300">{c.detail}</p>
+          {c.p != null && c.p > 0 && c.odds > 1 && <p className="text-[13px] text-zinc-300">Para no perder a la larga a cuota {odd(c.odds)}, tendría que salir el <b className="font-medium text-zinc-100 tnum">{pct(1 / c.odds)}</b> de las veces, y el modelo dice <b className="font-medium text-zinc-100 tnum">{pct(c.p)}</b>.</p>}
           {c.notes.map(n => <p key={n} className="text-xs text-amber-300">{n}</p>)}
           {c.without && (
             <p className="text-[13px] text-zinc-300">Sin <b className="font-medium text-zinc-100">{decEs(c.legs[c.without.i].pick?.title ?? c.legs[c.without.i].text)}</b>, la que más resta: probabilidad <span className="tnum">{pct(c.without.p)}</span>{c.without.odds > 1 && c.without.ev != null && <span className="tnum"> a cuota {odd(c.without.odds)} · valor <b className={evCls(c.without.ev)}>{evText(c.without.ev)}</b></span>}. Compensaría desde cuota <b className="font-medium text-zinc-100 tnum">{odd(c.without.need)}</b>.</p>
@@ -225,6 +227,7 @@ function Result({ r: read, onAgain }: { r: TicketScan; onAgain: () => void }) {
             <button type="button" onClick={() => setEdit(i)} aria-label={`Corregir ${decEs(l.pick?.title ?? l.text)}`} title="Corregir" className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-md text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-100"><Pencil size={14} /></button>
           </div>
           )}
+          {edit !== i && !busy && l.ref && !l.started && <ComboWhy refTo={l.ref} selection={l.selection} pick={l.pick} start={c.legs.length <= 3} />}
           </li>
         ))}
         {edit === rows.length && <li><ComboEdit leg={EMPTY} pool={pool} loading={loading} onSport={setExtra1} onCancel={() => setEdit(null)} onSave={l => put([...rows, l])} /></li>}

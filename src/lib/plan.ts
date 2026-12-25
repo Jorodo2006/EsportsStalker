@@ -25,6 +25,8 @@ export interface PlanPick {
   side?: 'a' | 'b' | null;
   // Una línea de explicación debajo (las combinadas de jugadores: su equipo y las veces que lo hizo)
   note?: string;
+  // El porqué que da el servidor (tenis, fútbol y MMA), para «Valorar una combinada»
+  why?: string;
 }
 
 // Una apuesta sencilla (1 pata) o una combinada: cuota y probabilidad son el producto de las patas

@@ -250,6 +250,11 @@ solas con el resultado del partido.
     («195» es 19,5 y «117», 1,17) y, si falta una sola cuota, sale de la total. La total es ganancias entre importe (el Combo Booster la
     sube). Se relee hasta que hay tantas tarjetas como dice y cuadran con la total (`wmxOk`). Un partido del que sólo se reconoce un
     equipo no se enlaza si el rival es otro. En un cupón, de Winamax o de bet365, se buscan los partidos de los seis días siguientes.
+  - **Por qué**, debajo de cada selección de *Valorar una combinada* (`src/components/plan/ComboWhy.tsx`, lógica pura en `src/lib/pick-reasons.ts` con
+    pruebas): los últimos 5 partidos frente a la línea y, a favor o en contra, forma, racha, proyección, minutos, rival, casa o fuera, descanso y bajas.
+    En baloncesto sale del mismo cálculo que la probabilidad (`playerContexts`, `analyze`, `projectGame`), no de uno aparte. Lo que sólo es
+    información (la racha, la defensa del rival en las de jugador) dice «no cambia la probabilidad» (`counts: false`): no lo quites. En fútbol, los remates
+    y faltas del jugador o los resultados de los dos equipos; en MMA, los últimos combates; en tenis, la explicación de su modelo (`story`).
   - La **MyMatch de Winamax** (su «Crear apuesta»; `MYMATCH`, `card.mm`): «MYMATCH 2,05», el partido y las selecciones, cada una con su ✕ y sin
     cuota propia. Va como un bloque de «Crear apuesta» (`builders`), suelta o dentro de un cupón con otras. Se lee también recortada, sin
     «Apostar» ni nada más: por la cabecera, aunque salga mal («Mare 2,05»), o por el «(logros)» de sus títulos; sin la cuota, sólo se pregunta ésa.
