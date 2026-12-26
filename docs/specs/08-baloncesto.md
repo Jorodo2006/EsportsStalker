@@ -158,8 +158,11 @@ vuelven a pedir.
   *Estadísticas* (*En directo* o *El partido*, *Equipos* y *H2H*), *Jugadores* (*Plantillas* y *Valor de jugador*) y *Noticias*.
   Terminado, la segunda se llama *Puntos*, porque ya no hay cuotas. Se abre en *Claves* o, en juego y terminado, en las estadísticas del
   partido; desde un aviso, una recomendación o «Tus apuestas», donde toca (`startView`).
-- *Estadísticas* (`GET /api/basket/boxscore/:id`, se refresca cada 20 s en juego): puntos por cuarto, comparación de
-  equipo (tiros, rebotes, asistencias, robos, tapones, pérdidas), tabla de cada equipo con titulares y enfrentamientos de
+- En la lista, un partido en juego no lleva cuotas ni probabilidad: el lector deja de leerlo al empezar y las guardadas son de antes (en producción salía Portland a 1,34 perdiendo de 12 a falta de 2:26).
+- *Estadísticas* (`GET /api/basket/boxscore/:id`, se refresca cada 20 s en juego; trae también las jugadas, `flow`, y la hora de la
+  lectura, `at`): *En directo* o *El partido*, *Equipos* y *H2H*. La primera son, en este orden, cómo va (`LiveFlow`), los que tiran
+  del partido, cómo están tirando, los cinco duelos y de dónde salen los puntos (`LiveBlocks`), la tabla de cada equipo y los
+  enfrentamientos de
   la temporada. Las columnas de la tabla se ordenan al pulsarlas (de más a menos, de menos a más, orden normal).
   Pulsar un jugador abre su partido (`BasketPlayerGameDialog`, como en fútbol): foto de ESPN, filtro Todos / Q1… / Pr,
   media pista con sus tiros (dentro y fallados) y sus estadísticas, y un botón *Sus líneas* que lleva al analizador.
@@ -167,10 +170,22 @@ vuelven a pedir.
   (`GET /api/basket/player-game/:id/:jugador`, `playerGame` en `espn.js`: el primer participante de cada jugada es quien la
   hace y el segundo quien asiste, roba o tapona; coordenadas en pies desde el aro). Sólo NBA, WNBA y NBL: la Euroliga no da
   jugada a jugada y su ficha sale sin pista ni cuartos.
-- *Cómo fue el partido* (`BasketFlow`, en Estadísticas; `GET /api/basket/flow/:id`, `flow` en `espn.js`): la ventaja de
-  cada equipo en cada momento (visitante arriba, local abajo, cada uno en su color), con la mayor ventaja, los cambios de
-  líder, los empates y el mayor parcial de cada uno. Sale del marcador de cada jugada; en directo se refresca cada 30 s.
-  Sólo NBA, WNBA y NBL.
+- **El marcador del directo** (`src/lib/basket-live.ts`, `use-live-game.ts`): el marcador llega de la lista (`list`) y, en la misma
+  respuesta del boxscore, de la cabecera de ESPN (`head`), de los totales (`box`) y de las jugadas (`plays`), que no siempre van a la vez.
+  - Manda la fuente con la suma más alta, con los puntos de los dos equipos: mezclar uno de cada una daría un marcador que no existió. A
+    igualdad, la que ha cambiado la última. El reloj, el más adelantado de las que dan ese marcador.
+  - Una corrección baja el marcador cuando la dan todas. Una fuente que lleva más de 60 s sin responder, o sin cambiar mientras las demás
+    avanzan (`STALL`), deja de contar hasta que se pone al día: sin eso, una parada en un marcador malo lo dejaba para siempre.
+  - Si los cuartos no suman el marcador, la diferencia va al cuarto en juego sólo si las dos fuentes van por el mismo; si no, se quedan
+    como están.
+  - Lo que va por detrás más de una actualización (`LATE`, 25 s desde el primer marcador al que no ha llegado, aunque se vaya moviendo) dice «Datos de las 20:14».
+  - El resumen de ESPN de un partido en juego no se sirve caducado (`live` de `remember`, `cache.js`): con 15 s de caché y una ficha que pregunta cada 20, cada respuesta era la de la vuelta anterior. Aun así, la tabla de jugadores de ESPN va a ratos unos segundos por detrás de su propio marcador: eso no se puede evitar, y por eso está el aviso.
+  - Los puntos de dos son (TC − T3) × 2; si con triples y libres no suman los puntos del boxscore, ese bloque no sale. En pérdidas gana el
+    que tiene menos. Con más de 60 tiros, círculos pequeños.
+- *Cómo va el partido* (`LiveFlow`): la ventaja en cada momento (visitante arriba, local abajo), con todos los cuartos y prórrogas igual de
+  anchos y sus puntos debajo; mayor ventaja, mayor parcial de cada uno, cambios de líder y empates. *Repetir el partido* y la barra usan
+  los puntos ya guardados y mueven también el marcador de arriba; el directo sigue por detrás, y al llegar al final o salir de la vista se
+  vuelve a él. La Euroliga y la EuroCup no dan jugadas ni reloj: sólo quién gana y los cuartos.
 - *H2H* (`BasketTrends` en `BasketMatches.tsx`, tabla común en `src/components/Trends.tsx`): para cada mercado con la
   línea más igualada de las casas (ganador, total, hándicap, puntos de cada uno, total de la 1.ª mitad), cuántas veces se
   ha cumplido en los cara a cara y en los últimos 10 de cada equipo, frente a la probabilidad sin margen. Usa los partidos

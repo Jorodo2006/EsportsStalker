@@ -130,6 +130,14 @@ async function lastJob(m) {
   return rows[0] ? { steps: rows[0].steps || {}, at: ms(rows[0].done_at) } : null;
 }
 
+// Desde cuándo se han pedido cuotas de directo de este partido (null: nunca). Lo leído después es de directo: las casas dejan de leerse
+// solas al empezar. La hora prevista no vale para saberlo, que el partido puede empezar tarde
+async function liveSince(m) {
+  const { rows } = await query(`SELECT min(picked_at) AS t FROM odds.jobs WHERE match_key = $1 AND source = 'manual' AND match->>'inPlay' = 'true'
+    AND created > now() - interval '12 hours'`, [keyOf(m)]);
+  return rows[0]?.t ? ms(rows[0].t) : null;
+}
+
 const setMoneyline = (id, ml) => query('UPDATE odds.imports SET ml = $2::jsonb WHERE id = $1', [id, JSON.stringify(ml)]);
 
 // Las dos cuotas de una sola casa: la de first si las tiene y, si no, la de otra. Mezclar casas da un porcentaje que no es de ninguna.
@@ -241,6 +249,9 @@ async function newJob(match, source = 'manual', focus, urgent = false) {
   if (typeof focus === 'string' && focus.trim()) m.focus = focus.trim().slice(0, 160);
   // Dobles de tenis: el lector busca entonces en los torneos de dobles de las casas (winamaxfind.js, rankTennisGroups en runner.js)
   if (match.sport === 'tennis' && match.doubles === true) m.doubles = true;
+  // Pedida con «Actualizar cuotas» con el partido en juego (lo dice la interfaz por el estado del partido, no por la hora): sus cuotas son
+  // de directo (liveSince)
+  if (source === 'manual' && match.inPlay === true) m.inPlay = true;
   const { rows } = await query(`INSERT INTO odds.jobs (id, match_key, match, source, books, steps, start, urgent) VALUES ($1, $2, $3::jsonb, $4, $5, $6::jsonb, $7, $8) RETURNING *`,
     [id, keyOf(m), JSON.stringify(m), source, BOOKS, JSON.stringify(steps), match.start || null, !!urgent]);
   const job = toJob(rows[0]);
@@ -325,6 +336,6 @@ async function importUrls(urls) {
 
 module.exports = {
   fresh,
-  BOOKS, keyOf, noteMatch, add, addApi, forMatch, lastJob, setMoneyline, moneylines, oneBook, recordPrices, priceHistory, recentMoves, warmRecent, saveSnapshot,
+  BOOKS, keyOf, noteMatch, add, addApi, forMatch, lastJob, liveSince, setMoneyline, moneylines, oneBook, recordPrices, priceHistory, recentMoves, warmRecent, saveSnapshot,
   newJob, getJob, pickJob, nextJob, jobProgress, cleanup, importUrls, lastPoll: () => lastPoll
 };

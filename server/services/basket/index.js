@@ -129,12 +129,6 @@ const routes = [
     if (!l.src.playerGame) return { available: false, periods: [], byPeriod: {}, shots: [] };
     return l.src.playerGame(l.id, rest.join(':'), params.player);
   }],
-  // Cómo fue el partido (ventaja en cada momento, parciales…). Sólo las ligas de ESPN, como el jugada a jugada
-  ['GET', '/api/basket/flow/:id', ({ params }) => {
-    const [lg, ...rest] = String(params.id).split(':');
-    const l = league(lg);
-    return l.src.flow ? l.src.flow(l.id, rest.join(':')) : { available: false };
-  }],
   // Jugadores (pantalla Jugadores). No es /api/basket/search: ésa es la del buscador de la cabecera (partidos y competiciones),
   // y con la misma ruta ganaba la primera y la pantalla recibía un objeto en vez de la lista: se quedaba en negro
   ['GET', '/api/basket/players/search', async ({ query: q }) => {

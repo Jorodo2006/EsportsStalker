@@ -43,12 +43,12 @@ const SAME_TONE = ['nba:26', 'nbl:6', 'nbl:9', 'wnba:131935'];
 export const needsPlate = (game: Pick<BasketGame, 'league'>, team: BasketSide) => !!team.logo && (game.league === 'euroleague' || game.league === 'eurocup' || SAME_TONE.includes(`${game.league}:${team.id}`));
 // La mitad de un equipo. Esos y los europeos, que llevan letras negras, van en una placa clara
 export function Half({ game, side, color, label, big, delay }: { game: BasketGame; side: 'away' | 'home'; color: GameColor; label: string; big?: boolean; delay: number }) {
-  const team = game[side], left = side === 'away', plate = needsPlate(game, team), live = game.state === 'in';
+  const team = game[side], left = side === 'away', plate = needsPlate(game, team);
   return (
     <span className={cn('relative flex min-w-0 flex-1 items-center justify-center overflow-hidden text-white', left ? 'bk-door-l' : 'bk-door-r')} style={{ background: color.bg }}>
       {team.logo && !plate && <span aria-hidden className={cn('absolute top-1/2 -translate-y-1/2 opacity-20', big ? 'h-[560px] w-[560px]' : 'h-80 w-80', left ? (big ? '-left-[140px]' : '-left-20') : (big ? '-right-[140px]' : '-right-20'))}><Logo team={team} px={big ? 280 : 160} ghost className="h-full w-full" /></span>}
       <span className={cn('relative flex w-full min-w-0 flex-col items-center gap-2 text-center', left ? (big ? 'pl-1 pr-14 sm:px-24' : 'pl-2 pr-14') : (big ? 'pl-14 pr-1 sm:px-24' : 'pl-14 pr-2'))}>
-        <span className={cn('bk-bote grid shrink-0 place-items-center', big ? cn('sm:h-44 sm:w-44', live ? 'h-[76px] w-[76px]' : 'h-[92px] w-[92px]') : live ? 'h-[68px] w-[68px] sm:h-[88px] sm:w-[88px]' : 'h-[88px] w-[88px]', plate && 'rounded-2xl bg-[#e8eef6] text-[#121215]')} style={{ animationDelay: `${delay}s` }}>
+        <span className={cn('bk-bote grid shrink-0 place-items-center', big ? 'h-[92px] w-[92px] sm:h-44 sm:w-44' : 'h-[88px] w-[88px]', plate && 'rounded-2xl bg-[#e8eef6] text-[#121215]')} style={{ animationDelay: `${delay}s` }}>
           <Logo team={team} px={big ? 176 : 96} className={plate ? 'h-[80%] w-[80%]' : 'h-full w-full'} />
         </span>
         <span title={teamName(game.league, team)} className={cn('line-clamp-2 max-w-full font-bold leading-[1.1] [overflow-wrap:anywhere]', big ? 'text-[17px] sm:text-[28px]' : 'text-[17px]')}>{label}</span>

@@ -801,6 +801,9 @@ async function getMatchOdds(match, { fresh = false, book: only = '' } = {}) {
     const name = BOOK_LABEL[bk];
     if (name && !sources[name] && step?.estado === 'error' && step.msg) sources[name] = { ok: false, msg: step.msg, ts: last.at };
   }
+  // live: leída con el partido en juego, a petición de alguien. Las de Bet365 (OddsPapi) nunca
+  const since = await bridge.liveSince(match).catch(() => null);
+  if (since) for (const [name, s] of Object.entries(sources)) if (s.ok && s.ts >= since && name !== 'Bet365') s.live = true;
   return book.result(sources);
 }
 

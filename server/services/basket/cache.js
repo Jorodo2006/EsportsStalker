@@ -4,6 +4,8 @@
 // Lo caducado hace poco (menos de STALE) se devuelve al momento y se renueva por detrás: ESPN tarda 1-2,5 s y nadie tiene
 // que esperarlo si hay algo de hace un rato. También tras reiniciar, con lo que haya en basket.cache. Más viejo que eso se
 // espera a lo nuevo, para no enseñar un marcador de hace media hora.
+// live: dice si lo guardado es de un partido en juego. Eso caducado no se sirve: con una pantalla que pregunta cada 20 s y 15 s de caché, cada
+// respuesta era la de la vuelta anterior y el boxscore iba siempre 20 s por detrás del marcador. No son más peticiones: son las mismas, esperadas.
 const { query } = require('../../shared/db');
 
 const STALE = 10 * 60e3;
@@ -25,7 +27,7 @@ async function fetchJSON(url) {
 
 // Guarda lo que devuelva fn. Sirve para quedarse sólo con lo necesario: el log de un jugador de ESPN pesa 700 KB y de él
 // se usan 15 KB, y una jornada completa son 340 jugadores
-async function remember(key, ttlMs, fn, { keep = false } = {}) {
+async function remember(key, ttlMs, fn, { keep = false, live } = {}) {
   let hit = mem.get(key);
   if (hit && (keep || Date.now() - hit.t < ttlMs)) return hit.v;
   if (keep) {
@@ -38,7 +40,7 @@ async function remember(key, ttlMs, fn, { keep = false } = {}) {
     if (row) { hit = { t: new Date(row.t).getTime(), v: row.value }; mem.set(key, hit); }
   }
   if (hit && ttlMs > 0 && Date.now() - hit.t < ttlMs) return hit.v;
-  if (hit && ttlMs > 0 && Date.now() - hit.t < ttlMs + STALE) {
+  if (hit && ttlMs > 0 && Date.now() - hit.t < ttlMs + STALE && !live?.(hit.v)) {
     load(key, fn, hit).catch(() => {});
     return hit.v;
   }
@@ -66,6 +68,8 @@ function load(key, fn, hit) {
 }
 
 const getJSON = (url, ttlMs, opts) => remember(url, ttlMs, () => fetchJSON(url), opts);
+// Cuándo se leyó de la fuente lo que hay guardado: la pantalla dice de qué hora son los datos si van por detrás del marcador
+const readAt = key => mem.get(key)?.t ?? Date.now();
 
 // Peticiones en bloque (toda la temporada de una liga, los jugadores de una jornada): como mucho 8 a la vez entre todas,
 // para no lanzar cientos de golpe contra la fuente
@@ -85,4 +89,4 @@ function bulk(fn) {
 // Al arrancar: fuera lo viejo, salvo lo que no cambia y se reaprovecha toda la temporada
 const init = () => query(`DELETE FROM basket.cache WHERE t < now() - interval '7 days' AND key NOT LIKE '%/stats' AND key NOT LIKE 'keep:%'`);
 
-module.exports = { getJSON, remember, fetchJSON, bulk, init };
+module.exports = { getJSON, readAt, remember, fetchJSON, bulk, init };

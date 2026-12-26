@@ -23,10 +23,13 @@ import { GamePoints } from '@/components/BasketPoints';
 import { BasketTeamSheet, useTeam } from '@/components/BasketTeamSheet';
 import { BasketMatchPlan } from '@/components/MatchPlan';
 import { MatchNews } from '@/components/MatchNews';
+import { FavStar } from '@/components/Favorites';
 import { SheetScroll } from '@/components/sport';
+import { useLiveGame } from '@/lib/use-live-game';
 import { useMember } from '@/components/AuthGate';
 import { Button, Tabs } from '@/components/ui';
-import { GameStats } from './match/GameStats';
+import { LiveBoard } from './LiveBoard';
+import { GameStats, useBox } from './match/GameStats';
 import { HeadToHead } from './match/HeadToHead';
 import { MatchHero } from './match/MatchHero';
 import { OddsMain } from './match/OddsMain';
@@ -41,7 +44,8 @@ const pickedOf = (p: BasketPick): Picked => ({
 });
 
 // from: la recomendación con la que se abrió, para ir directo a su análisis
-export function GameDetail({ game, injuries, from, onClose }: { game: BasketGame; injuries: BasketInjury[]; from?: BasketPick | null; onClose: () => void }) {
+// at: cuándo se leyó el marcador de la lista
+export function GameDetail({ game, at, injuries, from, onClose }: { game: BasketGame; at: number; injuries: BasketInjury[]; from?: BasketPick | null; onClose: () => void }) {
   const { openBet } = useApp(), st = game.state;
   // Abierto desde «Tus apuestas» con una línea de jugador: directo a sus estadísticas en el partido (lib/focus-player.ts)
   const [focus] = useState(() => focusedPlayer(game.id));
@@ -57,6 +61,8 @@ export function GameDetail({ game, injuries, from, onClose }: { game: BasketGame
   const openTab = (id: GameTab) => setView(last.current[id] ?? tabs.find(t => t.id === id)!.views[0][0]);
 
   const odds = useBasketOdds(game);
+  // El marcador de toda la ficha. En las demás pestañas no se pide nada más: manda el de la lista
+  const live = useLiveGame(game, at, useBox(game, st !== 'pre' && view === 'box').data, view === 'box');
   const [player, setPlayer] = useState<Picked | null>(from?.who ? pickedOf(from) : null);
   const [teamPick, setTeamPick] = useState<BasketPick | null>(from && !from.who ? from : null);
   // El jugador del aviso, por su nombre en la plantilla (la clave del comparador sólo lleva el nombre), con ese mercado y esa línea
@@ -88,6 +94,9 @@ export function GameDetail({ game, injuries, from, onClose }: { game: BasketGame
     onPlayer={(p, teamId) => { setSheet(null); pick(p, teamId); }} />;
 
   const when = new Date(game.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+  const record = (t: BasketSide, x: typeof ta) => [t.record || (x.data?.standing ? `${x.data.standing.w}-${x.data.standing.l}` : ''), x.data?.standing?.pos ? `${x.data.standing.pos}.º` : ''].filter(Boolean).join(', ');
+  // La misma altura en todas las pestañas y antes de tener los colores
+  const tall = 'h-[236px] md:h-[280px] xl:h-[320px]';
   const rosters = <Rosters game={game} colors={colors} injuries={injuries} current={player?.id} onPick={pick} />;
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -97,7 +106,11 @@ export function GameDetail({ game, injuries, from, onClose }: { game: BasketGame
         <span className="ml-auto min-w-0 truncate text-right text-sm text-zinc-400">{[LEAGUE_NAME[game.league], game.round, when].filter(Boolean).join(', ')}</span>
         <Button size="sm" onClick={() => openBet({ sport: 'basket', league: LEAGUE_NAME[game.league], event: `${game.away.abbr} @ ${game.home.abbr}` })}><Plus size={14} /><span className="max-sm:sr-only">Apuesta</span></Button>
       </div>
-      {palette.ready ? <MatchHero game={game} colors={colors} winner={winnerOf(odds.data)} stands={{ away: ta.data?.standing, home: th.data?.standing }} /> : <div className="h-[176px] rounded-[14px] bg-surface lg:h-[270px]" />}
+      {st !== 'pre' && <h1 className="sr-only">{teamName(game.league, game.away)} contra {teamName(game.league, game.home)}</h1>}
+      {!palette.ready ? <div className={cn('rounded-[14px] bg-surface', st === 'pre' ? 'h-[176px] lg:h-[270px]' : tall)} />
+        : st !== 'pre' ? <LiveBoard game={game} colors={colors} a={live.a} b={live.b} clock={live.clock} at={live.at} mode={live.mode} run={live.run} info={{ a: record(game.away, ta), b: record(game.home, th) }}
+          corner={k => { const t = k === 'a' ? game.away : game.home; return <FavStar name={t.name} logo={t.logo} className={cn('absolute top-1.5', k === 'a' ? 'left-1.5' : 'right-1.5')} />; }} className={cn('vt-partido', tall)} />
+        : <MatchHero game={game} colors={colors} winner={winnerOf(odds.data)} stands={{ away: ta.data?.standing, home: th.data?.standing }} />}
       <div role="tablist" aria-label="Secciones del partido" className="no-scrollbar flex overflow-x-auto rounded-xl bg-surface p-[5px] sm:gap-1.5">
         {tabs.map(t => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => openTab(t.id)}
@@ -111,7 +124,7 @@ export function GameDetail({ game, injuries, from, onClose }: { game: BasketGame
         : view === 'odds' ? <OddsMain game={game} colors={colors} odds={odds.data} />
         : view === 'points' ? <GamePoints key={teamPick?.id} game={game} odds={odds.data} initial={teamPick?.period && teamPick.pointKind ? { period: teamPick.period, kind: teamPick.pointKind, line: teamPick.line } : undefined} />
         : view === 'lines' ? <BasketLineScanner games={[game]} injuries={injuries} onPick={p => { setPlayer(p); setView('value'); }} />
-        : view === 'box' ? <GameStats game={game} colors={colors} onPick={pick} focus={focus} />
+        : view === 'box' ? <GameStats game={game} colors={colors} live={live} onPick={pick} focus={focus} />
         : view === 'teams' ? <TeamsTab game={game} colors={colors} teams={teams} error={ta.error ?? th.error} onTeam={setSheet} />
         : view === 'h2h' ? <HeadToHead game={game} odds={odds.data} colors={colors} />
         : view === 'rosters' ? rosters

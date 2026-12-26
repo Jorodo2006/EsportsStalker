@@ -82,13 +82,13 @@ export function ListSkeleton({ app }: { app: Sport }) {
 }
 
 // La ficha de un partido: volver, la cabecera con los dos equipos, las pestañas y lo de debajo. children: SheetScroll, donde haga falta
-export function MatchSkeleton({ app, children }: { app: Sport; children?: ReactNode }) {
+export function MatchSkeleton({ app, live, children }: { app: Sport; live?: boolean; children?: ReactNode }) {
   const basket = app === 'basket';
   return (
     <Wait className={cn('flex min-w-0 flex-col', basket ? 'gap-4' : 'gap-3')}>
       {children}
       {basket ? <div className="flex h-10 items-center justify-between"><Bar className="h-4 w-24" /><Bar className="h-8 w-10 sm:w-[94px]" /></div> : <div className="flex h-5 items-center"><Bar className="h-3.5 w-32" /></div>}
-      <Bar className={cn('vt-partido', basket ? 'h-44 rounded-[14px] lg:h-[270px]' : 'h-[290px] rounded-xl')} />
+      <Bar className={cn('vt-partido', basket ? cn('rounded-[14px]', live ? 'h-[236px] md:h-[280px] xl:h-[320px]' : 'h-44 lg:h-[270px]') : 'h-[290px] rounded-xl')} />
       {basket && <><Bar className="h-[54px] rounded-xl" /><Bar className="h-9 w-52 rounded-lg sm:h-8" /></>}
       <Bar className="h-[130px] rounded-xl" /><Bar className="h-[420px] rounded-xl" />
     </Wait>

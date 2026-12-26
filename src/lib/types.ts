@@ -341,7 +341,7 @@ export interface PriceHistoryRow { book: string; market_key: string; outcome_id:
 export interface MatchOdds {
   books: string[];
   markets: MarketLine[];
-  sources: Record<string, { ok: boolean; msg: string; ts?: number }>;
+  sources: Record<string, { ok: boolean; msg: string; ts?: number; live?: boolean }>; // live: leída en juego con «Actualizar cuotas»
 }
 
 export interface TeamRef { name: string; code: string; alt?: string[] } // alt: otros nombres del equipo en las casas
@@ -754,12 +754,9 @@ export interface BasketTeamLogs { currentSeason: number; players: (BasketRosterP
 export interface BasketPointSide { id: string; pts: number; q: number[] }
 export interface BasketPointGame { id: string; date: string; season: number; type: 'reg' | 'post'; home: BasketPointSide; away: BasketPointSide }
 export interface BasketLeagueGames { currentSeason: number; teams: Record<string, { abbr: string; name: string; logo: string }>; games: BasketPointGame[] }
-// Cómo fue un partido: el marcador tras cada canasta (t: minutos jugados; a: visitante, b: local), cambios de líder, empates,
-// mayor ventaja y mayor parcial de cada uno. available: false sin jugada a jugada (Euroliga)
-export interface BasketFlow {
-  available: boolean; periodLen?: number; periods?: number; points?: { t: number; a: number; b: number; per: number }[];
-  leadChanges?: number; ties?: number; maxLead?: { a: number; b: number }; runs?: { a: { pts: number; per: number }; b: { pts: number; per: number } };
-}
+// Cómo fue un partido: el marcador tras cada canasta (t: minutos jugados; a: visitante, b: local)
+export interface FlowPoint { t: number; a: number; b: number; per: number }
+export interface BasketFlow { periodLen: number; points: FlowPoint[] }
 // Un partido acabado de un equipo de fútbol, con sus goles primero
 export interface FootballTeamGame { id: string; date: string; home: boolean; gf: number; ga: number; opp: { id: string; name: string; logo: string }; league: string }
 // Estadísticas de un partido: por equipo, puntos por cuarto, jugadores y totales; series = enfrentamientos de la temporada
@@ -774,7 +771,11 @@ export interface BasketPlayerGame {
   shots: BasketShot[];
 }
 export interface BoxTeam { id: string; name: string; abbr: string; logo: string; side: 'home' | 'away'; periods: number[]; players: (BoxLine & { id: string; name: string; starter: boolean })[]; out?: { id: string; name: string; reason: string }[]; totals: BoxLine }
-export interface BasketBox { teams: BoxTeam[]; series: { date: string; status: string; score: { abbr: string; score: string; winner: boolean }[] }[] }
+// at: cuándo se leyó de la fuente; status y score: el reloj y el marcador de esa misma lectura; flow: null si la liga no da jugadas (Euroliga)
+export interface BasketBox {
+  teams: BoxTeam[]; series: { date: string; status: string; score: { abbr: string; score: string; winner: boolean }[] }[];
+  at: number; status: string; score: { a: number | null; b: number | null }; flow: BasketFlow | null;
+}
 
 // google: tiene Google vinculado (googleEmail, su correo); hasPassword: también puede entrar con contraseña
 // Panel de administración (docs/superpowers/specs/2026-11-18-panel-admin-design.md): cuentas y registros, sólo para administradores
@@ -949,7 +950,7 @@ export interface Api {
     match(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string; event?: string; game?: Exclude<EsportGame, 'lol'> }, opts?: { quiet?: boolean }): Promise<MatchOdds>;
     board(events: { id: string; a: TeamRef; b: TeamRef; start: string; game?: Exclude<EsportGame, 'lol'> }[], first?: 'winamax'): Promise<Record<string, { a: number; b: number; x?: number }>>; // x: empate (fútbol). first: las de esa casa y, si no las tiene, las de otra
     // focus: la clave del mercado que interesa; el lector sólo lee sus pestañas de Betway (más rápido). Sin ella, todo el partido
-    auto(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string; event?: string; game?: Exclude<EsportGame, 'lol'> }, focus?: string): Promise<AutoJob>;
+    auto(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string; event?: string; game?: Exclude<EsportGame, 'lol'> }, focus?: string, inPlay?: boolean): Promise<AutoJob>; // inPlay: el partido está en juego
     job(id: string): Promise<AutoJob>; // cómo va una lectura
     autoStatus(): Promise<AutoStatus>;
     // Cuotas del partido que han cambiado en las últimas 24 h: de cada una, el precio de antes y el de ahora (odds.price_history)
@@ -1055,7 +1056,6 @@ export interface Api {
     boxscore(gameId: string): Promise<BasketBox>;
     // El partido de un jugador por cuartos y sus tiros (sólo NBA y WNBA)
     playerGame(gameId: string, playerId: string): Promise<BasketPlayerGame>;
-    flow(gameId: string): Promise<BasketFlow>;
     search(q: string): Promise<BasketPlayerHit[]>;
     gamelog(league: BasketLeagueId, playerId: string, teamId?: string): Promise<BasketGamelog>;
     absences(league: BasketLeagueId, playerId: string, teamId: string): Promise<BasketAbsence[]>;

@@ -199,6 +199,9 @@ input[type=number]::-webkit-inner-spin-button { opacity: .4; }
 [data-play] .bk-door-r { animation: bk-door-r .6s cubic-bezier(.6, 0, .2, 1) both; }
 [data-play] .bk-sx { animation: bk-sx .8s cubic-bezier(.22, .61, .36, 1) both; }
 [data-play] .bk-bote { animation: bk-bote 1.2s linear both; }
+/* Un tiro que llega con el partido abierto */
+@keyframes bk-nace { from { transform: scale(.3); opacity: 0; } }
+.bk-nace { animation: bk-nace .25s ease-out; }
 .bk-lift { transition: transform .2s ease-out; }
 @media (hover: hover) { .bk-lift:hover { transform: translateY(-3px); } }
 [data-wait] * { animation-play-state: paused !important; }

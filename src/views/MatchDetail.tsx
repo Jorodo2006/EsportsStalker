@@ -109,8 +109,8 @@ type Pick = (market: string, sel: string, bk: string, price: number, add?: boole
 type Picked = (market: string, sel: string, bk: string, ref?: { key: string; out: string }) => boolean; // ya está en el cupón
 
 // Barra de las casas: estado de cada una y el botón que trae las cuotas con la extensión de Chrome
-function BooksBar({ a, b, game, books, sources, updatedAt, fetching, onPaste }: {
-  a: TeamRef; b: TeamRef; game?: MatchEvent['game']; books: string[]; sources: Record<string, { ok: boolean; msg: string }>;
+function BooksBar({ a, b, game, started, books, sources, updatedAt, fetching, onPaste }: {
+  a: TeamRef; b: TeamRef; game?: MatchEvent['game']; started: boolean; books: string[]; sources: Record<string, { ok: boolean; msg: string }>;
   updatedAt: number; fetching: boolean; onPaste: () => void;
 }) {
   const { go, toast } = useApp();
@@ -130,7 +130,7 @@ function BooksBar({ a, b, game, books, sources, updatedAt, fetching, onPaste }: 
   async function start() {
     if (!member) { askLogin({ why: 'Leer las cuotas al momento lo hace el lector de Sharpex, y es para usuarios registrados. Sin cuenta ves las de la última lectura automática.' }); return; }
     try {
-      const first = await window.api.odds.auto({ a: { name: a.name, code: a.code }, b: { name: b.name, code: b.code }, ...(game ? { game } : {}) });
+      const first = await window.api.odds.auto({ a: { name: a.name, code: a.code }, b: { name: b.name, code: b.code }, ...(game ? { game } : {}) }, undefined, started);
       setJob(first);
       const end = await waitJob(first, setJob);
       qc.invalidateQueries({ queryKey: ['odds'] });
@@ -257,7 +257,7 @@ function OddsPanel({ match, eventName }: { match: MatchEvent; eventName: string 
   if (match.state === 'completed') return <Empty>El partido ha terminado: ya no hay cuotas</Empty>;
 
   const bar = (
-    <BooksBar a={a} b={b} game={match.game} books={books} sources={data?.sources ?? {}} updatedAt={data ? dataUpdatedAt : 0} fetching={isFetching} onPaste={pasteMarcador} />
+    <BooksBar a={a} b={b} game={match.game} started={target.started} books={books} sources={data?.sources ?? {}} updatedAt={data && !target.started ? dataUpdatedAt : 0} fetching={isFetching} onPaste={pasteMarcador} />
   );
   if (isLoading) return <div className="space-y-4">{bar}<Loading label="Cargando cuotas…" /></div>;
   if (error) return <div className="space-y-4">{bar}<ErrorBox error={error} /></div>;

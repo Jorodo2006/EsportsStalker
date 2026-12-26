@@ -59,10 +59,11 @@ function create({ call, now = Date.now }) {
 
   // ¿La cuota es de directo? La última lectura de esa casa, hecha en juego hace menos de un minuto, y con esa misma cuota
   async function live(q, odds) {
-    if (!q.live?.match || !q.start || !LIVE_BOOKS.includes(q.book)) return false;
+    if (!q.live?.match || !LIVE_BOOKS.includes(q.book)) return false;
     const r = await call('odds', 'POST', '/api/odds/match', { match: q.live.match, quiet: true }, TIMEOUT).catch(() => null);
-    const ts = r?.sources?.[q.book]?.ts;
-    if (!ts || ts < +new Date(q.start) || now() - ts >= LIVE_MS) return false;
+    const s = r?.sources?.[q.book];
+    // live: pedida con el partido en juego (odds.js). La hora prevista no vale: puede haber empezado tarde
+    if (!s?.live || !s.ts || now() - s.ts >= LIVE_MS) return false;
     const price = r.markets?.find(m => m.key === q.live.key)?.outcomes?.find(o => o.id === q.live.out)?.prices?.[q.book];
     return Math.abs(Number(price) - Number(odds)) < 0.005;
   }

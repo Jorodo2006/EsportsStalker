@@ -7,14 +7,14 @@ const start = '2026-12-26T20:00:00.000Z', t0 = +new Date(start), NOW = t0 + 90 *
 const live = { match: { a: { name: 'Portland' }, b: { name: 'Washington' }, start, sport: 'basket' }, key: 'moneyline|0||', out: 'a' };
 const quote = { sport: 'basket', match: 'nba:1', start, book: 'Winamax', live };
 // Un servicio con un partido en ese estado y una lectura de hace `age` ms
-const svc = ({ state = 'in', ts = t0 - 5 * 60e3, price = 1.34, now = NOW, down = false } = {}) => {
+const svc = ({ state = 'in', ts = t0 - 5 * 60e3, price = 1.34, now = NOW, asked = true, down = false } = {}) => {
   const calls = [];
   const s = create({
     now: () => now,
     call: async (service, method, path) => {
       calls.push(`${service} ${path}`);
       if (down) throw new Error('no responde');
-      if (service === 'odds') return { sources: { Winamax: { ts }, Bet365: { ts } }, markets: [{ key: 'moneyline|0||', outcomes: [{ id: 'a', prices: { Winamax: price, Bet365: price } }] }] };
+      if (service === 'odds') return { sources: { Winamax: { ts, ...(asked ? { live: true } : {}) }, Bet365: { ts } }, markets: [{ key: 'moneyline|0||', outcomes: [{ id: 'a', prices: { Winamax: price, Bet365: price } }] }] };
       if (service === 'basket' || service === 'tennis') return [{ id: 'nba:1', state }, { id: 'atp:1', state }];
       if (service === 'football') return { match: { state } };
       if (service === 'mma') return { fight: { state } };
@@ -49,7 +49,8 @@ test('de directo, sólo si se leyó en juego hace menos de 60 s y es la misma cu
   await rechaza(svc({ ts: NOW - 60e3 }).check({ odds: 1.34, quote }));
   await rechaza(svc({ ts: NOW - 30e3, price: 3.1 }).check({ odds: 1.34, quote }));
   await rechaza(svc({ ts: NOW - 30e3 }).check({ odds: 1.34, quote: { ...quote, book: 'Bet365' } }));
-  await rechaza(svc({ ts: t0 - 10e3, now: t0 + 20e3 }).check({ odds: 1.34, quote }));
+  // Leída después de la hora prevista, pero sola: no se sabe si el partido había empezado
+  await rechaza(svc({ ts: t0 + 10e3, now: t0 + 20e3, asked: false }).check({ odds: 1.34, quote }));
 });
 
 test('una combinada se rechaza si una de sus selecciones ha empezado', async () => {

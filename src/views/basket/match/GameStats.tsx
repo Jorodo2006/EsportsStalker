@@ -1,4 +1,5 @@
-// Estadísticas del partido en juego o terminado: puntos por cuarto, evolución, los dos equipos y la tabla de cada uno. Pulsar un jugador abre su partido
+// Estadísticas del partido en juego o terminado: cómo va (LiveFlow), los bloques del boxscore (LiveBlocks) y la tabla de cada equipo. Pulsar un
+// jugador abre su partido
 import { teamName } from '@/lib/basket-list';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -6,76 +7,42 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/format';
 import { sized, fallbackTo } from '@/lib/img';
 import { findPlayer } from '@/lib/bet-track';
-import { useIntro } from '@/lib/stats-intro';
-import { duel } from '@/lib/basket-match';
+import type { LiveGame } from '@/lib/use-live-game';
 import type { GameColor } from '@/lib/basket-colors';
 import type { BasketGame, BoxTeam } from '@/lib/types';
-import { BasketFlow } from '@/components/BasketFlow';
 import { BasketPlayerGameDialog } from '@/components/BasketPlayerGame';
 import { useBasketPhotos } from '@/components/Faces';
 import { PickAvatar } from '@/components/PickParts';
 import { Empty, ErrorBox, Loading, td, th } from '@/components/ui';
-import { Card, Duels, Versus } from './parts';
+import { LiveBlocks } from './LiveBlocks';
+import { LiveFlow } from './LiveFlow';
+import { Late } from './parts';
 
-export const useBox = (game: BasketGame) => useQuery({
+// enabled: sin él se lee lo que ya haya, sin pedirlo (las demás pestañas de la ficha)
+export const useBox = (game: BasketGame, enabled = true) => useQuery({
+  enabled,
   queryKey: ['basket', 'box', game.id], queryFn: () => window.api.basket.boxscore(game.id),
   refetchInterval: game.state === 'in' ? 20_000 : false, staleTime: game.state === 'post' ? 3600e3 : 15_000
 });
 
 const STAT_COLS: [keyof BoxTeam['totals'], string][] = [['min', 'MIN'], ['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST'], ['stl', 'ROB'], ['blk', 'TAP'], ['tov', 'PÉR'], ['fg', 'TC'], ['fg3', 'T3'], ['ft', 'TL'], ['pm', '+/-']];
-const pctOf = (s: string) => { const [m, a] = s.split('-').map(Number); return a ? Math.round((m / a) * 100) : null; };
 
-export function GameStats({ game, colors, onPick, focus }: { game: BasketGame; colors: { a: GameColor; b: GameColor }; onPick: (p: { id: string; name: string }, teamId: string) => void; focus?: string | null }) {
-  const box = useBox(game), play = useIntro(`bk:${game.id}:box`);
+export function GameStats({ game, colors, live, onPick, focus }: { game: BasketGame; colors: { a: GameColor; b: GameColor }; live: LiveGame; onPick: (p: { id: string; name: string }, teamId: string) => void; focus?: string | null }) {
+  const box = useBox(game);
   if (box.isLoading) return <Loading label="Cargando estadísticas…" />;
-  if (box.error) return <ErrorBox error={box.error} />;
+  if (box.error && !box.data) return <ErrorBox error={box.error} />;
   const teams = ['away', 'home'].map(s => box.data!.teams.find(t => t.side === s)).filter(Boolean) as BoxTeam[];
-  const played = teams.some(t => t.players.length);
+  const played = teams.some(t => t.players.length), late = live.late('box');
   return (
     <div className="flex flex-col gap-5">
-      {played && <Periods teams={teams} />}
-      {played && <BasketFlow game={game} colorA={colors.a.bar} colorB={colors.b.bar} />}
-      {teams.length === 2 && played && <Compare game={game} teams={teams} colors={colors} play={play} />}
-      {!played && <Empty>El partido aún no ha empezado: las estadísticas salen en cuanto arranque. Mientras, mira las cuotas o el valor de los jugadores.</Empty>}
+      {(played || live.quarters.length > 0) && <LiveFlow game={game} colors={colors} live={live} />}
+      {!played && <Empty>Todavía no hay estadísticas de los jugadores: salen en cuanto la liga las publica.</Empty>}
+      {teams.length === 2 && played && <LiveBlocks game={game} teams={teams as [BoxTeam, BoxTeam]} colors={colors} late={late} />}
+      {late != null && <div className="-mb-3 px-1"><Late at={late} /></div>}
       {teams.filter(t => t.players.length).map(t => <BoxTable key={t.side} team={t} game={game} onPick={p => onPick(p, t.id)} focus={focus} />)}
       {!!box.data!.series.length && <Series series={box.data!.series} />}
     </div>
   );
-}
-
-// Puntos por cuarto (y prórrogas)
-function Periods({ teams }: { teams: BoxTeam[] }) {
-  const n = Math.max(...teams.map(t => t.periods.length));
-  const label = (i: number) => (i < 4 ? `${i + 1}.º` : `P${i - 3}`);
-  return (
-    <div className="overflow-hidden rounded-xl border border-zinc-800 bg-surface">
-      <table className="w-full">
-        <thead className="bg-zinc-900/60"><tr><th className={th}>Equipo</th>{Array.from({ length: n }, (_, i) => <th key={i} className={th + ' text-center'}>{label(i)}</th>)}<th className={th + ' text-center'}>Total</th></tr></thead>
-        <tbody className="divide-y divide-zinc-800/60">
-          {teams.map(t => (
-            <tr key={t.side}>
-              <td className={td}><span className="flex items-center gap-2">{t.logo && <img loading="lazy" decoding="async" src={sized(t.logo, 20)} onError={fallbackTo(t.logo)} alt="" className="h-5 w-5 object-contain" />}<span className="sm:hidden">{t.abbr || t.name}</span><span className="hidden sm:inline">{t.name}</span></span></td>
-              {Array.from({ length: n }, (_, i) => {
-                const other = teams.find(x => x !== t)?.periods[i] ?? 0, v = t.periods[i];
-                return <td key={i} className={cn(td, 'text-center font-score text-base tnum', v != null && v > other ? 'text-zinc-50' : 'text-zinc-500')}>{v ?? ''}</td>;
-              })}
-              <td className={td + ' text-center font-score text-lg font-semibold tnum'}>{t.periods.reduce((s, v) => s + v, 0)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-// Comparación de los dos equipos en el partido
-function Compare({ game, teams: [a, b], colors, play }: { game: BasketGame; teams: BoxTeam[]; colors: { a: GameColor; b: GameColor }; play: boolean }) {
-  const rows = [
-    duel('Tiros de campo %', pctOf(a.totals.fg), pctOf(b.totals.fg), { max: 100, digits: 0 }), duel('Triples %', pctOf(a.totals.fg3), pctOf(b.totals.fg3), { max: 100, digits: 0 }),
-    duel('Tiros libres %', pctOf(a.totals.ft), pctOf(b.totals.ft), { max: 100, digits: 0 }), duel('Rebotes', a.totals.reb, b.totals.reb, { digits: 0 }), duel('Asistencias', a.totals.ast, b.totals.ast, { digits: 0 }),
-    duel('Robos', a.totals.stl, b.totals.stl, { digits: 0 }), duel('Tapones', a.totals.blk, b.totals.blk, { digits: 0 }), duel('Pérdidas', a.totals.tov, b.totals.tov, { digits: 0, better: 'low' })
-  ];
-  return <Card play={play} title="Los dos equipos"><Versus game={game} /><Duels rows={rows} colors={colors} /></Card>;
 }
 
 type StatKey = keyof BoxTeam['totals'];

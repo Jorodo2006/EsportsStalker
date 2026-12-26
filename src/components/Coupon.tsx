@@ -126,7 +126,7 @@ export function Coupon({ docked }: { docked?: boolean }) {
     try {
       if (member) {
         setReading(`Leyendo ${matches.length === 1 ? 'el partido' : `${matches.length} partidos`}: alrededor de un minuto cada uno…`);
-        await readNow(matches.map(([k, m]) => [m, focusOf(k)] as const), setReading);
+        await readNow(matches.map(([k, m]) => [m, focusOf(k), live.some(l => matchKeyOf(l.live!.match) === k && began(l))] as const), setReading);
       }
       setReading('Comparando…');
       const got = new Map<string, MatchOdds>();
@@ -346,8 +346,8 @@ function LiveNote({ live, odds }: { live: SlipLive; odds: number }) {
 
 // Lanza la lectura de cada partido y espera a que acaben todas, reconociéndolas por su número (waitJob: aviso en vivo, consulta cada
 // pocos segundos y 4 minutos como mucho). El lector las hace de una en una, así que con varios partidos tarda más
-async function readNow(matches: (readonly [SlipLive['match'], string | undefined])[], say: (s: string) => void) {
-  const jobs = await Promise.all(matches.map(([m, focus]) => window.api.odds.auto(m, focus).catch(() => null)));
+async function readNow(matches: (readonly [SlipLive['match'], string | undefined, boolean])[], say: (s: string) => void) {
+  const jobs = await Promise.all(matches.map(([m, focus, inPlay]) => window.api.odds.auto(m, focus, inPlay).catch(() => null)));
   const state = new Map<string, AutoJob>();
   const tell = () => {
     const list = [...state.values()], left = list.filter(j => !j.done);

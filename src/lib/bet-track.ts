@@ -11,6 +11,7 @@ export interface LiveGame {
   state: 'pre' | 'in' | 'post';
   // Marcador de un periodo (0 el partido; baloncesto 1-2 mitades y 11-14 cuartos; fútbol 1-2 partes; tenis 21-25 sets), o null
   score(period: number): [number, number] | null;
+  closed?(period: number): boolean; // baloncesto: ese cuarto o mitad ya ha acabado, aunque siga el partido
   sets?: [number, number]; // tenis: sets ganados
   winner?: 'a' | 'b' | null; // tenis y MMA, ya acabado
   players?: LivePlayer[]; // baloncesto: la ficha
@@ -99,7 +100,7 @@ export function trackOf(ref: Pick<BetRef, 'key' | 'out'> & { sport: BetRef['spor
 
   const sc = g.score(period);
   if (!sc || sc.some(v => !isFinite(v))) return null;
-  const [a, b] = sc;
+  const [a, b] = sc, state = g.closed?.(period) ? 'post' : g.state;
   switch (type) {
     case 'moneyline': {
       if (out === 'x') return { kind: 'lead', mood: a === b ? 'good' : 'bad', text: a === b ? 'Empate' : `No hay empate (${a}-${b})` };
@@ -113,10 +114,10 @@ export function trackOf(ref: Pick<BetRef, 'key' | 'out'> & { sport: BetRef['spor
       return { kind: 'lead', mood: signed(d), text: d > 0 ? `Cubre por ${es(d)}` : d < 0 ? `Le faltan ${es(-d)}` : 'Justo en la línea' };
     }
     case 'total':
-      return isFinite(line) ? bar(a + b, line, out === 'over', g.state, unit) : null;
+      return isFinite(line) ? bar(a + b, line, out === 'over', state, unit) : null;
     case 'team_total': {
       const v = side === 'a' ? a : side === 'b' ? b : null;
-      return v != null && isFinite(line) ? bar(v, line, out === 'over', g.state, unit) : null;
+      return v != null && isFinite(line) ? bar(v, line, out === 'over', state, unit) : null;
     }
     case 'double': {
       const w = a > b ? 'a' : b > a ? 'b' : 'x';

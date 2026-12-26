@@ -1,7 +1,7 @@
 // API pública de la Euroliga (api-live.euroleague.net, la que usa su web): Euroliga (E) y EuroCup (U).
 // Calendario y resultados de la temporada, plantillas y box score de cada partido. La serie de partidos de un
 // jugador se monta con los box scores de su equipo (los terminados se guardan y no se vuelven a pedir).
-const { getJSON, bulk } = require('./cache');
+const { getJSON, readAt, bulk } = require('./cache');
 const { assemble, advanced } = require('./points');
 const { fromCrests } = require('./colors');
 
@@ -162,8 +162,9 @@ async function boxscore(lg, gid) {
   const year = Number(seasonCode.slice(1));
   const g = (await season(lg, year)).find(x => String(x.gameCode) === gameCode);
   if (!g) throw new Error('Partido desconocido');
+  const url = `${API}/v3/competitions/${COMPS[lg]}/seasons/${seasonCode}/games/${gameCode}/stats`;
   const box = g.played || new Date(g.utcDate).getTime() <= Date.now()
-    ? await getJSON(`${API}/v3/competitions/${COMPS[lg]}/seasons/${seasonCode}/games/${gameCode}/stats`, g.played ? 0 : 30e3, { keep: g.played }).catch(() => null)
+    ? await getJSON(url, g.played ? 0 : 30e3, { keep: g.played }).catch(() => null)
     : null;
   const shoot = (m, a) => `${m || 0}-${a || 0}`;
   const row = s => ({
@@ -195,7 +196,9 @@ async function boxscore(lg, gid) {
     date: x.utcDate, status: 'Final',
     score: [x.road, x.local].map(t => ({ abbr: t.club?.tvCode || t.club?.code || '', score: String(t.score), winner: t.score > (t === x.road ? x.local : x.road).score }))
   }));
-  return { teams: [team('away', g.road, box?.road), team('home', g.local, box?.local)], series };
+  const now = toGame(lg, g), points = t => (t.score == null ? null : Number(t.score));
+  // Ni reloj ni jugadas: la API no los da
+  return { teams: [team('away', g.road, box?.road), team('home', g.local, box?.local)], series, at: readAt(url), status: now.status, score: { a: points(now.away), b: points(now.home) }, flow: null };
 }
 
 module.exports.boxscore = boxscore;

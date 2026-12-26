@@ -239,7 +239,7 @@ export const api: Api = {
     board: (events, first) => call('POST', '/api/odds/board', { events, first }),
     history: m => call('POST', '/api/odds/history', { match: matchOf(m), recent: true }),
     // Botón "Actualizar cuotas": crea el trabajo; lo recoge el lector de Docker en unos segundos
-    auto: (m, focus) => call('POST', '/api/odds/jobs', { match: matchOf(m), ...(focus ? { focus } : {}) }),
+    auto: (m, focus, inPlay) => call('POST', '/api/odds/jobs', { match: { ...matchOf(m), ...(inPlay ? { inPlay: true } : {}) }, ...(focus ? { focus } : {}) }),
     job: id => get(`/api/odds/jobs/${part(id)}`),
     autoStatus: () => get('/api/odds/auto/status'),
     surebets: force => get(`/api/odds/surebets${force ? '?fresh=1' : ''}`),
@@ -336,7 +336,6 @@ export const api: Api = {
     picks: (ids, days, book) => get('/api/basket/picks', { ids: ids.join(','), days: days.join(','), ...(book === 'all' ? {} : { book }) }),
     boxscore: id => get(`/api/basket/boxscore/${part(id)}`),
     playerGame: (gameId, playerId) => get(`/api/basket/player-game/${part(gameId)}/${part(playerId)}`),
-    flow: gameId => get(`/api/basket/flow/${part(gameId)}`),
     search: q => get('/api/basket/players/search', { q }),
     gamelog: (league, id, t) => get(`/api/basket/gamelog/${part(league)}/${part(id)}`, { team: t }),
     absences: (league, id, t) => get(`/api/basket/absences/${part(league)}/${part(id)}`, { team: t }),

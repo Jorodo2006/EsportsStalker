@@ -8,6 +8,7 @@ import { useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { useApp, useBets, useCurrency } from '@/lib/app-context';
+import { periodsDone } from '@/lib/basket-live';
 import { trackOf, playerOf, type LiveGame, type Track } from '@/lib/bet-track';
 import { focusPlayer } from '@/lib/focus-player';
 import { cn, decEs, money, odd } from '@/lib/format';
@@ -45,19 +46,24 @@ const listId = (ref: BetRef) => `${ref.sport}|${/^dbl:/.test(ref.match) ? 'd' : 
 function basketSnap(g: BasketGame, box?: BasketBox): Snap {
   const away = box?.teams.find(t => t.side === 'away'), home = box?.teams.find(t => t.side === 'home');
   const pa = away?.periods ?? [], pb = home?.periods ?? [];
-  const fa = Number(g.away.score), fb = Number(g.home.score);
+  // La lista y la ficha no llegan a la vez: manda la que lleva más puntos, como en la cabecera (lib/basket-live.ts). Sin esto el marcador
+  // iba por detrás del total del cuarto de la fila de al lado
+  const ahead = pa.length === pb.length && sum(pa) + sum(pb) > Number(g.away.score ?? 0) + Number(g.home.score ?? 0);
+  const [sa, sb] = ahead ? [sum(pa), sum(pb)] : [g.away.score, g.home.score], fa = Number(sa), fb = Number(sb);
   return {
     live: {
       state: g.state,
       // Como settle.js: 1-2 las mitades (la segunda con la prórroga) y 11-14 los cuartos; en juego, lo que se lleve
-      score: p => (p === 0 ? (g.away.score == null ? null : [fa, fb])
+      score: p => (p === 0 ? (sa == null ? null : [fa, fb])
         : p === 1 ? (pa.length ? [sum(pa.slice(0, 2)), sum(pb.slice(0, 2))] : null)
           : p === 2 ? (pa.length > 2 ? [sum(pa.slice(2)), sum(pb.slice(2))] : null)
             : p >= 11 && p <= 14 && pa.length > p - 11 ? [pa[p - 11], pb[p - 11]] : null),
+      closed: p => { const last = p === 1 ? 2 : p >= 11 && p <= 14 ? p - 10 : null; return last != null && last <= periodsDone(g.status); },
       players: box ? [...(away?.players ?? []), ...(home?.players ?? [])] : undefined
     },
-    label: g.state === 'pre' ? `${g.away.abbr} @ ${g.home.abbr}` : `${g.away.abbr} ${g.away.score ?? 0}-${g.home.score ?? 0} ${g.home.abbr}`,
-    status: g.state === 'in' ? g.status : ''
+    label: g.state === 'pre' ? `${g.away.abbr} @ ${g.home.abbr}` : `${g.away.abbr} ${sa ?? 0}-${sb ?? 0} ${g.home.abbr}`,
+    // En el último minuto ESPN da «15.5» segundos
+    status: g.state === 'in' ? g.status.replace(/· (\d{1,2})\.\d$/, (_, s: string) => `· 0:${s.padStart(2, '0')}`) : ''
   };
 }
 

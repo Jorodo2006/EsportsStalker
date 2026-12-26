@@ -101,6 +101,8 @@ export default function BasketMatches() {
     ...byLeague.map(({ id, list }) => ({ id: sectionId(LEAGUE_NAME[id]), label: LEAGUE_NAME[id], count: list.length, live: 0 }))
   ]);
   useLostMatch(!!openId && games.isSuccess && !open);
+  // De cuándo es el marcador de un partido: la lista de su día
+  const readAt = (g: BasketGame) => (after.data?.some(x => x.id === g.id) ? after.dataUpdatedAt : games.dataUpdatedAt);
   const nextDay = useNextDay('basket', date, !loading && !failed && !all.length);
 
   if (!ok) return <ErrorBox error="Falta reiniciar la app">Para el baloncesto hay que parar <code>npm run dev</code> y volver a lanzarlo (cambió el preload).</ErrorBox>;
@@ -108,7 +110,7 @@ export default function BasketMatches() {
   const toggle = (id: string) => { const s = new Set(closed); if (s.has(id)) s.delete(id); else s.add(id); setClosed(s); saveSet('basket-closed', s); };
   const openPick = (p: BasketPick) => { setFromPick(p); openGame(p.game.id, madridDay(p.game.date)); };
 
-  if (open) return <Suspense fallback={<MatchSkeleton app="basket"><SheetScroll /></MatchSkeleton>}><GameDetail key={open.id} game={open} injuries={injuries.data ?? []} from={fromPick?.game.id === open.id ? fromPick : null} onClose={closeMatch} /></Suspense>;
+  if (open) return <Suspense fallback={<MatchSkeleton app="basket" live={open.state !== 'pre'}><SheetScroll /></MatchSkeleton>}><GameDetail key={open.id} game={open} at={readAt(open)} injuries={injuries.data ?? []} from={fromPick?.game.id === open.id ? fromPick : null} onClose={closeMatch} /></Suspense>;
   if (openId && loading) return <MatchSkeleton app="basket" />;
 
   const modes = <ModeSwitch value={mode} onChange={pickMode} news sub={longDay(date)} />;
@@ -144,7 +146,7 @@ export default function BasketMatches() {
         : !all.length ? <NoGames app="basket" text={`${noGamesText('basket', date)} Aquí salen la NBA, la Euroliga, la EuroCup, la NBL y la WNBA.`} next={nextDay} onDay={setDate} />
           : !shown.length ? <NoGames app="basket" text="Ningún partido de ese día con este filtro." onDay={setDate}><Button size="sm" variant="secondary" onClick={() => setFilter('all')}>Ver todos</Button></NoGames>
             : !colors.ready ? <GamesSkeleton app="basket" />
-              : <GameList key={date} date={date} games={shown} by={by} order={ORDER} colorOf={colors.of} leagues={leagues.data} closed={closed} onToggle={toggle} slipOf={slipSides}
+              : <GameList key={date} date={date} games={shown} readAt={readAt} by={by} order={ORDER} colorOf={colors.of} leagues={leagues.data} closed={closed} onToggle={toggle} slipOf={slipSides}
                 oddsOf={g => (showOdds ? board.data?.[g.id] ?? null : null)} noteOf={g => (showOdds && board.data ? cardNote(g.date, { sport: 'basket' }, settings) : null)}
                 onOpen={g => openGame(g.id, madridDay(g.date))} onOdd={(g, s) => addOdd(targetOfGame(g), s)}
                 extra={side && (

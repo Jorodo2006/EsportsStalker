@@ -21,6 +21,9 @@ export function Card({ play, title, sub, aside, children, className }: { play: b
   );
 }
 
+// La hora de los datos de un bloque que va por detrás del marcador más de una actualización
+export const Late = ({ at }: { at: number | null }) => (at == null ? null : <span className="text-sm text-zinc-400 tnum" title="Esta parte llega algo más tarde que el marcador">Datos de las {new Date(at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>);
+
 // De quién es cada lado
 export const Versus = ({ game }: { game: BasketGame }) => (
   <div className="mb-2 flex items-center justify-between gap-3 text-sm font-semibold text-zinc-200">

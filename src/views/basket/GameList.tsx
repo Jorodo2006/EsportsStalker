@@ -19,9 +19,9 @@ const shortDay = (d: string, day = true) => new Date(d + 'T12:00:00').toLocaleDa
 const Title = ({ children }: { children: ReactNode }) => <h2 className="mb-3.5 text-[22px] font-bold leading-7 text-zinc-50">{children}</h2>;
 
 // date: la entrada animada sale una vez por día y sesión; el padre la monta con key={date}. extra: lo que va entre los próximos y los terminados
-export function GameList({ date, games, by, order, colorOf, leagues, closed, onToggle, oddsOf, noteOf, slipOf, onOpen, onOdd, extra }: {
+export function GameList({ date, games, by, order, colorOf, leagues, closed, onToggle, oddsOf, noteOf, slipOf, readAt, onOpen, onOdd, extra }: {
   date: string; games: BasketGame[]; by: GroupBy; order: BasketLeagueId[]; colorOf: (league: BasketLeagueId, teamId: string) => BasketTeamColor | null; leagues?: BasketLeague[]; closed: Set<string>; onToggle: (id: string) => void;
-  oddsOf: (g: BasketGame) => CardOdds; noteOf: (g: BasketGame) => string | null; slipOf: (id: string) => string[];
+  readAt: (g: BasketGame) => number; oddsOf: (g: BasketGame) => CardOdds; noteOf: (g: BasketGame) => string | null; slipOf: (id: string) => string[];
   onOpen: (g: BasketGame) => void; onOdd: (g: BasketGame, side: 'a' | 'b') => void; extra?: ReactNode;
 }) {
   const play = useIntro(`basket-dia:${date}`);
@@ -48,7 +48,7 @@ export function GameList({ date, games, by, order, colorOf, leagues, closed, onT
   const card = (g: BasketGame, i: number) => {
     const big = g === hero, inGroup = by !== 'hour';
     if (p.compact && !big && g.state !== 'in') return <CompactCard key={g.id} {...props(g)} league={!inGroup} />;
-    return <Reveal key={g.id} play={play} id={anchors.get(g.id)} className={big ? 'col-span-full min-w-0 scroll-mt-4' : 'min-w-0 scroll-mt-4'}><GameHero {...props(g)} big={big} order={i} inGroup={inGroup} /></Reveal>;
+    return <Reveal key={g.id} play={play} id={anchors.get(g.id)} className={big ? 'col-span-full min-w-0 scroll-mt-4' : 'min-w-0 scroll-mt-4'}><GameHero {...props(g)} at={readAt(g)} big={big} order={i} inGroup={inGroup} /></Reveal>;
   };
   const grid = p.compact ? small : cards;
   return (

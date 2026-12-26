@@ -42,18 +42,17 @@ export function useMatchOdds(t: OddsTarget) {
 // ¿Se puede añadir la cuota de esta casa? Antes de empezar, sí; en juego, sólo la leída en directo hace menos de un minuto
 export function useUsable(target: Pick<OddsTarget, 'started' | 'match'>, data: MatchOdds | undefined) {
   const now = useNow(5000, !!target.started);
-  return (book: string) => !target.started || realLive(book, data?.sources[book]?.ts, target.match.start, Math.max(now, Date.now()));
+  return (book: string) => !target.started || !!data?.sources[book]?.live && realLive(book, data?.sources[book]?.ts, target.match.start, Math.max(now, Date.now()));
 }
 
-// En juego: de cuándo son las cuotas que se ven y por qué no se pueden añadir
+// En juego: qué cuotas se ven y por qué no se pueden añadir. Es la única hora de la pestaña (la de la última lectura): con la de cada casa
+// salían dos distintas. Si son de directo lo dice el servidor (sources.live); la hora prevista no, que el partido puede empezar tarde
 export function InPlayNote({ target, data }: { target: Pick<OddsTarget, 'started' | 'match'>; data?: MatchOdds }) {
   const usable = useUsable(target, data);
   if (!target.started || !data?.markets.length) return null;
-  const start = +new Date(target.match.start ?? 0);
-  const now = data.books.filter(usable), last = Math.max(0, ...data.books.map(b => data.sources[b]?.ts ?? 0));
+  const now = data.books.filter(usable), last = Math.max(0, ...data.books.map(b => data.sources[b]?.ts ?? 0)), live = data.books.some(b => data.sources[b]?.live);
   const [tag, text] = now.length ? ['En directo', `${now.join(' y ')}: leídas hace menos de un minuto. Se pueden añadir hasta que pase ese minuto.`]
-    : last > start && target.match.start ? ['Ya no valen', `Leídas ${ago(last)}, con el partido en juego. Pulsa «Actualizar cuotas» para ver las de ahora.`]
-      : ['Antes del partido', 'Son las últimas cuotas de antes de empezar. Se pueden ver, pero no añadir al cupón.'];
+    : [live ? 'Cuotas de directo que ya no valen' : 'Cuotas de antes del partido, ya no valen', `${last ? `Última lectura ${ago(last)}. ` : ''}Pulsa «Actualizar cuotas» para ver las de ahora.`];
   return (
     <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-1 text-[13px] text-zinc-400">
       <span className={cn('rounded-md px-2 py-0.5 text-xs font-semibold', now.length ? 'bg-rose-500/15 text-rose-300' : 'bg-zinc-800 text-zinc-100')}>{tag}</span>{text}
@@ -86,7 +85,7 @@ const typeOf = (m: MarketLine) => m.key.split('|')[0];
 
 export const BasketOdds = ({ game, noNote }: { game: BasketGame; noNote?: boolean }) => <SportOdds target={targetOfGame(game)} noNote={noNote} />;
 
-// noNote: el aviso de «Antes del partido» ya está encima
+// noNote: el aviso de las cuotas en juego ya está encima
 export function SportOdds({ target, noNote }: { target: OddsTarget; noNote?: boolean }) {
   const { toast, settings } = useApp();
   const qc = useQueryClient();
@@ -125,7 +124,7 @@ export function SportOdds({ target, noNote }: { target: OddsTarget; noNote?: boo
   async function start() {
     if (!member) { askLogin({ why: 'Leer las cuotas al momento lo hace el lector de Sharpex, y es para usuarios registrados. Sin cuenta ves las de la última lectura automática.' }); return; }
     try {
-      const first = await window.api.odds.auto(m);
+      const first = await window.api.odds.auto(m, undefined, target.started);
       setJob(first);
       const end = await waitJob(first, setJob);
       qc.invalidateQueries({ queryKey: ['odds', target.sport, target.id] });
@@ -147,11 +146,11 @@ export function SportOdds({ target, noNote }: { target: OddsTarget; noNote?: boo
                 step?.estado === 'error' ? 'border-rose-500/40 text-rose-300' : st?.ok ? 'border-zinc-700 bg-zinc-900 text-zinc-100' : 'border-dashed border-zinc-700 text-zinc-500')}>
               {busy ? <Loader2 size={12} className="animate-spin text-amber-400" /> : <BookIcon name={name} size={16} className={cn(!st?.ok && 'opacity-40 grayscale')} />}
               {name}{busy && step?.msg && <span className="max-w-40 truncate font-normal text-zinc-500">{step.msg}</span>}
-              {!busy && SLOW_BOOKS.includes(name) && ageOf(data, name) != null && <span className={cn('font-normal', isStale(data, name) ? 'text-amber-300' : 'text-zinc-500')}>{ageText(ageOf(data, name)!)}</span>}
+              {!busy && !target.started && SLOW_BOOKS.includes(name) && ageOf(data, name) != null && <span className={cn('font-normal', isStale(data, name) ? 'text-amber-300' : 'text-zinc-500')}>{ageText(ageOf(data, name)!)}</span>}
             </span>
           );
         })}
-        <span className="ml-auto font-mono text-[11px] text-zinc-500">{dataUpdatedAt && data?.markets.length ? `Actualizado ${fmtTime(dataUpdatedAt)}` : ''}{isFetching && ' …'}</span>
+        <span className="ml-auto font-mono text-[11px] text-zinc-500">{!target.started && dataUpdatedAt && data?.markets.length ? `Actualizado ${fmtTime(dataUpdatedAt)}` : ''}{isFetching && ' …'}</span>
         <Button size="sm" disabled={running} onClick={start} title={running ? jobStage(job) : 'Leer ahora las cuotas de las casas (tarda alrededor de un minuto)'}><RefreshCw size={14} className={cn(running && 'animate-spin')} />{running ? (job?.picked ? 'Leyendo…' : 'En cola…') : 'Actualizar cuotas'}</Button>
       </div>
 
@@ -170,7 +169,7 @@ export function SportOdds({ target, noNote }: { target: OddsTarget; noNote?: boo
             </button>
           ))}
         </div>
-        {!!stale.length && <p className="text-xs text-amber-300/90">Las cuotas de {stale.join(' y ')} son de {ageText(ageOf(data, stale[0])!)}: salen apagadas y no cuentan como la mejor, porque pueden haber cambiado. Bet365 se lee unas pocas veces al día.</p>}
+        {!target.started && !!stale.length && <p className="text-xs text-amber-300/90">Las cuotas de {stale.join(' y ')} son de {ageText(ageOf(data, stale[0])!)}: salen apagadas y no cuentan como la mejor, porque pueden haber cambiado. Bet365 se lee unas pocas veces al día.</p>}
         <div className="grid grid-cols-1 gap-3 2xl:grid-cols-2">
           {groups.map(([group, lines]) => <OddsCard key={group} group={group} lines={lines} books={books} stale={stale} moves={moves} onPick={pick} picked={picked} usable={usable} />)}
         </div>
