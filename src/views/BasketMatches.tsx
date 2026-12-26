@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarX } from 'lucide-react';
 import { cn } from '@/lib/format';
+import { roundGames, type GroupBy } from '@/lib/basket-list';
 import { injuryEs } from '@/lib/basket-labels';
 import { sectionId, useApp, useLostMatch, useRouteDay, useRouteMatch, useSections } from '@/lib/app-context';
 import { madridDay } from '@/lib/route';
@@ -20,7 +21,7 @@ import type { BasketPick } from '@/lib/basket-picks';
 import { useBasketColors } from '@/lib/team-colors';
 import { GameList } from './basket/GameList';
 import { GameDetail } from './basket/GameDetail';
-import { Button, Empty, ErrorBox, Loading } from '@/components/ui';
+import { Button, Empty, ErrorBox, Loading, seg, segWrap } from '@/components/ui';
 import { AdSlot } from '@/components/AdSlot';
 import { useMedia } from '@/lib/use-media';
 import { FavoritesStrip } from '@/components/Favorites';
@@ -31,6 +32,9 @@ import { cardNote } from '@/lib/odds-window';
 const ORDER: BasketLeagueId[] = ['nba', 'euroleague', 'eurocup', 'nbl', 'wnba'];
 const stateOf = (g: BasketGame): MatchState => (g.state === 'in' ? 'live' : g.state);
 type Mode = 'games' | 'picks' | 'news';
+const GROUPS: [GroupBy, string, string][] = [
+  ['league', 'Competición', 'Partidos agrupados por competición'], ['round', 'Jornada', 'Jornada completa de cada competición, con los partidos de madrugada'], ['hour', 'Horario', 'Todos los partidos por hora de inicio']
+];
 
 function loadSet(key: string) { try { return new Set<string>(JSON.parse(localStorage.getItem(key) || '[]')); } catch { return new Set<string>(); } }
 function saveSet(key: string, s: Set<string>) { try { localStorage.setItem(key, JSON.stringify([...s])); } catch { /* sin almacenamiento */ } }
@@ -52,6 +56,7 @@ export default function BasketMatches() {
   const [fromPick, setFromPick] = useState<BasketPick | null>(null);
   const [closed, setClosed] = useState(() => loadSet('basket-closed'));
   const [showOdds, setShowOdds] = useState(() => { try { return localStorage.getItem('basket-odds') !== '0'; } catch { return true; } });
+  const [by, setBy] = useState<GroupBy>(() => { try { const v = localStorage.getItem('basket-group'); return GROUPS.find(([k]) => k === v)?.[0] ?? 'league'; } catch { return 'league'; } });
   const ok = !!window.api.basket;
 
   const leagues = useQuery({ queryKey: ['basket', 'leagues'], queryFn: () => window.api.basket.leagues(), staleTime: 24 * 3600e3, enabled: ok });
@@ -60,9 +65,16 @@ export default function BasketMatches() {
     queryKey: ['basket', 'games', date], queryFn: () => window.api.basket.games(date), enabled: ok,
     refetchInterval: q => (q.state.data?.some(g => g.state === 'in') ? 20_000 : 120_000)
   });
+  // Por jornada hace falta también el día siguiente: la noche de la NBA acaba de madrugada en España
+  const tomorrow = addDays(date, 1), round = by === 'round';
+  const after = useQuery({
+    queryKey: ['basket', 'games', tomorrow], queryFn: () => window.api.basket.games(tomorrow), enabled: ok && round,
+    refetchInterval: q => (q.state.data?.some(g => g.state === 'in') ? 20_000 : 120_000)
+  });
   const injuries = useQuery({ queryKey: ['basket', 'injuries'], queryFn: () => window.api.basket.injuries(), staleTime: 10 * 60e3, enabled: ok });
 
-  const all = games.data ?? [];
+  const all = useMemo(() => (round ? roundGames(date, games.data ?? [], after.data ?? []) : games.data ?? []), [round, date, games.data, after.data]);
+  const loading = games.isLoading || (round && after.isLoading), failed = games.error ?? (round ? after.error : null);
   const colors = useBasketColors(ORDER.filter(id => all.some(g => g.league === id)));
   const counts = useMemo(() => ({
     all: all.length, live: all.filter(g => g.state === 'in').length, pre: all.filter(g => g.state === 'pre').length, post: all.filter(g => g.state === 'post').length
@@ -77,13 +89,13 @@ export default function BasketMatches() {
   // Los que están en juego van arriba, destacados; el resto por competición
   const liveNow = shown.filter(g => g.state === 'in');
   const byLeague = ORDER.map(id => ({ id, list: shown.filter(g => g.league === id && g.state !== 'in') })).filter(x => x.list.length);
-  const open = all.find(g => g.id === openId) ?? (fromPick?.game.id === openId ? fromPick?.game : null) ?? null;
+  const open = games.data?.find(g => g.id === openId) ?? all.find(g => g.id === openId) ?? (fromPick?.game.id === openId ? fromPick?.game : null) ?? null;
   useSections(open || mode !== 'games' ? [] : [
     ...(liveNow.length ? [{ id: 'comp-en-directo', label: 'En directo', count: liveNow.length, live: liveNow.length }] : []),
     ...byLeague.map(({ id, list }) => ({ id: sectionId(LEAGUE_NAME[id]), label: LEAGUE_NAME[id], count: list.length, live: 0 }))
   ]);
   useLostMatch(!!openId && games.isSuccess && !open);
-  const nextDay = useNextDay('basket', date, games.isSuccess && !all.length);
+  const nextDay = useNextDay('basket', date, !loading && !failed && !all.length);
 
   if (!ok) return <ErrorBox error="Falta reiniciar la app">Para el baloncesto hay que parar <code>npm run dev</code> y volver a lanzarlo (cambió el preload).</ErrorBox>;
 
@@ -112,17 +124,22 @@ export default function BasketMatches() {
       <MyBetsLive />
       <SavedPicksPanel />
       <FavoritesStrip />
-      <StateFilterBar above={<DayStrip value={date} onChange={setDate} counts={days.data} />} value={filter} onChange={setFilter} counts={counts}>
+      <StateFilterBar above={<DayStrip value={date} onChange={setDate} counts={round ? undefined : days.data} />} value={filter} onChange={setFilter} counts={counts}>
+        <div role="group" aria-label="Agrupar los partidos" className={segWrap}>
+          {GROUPS.map(([k, label, title]) => (
+            <button key={k} type="button" title={title} aria-pressed={by === k} className={cn(seg(by === k), 'max-sm:px-2')} onClick={() => { setBy(k); try { localStorage.setItem('basket-group', k); } catch { /* sin almacenamiento */ } }}>{label}</button>
+          ))}
+        </div>
         <Toggle on={showOdds} onChange={v => { setShowOdds(v); try { localStorage.setItem('basket-odds', v ? '1' : '0'); } catch { /* sin almacenamiento */ } }} label="Cuotas" />
       </StateFilterBar>
       {showOdds && !!all.length && <p className="-mt-2 px-1 text-[13px] text-zinc-400">Pulsa una cuota para añadirla al cupón. Los porcentajes salen de las cuotas, sin el margen de las casas.</p>}
-      {games.isLoading ? <Loading label="Cargando partidos…" /> : games.error ? <ErrorBox error={games.error} />
+      {loading ? <Loading label="Cargando partidos…" /> : failed ? <ErrorBox error={failed} />
         : !all.length ? <NoGames app="basket" text={`${noGamesText('basket', date)} Aquí salen la NBA, la Euroliga, la EuroCup, la NBL y la WNBA.`} next={nextDay} onDay={setDate} />
           : !shown.length ? <NoGames app="basket" text="Ningún partido de ese día con este filtro." onDay={setDate}><Button size="sm" variant="secondary" onClick={() => setFilter('all')}>Ver todos</Button></NoGames>
             : !colors.ready ? <Loading label="Cargando partidos…" />
-              : <GameList key={date} date={date} games={shown} order={ORDER} colorOf={colors.of} leagues={leagues.data} closed={closed} onToggle={toggle} slipOf={slipSides}
+              : <GameList key={date} date={date} games={shown} by={by} order={ORDER} colorOf={colors.of} leagues={leagues.data} closed={closed} onToggle={toggle} slipOf={slipSides}
                 oddsOf={g => (showOdds ? board.data?.[g.id] ?? null : null)} noteOf={g => (showOdds && board.data ? cardNote(g.date, { sport: 'basket' }, settings) : null)}
-                onOpen={g => openGame(g.id, date)} onOdd={(g, s) => addOdd(targetOfGame(g), s)}
+                onOpen={g => openGame(g.id, madridDay(g.date))} onOdd={(g, s) => addOdd(targetOfGame(g), s)}
                 extra={side && (
                   <div className={cn('grid items-start gap-4', !wide && 'grid-cols-[minmax(0,1fr)_300px]')}>
                     <DayBand onOpen={openPick} onAll={() => pickMode('picks')} />
@@ -151,8 +168,9 @@ function DayBand({ onOpen, onAll }: { onOpen: (p: BasketPick) => void; onAll: ()
   return <BasketDayPicks games={u.games} onOpen={onOpen} onAll={onAll} />;
 }
 
+const addDays = (d: string, n: number) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
 // El día de la tira va al centro: la semana que se pide empieza 3 días antes
-const addWeekStart = (d: string) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 3); return x.toISOString().slice(0, 10); };
+const addWeekStart = (d: string) => addDays(d, -3);
 
 // Noticias y bajas del día con quién vuelve según sus partidos: el mismo cálculo que las recomendaciones (gameCtx, en el servidor),
 // con todas las líneas que tienen las casas y no sólo las de valor. Que las casas le pongan líneas dice que se le espera

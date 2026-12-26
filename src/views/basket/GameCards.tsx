@@ -8,7 +8,8 @@ import { LogoTile, OddButton, type GameCardProps } from './shared';
 
 const box = 'bk-lift rounded-[14px] border border-zinc-800 bg-surface';
 
-export function CompactCard({ game: g, id, odds, note, inSlip, onOpen, onOdd }: GameCardProps) {
+// league: dice su liga (en la lista por hora, que no va por bloques)
+export function CompactCard({ game: g, id, odds, note, inSlip, onOpen, onOdd, league }: GameCardProps & { league?: boolean }) {
   const live = g.state === 'in', any = !!odds && (odds.a > 1 || odds.b > 1);
   const row = (k: 'a' | 'b') => {
     const t = k === 'a' ? g.away : g.home;
@@ -25,6 +26,7 @@ export function CompactCard({ game: g, id, odds, note, inSlip, onOpen, onOdd }: 
     <div data-partido id={id} className={cn(box, 'flex min-w-0 scroll-mt-4 flex-col gap-2 p-3.5')}>
       <div className="flex min-w-0 items-baseline gap-2">
         {live ? <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-directo"><LiveDot /><span className="truncate">{g.status || 'En juego'}</span></span> : <span className="text-lg font-bold leading-6 tnum text-zinc-50">{esTime(g.date)}</span>}
+        {league && <span className="min-w-0 truncate text-xs text-zinc-300">{LEAGUE_NAME[g.league]}</span>}
         {!any && note && !live && <span className="ml-auto truncate text-xs text-zinc-400">{note}</span>}
       </div>
       {(['a', 'b'] as const).map(k => (

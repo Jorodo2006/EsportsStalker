@@ -1,20 +1,21 @@
-// Un partido por jugar o en juego de la lista de baloncesto, con media tarjeta de cada equipo. big: el destacado
+// Un partido por jugar o en juego de la lista de baloncesto, con media tarjeta de cada equipo. big: el destacado. inGroup: va dentro del
+// bloque de su liga, que ya la dice
 import { cn } from '@/lib/format';
 import { pointsOf, teamLabel } from '@/lib/basket-list';
 import { LEAGUE_NAME, esTime } from '@/components/BasketAnalyzer';
 import { LiveDot, Score } from '@/components/sport';
 import { Half, OddButton, ProbBar, type GameCardProps } from './shared';
 
-export function GameHero({ game: g, colors, odds, note, inSlip, onOpen, onOdd, big, order = 0 }: GameCardProps & { big?: boolean; order?: number }) {
+export function GameHero({ game: g, colors, odds, note, inSlip, onOpen, onOdd, big, order = 0, inGroup }: GameCardProps & { big?: boolean; order?: number; inGroup?: boolean }) {
   const live = g.state === 'in', a = teamLabel(g, g.away), b = teamLabel(g, g.home), at = big ? 0.35 : 0.55 + Math.min(order, 5) * 0.1;
   const sa = pointsOf(g.away), sb = pointsOf(g.home), tone = (x: number | null, y: number | null) => (x != null && y != null && x < y ? 'text-zinc-400' : 'text-zinc-50');
   const time = esTime(g.date);
   return (
     <div className={cn('flex min-w-0 flex-col', big ? 'gap-3' : 'gap-2.5')}>
-      <div className="flex min-w-0 items-center gap-2 px-0.5 text-sm text-zinc-300">
+      {(live || !inGroup) && <div className="flex min-w-0 items-center gap-2 px-0.5 text-sm text-zinc-300">
         {live && <span className="flex shrink-0 items-center gap-1.5 font-semibold text-directo"><LiveDot />En juego</span>}
-        <span className="truncate">{[LEAGUE_NAME[g.league], g.round].filter(Boolean).join(', ')}</span>
-      </div>
+        {!inGroup && <span className="truncate">{[LEAGUE_NAME[g.league], g.round].filter(Boolean).join(', ')}</span>}
+      </div>}
       <button type="button" data-partido onClick={onOpen} aria-label={`${g.away.name} contra ${g.home.name}, ${live ? `en juego, ${sa ?? 'sin marcador'} a ${sb ?? 'sin marcador'}, ${g.status}` : time}`}
         className={cn('bk-lift relative flex w-full cursor-pointer overflow-hidden rounded-[14px]', big ? 'h-[210px] sm:h-[300px]' : 'h-[180px]')}>
         <Half game={g} side="away" color={colors.a} label={a} big={big} delay={at} />

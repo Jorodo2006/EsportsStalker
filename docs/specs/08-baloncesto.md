@@ -133,8 +133,11 @@ vuelven a pedir.
 
 - *Partidos* (`BasketMatches`; la lista, en `src/views/basket/`). Arriba se elige *Partidos* o [*Recomendaciones*](#recomendaciones). Tira de días con el
   número de partidos, filtro En juego / Próximos / Terminados, interruptor de cuotas de ganador y la lista (`GameList`,
-  reparto en `planList`): un partido destacado (el que está en juego o el siguiente), los demás en tarjetas o, con más de 8 partidos,
-  compactas agrupadas por liga (se pueden plegar), y los terminados en pequeño con sus puntos en barras de la misma escala. La barra de
+  reparto en `planList` y `groupGames`). Se elige cómo se agrupa y se recuerda (`basket-group`): *Competición* (de entrada; un bloque por liga
+  que se puede plegar, primero las que tienen algo en juego), *Jornada* (`roundDay`: el día en el país de la liga, así que la noche de la
+  NBA sale entera con su madrugada, que en España ya es el día siguiente; pide los dos días y la tira no lleva número de partidos, porque
+  los cuenta por día de España) y *Horario* (todas las ligas juntas). Hay un partido destacado (el que está en juego o el siguiente; por bloques, el primero del primer bloque, dentro
+  de su bloque), los demás en tarjetas o, con más de 8 partidos, compactas, y los terminados en pequeño con sus puntos en barras de la misma escala. La barra de
   probabilidad sale de las cuotas sin margen (`devig`) y sólo con las dos y antes de empezar. Los colores (`gameColors` de
   `src/lib/basket-colors.ts`) cambian al alternativo si los dos equipos se parecen, y son grises si faltan; sin escudo, las siglas. La entrada
   animada sale una vez por día y sesión. En pantallas anchas, debajo de los próximos, las mejores de las próximas 24 h. Se entra

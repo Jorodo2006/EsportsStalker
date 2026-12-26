@@ -255,8 +255,9 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
 // ---------- competición y tarjeta de partido ----------
 // Una competición: cabecera (se pliega al pulsarla) y sus partidos en una cuadrícula de tarjetas.
 // id: el ancla para el menú lateral
-export function CompetitionBlock({ id, name, sub, logo, count, live, open, onToggle, children }: {
-  id?: string; name: string; sub?: string; logo?: string; count: number; live?: number; open: boolean; onToggle: () => void; children: ReactNode;
+// grid: otra cuadrícula para las tarjetas
+export function CompetitionBlock({ id, name, sub, logo, count, live, open, onToggle, children, grid }: {
+  id?: string; name: string; sub?: string; logo?: string; count: number; live?: number; open: boolean; onToggle: () => void; children: ReactNode; grid?: string;
 }) {
   // Si el escudo de la liga no carga (Liquipedia responde 403 a las enlazadas desde otra web), sus iniciales
   const [broken, setBroken] = useState(false);
@@ -272,7 +273,7 @@ export function CompetitionBlock({ id, name, sub, logo, count, live, open, onTog
         <span className="text-xs text-zinc-500 tnum">{count}</span>
         <ChevronDown size={16} className={cn('text-zinc-500 transition-transform', !open && '-rotate-90')} />
       </button>
-      {open && <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">{children}</div>}
+      {open && <div className={grid ?? 'grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3'}>{children}</div>}
     </section>
   );
 }
