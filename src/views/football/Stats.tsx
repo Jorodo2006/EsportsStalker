@@ -1,79 +1,57 @@
-// Estadísticas del partido de fútbol, una barra por dato. Antes de empezar, las de la temporada de los dos equipos, como en la NBA.
-
-
-
-
-
+// Pestaña Estadísticas de la ficha de fútbol. En juego o terminado, primero las del propio partido; y siempre los dos equipos frente a frente
+// en la temporada: la tabla de puestos, el balance de cada uno y sus medias por partido. Las piezas están en stats/
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { compareTeams, type CompareRow } from '@/lib/football-season';
-import { decimal } from '@/lib/format';
-import type { FootballDetail, FootballPastGame } from '@/lib/types';
-import { themeOf } from '@/components/football';
+import { compareTeams, ladderOf } from '@/lib/football-season';
+import { useIntro } from '@/lib/stats-intro';
+import { matchColors } from '@/lib/match-colors';
+import type { FootballDetail } from '@/lib/types';
 import { Empty, ErrorBox, Loading } from '@/components/ui';
-import { Panel, TvBand, TvRow } from '@/components/viz';
+import { LeagueLadder } from './stats/LeagueLadder';
+import { MatchCard, StatCards, hasMatchStats } from './stats/StatCards';
+import { TeamBalance } from './stats/TeamBalance';
+import { Block, type Sides } from './stats/shared';
 
-
-
-
-// Estadísticas del partido, una barra por dato hacia quien va por delante
-const STATS: { key: string; label: string; fmt?: (v: number) => string; better?: 'low'; spread: number }[] = [
-  { key: 'possessionPct', label: 'Posesión', fmt: v => `${Math.round(v)} %`, spread: 30 },
-  { key: 'totalShots', label: 'Tiros', spread: 10 },
-  { key: 'shotsOnTarget', label: 'Tiros a puerta', spread: 5 },
-  { key: 'wonCorners', label: 'Córners', spread: 6 },
-  { key: 'saves', label: 'Paradas', spread: 4 },
-  { key: 'totalPasses', label: 'Pases', spread: 250 },
-  { key: 'passPct', label: 'Acierto en el pase', fmt: v => `${Math.round(v * 100)} %`, spread: 0.15 },
-  { key: 'totalCrosses', label: 'Centros', spread: 10 },
-  { key: 'offsides', label: 'Fueras de juego', better: 'low', spread: 4 },
-  { key: 'foulsCommitted', label: 'Faltas', better: 'low', spread: 8 },
-  { key: 'yellowCards', label: 'Amarillas', better: 'low', spread: 3 },
-  { key: 'redCards', label: 'Rojas', better: 'low', spread: 1 },
-  { key: 'interceptions', label: 'Intercepciones', spread: 8 },
-  { key: 'totalTackles', label: 'Entradas', spread: 10 }
-];
-
-// Los dos equipos frente a frente: la clasificación, las medias por partido de la temporada en esta competición (season.js) y la forma
-function SeasonCompare({ d }: { d: FootballDetail }) {
+function Season({ d, sides, play, extra }: { d: FootballDetail; sides: Sides; play: boolean; extra: boolean }) {
   const { match: m } = d;
   const stats = useQuery({ queryKey: ['football', 'season', m.league], queryFn: () => window.api.football.seasonStats(m.league), staleTime: 10 * 60e3 });
   const table = useQuery({ queryKey: ['football', 'standings', m.league], queryFn: () => window.api.football.standings(m.league), staleTime: 15 * 60e3, enabled: d.hasStandings, retry: false });
   if (stats.isLoading || table.isLoading) return <Loading label="Cargando las estadísticas de los dos equipos…" />;
-  if (stats.error && !table.data) return <ErrorBox error={stats.error} />;
-  const c = compareTeams(stats.data, table.data, m.home.id, m.away.id);
-  const form = (id: string) => d.form[id] ?? [];
-  const tally = (l: FootballPastGame[]) => (l.length ? ['G', 'E', 'P'].map(r => l.filter(g => g.result === r).length).join('-') : '–');
-  const wdl = (r: typeof c.standA) => (r ? `${r.won}-${r.drawn}-${r.lost}` : '–');
-  const marks = { aMark: themeOf(m.home)?.mark, bMark: themeOf(m.away)?.mark };
-  const show = (v: number | null, r: CompareRow) => (v == null ? '–' : decimal(v, r.digits));
-  const bars = (l: CompareRow[]) => l.map(r => <TvRow key={r.label} label={r.label} a={r.a} b={r.b} aText={show(r.a, r)} bText={show(r.b, r)} better={r.better} spread={r.spread} {...marks} />);
-  const hasForm = !!(form(m.home.id).length || form(m.away.id).length);
-  if (!c.season.length && !c.perGame.length && !hasForm) return <Empty>Todavía no hay estadísticas de estos equipos en esta competición.</Empty>;
+  const c = compareTeams(stats.data, table.data, m.home.id, m.away.id), ladder = ladderOf(table.data, m.home.id, m.away.id);
+  const form = { a: d.form[m.home.id] ?? [], b: d.form[m.away.id] ?? [] };
+  const hasTable = !!(c.stand.a || c.stand.b), hasForm = !!(form.a.length || form.b.length);
+  if (!hasTable && !hasForm && !c.cards.length) return extra ? null : stats.error ? <ErrorBox error={stats.error} /> : <Empty>Todavía no hay estadísticas de estos equipos en esta competición.</Empty>;
+  const season = stats.data?.season.match(/^\d{4}(-\d{2,4})?/)?.[0] ?? stats.data?.season, { a, b } = c.games;
+  const names = [[a, m.home], [b, m.away]] as const, played = names.filter(([n]) => n > 0).map(([n, t], i) => `${n}${i ? '' : n === 1 ? ' partido' : ' partidos'} de ${t.short || t.name}`);
+  const averages = !played.length ? '' : a === b ? `medias de ${a} ${a === 1 ? 'partido' : 'partidos'}` : `medias de ${played.join(' y ')}`;
   return (
-    <Panel title={<span className="flex items-center justify-between gap-3"><span className="truncate">{m.home.name}</span><span className="truncate text-right">{m.away.name}</span></span>}>
-      {!!c.season.length && <><TvBand>Clasificación</TvBand><div className="pb-1.5">{bars(c.season)}<TvRow label="Balance (G-E-P)" a={null} b={null} aText={wdl(c.standA)} bText={wdl(c.standB)} /></div></>}
-      {!!c.perGame.length && <><TvBand>Por partido</TvBand><div className="pb-1.5">{bars(c.perGame)}<TvRow label="Partidos con datos" a={null} b={null} aText={String(c.gamesA)} bText={String(c.gamesB)} /></div></>}
-      {hasForm && <><TvBand>Forma</TvBand><div className="pb-1.5"><TvRow label="Últimos partidos (G-E-P)" a={null} b={null} aText={tally(form(m.home.id))} bText={tally(form(m.away.id))} /></div></>}
-      <p className="border-t border-white/10 px-4 py-2 text-nota text-zinc-500">
-        {[m.leagueName, stats.data?.season.match(/^\d{4}(-\d{2,4})?/)?.[0] ?? stats.data?.season].filter(Boolean).join(' · ')}. La forma cuenta todas las competiciones.{stats.data?.missing ? ` Faltan ${stats.data.missing} partidos por cargar: las medias pueden cambiar un poco.` : ''} Al empezar, aquí salen las del partido.
+    <>
+      {(hasTable || hasForm) && (
+        <Block play={play} label="Clasificación y balance">
+          {ladder && <div className="mb-8"><LeagueLadder {...ladder} sides={sides} /></div>}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-x-12 gap-y-8">
+            {(['a', 'b'] as const).map(k => <TeamBalance key={k} side={sides[k]} stand={c.stand[k]} form={form[k]} table={hasTable} />)}
+          </div>
+        </Block>
+      )}
+      <StatCards cards={c.cards} reds={c.reds} sides={sides} play={play} />
+      <p className="px-1 text-xs leading-5 text-zinc-400">
+        {[[m.leagueName, season].filter(Boolean).join(' '), averages].filter(Boolean).join(', ')}. Últimos 5: todas las competiciones, el más reciente primero.
+        {stats.data?.missing ? ` Faltan ${stats.data.missing} partidos por cargar: se completan solos.` : ''}
       </p>
-    </Panel>
+    </>
   );
 }
 
 export function Stats({ d }: { d: FootballDetail }) {
   const { match: m } = d;
-  const a = d.stats[m.home.id], b = d.stats[m.away.id];
-  if (!a || !b || !Object.keys(a).length) return m.state === 'pre' ? <SeasonCompare d={d} /> : <Empty>ESPN no tiene estadísticas de este partido.</Empty>;
-  const marks = { aMark: themeOf(m.home)?.mark, bMark: themeOf(m.away)?.mark };
+  const play = useIntro(m.id), own = m.state !== 'pre' && hasMatchStats(d);
+  const sides = useMemo<Sides>(() => { const c = matchColors(m.home, m.away); return { a: { team: m.home, colors: c.a }, b: { team: m.away, colors: c.b } }; }, [m.home, m.away]);
   return (
-    <Panel title={<span className="flex items-center justify-between gap-3"><span className="truncate">{m.home.name}</span><span className="truncate text-right">{m.away.name}</span></span>}>
-      <div className="pb-1.5">
-        {STATS.filter(s => a[s.key] != null && b[s.key] != null).map(s => (
-          <TvRow key={s.key} label={s.label} a={a[s.key]!} b={b[s.key]!} aText={s.fmt ? s.fmt(a[s.key]!) : String(a[s.key])} bText={s.fmt ? s.fmt(b[s.key]!) : String(b[s.key])}
-            better={s.better} spread={s.spread} {...marks} />
-        ))}
-      </div>
-    </Panel>
+    <div className="flex flex-col gap-3">
+      {own && <MatchCard d={d} sides={sides} play={play} />}
+      {m.state !== 'pre' && !own && <Empty>ESPN no tiene estadísticas de este partido. Debajo, las de la temporada.</Empty>}
+      <Season d={d} sides={sides} play={play} extra={m.state !== 'pre'} />
+    </div>
   );
 }

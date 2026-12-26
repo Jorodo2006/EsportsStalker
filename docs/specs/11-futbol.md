@@ -31,9 +31,19 @@ gratuita y sin clave, la misma que usan la NBA y el tenis.
 El orden de la tabla es el de la lista de partidos. Para añadir una liga basta con una fila en `LEAGUES` (servicio), en
 `FootballLeagueId` (`src/lib/types.ts`) y, si tiene tabla, en `src/views/FootballStandings.tsx`.
 
-**Pestaña *Estadísticas* de la ficha**: antes de empezar, los dos equipos frente a frente como en la NBA (`SeasonCompare` de
-`src/views/football/Stats.tsx`, `compareTeams` de `src/lib/football-season.ts`): clasificación, medias por partido de esa competición y
-forma, con los datos que ya se guardan (nada nuevo a ESPN). Al empezar, las del partido.
+**Pestaña *Estadísticas* de la ficha** (`src/views/football/Stats.tsx` monta las piezas de `src/views/football/stats/`).
+En juego o terminado, arriba el mapa de tiros y las del propio partido (`MatchCard`); siempre, los dos equipos
+en la temporada: tabla de puestos, balance de cada uno, goles, tiros, córners y faltas, y tarjetas. Sin backend propio: clasificación,
+`/api/football/season-stats` y la forma de la ficha.
+
+- **Escala:** todas las barras empiezan en cero y los dos equipos comparten tope (`topOf` de `src/lib/football-season.ts`). Sin dato, «–» y
+  sin barra; nunca un cero.
+- **Tabla de puestos** (`ladderOf`): una casilla por equipo real de la tabla, con el descenso y su promoción según las zonas de ESPN (la
+  Serie A las manda en inglés). Sin clasificación, sin empezar o en grupos distintos, no sale.
+- **Colores** (`src/lib/match-colors.ts`): el del club si se lee sobre el fondo; si no, el alternativo; si no, claro el local y azul el
+  visitante. Si se parecen (OKLab), cambia el visitante. `team-colors.ts` es otra cosa: la banda de los marcadores.
+- **Entrada animada** (`src/lib/stats-intro.ts`, `.st-*` de `index.css`): una vez por partido y sesión (`sessionStorage`), cada bloque al
+  llegar a él, y nunca con «reducir movimiento».
 
 **Estadísticas de la temporada** (*Clasificación → Jugadores / Equipos*; `server/services/football/season.js`,
 `GET /api/football/season-stats/:liga`, pública como el resto de estadísticas; `src/views/football/SeasonStats.tsx` y el orden en
@@ -99,8 +109,9 @@ ahí cada liga nueva). Ninguna de las dos se ha podido comprobar con la casa: si
 
 - `src/views/FootballMatches.tsx`: lista (en juego arriba, el resto por competición, con la cuota 1X2 en cada tarjeta y el
   interruptor Cuotas) y ficha del partido con el marcador grande, los goleadores y las rojas debajo, y las pestañas Resumen,
-  Cuotas (hasta que acaba), Estadísticas, Alineaciones, Forma (últimos cinco y cara a cara) y Clasificación. Antes de
-  empezar se abre en Forma. La ficha se carga por su id, así que también abre los partidos de otro día que llegan desde la
+  Recomendaciones, Plan y Córners, remates y faltas (antes de empezar), Cuotas (hasta que acaba), Noticias, Estadísticas y
+  Alineaciones. Dentro de Estadísticas, un selector: Comparativa, H2H, Forma (últimos cinco y cara a cara) y Clasificación
+  (sueltas eran once pestañas). Antes de empezar se abre en Recomendaciones. La ficha se carga por su id, así que también abre los partidos de otro día que llegan desde la
   columna de directo.
 - Alineaciones: el campo entero con los dos onces (horizontal desde `lg`, vertical por debajo), colocados por la
   formación y la posición de ESPN (`linesOf`, `spotsOf`), con goles, tarjetas y minuto del cambio sacados del resumen.
@@ -164,7 +175,7 @@ ahí cada liga nueva). Ninguna de las dos se ha podido comprobar con la casa: si
 
 ## H2H y "cuántas veces se cumple"
 
-Pestaña *H2H* de la ficha (`FootballTrends`, tabla común en `src/components/Trends.tsx`, la misma que en baloncesto):
+*Estadísticas → H2H* en la ficha (`FootballTrends`, tabla común en `src/components/Trends.tsx`, la misma que en baloncesto):
 1X2, más de 1,5 / 2,5 / 3,5 goles, ambos marcan y si marca cada uno, con cuántas veces se ha cumplido en los cara a cara
 y en los últimos 10 de cada equipo (todas las competiciones) frente a la probabilidad sin margen de las casas. Los partidos
 de cada equipo salen de `GET /api/football/team-games/:equipo` (calendario de ESPN de todas las competiciones, esta

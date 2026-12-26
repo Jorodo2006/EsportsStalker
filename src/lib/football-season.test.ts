@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareTeams, leagueAverages, playerLines, playerRows, teamLines, teamRows } from '@/lib/football-season';
+import { compareTeams, ladderOf, leagueAverages, playerLines, playerRows, teamLines, teamRows } from '@/lib/football-season';
 import type { FootballGroup, FootballSeasonStats } from '@/lib/types';
 
 const team = (id: string, name: string, games: number, cf: number, ca: number, y: number, ya: number, log: number[][] = []) =>
@@ -27,20 +27,32 @@ describe('playerRows', () => {
   });
 });
 
-describe('compareTeams', () => {
-  const groups: FootballGroup[] = [{ name: '', rows: [{ rank: 3, team: { id: '1', name: 'Newcastle Jets', abbr: '', logo: '' }, played: 4, won: 2, drawn: 1, lost: 1, gf: 7, ga: 4, gd: 3, points: 7, zone: null }] }];
-  const val = (l: ReturnType<typeof compareTeams>['season'], label: string) => { const r = l.find(x => x.label === label); return [r?.a, r?.b]; };
-  it('medias por partido de cada equipo, local a la izquierda', () => {
-    const c = compareTeams(stats, groups, '1', '2');
-    expect(val(c.perGame, 'Tiros')).toEqual([10, 10]);
-    expect(val(c.perGame, 'Córners de sus partidos')).toEqual([11, 8]);
-    expect(val(compareTeams(stats, groups, '2', '1').perGame, 'Córners a favor')).toEqual([4, 7.5]);
+describe('compareTeams y ladderOf', () => {
+  const row = (id: string, rank: number | null, zone?: string, played = 4) => ({ rank, team: { id, name: id, abbr: '', logo: '' }, played, won: 2, drawn: 1, lost: 1, gf: 7, ga: 4, gd: 3, points: 7, zone: zone ? { color: '', text: zone } : null });
+  const groups: FootballGroup[] = [{ name: '', rows: [row('1', 3)] }];
+  const group = (c: ReturnType<typeof compareTeams>, title: string, i = 0) => c.cards.find(x => x.title === title)!.groups[i];
+  it('medias por partido de cada equipo, con la misma escala y desde cero', () => {
+    const c = compareTeams(stats, groups, '1', '2'), corners = group(c, 'Córners y faltas');
+    expect(corners.rows.map(r => [r.part, r.value])).toEqual([[7.5, 11], [4, 8]]);
+    expect(corners.max).toBeCloseTo(11 * 1.12);
+    expect(group(compareTeams(stats, groups, '2', '1'), 'Córners y faltas').rows.map(r => r.value)).toEqual([8, 11]);
+    expect(group(c, 'Tiros').max).toBe(group(c, 'Tiros', 1).max);
   });
   it('sin clasificación de uno, hueco y no un cero', () => {
-    expect(val(compareTeams(stats, groups, '1', '2').season, 'Goles por partido')).toEqual([1.75, null]);
+    expect(group(compareTeams(stats, groups, '1', '2'), 'Goles').rows.map(r => r.value)).toEqual([1.75, null]);
   });
-  it('sin datos de ninguno, listas vacías', () => {
-    expect(compareTeams(undefined, undefined, '1', '2')).toMatchObject({ season: [], perGame: [], gamesA: 0 });
+  it('sin datos de ninguno, sin tarjetas', () => {
+    expect(compareTeams(undefined, undefined, '1', '2')).toMatchObject({ stand: { a: null, b: null }, cards: [], reds: { a: null, b: null } });
+  });
+  it('la tabla lleva los equipos y el descenso de cada liga', () => {
+    const l = ladderOf([{ name: '', rows: [row('1', 1, 'Champions League'), row('2', 2), row('3', 3, 'Promoción de descenso'), row('4', 4, 'Descenso'), row('5', 5, 'Relegated')] }], '4', '1')!;
+    expect(l.cells.map(c => c.zone)).toEqual([null, null, 'playoff', 'down', 'down']);
+    expect([l.a, l.b]).toEqual([3, 0]);
+  });
+  it('sin tabla, en grupos distintos o sin empezar, no hay tabla de puestos', () => {
+    expect(ladderOf(undefined, '1', '2')).toBeNull();
+    expect(ladderOf([{ name: 'A', rows: [row('1', 1)] }, { name: 'B', rows: [row('2', 1)] }], '1', '2')).toBeNull();
+    expect(ladderOf([{ name: '', rows: [row('1', null, undefined, 0), row('2', null, undefined, 0)] }], '1', '2')).toBeNull();
   });
 });
 

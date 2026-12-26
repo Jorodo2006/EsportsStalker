@@ -19,7 +19,7 @@ import { AdSlot } from '@/components/AdSlot';
 import { useMedia } from '@/lib/use-media';
 import { SheetScroll, CompetitionBlock, DayStrip, LiveSection, MatchCard, ModeSwitch, longDay, OddsLegend, NoGames, SheetTabs, StateFilterBar, Toggle, addDays, dayName, noGamesText, today, useNextDay, type StateFilter } from '@/components/sport';
 import { esTime } from '@/components/football';
-import { Button, Empty, ErrorBox, Loading } from '@/components/ui';
+import { Button, Empty, ErrorBox, Loading, Tabs } from '@/components/ui';
 import { FootballMatchPlan } from '@/components/MatchPlan';
 import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
@@ -180,7 +180,9 @@ export default function FootballMatches() {
 }
 
 // ---------- ficha del partido ----------
-type Tab = 'summary' | 'picks' | 'plan' | 'players' | 'odds' | 'news' | 'stats' | 'lineups' | 'form' | 'h2h' | 'table';
+type Tab = 'summary' | 'picks' | 'plan' | 'players' | 'odds' | 'news' | 'stats' | 'lineups';
+// Lo que hay dentro de Estadísticas: sueltas en el menú eran once pestañas
+type StatView = 'compare' | 'h2h' | 'form' | 'table';
 
 // initialTab: la pestaña con la que se abre (desde Recomendaciones, la suya)
 function MatchDetail({ id, preview, initialTab, onClose }: { id: string; preview: FootballMatch | null; initialTab?: Tab; onClose: () => void }) {
@@ -191,6 +193,7 @@ function MatchDetail({ id, preview, initialTab, onClose }: { id: string; preview
   });
   const m = q.data?.match ?? preview;
   const [tab, setTab] = useState<Tab | null>(initialTab ?? null);
+  const [statView, setStatView] = useState<StatView>('compare');
   const back = (
     <button onClick={onClose} className="flex w-fit cursor-pointer items-center gap-1.5 text-[13px] text-zinc-400 transition hover:text-zinc-100">
       <ArrowLeft size={16} />Volver a partidos
@@ -210,8 +213,7 @@ function MatchDetail({ id, preview, initialTab, onClose }: { id: string; preview
           ['summary', 'Resumen'], ...(st === 'pre' && !m.off ? [['picks', 'Recomendaciones'], ['plan', 'Plan'], ['players', 'Córners, remates y faltas']] as [Tab, string][] : []),
           ...(st === 'post' || m.off ? [] : [['odds', 'Cuotas']] as [Tab, string][]),
           ['news', 'Noticias'],
-          ['stats', 'Estadísticas'], ['lineups', 'Alineaciones'], ['form', 'Forma'], ['h2h', 'H2H'],
-          ...(m.league !== 'copa' && m.league !== 'supercopait' ? [['table', 'Clasificación']] as [Tab, string][] : [])
+          ['stats', 'Estadísticas'], ['lineups', 'Alineaciones']
         ]} right={<Button size="sm" onClick={() => openBet({ sport: 'football', league: m.leagueName, event: targetOfFootball(m).event })}><Plus size={14} /><span className="max-sm:sr-only">Apuesta</span></Button>} />
       </MatchHeader>
       {current === 'odds' ? <SportOdds target={targetOfFootball(m)} />
@@ -221,11 +223,17 @@ function MatchDetail({ id, preview, initialTab, onClose }: { id: string; preview
         : current === 'news' ? <MatchNews sport="football" teams={[m.home, m.away].map(t => ({ key: String(t.id), name: t.name, logo: t.logo }))} />
         : !d ? (q.error ? <ErrorBox error={q.error} /> : <Loading label="Cargando la ficha…" />)
         : current === 'summary' ? <Timeline d={d} />
-          : current === 'stats' ? <div className="flex flex-col gap-3">{!!d.shots?.length && <MatchShotMap m={m} shots={d.shots} />}<Stats d={d} /></div>
-            : current === 'lineups' ? <Lineups d={d} />
-              : current === 'form' ? <Form d={d} />
-                : current === 'h2h' ? <FootballTrends d={d} />
-                : <Table m={m} />}
+          : current === 'stats' ? (
+            <div className="flex min-w-0 flex-col gap-3">
+              <div className="flex"><Tabs value={statView} onChange={setStatView} items={[
+                { value: 'compare', label: 'Comparativa' }, { value: 'h2h', label: 'H2H' }, { value: 'form', label: 'Forma' },
+                ...(m.league !== 'copa' && m.league !== 'supercopait' ? [{ value: 'table' as const, label: 'Clasificación' }] : [])
+              ]} /></div>
+              {statView === 'h2h' ? <FootballTrends d={d} /> : statView === 'form' ? <Form d={d} /> : statView === 'table' ? <Table m={m} />
+                : <>{!!d.shots?.length && <MatchShotMap m={m} shots={d.shots} />}<Stats key={m.id} d={d} /></>}
+            </div>
+          )
+            : <Lineups d={d} />}
     </div>
   );
 }
