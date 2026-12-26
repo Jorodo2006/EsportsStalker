@@ -11,7 +11,7 @@ import { cn, odd, pct, tone } from '@/lib/format';
 import { BOOKS_APART, tooFar } from '@/lib/value';
 import { isPick } from '@/lib/model-progress';
 import { MIN_GROUP, MIN_PRECISE, tuningHealth, weekly, type TuningHealth, type WeekGroup, type WeekSummary } from '@/lib/model-weeks';
-import type { GapBand, ModelTuningRow, ModelWatch, PredictionQueue, PredictionReport, PredictionRow, Sport } from '@/lib/types';
+import type { GapBand, HitTable, ModelTuningRow, ModelWatch, PredictionQueue, PredictionReport, PredictionRow, Sport } from '@/lib/types';
 import { Button, chip, Empty, ErrorBox, Loading, Tabs, td, th } from '@/components/ui';
 import { Panel, panel, TvTabs } from '@/components/viz';
 
@@ -142,6 +142,7 @@ export default function ModelTab() {
       {toolbar}
       <Watch />
       <Registry data={data} sport={sport} />
+      {(sport === 'all' || sport === 'basket') && <Published />}
       <WeeklySummary rows={weekRows} sport={sport} />
       <Tunings sport={sport} />
       <Empty>
@@ -192,6 +193,7 @@ export default function ModelTab() {
       {toolbar}
       <Watch />
       <Registry data={data} sport={sport} />
+      {(sport === 'all' || sport === 'basket') && <Published />}
       <WeeklySummary rows={weekRows} sport={sport} />
       <Tunings sport={sport} />
 
@@ -326,6 +328,52 @@ function Registry({ data, sport }: { data: PredictionReport; sport: SportF }) {
         )}
       </div>
     </Panel>
+  );
+}
+
+// El acierto de las recomendaciones de baloncesto publicadas en los partidos (bets.published_picks: su cuota y su hora no se pueden
+// cambiar) y, aparte y marcada, la simulación con las líneas que ya había. La simulación sólo se enseña aquí
+function Published() {
+  const q = useQuery({ queryKey: ['admin', 'published'], queryFn: () => window.api.admin.published(), staleTime: 60e3 });
+  if (q.error) return <ErrorBox error={q.error} />;
+  if (!q.data) return null;
+  const d = q.data, day = (s: string) => new Date(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }), n = d.real.total?.decided ?? 0;
+  return (
+    <div className="mb-4 grid grid-cols-1 gap-4">
+      <Panel title="Recomendaciones publicadas" aside="Baloncesto">
+        <div className="flex flex-col gap-3 p-4">
+          <Lead>{d.since ? `Las que han salido en la ficha de cada partido desde el ${day(d.since)}, a la cuota de cuando se publicaron.` : 'Todavía no se ha publicado ninguna.'} {d.pending ? `${d.pending} por resolver.` : ''} {n < d.need ? `En los partidos sale «Aún estamos midiendo el acierto» hasta llegar a ${d.need} resueltas (van ${n}).` : ''}</Lead>
+          <HitRows t={d.real} />
+        </div>
+      </Panel>
+      <Panel title="Simulación: no son recomendaciones publicadas" aside="Baloncesto">
+        <div className="flex flex-col gap-3 p-4">
+          <Lead>Lo que habría salido con las reglas de ahora en los partidos desde el {day(d.simulation.since)}, con las líneas guardadas y su última cuota antes de empezar. Nadie las vio así: sólo sirve para decidir, y no sale fuera de Administración.</Lead>
+          <HitRows t={d.simulation} />
+        </div>
+      </Panel>
+    </div>
+  );
+}
+function HitRows({ t }: { t: HitTable }) {
+  if (!t.total) return <p className="text-[13px] text-zinc-400">Ninguna resuelta todavía.</p>;
+  const right = th + ' text-right', num = td + ' text-right tabular-nums';
+  const rows = [['', [t.total]], ['Tipo', t.kind], ['Cuota', t.price], ['Valor', t.ev]] as const;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[640px]">
+        <thead><tr><th className={th}>Grupo</th><th className={right}>Resueltas</th><th className={right}>Partidos</th><th className={right}>Esperaba</th><th className={right}>Acierto</th><th className={right}>A 1 unidad</th><th className={right}>Por unidad (margen)</th></tr></thead>
+        <tbody className="divide-y divide-zinc-800/70">
+          {rows.flatMap(([label, list]) => list.map(g => (
+            <tr key={label + g.key}>
+              <td className={td}>{label && <span className="text-zinc-500">{label} · </span>}{g.key}{g.games < 100 && <span className="ml-2 text-xs text-zinc-500">poca muestra</span>}</td>
+              <td className={num}>{g.decided}</td><td className={num + ' text-zinc-400'}>{g.games}</td><td className={num}>{pct(g.said)}</td><td className={num + ' font-semibold'}>{pct(g.hit)}</td>
+              <td className={cn(num, tone(g.units))}>{units(g.units)}</td><td className={num}>{signedPct(g.roi)} <span className="text-zinc-500">({signedPct(g.lo)} a {signedPct(g.hi)})</span></td>
+            </tr>
+          )))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

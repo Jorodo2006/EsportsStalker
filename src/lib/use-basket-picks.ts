@@ -31,6 +31,8 @@ export function useBasketPicks(games: BasketGame[], book: PickBook = 'all') {
     const full = (p: SlimPick): BasketPick[] => { const game = byId.get(p.game); return game ? [{ ...p, game }] : []; };
     return {
       picks: data.picks.flatMap(full),
+      // Las mejores de cada partido, que elige el servidor (basket-best.ts): sólo con las cuotas de todas las casas
+      best: new Map(Object.entries(data.best ?? {}).map(([id, b]) => [id, { top: b.top && (full(b.top)[0] ?? null), rest: b.rest.flatMap(full) }])),
       returning: data.returning.flatMap(r => full(r.pick).map(pick => ({ pick, more: r.more }))),
       absents: data.absents.flatMap((a): Absent[] => { const game = byId.get(a.game); return game ? [{ ...a, game, rows: a.rows.map(r => ({ ...r, pick: r.pick ? full(r.pick)[0] ?? null : null })) }] : []; })
     };

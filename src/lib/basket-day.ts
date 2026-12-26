@@ -92,12 +92,14 @@ export interface BasketPicksReply {
   returning: { pick: SlimPick; more: number }[];
   backs: { game: string; name: string; teamId: string; photo: string | null; missed: number; debut: boolean }[];
   absents: (Omit<Absent, 'game' | 'rows'> & { game: string; rows: (Omit<AbsentRow, 'pick'> & { pick: SlimPick | null })[] })[];
+  // Las mejores de cada partido (basket-best.ts), que son las que se publican. Sólo con las cuotas de todas las casas
+  best?: Record<string, { top: SlimPick | null; rest: SlimPick[] }>;
   // De cada partido: cuándo se leyeron sus cuotas (0: nunca), si tiene alguna y si la tiene la casa elegida
   games: Record<string, { read: number; any: boolean; book: boolean }>;
 }
 const r5 = <T extends number | null | undefined>(v: T) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : v) as T;
 export const slim = (p: BasketPick): SlimPick => ({
-  ...p, game: p.game.id, p: r5(p.p), pModel: r5(p.pModel), pMarket: r5(p.pMarket), fair: r5(p.fair), ev: r5(p.ev), push: r5(p.push), w: r5(p.w), gap: r5(p.gap), pAvg: r5(p.pAvg), pLow: r5(p.pLow),
+  ...p, game: p.game.id, p: r5(p.p), pModel: r5(p.pModel), pMarket: r5(p.pMarket), fair: r5(p.fair), ev: r5(p.ev), mu: r5(p.mu), push: r5(p.push), w: r5(p.w), gap: r5(p.gap), pAvg: r5(p.pAvg), pLow: r5(p.pLow),
   rel: { ...p.rel, factors: [] }
 });
 

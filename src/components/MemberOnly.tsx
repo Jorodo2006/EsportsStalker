@@ -6,7 +6,7 @@ import { cn } from '@/lib/format';
 import { askLogin, useMember } from './AuthGate';
 import { Button, panelCls } from './ui';
 
-const PERKS = 'Crear una cuenta es gratis: tendrás las recomendaciones del modelo, tu registro de apuestas con la cartera, y podrás hablar con tus amigos y pasaros apuestas.';
+export const PERKS = 'Crear una cuenta es gratis: tendrás las recomendaciones del modelo, tu registro de apuestas con la cartera, y podrás hablar con tus amigos y pasaros apuestas.';
 
 // what: lo que no se ve, en minúscula («las recomendaciones del modelo»); compact: para las bandas al lado de la lista
 export function JoinPrompt({ what, compact, className }: { what: string; compact?: boolean; className?: string }) {

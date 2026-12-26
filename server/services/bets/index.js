@@ -7,6 +7,7 @@ const store = require('./store');
 const auth = require('./auth');
 const settle = require('./settle');
 const predictions = require('./predictions');
+const published = require('./published');
 const friends = require('./friends');
 const ranking = require('./ranking');
 const alerts = require('./alerts');
@@ -112,6 +113,8 @@ const routes = [
   ['POST', '/api/admin/combos', ({ req, body }) => { adminOf(req); return combos.save(body); }],
   ['GET', '/api/admin/combos', ({ req }) => { adminOf(req); return combos.report(); }],
   ['GET', '/api/admin/predictions', ({ req }) => { adminOf(req); return predictions.report(); }],
+  // El acierto de las recomendaciones de baloncesto publicadas de verdad y, aparte, la simulación con las líneas de antes (published.js)
+  ['GET', '/api/admin/predictions/published', ({ req }) => { adminOf(req); return published.report(); }],
   // Las líneas resueltas de un deporte en CSV, para medir el modelo fuera del servidor
   ['GET', '/api/admin/predictions/export', ({ req, res, query: q }) => { adminOf(req); return predictions.exportCsv(res, q); }],
   // Cupo de OddsPapi y últimas lecturas de Bet365 (los tiene el servicio odds; sin las claves)
@@ -197,6 +200,8 @@ const routes = [
   // y el foco de las recomendaciones de esta semana (baloncesto y tenis eligen en el navegador)
   ['GET', '/api/bets/model-weights', async ({ req }) => { who(req); return { ...(await tuning.summary()), focus: await focusToday() }; }],
   ['POST', '/api/bets/settle', async ({ req }) => { who(req); return { changed: await settle.run() }; }],
+  // El acierto de las publicadas, para enseñarlo al lado de las recomendaciones de un partido
+  ['GET', '/api/bets/published', ({ req }) => { who(req); return published.hit(); }],
   // Recomendaciones del modelo, para medir si acierta. No son de nadie: cualquiera con sesión las manda mientras las ve
   ['POST', '/api/bets/predictions', ({ req, body }) => { who(req); return predictions.record(body?.list); }],
 
@@ -228,6 +233,8 @@ const routes = [
   ['POST', '/api/alerts/push/test', ({ req, body }) => push.test(who(req).id, body?.endpoint)],
   // Las líneas de baloncesto que calcula el servicio basket cada pocos minutos (basket/picks.js)
   ['POST', '/internal/predictions', ({ body }) => predictions.record(body?.list)],
+  // Las que se publican en un partido (basket/picks.js): se guardan una vez y no cambian
+  ['POST', '/internal/published', ({ body }) => published.publish(body?.list)],
   // Los manda odds tras cada lectura (sólo por la red interna: el gateway no reparte /internal)
   ['POST', '/internal/alerts/odds', ({ body }) => alerts.fromOdds(body)],
   // Un jugador no juega, duda, está lesionado, sancionado o vuelve según una noticia nueva (football y basket, shared/news.js)

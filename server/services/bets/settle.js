@@ -9,6 +9,7 @@ const client = require('../../shared/client');
 const store = require('./store');
 const { mentions } = require('../../shared/fighters');
 const predictions = require('./predictions');
+const published = require('./published');
 const combos = require('./combos');
 const closing = require('./closing');
 const ticket = require('./ticket');
@@ -484,6 +485,12 @@ async function run() {
     await predictions.settle(resultOf, evaluate, madridDay, { needsStats: key => !!footballCountOf(key.split('|')[1]) });
   } catch (e) {
     console.error('Resolver recomendaciones:', e.message);
+  }
+  // Las publicadas en los partidos de baloncesto: su resultado se apunta una vez y ya no cambia (published.js)
+  try {
+    await published.settle(ref => predictions.verdictOf(ref, { resultOf, evaluate, dayOf: madridDay }));
+  } catch (e) {
+    console.error('Resolver publicadas:', e.message);
   }
   // Las combinadas valoradas, para saber si las buenas lo eran (combos.js)
   try {

@@ -203,6 +203,10 @@ export function checkCombo(scan: TicketScan, pool: PlanPick[], now: number = Dat
     if (level === 'good') level = 'fair';
     notes.push('Las casas no coinciden en alguna selección: se ha contado con la probabilidad más baja y no se da por buena.');
   }
+  if (legs.some(l => l.pick!.cheap)) {
+    if (level === 'good') level = 'fair';
+    notes.push('Alguna selección es de las que la casa sólo da en «más» con cuota baja: ahí el cálculo se pasa de optimista y no se da por buena.');
+  }
   const title = level === 'good' ? 'Buena según el modelo' : level === 'fair' ? 'Ajustada' : level === 'bad' ? 'No compensa' : 'Sin cuota para valorarla';
   const detail = `El modelo da un ${pctText(p)} de que salga entera (entre ${pctText(range[0])} y ${pctText(range[1])}, contando con lo que se puede equivocar) y la cuota justa es ${oddText(fair)}.`
     + (ev != null ? ` A cuota ${oddText(odds)}, el valor esperado es ${evText(ev)}: ${level === 'good' ? 'paga más de lo que debería' : level === 'fair' && seen === 'good' ? 'tendría valor, pero no es de fiar (mira los avisos)' : level === 'fair' ? 'paga más o menos lo que debería' : 'paga bastante menos de lo que debería'}.` : '')

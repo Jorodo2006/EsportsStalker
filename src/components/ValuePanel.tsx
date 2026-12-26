@@ -67,7 +67,7 @@ export function ValuePanel({ v, bank, onBet, onSlip, side: chosen, onSide }: {
           const pModel = side === 'over' ? v.pOver : v.pUnder, fairModel = side === 'over' ? v.fairOver : v.fairUnder;
           const p = s?.p ?? pModel, fair = s ? fairOdds(s.p, v.pPush) : fairModel;
           const mixed = !!s && s.edge != null && s.weight != null && s.weight < 1;
-          const good = !!s && !booksApart(v.gap) && s.ev >= (v.minEv ?? LEAN_EV);
+          const good = !!s && !booksApart(v.gap) && !v.cheap && s.ev >= (v.minEv ?? LEAN_EV);
           return (
             <div key={side} role={onSide ? 'button' : undefined} tabIndex={onSide ? 0 : undefined} aria-pressed={onSide ? chosen === side : undefined}
               title={onSide ? `Ver ${SIDE_LABEL[side].toLowerCase()} de ${v.line} en la gráfica` : undefined}

@@ -16,19 +16,20 @@ const odds = (price = 1.9) => ({ books: ['Betway'], sources: { Betway: { ok: tru
   outcomes: [{ id: 'over', name: 'Más', prices: { Betway: price } }, { id: 'under', name: 'Menos', prices: { Betway: 1.9 } }]
 })) });
 
-function setup({ games = [game(1)], price = () => 1.9, teamLogs = async (_, t) => logs(t) } = {}) {
-  const saved = [], clock = { t: NOW };
+function setup({ games = [game(1)], price = () => 1.9, teamLogs = async (_, t) => logs(t), newsFor } = {}) {
+  const saved = [], published = [], clock = { t: NOW };
   const svc = basketPicks({
     teamLogs, leagueGames: async () => ({ games: [] }), injuries: async () => [], gamesOf: async () => games,
-    dayOf: t => new Date(t).toISOString().slice(0, 10), now: () => clock.t,
+    dayOf: t => new Date(t).toISOString().slice(0, 10), now: () => clock.t, newsFor,
     call: async (service, _m, path, body) => {
       if (path === '/internal/model-weights') return { player: 0.3, team: 0.25, markets: {}, teamKinds: {} };
       if (service === 'odds') return odds(price());
+      if (path === '/internal/published') { published.push(...body.list); return { saved: body.list.length }; }
       saved.push(...body.list);
       return { saved: body.list.length };
     }
   });
-  return { svc, saved, clock };
+  return { svc, saved, published, clock };
 }
 
 test('guarda las líneas de los partidos por jugar sin que nadie abra la pantalla, y no repite las que no cambian', async () => {
@@ -80,4 +81,29 @@ test('con una casa elegida que no tiene cuotas, se dice', async () => {
   const r = await svc.reply({ ids: ['nba:1'], days: ['2026-12-23'], book: 'Winamax' });
   assert.equal(r.considered, 0);
   assert.deepEqual([r.games['nba:1'].any, r.games['nba:1'].book], [true, false]);
+});
+
+test('publica las que enseña y salen a cuenta, una vez cada una, y con la cuota de entonces', async () => {
+  let price = 2.6;
+  const { svc, published, clock } = setup({ price: () => price });
+  const ask = (book) => svc.reply({ ids: ['nba:1'], days: ['2026-12-23'], book });
+  const r = await ask(), { top, rest } = r.best['nba:1'], good = [top, ...rest].filter(p => p && p.ev >= 0.02);
+  assert.ok(good.length >= 1 && rest.length <= 4);
+  assert.deepEqual(published.map(x => x.title).sort(), good.map(p => p.title).sort());
+  assert.equal(published[0].price, 2.6);
+  // Con otra cuota no se vuelve a mandar la misma línea; con una casa elegida no se publica nada
+  const n = published.length;
+  price = 2.7; clock.t += 60e3;
+  await ask(); await svc.record();
+  assert.equal(published.filter(x => x.title === published[0].title).length, 1);
+  assert.equal((await ask('Betway')).best, undefined);
+  assert.ok(published.length >= n);
+});
+
+test('el jugador que según las noticias no juega no sale entre las mejores, y el que duda va marcado', async () => {
+  const about = (name, status) => ({ title: `${name} noticia`, summary: '', source: 'x', url: 'https://x', published: new Date(NOW - 36e5).toISOString(), teams: ['nba:1', 'nba:2'], players: [name], tags: ['baja'], outs: [{ name, team: 'nba:1', status }] });
+  const { svc } = setup({ price: () => 2.6, newsFor: async () => [about('Jugador 1', 'out'), about('Jugador 2', 'doubt')] });
+  const { top, rest } = (await svc.reply({ ids: ['nba:1'], days: ['2026-12-23'] })).best['nba:1'], list = [top, ...rest].filter(Boolean);
+  assert.ok(list.every(p => p.who.name !== 'Jugador 1'));
+  assert.ok(list.every(p => p.newsNote === 'En duda'));
 });

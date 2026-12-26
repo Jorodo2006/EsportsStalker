@@ -183,7 +183,7 @@ export function BasketAnalyzer({ player, games = [], injuries = [], odds }: { pl
         <Moved seen={player.market === market && player.line === L ? player.seen : undefined} now={R.sides} />
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_1fr]">
           <ValuePanel bank={bank}
-            v={{ line: L!, pOver: R.pOver, pUnder: R.pUnder, pPush: R.pPush, fairOver: R.fairOver, fairUnder: R.fairUnder, margin: R.market.margin, exact: R.market.exact, sides: R.sides, rel: R.rel, verdict: R.verdict, gap: R.gap, minEv: MIN_PICK_EV }}
+            v={{ line: L!, pOver: R.pOver, pUnder: R.pUnder, pPush: R.pPush, fairOver: R.fairOver, fairUnder: R.fairUnder, margin: R.market.margin, exact: R.market.exact, sides: R.sides, rel: R.rel, verdict: R.verdict, gap: R.gap, cheap: R.cheap, minEv: MIN_PICK_EV }}
             side={side} onSide={setSide}
             onSlip={s => addToSlip({ sport: 'basket', status: 'pending', ...betOf(s) })} />
           <div className="flex flex-col gap-5">

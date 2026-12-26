@@ -165,8 +165,16 @@ export interface PredictionRow {
   sport: Sport; group: string; league: string; book: string; price: number; firstPrice: number; closePrice: number | null; firstAt?: string; p: number; pModel: number | null;
   pMarket: number | null; ev: number; rel: number | null; status: 'won' | 'lost' | 'void'; start: string; title: string; event: string; result: string | null;
   apart?: boolean; // las casas se separaban más de BOOKS_APART: no fue recomendación
+  ladder?: boolean; // escalera barata (SKIP_LADDER): no es recomendación
   extra?: boolean; // recomendada de baloncesto fuera de la muestra al azar: no cuenta al medir todas las líneas
 }
+// El acierto de las recomendaciones de baloncesto publicadas (bets.published_picks). Con menos de 100 resueltas no hay cifras (measuring).
+// said: el acierto que se esperaba; roi: resultado por unidad apostada
+export interface PublishedHit { measuring: boolean; won?: number; decided?: number; said?: number; roi?: number }
+// Lo mismo con detalle, para los administradores: las de verdad y la simulación con las líneas que ya había
+export interface HitGroup { key: string; n: number; games: number; decided: number; won: number; said: number; hit: number; units: number; roi: number; lo: number; hi: number }
+export interface HitTable { total: HitGroup | null; kind: HitGroup[]; price: HitGroup[]; ev: HitGroup[] }
+export interface PublishedReport { since: string | null; pending: number; unknown: number; need: number; real: HitTable; simulation: HitTable & { since: string } }
 // Lo que falta por resolver, por lo que le pasa: por jugar, en juego (menos de 2 h), acabadas esperando resultado y sin poder
 // resolver en 4 días (fuera de las cuentas). oldestWaiting: el partido más antiguo de las que esperan resultado
 export interface PredictionQueue { resolved: number; upcoming: number; playing: number; waiting: number; unknown: number; oldestWaiting: string | null }
@@ -825,6 +833,7 @@ export interface Api {
     authEvents(p?: { kind?: string; limit?: number; before?: string }): Promise<AuthEventRow[]>;
     // Acierto del modelo: las recomendaciones resueltas de todos los deportes
     predictions(): Promise<PredictionReport>;
+    published(): Promise<PublishedReport>;
     // «Valorar una combinada»: enlazar una selección escrita a mano, guardar la valoración (sin quién la hizo) y si acierta al valorar
     comboLink(q: { text: string; match?: string; event?: string; date?: string }): Promise<{ event: string; league: string; market: string; selection: string; ref: BetRef }>;
     comboHelp(): Promise<ComboHelp>;
@@ -871,6 +880,7 @@ export interface Api {
     settle(): Promise<{ changed: number }>;
     export(): Promise<string | null>; import(): Promise<number>;
     // Recomendaciones del modelo, para medir si acierta (no son de ningún usuario)
+    published(): Promise<PublishedHit>;
     recordPredictions(list: PredictionIn[]): Promise<{ saved: number }>;
     // Enviar una apuesta tuya a amigos (sin tu importe ni tus notas; ven cómo va)
     share(id: string, to: string[], note?: string): Promise<{ sent: number }>;

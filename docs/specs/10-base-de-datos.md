@@ -403,6 +403,9 @@ Las lecturas de Bet365 se guardan en `odds.imports` como las de las otras casas 
 
 ## Migración 035 (22-12-2026)
 
+`bets.published_picks` (migración 038): las recomendaciones de baloncesto publicadas en la ficha, con su cuota y su hora (`published_at`). Una por partido, línea y lado.
+Los disparadores `publicadas_fijas` y `publicadas_sin_vaciar` sólo dejan pasar de pendiente a resuelta. Sin datos de ningún usuario.
+
 `bets.combo_checks`: las valoraciones de *Valorar una combinada*, para medir si acierta. Sin `user_id` a propósito: no son apuestas de
 nadie. `digest` (las selecciones y la cuota) evita contar dos veces la misma; `p`, `p_low`, `p_high` y `p_product`, lo que dijo el modelo,
 su margen y lo que saldría multiplicando; `legs`, cada selección con su estado; `status`: `pending`, `won`, `lost`, `void` o `unknown`.

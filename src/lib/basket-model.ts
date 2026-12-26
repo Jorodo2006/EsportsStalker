@@ -3,7 +3,7 @@
 // y el valor, la fiabilidad y el veredicto con las funciones comunes de value.ts.
 import type { BasketLogGame, BasketTeamLogs, MatchOdds } from './types';
 import type { GameCtx } from './basket-context';
-import { MIN_PICK_EV, devig, devigBooks, fairOdds, lineProbs, relCommon, reliability, sideValue, tooFar, verdict, type Side, type SideValue, type Verdict } from './value';
+import { MIN_PICK_EV, cheapLadder, devig, devigBooks, fairOdds, lineProbs, relCommon, reliability, sideValue, tooFar, verdict, type Side, type SideValue, type Verdict } from './value';
 
 type G = BasketLogGame;
 
@@ -187,6 +187,7 @@ export interface BasketAnalysis {
   modelOver: number; histOver: number;
   market: { over: number | null; under: number | null; margin: number | null; exact: boolean };
   // Lo que se separan las casas en esta línea y, para medirlo, la media y la más baja de cada lado (devigBooks); null con una sola casa
+  cheap: boolean; // escalera barata (cheapLadder de value.ts): no se recomienda
   gap: number | null; houses: { avg: { over: number; under: number } | null; low: { over: number; under: number } | null };
   sides: SideValue[];
   rel: ReturnType<typeof reliability>; // la del lado con más valor
@@ -255,6 +256,7 @@ export function analyze(games: G[], market: BasketMarket, line: number, odds: Li
   const relBySide = { over: reliability(relFactors, penalties), under: reliability(relFactors, [...penalties, ...matePenalty]) };
   const bestSide = sides.slice().sort((a, b) => b.ev - a.ev)[0]?.side ?? (pOver >= pUnder ? 'over' : 'under');
   const rel = relBySide[bestSide];
+  const cheap = !!odds.over && cheapLadder(!(odds.under && odds.under > 1), odds.over);
 
   const M = BASKET_MARKETS[market];
   const reg = games.filter(g => g.type !== 'pre');
@@ -286,8 +288,8 @@ export function analyze(games: G[], market: BasketMarket, line: number, odds: Li
   return {
     mu, sigma, projMin: P.projMin, factors: P.factors,
     pOver, pUnder, pPush, fairOver: (1 - pPush) / pOver, fairUnder: (1 - pPush) / pUnder,
-    modelOver: model.over, histOver: empOver, market: mk, gap, houses: { avg: all?.avg ?? null, low: all?.low ?? null }, sides, rel, relBySide,
-    verdict: noFreshUnder(verdict(sides, rel.score, line, pOver >= pUnder ? 'over' : 'under', FAR_WARN.player, { minEv: MIN_PICK_EV, gap }), mates),
+    modelOver: model.over, histOver: empOver, market: mk, gap, cheap, houses: { avg: all?.avg ?? null, low: all?.low ?? null }, sides, rel, relBySide,
+    verdict: noFreshUnder(verdict(sides, rel.score, line, pOver >= pUnder ? 'over' : 'under', FAR_WARN.player, { minEv: MIN_PICK_EV, gap, cheap }), mates),
     splits, ladder, weight: w
   };
 }
@@ -317,7 +319,7 @@ export function scanLine(games: G[], market: BasketMarket, line: number, side: S
   const hit = (list: G[]) => ({ n: list.length, won: list.filter(g => (side === 'over' ? f(g) > line : f(g) < line)).length });
   return {
     mu: R.mu, projMin: R.projMin, rel: R.relBySide[side], push: R.pPush, w: R.weight,
-    p, fair: fairOdds(p, R.pPush), pModel, value, gap: R.gap, pAvg: R.houses.avg?.[side] ?? null, pLow: R.houses.low?.[side] ?? null,
+    p, fair: fairOdds(p, R.pPush), pModel, value, gap: R.gap, cheap: R.cheap, pAvg: R.houses.avg?.[side] ?? null, pLow: R.houses.low?.[side] ?? null,
     played: reg.length, last5: hit(reg.slice(0, 5)), last10: hit(reg.slice(0, 10)), season: hit(reg.filter(g => g.season === ctx.currentSeason))
   };
 }

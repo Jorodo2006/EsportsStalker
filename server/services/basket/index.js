@@ -231,7 +231,7 @@ const players = playerIndex({
 
 const picks = basketPicks({
   teamLogs: (lg, id) => league(lg).src.teamLogs(lg, id), leagueGames: lg => league(lg).src.leagueGames(lg),
-  injuries: injuriesWithNews, gamesOf: between, dayOf: madridDay, call: client.call
+  injuries: injuriesWithNews, gamesOf: between, dayOf: madridDay, call: client.call, newsFor: keys => news.newsFor(keys)
 });
 
 migrate('basket', path.join(__dirname, 'migrations'))

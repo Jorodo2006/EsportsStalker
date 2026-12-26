@@ -15,6 +15,11 @@ const PHOTO = /^https:\/\/(?:a\.espncdn\.com|media-cdn\.incrowdsports\.com|media
 // comprueba predicciones.test.js)
 const BOOKS_APART = 0.15;
 const APART_SQL = `coalesce(books_gap, 0) > ${BOOKS_APART}`;
+// Las escaleras de jugador baratas tampoco se recomiendan, y es provisional: el mismo tramo que SKIP_LADDER de src/lib/value.ts (null: vuelven)
+const SKIP_LADDER = { from: 1.2, to: 1.5 };
+const LADDER_SQL = SKIP_LADDER ? `(one_sided IS TRUE AND price >= ${SKIP_LADDER.from} AND price < ${SKIP_LADDER.to})` : 'false';
+// Lo que no es recomendación aunque tenga valor
+const BARRED_SQL = `(${APART_SQL} OR ${LADDER_SQL})`;
 
 // Lo que llega lo manda el navegador de cualquier usuario con sesión: se valida todo y lo que no cuadra se descarta
 function clean(x) {
@@ -116,7 +121,7 @@ const queueOf = r => ({ resolved: r.resolved, upcoming: r.upcoming, playing: r.p
 // isPick de src/lib/model-progress.ts); del resto de líneas de baloncesto, que son miles al día, una muestra al azar por semana, la misma
 // cada vez (extra: una recomendada que no entró en la muestra; no cuenta al medir todas las líneas, que saldrían inclinadas hacia ellas). Antes eran las 20.000 más recientes: unos días de baloncesto dejaban fuera las semanas anteriores y los demás deportes
 const WEEK_SAMPLE = 1500;
-const PICK_SQL = `(sport <> 'basket' OR (ev >= 0.02 AND coalesce(rel, 0) >= 55 AND NOT ${APART_SQL}))`;
+const PICK_SQL = `(sport <> 'basket' OR (ev >= 0.02 AND coalesce(rel, 0) >= 55 AND NOT ${BARRED_SQL}))`;
 // Las líneas de baloncesto con dos casas o más, según lo que se separaban: cuánto acertaron frente a lo que decían de media y a la más
 // baja. Por encima del límite, si aciertan más cerca de la media que de la más baja, el límite sobra o es corto
 const GAPS_SQL = `SELECT band / 100.0 AS from, count(*)::int AS n, count(DISTINCT match)::int AS games, avg((status = 'won')::int)::float AS hit,
@@ -129,7 +134,7 @@ async function report() {
     WITH done AS (
       SELECT *, ${PICK_SQL} AS pick, row_number() OVER (PARTITION BY sport, date_trunc('week', start AT TIME ZONE 'Europe/Madrid') ORDER BY md5(id::text)) AS k
       FROM bets.predictions WHERE status IN ('won', 'lost', 'void') AND start > now() - interval '365 days')
-    SELECT sport, grp, league, book, price::float, first_price::float, close_price::float, p::float, p_model::float, p_market::float, ev::float, rel, status, start, first_at, title, event, result, ${APART_SQL} AS apart, (sport = 'basket' AND k > ${WEEK_SAMPLE}) AS extra
+    SELECT sport, grp, league, book, price::float, first_price::float, close_price::float, p::float, p_model::float, p_market::float, ev::float, rel, status, start, first_at, title, event, result, ${APART_SQL} AS apart, (sport = 'basket' AND ${LADDER_SQL}) AS ladder, (sport = 'basket' AND k > ${WEEK_SAMPLE}) AS extra
     FROM done WHERE pick OR k <= ${WEEK_SAMPLE}
     ORDER BY start DESC LIMIT 60000`);
   const { rows: [c] } = await query(`SELECT count(*) FILTER (WHERE status = 'pending')::int AS pending, ${QUEUE}, min(first_at) AS since FROM bets.predictions`);
@@ -141,7 +146,7 @@ async function report() {
     queue: { ...queueOf(c), bySport: Object.fromEntries(per.map(r => [r.sport, queueOf(r)])) },
     rows: rows.map(r => ({
       sport: r.sport, group: r.grp, league: r.league, book: r.book, price: r.price, firstPrice: r.first_price, closePrice: r.close_price, p: r.p, pModel: r.p_model,
-      pMarket: r.p_market, ev: r.ev, rel: r.rel, status: r.status, start: r.start, firstAt: r.first_at, title: r.title, event: r.event, result: r.result, ...(r.apart ? { apart: true } : {}), ...(r.extra ? { extra: true } : {})
+      pMarket: r.p_market, ev: r.ev, rel: r.rel, status: r.status, start: r.start, firstAt: r.first_at, title: r.title, event: r.event, result: r.result, ...(r.apart ? { apart: true } : {}), ...(r.ladder ? { ladder: true } : {}), ...(r.extra ? { extra: true } : {})
     }))
   };
 }
@@ -179,4 +184,4 @@ async function exportCsv(res, { sport, days }) {
   res.end();
 }
 
-module.exports = { record, settle, verdictOf, report, clean, exportCsv, cell, BOOKS_APART, APART_SQL };
+module.exports = { record, settle, verdictOf, report, clean, exportCsv, cell, BOOKS_APART, APART_SQL, SKIP_LADDER, BARRED_SQL };

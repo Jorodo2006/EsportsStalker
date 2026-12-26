@@ -343,6 +343,30 @@ npx esbuild scripts/calib-escaleras.ts --bundle --platform=node --outfile=<tempo
 npx esbuild scripts/racha-casa.ts --bundle --platform=node --outfile=<temporal>/rc.cjs && node <temporal>/rc.cjs <carpeta>
 ```
 
+## Las mejores del partido (26-12-2026)
+
+`Resumen → Recomendaciones` de la ficha (`src/views/basket/match/TopPicks.tsx`) enseña como mucho 5, elegidas por `bestOf` (`src/lib/basket-best.ts`) en el
+servidor (`best` de `/api/basket/picks`): una por jugador, una por equipo y una del total, de más a menos valor.
+
+- Llegan las de valor del 2 % o más. Si no llega ninguna, el título es «En este partido, ninguna sale a cuenta» y salen las que más se acercan.
+- No entran quien es baja, las líneas en las que las casas no coinciden ni las escaleras baratas. Quien está en duda lleva su etiqueta.
+- En grande va la de más valor de las que pueden (`canBeBig`): cuota entre 1,50 y 3 (`BIG_ODDS`), sin alejarse mucho de la casa y con la proyección a favor. Si
+  ninguna cumple no hay grande, sólo tarjetas. Las otras llevan su aviso: cuota alta, proyección en contra o lejos de la casa.
+- Total, equipo y cuarto hacia el mismo lado son la misma idea: sólo sale una, la de más valor de las que pueden ir en grande con un 2 % o más y, si no hay, la de más valor, con sus avisos. Si quedan ligadas los puntos de un equipo (o el total) y lo que anota
+  o reparte un jugador suyo, se avisa (`linkedPairs`, con las correlaciones de 0,1 o más de `combo-corr.ts`).
+- El botón de las que no salen a cuenta va sin relleno.
+- Estas reglas y sus constantes no se tocan mirando la simulación hasta tener 100 recomendaciones publicadas y resueltas (decisión de Roberto, 26-12-2026): con
+  tan pocos partidos sería ajustar al azar.
+- Sin cuenta, el aviso de crear cuenta con el mismo aspecto, y la ficha se abre en *Claves*.
+
+**Escaleras baratas** (`SKIP_LADDER`, `cheapLadder` de `src/lib/value.ts`): una línea que sólo tiene «más» y paga entre 1,20 y 1,50 no se recomienda en ningún
+sitio. Con `null` se quita la regla (también en `server/services/bets/predictions.js`).
+
+**Acierto publicado** (`bets.published_picks`, `server/services/bets/published.js`): el servicio `basket` publica las que llegan al 2 % cada 5 min y al pedirlas,
+con la primera cuota y la hora de la base de datos. Un disparador rechaza cualquier cambio que no sea apuntar el resultado, y no admite partidos ya empezados. Cuenta toda línea
+publicada, aunque luego cambie la cuota o la sustituya otra. Con 100 resueltas o más se enseñan las acertadas, el total, el acierto esperado y el resultado por unidad,
+también si es negativo. En *Administración → Acierto del modelo* salen además por tipo, cuota y valor, y al lado la simulación con las líneas de antes, marcada como tal.
+
 ## Puntos de los equipos
 
 `GET /api/basket/league-games/:league` da los partidos terminados de toda la liga, esta temporada y la anterior, con los puntos de cada

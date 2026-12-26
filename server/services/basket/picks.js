@@ -1,7 +1,9 @@
 // Recomendaciones de baloncesto en el servidor (desde el 22-12-2026): el mismo modelo que la interfaz (src/lib/basket-day.ts, que carga
-// shared/modelo.js) con las cuotas del servicio odds, los partidos de cada jugador y las bajas. Hace dos cosas:
+// shared/modelo.js) con las cuotas del servicio odds, los partidos de cada jugador y las bajas. Hace tres cosas:
 //  · Contesta a /api/basket/picks: la pantalla pide sólo el resultado. Antes cada navegador se bajaba los partidos de todos los
 //    equipos de la jornada y calculaba miles de líneas, también en el móvil.
+//  · Elige las mejores de cada partido (src/lib/basket-best.ts) y guarda las que publica, con su cuota y su hora, en
+//    bets.published_picks: lo que se ve en el partido y lo que se mide es lo mismo
 //  · Cada EVERY calcula los partidos de las próximas 48 h y guarda sus líneas en bets.predictions. Antes sólo se guardaban si alguien
 //    abría la pantalla: sin visitas, ni se medía el modelo, ni se reajustaba (bets/tuning.js), ni salían avisos de valor.
 // No lee ninguna casa ni pide lecturas: sólo usa las cuotas que ya hay
@@ -17,9 +19,9 @@ const hash = v => crypto.createHash('sha1').update(JSON.stringify(v ?? null)).di
 const breathe = () => new Promise(r => setImmediate(r));
 
 // teamLogs(liga, equipo), leagueGames(liga), injuries(), gamesOf(desde, hasta) (días de España), call: las del servicio (o de prueba)
-function basketPicks({ teamLogs, leagueGames, injuries, gamesOf, dayOf, call, now = Date.now }) {
+function basketPicks({ teamLogs, leagueGames, injuries, gamesOf, dayOf, call, newsFor = async () => [], now = Date.now }) {
   let lib = null;
-  const load = async () => (lib ??= Object.assign({}, ...(await Promise.all(['basket-day', 'basket-picks', 'basket-model', 'basket-teams', 'basket-prediction', 'book-age'].map(modelo)))));
+  const load = async () => (lib ??= Object.assign({}, ...(await Promise.all(['basket-day', 'basket-picks', 'basket-model', 'basket-teams', 'basket-prediction', 'basket-best', 'news', 'book-age'].map(modelo)))));
 
   // Lo pedido hace un momento, con su huella: sólo se recalcula un partido si algo suyo ha cambiado de verdad
   const kept = new Map();
@@ -73,12 +75,46 @@ function basketPicks({ teamLogs, leagueGames, injuries, gamesOf, dayOf, call, no
     return out;
   }
 
+  // Las mejores de un partido por jugar. Las noticias de sus equipos cuentan igual que en la interfaz (src/lib/news.ts): la que dice que
+  // el jugador duda o está lesionado le baja la fiabilidad, y si no juega, fuera
+  async function bestFor(r) {
+    const g = r.game;
+    if (g.state !== 'pre' || +new Date(g.date) <= now() || !r.lines.length) return { top: null, rest: [] };
+    const keys = [`${g.league}:${g.away.id}`, `${g.league}:${g.home.id}`];
+    const { v: news } = await soft(`noticias ${g.id}`, keep(`news:${g.id}`, 60e3, () => newsFor(keys)));
+    const seen = new Map();
+    const newsOf = name => { if (!seen.has(name)) seen.set(name, lib.keyNews(news, keys, name, now())); return seen.get(name); };
+    const lines = !news?.length ? r.lines : r.lines.flatMap(p => {
+      const k = p.who && newsOf(p.who.name);
+      if (!k?.player) return [p];
+      if (k.status === 'out' || k.status === 'suspended') return [];
+      return [{ ...p, rel: lib.withNews(p.rel, k), ...(k.status === 'doubt' || k.status === 'injured' ? { newsNote: k.status === 'doubt' ? 'En duda' : 'Lesionado' } : {}) }];
+    });
+    return lib.bestOf(lines);
+  }
+  // Se guardan al publicarlas, sólo las que salen a cuenta, y una vez cada línea: si después cambia su cuota, cuenta la de entonces
+  const published = new Map(); // línea → cuándo empieza su partido
+  async function publish(best) {
+    const fresh = [best.top, ...best.rest].filter(p => p && lib.isGood(p)).map(lib.basketPrediction).filter(x => x && !published.has(`${x.match}|${x.key}|${x.out}`));
+    if (!fresh.length) return;
+    await soft('publicar', call('bets', 'POST', '/internal/published', { list: fresh }).then(() => { for (const x of fresh) published.set(`${x.match}|${x.key}|${x.out}`, +new Date(x.start)); }));
+  }
+
   // Para la interfaz: ?ids=nba:1,nba:2&days=2026-12-22,2026-12-23&book=Betway. Los días (de España) dicen dónde buscar esos partidos
   async function reply({ ids, days, book }) {
     const list = [...new Set(days)].sort();
     const found = new Map((await Promise.all(list.map(d => gamesOf(d, d)))).flat().map(g => [g.id, g]));
     const games = ids.map(id => found.get(id)).filter(Boolean);
-    return (await load()).replyOf(await results(games, BOOKS.includes(book) ? book : 'all'));
+    const one = BOOKS.includes(book), computed = await results(games, one ? book : 'all');
+    const out = (await load()).replyOf(computed);
+    if (one) return out;
+    out.best = {};
+    for (const r of computed) {
+      const b = await bestFor(r);
+      await publish(b);
+      out.best[r.game.id] = { top: b.top && lib.slim(b.top), rest: b.rest.map(lib.slim) };
+    }
+    return out;
   }
 
   // ---------- guardar lo que dice el modelo antes de cada partido ----------
@@ -92,6 +128,7 @@ function basketPicks({ teamLogs, leagueGames, injuries, gamesOf, dayOf, call, no
       // De uno en uno: si un partido falla, los demás se guardan
       try {
         const [r] = await results([g]);
+        await publish(await bestFor(r));
         const fresh = r.lines.map(lib.basketPrediction).filter(Boolean)
           .map(x => ({ x, id: `${x.match}|${x.key}|${x.out}`, sig: `${x.price}|${x.p.toFixed(3)}|${x.booksGap?.toFixed(2) ?? ''}|${x.start}` })).filter(y => sent.get(y.id)?.sig !== y.sig);
         for (let i = 0; i < fresh.length; i += BATCH) {
@@ -103,6 +140,7 @@ function basketPicks({ teamLogs, leagueGames, injuries, gamesOf, dayOf, call, no
       } catch (e) { failed++; console.error('[basket] guardar recomendaciones:', g.id, e.message); }
     }
     // Fuera lo de los partidos que ya han empezado y lo calculado que no se ha vuelto a pedir
+    for (const [k, v] of published) if (v < t) published.delete(k);
     for (const [k, v] of sent) if (v.start < t) sent.delete(k);
     for (const [k, v] of done) if (t - v.t > 6 * HOUR) done.delete(k);
     for (const [k, v] of kept) if (t - v.t > HOUR) kept.delete(k);

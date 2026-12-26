@@ -18,12 +18,12 @@ import type { BasketGame, BasketInjury, BasketSide } from '@/lib/types';
 import { BasketAnalyzer, LEAGUE_NAME, type Picked } from '@/components/BasketAnalyzer';
 import { BasketLineScanner } from '@/components/BasketLineScanner';
 import { useBasketOdds } from '@/components/BasketOdds';
-import { BasketPicksBoard } from '@/components/BasketPicks';
 import { GamePoints } from '@/components/BasketPoints';
 import { BasketTeamSheet, useTeam } from '@/components/BasketTeamSheet';
 import { BasketMatchPlan } from '@/components/MatchPlan';
 import { MatchNews } from '@/components/MatchNews';
 import { SheetScroll } from '@/components/sport';
+import { useMember } from '@/components/AuthGate';
 import { Button, Tabs } from '@/components/ui';
 import { GameStats } from './match/GameStats';
 import { HeadToHead } from './match/HeadToHead';
@@ -32,6 +32,7 @@ import { OddsMain } from './match/OddsMain';
 import { Rosters, type OnPlayer } from './match/Rosters';
 import { Summary } from './match/Summary';
 import { TeamsTab } from './match/TeamsTab';
+import { TopPicks } from './match/TopPicks';
 
 const pickedOf = (p: BasketPick): Picked => ({
   id: p.who!.id, name: p.who!.name, league: p.game.league, headshot: p.who!.headshot, teamId: p.who!.teamId, game: p.game, market: p.marketKey ?? undefined, line: p.line,
@@ -46,7 +47,8 @@ export function GameDetail({ game, injuries, from, onClose }: { game: BasketGame
   useEffect(() => clearFocus(game.id), [game.id]);
   // Abierto desde un aviso de valor: una línea de jugador va a su análisis (Valor de jugador); las de equipo, a las recomendaciones
   const af = useAlertFocus(game.id), afLine = af ? basketPlayerLine(af.key) : null;
-  const [chosen, setView] = useState<GameView>(() => startView(st, { focus: !!focus, pick: from ? (from.who ? 'player' : 'team') : undefined, alert: af ? (afLine ? 'player' : 'other') : undefined }));
+  const member = useMember();
+  const [chosen, setView] = useState<GameView>(() => startView(st, { member, focus: !!focus, pick: from ? (from.who ? 'player' : 'team') : undefined, alert: af ? (afLine ? 'player' : 'other') : undefined }));
   const view = viewFor(chosen, st), tab = tabOf(view), tabs = tabsFor(st), views = tabs.find(t => t.id === tab)!.views;
   // Al volver a una pestaña, la vista que se dejó en ella
   const last = useRef<Partial<Record<GameTab, GameView>>>({});
@@ -103,7 +105,7 @@ export function GameDetail({ game, injuries, from, onClose }: { game: BasketGame
       </div>
       {views.length > 1 && <div className="flex"><Tabs value={view} onChange={setView} items={views.map(([value, label]) => ({ value, label: value === 'value' && player ? `Valor: ${player.name}` : label }))} /></div>}
       {view === 'claves' ? <Summary game={game} colors={colors} teams={teams} odds={odds.data} injuries={injuries} />
-        : view === 'picks' ? <BasketPicksBoard games={[game]} onOpen={openPick} onOdds={() => setView('odds')} />
+        : view === 'picks' ? <TopPicks game={game} colors={colors} onOpen={openPick} onOdds={() => setView('odds')} />
         : view === 'plan' ? <BasketMatchPlan game={game} />
         : view === 'odds' ? <OddsMain game={game} colors={colors} odds={odds.data} />
         : view === 'points' ? <GamePoints key={teamPick?.id} game={game} odds={odds.data} initial={teamPick?.period && teamPick.pointKind ? { period: teamPick.period, kind: teamPick.pointKind, line: teamPick.line } : undefined} />

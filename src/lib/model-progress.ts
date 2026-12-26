@@ -9,7 +9,7 @@ import { mondayOf } from './model-weeks';
 
 // De baloncesto se guardan todas las líneas calculadas: recomendadas son las de valor (hasValue en basket-picks.ts); en el resto
 // sólo se guardan las que se enseñan, salvo las de «Remates y faltas» sin cuota de la casa, que no son recomendación
-export const isPick = (r: PredictionRow) => (r.sport !== 'basket' || (verdictOf(r.ev, r.rel ?? 0) === 'BET' && !r.apart)) && !!r.book;
+export const isPick = (r: PredictionRow) => (r.sport !== 'basket' || (verdictOf(r.ev, r.rel ?? 0) === 'BET' && !r.apart && !r.ladder)) && !!r.book;
 
 export type GoalId = 'roi' | 'calib' | 'market' | 'clv';
 export interface Goal {

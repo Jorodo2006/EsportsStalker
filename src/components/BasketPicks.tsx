@@ -11,7 +11,7 @@ import { injuryEs } from '@/lib/basket-labels';
 import { parseLine } from '@/lib/basket-model';
 import { PICK_BOOKS, PICK_GROUPS, arrangePicks, bestPicks, farAbove, farLeftOut, farNote, hasValue, pickVerdict, playerKeyOf, type BasketPick, type MoreValue, type PickBook, type PickFilters, type PickGroup } from '@/lib/basket-picks';
 import { VERDICT_LABEL } from '@/lib/value';
-import type { BasketGame, BasketSide } from '@/lib/types';
+import type { BasketGame, BasketSide, SlipLeg } from '@/lib/types';
 import { sized } from '@/lib/img';
 import type { Side } from '@/lib/value';
 import { LEAGUE_NAME, esTime } from './BasketAnalyzer';
@@ -46,7 +46,7 @@ const MIN_ODDS = [1.3, 1.5, 1.7, 2, 2.5];
 const DEFAULT_MIN_ODDS = 1.5;
 const bookOf = (prefs: { book?: unknown }): PickBook => (PICK_BOOKS.some(b => b.value === prefs.book) ? prefs.book as PickBook : 'all');
 const PAGE = 8;
-const ago = (ms: number) => { const m = Math.round(ms / 60e3); return m < 60 ? `hace ${m} min` : `hace ${Math.round(m / 60)} h`; };
+export const ago = (ms: number) => { const m = Math.round(ms / 60e3); return m < 1 ? 'hace un momento' : m < 60 ? `hace ${m} min` : `hace ${Math.round(m / 60)} h`; };
 const eventOf = (g: BasketGame) => `${g.away.abbr} @ ${g.home.abbr}`;
 // Sólo se enseña: lo que se apunta en la apuesta sigue siendo eventOf (el resolvedor y los avisos leen ese texto)
 const cupTag = (g: BasketGame) => (g.cup ? ' (NBA Cup)' : '');
@@ -54,7 +54,10 @@ const cupTag = (g: BasketGame) => (g.cup ? ' (NBA Cup)' : '');
 export const usePickAdd = () => {
   const { addToSlip } = useApp();
   // Las de jugador llevan su línea (para resolverse solas); las de equipo las reconoce el servidor por el texto si puede
-  return (p: BasketPick) => addToSlip({
+  return (p: BasketPick) => addToSlip(legOf(p));
+};
+// La selección que va al cupón: con ella se sabe también si ya está (lib/slip-has.ts)
+export const legOf = (p: BasketPick): SlipLeg => ({
     sport: 'basket', status: 'pending', league: LEAGUE_NAME[p.game.league], event: eventOf(p.game), market: p.market, selection: p.selection, odds: p.price, bookmaker: p.book,
     ...(() => {
       const key = playerKeyOf(p);
@@ -63,7 +66,6 @@ export const usePickAdd = () => {
       return key ? { ref: { sport: 'basket' as const, match: p.game.id, start: p.game.date, key, out: p.side, modelo }, live: { match: matchOfGame(p.game), key, out: p.side } } : {};
     })()
   });
-};
 
 const tip = (p: BasketPick) => `${p.market}: ${p.selection}. Modelo ${p0(p.pModel)}${p.pMarket != null ? `, casas ${p0(p.pMarket)}, modelo + casas ${p0(p.p)}` : ''}. Fiabilidad ${p.rel.score}/100. Cuota justa ${odd(p.fair)}`;
 

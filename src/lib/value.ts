@@ -43,6 +43,13 @@ export const booksApart = (gap?: number | null) => gap != null && gap > BOOKS_AP
 export const APART_LABEL = 'Las casas no coinciden';
 export const apartText = (gap: number) => `${APART_LABEL}: se separan ${Math.round(gap * 100)} puntos en esta línea. Se usa la probabilidad más baja y no se recomienda.`;
 
+// Las escaleras de jugador baratas (sólo «más», cuota de 1,20 a menos de 1,50) no se recomiendan (decisión del 26-12-2026): ahí LADDER_POWER
+// se pasa (la casa decía 71,6 % y acertaban el 67,2 %, 23 partidos) y con esos 4 puntos menos casi ninguna llega al valor mínimo. Es
+// provisional: con null vuelven a salir. El servidor tiene la misma regla en predictions.js (lo comprueba predicciones.test.js)
+export const SKIP_LADDER: { from: number; to: number } | null = { from: 1.2, to: 1.5 };
+export const cheapLadder = (oneSided: boolean | null | undefined, price: number) => !!SKIP_LADDER && !!oneSided && price >= SKIP_LADDER.from && price < SKIP_LADDER.to;
+export const LADDER_TEXT = 'La casa sólo da el «más» de esta línea y a esta cuota el cálculo se pasa de optimista: no se recomienda hasta medirlo mejor.';
+
 export function devigBooks(books: { over?: number | null; under?: number | null }[], ladder = false) {
   let w = 0, over = 0, margin = 0, guess = 0, nExact = 0, n = 0, lo = 1, hi = 0;
   for (const b of books) {
@@ -162,12 +169,13 @@ export const verdictOf = (ev: number, rel: number, minEv = LEAN_EV): 'BET' | 'LE
 // sepa algo que él no. El baloncesto lo pasa: medido en producción (12-11 a 2-12-2026, docs/specs/08-baloncesto.md), esas líneas no
 // salieron peores que las de «Apostar», así que llevan su veredicto de siempre con el aviso de mirar antes cómo viene (far). Si el
 // modelo está muy por debajo de la casa en el lado con más valor, tampoco se apuesta
-// gap: lo que se separan las casas (devigBooks); pasado BOOKS_APART no se recomienda nada
-export function verdict(sides: SideValue[], rel: number, line: number, lean: Side, farWarn?: string, { minEv = LEAN_EV, gap = null }: { minEv?: number; gap?: number | null } = {}): Verdict {
+// gap: lo que se separan las casas (devigBooks); pasado BOOKS_APART no se recomienda nada. cheap: es una escalera barata (cheapLadder)
+export function verdict(sides: SideValue[], rel: number, line: number, lean: Side, farWarn?: string, { minEv = LEAN_EV, gap = null, cheap = false }: { minEv?: number; gap?: number | null; cheap?: boolean } = {}): Verdict {
   const best = sides.slice().sort((a, b) => b.ev - a.ev)[0] ?? null;
   const name = (s: Side) => `${SIDE_LABEL[s]} de ${line}`;
   if (!best) return { code: 'NOODDS', title: `Tendencia: ${name(lean)}`, text: 'Pon la cuota de la casa para calcular si hay valor.', best };
   if (booksApart(gap)) return { code: 'PASS', title: 'No apostar', best, text: apartText(gap!) };
+  if (cheap) return { code: 'PASS', title: 'No apostar', best, text: LADDER_TEXT };
   const isFar = best.gap != null && tooFar(best.pModel, best.pModel - best.gap);
   if (isFar && (!farWarn || best.gap! < 0))
     return { code: 'PASS', title: 'No apostar', best, text: 'El modelo se aleja demasiado de la casa: lo normal es que ella sepa algo que él no (una baja, un cambio de rol).' };
@@ -191,6 +199,7 @@ export interface ValueData {
   rel: Reliability;
   verdict: Verdict;
   gap?: number | null; // lo que se separan las casas en esta línea (devigBooks)
+  cheap?: boolean; // escalera barata (cheapLadder): no se pinta como buena
   minEv?: number; // desde qué valor se pinta como bueno (LEAN_EV si no se dice)
 }
 

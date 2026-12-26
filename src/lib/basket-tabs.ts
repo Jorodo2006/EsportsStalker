@@ -10,7 +10,7 @@ type State = BasketGame['state'];
 export function tabsFor(state: State): TabDef[] {
   const pre = state === 'pre', post = state === 'post';
   return [
-    { id: 'resumen', label: 'Resumen', views: [['claves', 'Claves'], ...(pre ? [['picks', 'Recomendaciones'], ['plan', 'Plan']] as [GameView, string][] : [])] },
+    { id: 'resumen', label: 'Resumen', views: pre ? [['picks', 'Recomendaciones'], ['claves', 'Claves'], ['plan', 'Plan']] : [['claves', 'Claves']] },
     // Terminado ya no hay cuotas: queda Puntos, y la pestaña lo dice
     { id: 'cuotas', label: post ? 'Puntos' : 'Cuotas', views: [...(post ? [] : [['odds', 'Cuotas']] as [GameView, string][]), ['points', 'Puntos'], ...(pre ? [['lines', 'Líneas']] as [GameView, string][] : [])] },
     { id: 'estadisticas', label: 'Estadísticas', views: [...(pre ? [] : [['box', state === 'in' ? 'En directo' : 'El partido']] as [GameView, string][]), ['teams', 'Equipos'], ['h2h', 'H2H']] },
@@ -31,12 +31,12 @@ export function viewFor(view: GameView, state: State): GameView {
   return views.some(([v]) => v === view) ? view : views[0][0];
 }
 
-// Con qué se abre: la apuesta de un jugador va a sus estadísticas; una recomendación o un aviso, a su análisis; antes de empezar, el
-// resumen, y en juego o terminado, las estadísticas
-export function startView(state: State, from: { focus?: boolean; pick?: 'player' | 'team'; alert?: 'player' | 'other' }): GameView {
+// Con qué se abre: la apuesta de un jugador va a sus estadísticas; una recomendación o un aviso, a su análisis; antes de empezar, las
+// recomendaciones (sin cuenta no se ven: las claves), y en juego o terminado, las estadísticas
+export function startView(state: State, from: { focus?: boolean; pick?: 'player' | 'team'; alert?: 'player' | 'other'; member?: boolean }): GameView {
   if (from.focus) return viewFor('box', state);
   if (from.pick) return from.pick === 'player' ? 'value' : 'points';
   if (from.alert === 'player') return 'value';
   if (state !== 'pre') return 'box';
-  return from.alert ? 'picks' : 'claves';
+  return from.alert || from.member ? 'picks' : 'claves';
 }
