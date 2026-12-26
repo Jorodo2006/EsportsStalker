@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/format';
 import { injuryEs, posEs } from '@/lib/basket-labels';
-import { teamLabel } from '@/lib/basket-list';
+import { teamLabel, teamName } from '@/lib/basket-list';
 import type { BasketGame, BasketInjury, BasketRosterPlayer } from '@/lib/types';
 import { badInjury } from '@/components/BasketAnalyzer';
 import { PickAvatar } from '@/components/PickParts';
@@ -32,7 +32,7 @@ function Side({ game, side, color, injuries, current, onPick }: { game: BasketGa
   const groups = GROUPS.map(([label, is]) => ({ label, list: (r.data ?? []).filter(p => is(p.pos || '')) })).filter(g => g.list.length);
   return (
     <section className="min-w-0 rounded-[14px] bg-surface px-3 py-5 sm:px-5">
-      <div className="flex items-center gap-3 px-1"><LogoTile team={team} className="h-11 w-11" /><h2 className="min-w-0 flex-1 truncate text-xl font-bold text-zinc-50" title={team.name}>{teamLabel(game, team)}</h2><span className="text-sm text-zinc-400">{side === 'home' ? 'Local' : 'Visitante'}</span></div>
+      <div className="flex items-center gap-3 px-1"><LogoTile team={team} className="h-11 w-11" /><h2 className="min-w-0 flex-1 truncate text-xl font-bold text-zinc-50" title={teamName(game.league, team)}>{teamLabel(game, team)}</h2><span className="text-sm text-zinc-400">{side === 'home' ? 'Local' : 'Visitante'}</span></div>
       {r.isLoading ? <Loading /> : r.error ? <div className="pt-3"><ErrorBox error={r.error} /></div> : !groups.length ? <Nothing>No tenemos la plantilla de este equipo.</Nothing> : groups.map(g => (
         <div key={g.label}>
           {(groups.length > 1 || g.label !== 'Otros') && <h3 className="mb-1 mt-4 px-1 text-sm text-zinc-400">{g.label}</h3>}

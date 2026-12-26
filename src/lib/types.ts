@@ -96,6 +96,7 @@ export interface FootballComboLeg {
 }
 
 export interface PredictionIn {
+  booksGap?: number | null; booksAvg?: number | null; booksLow?: number | null; // baloncesto: lo que se separan las casas y su probabilidad media y más baja
   oneSided?: boolean; // línea de escalera de baloncesto (la casa sólo tiene el «más»)
   sport: Sport; match: string; key: string; out: string; start: string; group: string; title: string; event: string; league: string;
   book?: string; price: number; p: number; pModel?: number | null; pMarket?: number | null; ev: number; rel?: number;
@@ -163,6 +164,7 @@ export interface PredictionRow {
   // closePrice: la cuota de cierre de la casa (la última antes de empezar, del histórico; bets/closing.js); null si no se leyó cerca
   sport: Sport; group: string; league: string; book: string; price: number; firstPrice: number; closePrice: number | null; firstAt?: string; p: number; pModel: number | null;
   pMarket: number | null; ev: number; rel: number | null; status: 'won' | 'lost' | 'void'; start: string; title: string; event: string; result: string | null;
+  apart?: boolean; // las casas se separaban más de BOOKS_APART: no fue recomendación
   extra?: boolean; // recomendada de baloncesto fuera de la muestra al azar: no cuenta al medir todas las líneas
 }
 // Lo que falta por resolver, por lo que le pasa: por jugar, en juego (menos de 2 h), acabadas esperando resultado y sin poder
@@ -173,7 +175,9 @@ export interface Bet365Key { sports: string[]; limit?: number; used?: number; to
 export interface Bet365Read { sport: string; tournaments: number[]; reason: 'morning' | 'midday' | 'afternoon' | 'evening' | 'night' | 'prematch' | 'manual'; fixtures: number; matched: number; error: string | null; missed?: string[]; at: string }
 // unknown: mercados de jugador de la última semana que no se convirtieron; los de baloncesto empiezan por «Baloncesto · » y llevan el formato en que llegaron
 export interface Bet365Status { keys: Bet365Key[]; reads: Bet365Read[]; unknown?: string[] }
-export interface PredictionReport { pending: number; unknown: number; since: string | null; sampled?: { shown: number; total: number } | null; queue: PredictionQueue & { bySport: Partial<Record<Sport, PredictionQueue>> }; rows: PredictionRow[] }
+export interface PredictionReport { pending: number; unknown: number; since: string | null; sampled?: { shown: number; total: number } | null; queue: PredictionQueue & { bySport: Partial<Record<Sport, PredictionQueue>> }; rows: PredictionRow[]; gaps?: GapBand[] }
+// Líneas de baloncesto resueltas según lo que se separaban las casas (from, en puntos): lo que decían de media, la más baja y lo que salió
+export interface GapBand { from: number; n: number; games: number; hit: number; avg: number; low: number; units: number }
 
 // fromSlip: la combinada viene del boleto (se vacía al guardarla)
 export type BetDraft = Partial<Bet> & { fromSlip?: boolean };
@@ -928,7 +932,7 @@ export interface Api {
   odds: {
     // quiet: sólo leer, sin apuntarlo como el último partido abierto (el marcador lo usa para repartir sus capturas)
     match(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string; event?: string; game?: Exclude<EsportGame, 'lol'> }, opts?: { quiet?: boolean }): Promise<MatchOdds>;
-    board(events: { id: string; a: TeamRef; b: TeamRef; start: string; game?: Exclude<EsportGame, 'lol'> }[]): Promise<Record<string, { a: number; b: number; x?: number }>>; // x: empate (fútbol)
+    board(events: { id: string; a: TeamRef; b: TeamRef; start: string; game?: Exclude<EsportGame, 'lol'> }[], first?: 'winamax'): Promise<Record<string, { a: number; b: number; x?: number }>>; // x: empate (fútbol). first: las de esa casa y, si no las tiene, las de otra
     // focus: la clave del mercado que interesa; el lector sólo lee sus pestañas de Betway (más rápido). Sin ella, todo el partido
     auto(m: { a: TeamRef; b: TeamRef; start?: string; sport?: Sport; league?: string; event?: string; game?: Exclude<EsportGame, 'lol'> }, focus?: string): Promise<AutoJob>;
     job(id: string): Promise<AutoJob>; // cómo va una lectura

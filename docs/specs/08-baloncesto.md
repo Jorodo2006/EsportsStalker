@@ -106,19 +106,28 @@ vuelven a pedir.
   paga es la cuota elegida. Hasta el 12 de noviembre de 2026 se quitaba el margen a la mejor cuota de cada lado aunque fueran de casas
   distintas: salían márgenes casi nulos (0,3 %) y la probabilidad de la casa inflada del lado elegido, y la misma apuesta daba +7 % desde
   la recomendación y +0,8 % al pulsar la cuota de una casa. Las `p_market` de `bets.predictions` anteriores a esa fecha están hechas así.
+- **Las casas no coinciden** (`BOOKS_APART`, 0,15; 26-12-2026): si en una línea la probabilidad sin margen de una casa se separa más de 15
+  puntos de la de otra, no se promedia: cada lado lleva la más baja que le da alguna, sale el aviso «Las casas no coinciden» y nunca se
+  recomienda (`isApart`: ni en las listas, ni en «Vuelven hoy», el plan o los avisos; en *Valorar una combinada* no puede salir «Buena»).
+  El caso: Cissoko, más de 2,5 asistencias, a 3,70 en Winamax (19,7 %) y a 1,28 en Bet365 (73,6 %); la media, 46,7 %, daba +47 % de valor y
+  con la más baja da −23 %. El 15 **es una decisión, no una medida**: ese día eran 12 líneas de unas 2.300 con dos casas. Para medirlo se
+  guardan `books_gap`, `books_avg` y `books_low` en `bets.predictions` (migración 037) y salen en *Acierto del modelo* («Cuando las casas
+  no coinciden»). Las separadas no cuentan para el reajuste de pesos ni para la vigilancia. El límite está también en `predictions.js`.
 - `sideValue`: EV = p × cuota + nula − 1; ventaja = probabilidad estimada − probabilidad de la casa sin margen;
   stake = ¼ de Kelly con un tope del 3 % del bank.
 - `blendWithMarket` (sólo baloncesto; LoL usa el modelo a secas): la `p` del EV mezcla en logit el modelo y la casa sin margen, con peso
   0,3 en jugadores (0,15 con menos de 10 partidos; era 0,4 y 0,2 hasta noviembre de 2026) y 0,25 en equipos. El peso se multiplica por 4·q·(1−q), con q la probabilidad de la casa:
   hacia los extremos el modelo sale optimista y una diferencia pequeña da un EV enorme con cuotas altas. **Los pesos son una decisión, no una
-  medida:** no hay cuotas históricas de baloncesto. La probabilidad del modelo no cambia: es la que dan el analizador y el escáner, y el panel
-  enseña la mezcla aparte (*Con la casa*).
+  medida:** no hay cuotas históricas de baloncesto. Al lado del valor se enseñan siempre la probabilidad
+  con la que se calcula (la mezcla) y su cuota justa (`fairOdds`): así, valor positivo es siempre cuota mayor que la justa. El análisis pone las
+  dos, *Modelo* y *Modelo + casas*. Hasta el 26-12-2026 el escáner enseñaba las del modelo solo y salía «justa 3,93, cuota 3,70, +47 %».
 - `tooFar`: 0,85 de diferencia en logit entre modelo y casa (50 % frente a 70 %, o 10 % frente a 21 %). En jugadores resta 10 de fiabilidad
   (25 hasta diciembre de 2026). Si el modelo está muy **por encima** de la casa en el lado que se apostaría (`farAbove` de
   `basket-picks.ts`), la línea sale con su veredicto de siempre y el aviso de mirar antes cómo viene el jugador, su equipo y el rival
   (`farNote`, `FAR_WARN` de `basket-model.ts`); muy **por debajo**, se descarta. Ver «El modelo muy por encima de la casa» más abajo.
 - `reliability`: suma los factores de cada deporte, reescala a 100 y resta las penalizaciones.
-- `verdict` / `verdictOf`: *Apostar* (EV ≥ 2 %, fiabilidad ≥ 55), *Valor ligero* (EV ≥ 1 %, fiabilidad ≥ 45) o *No apostar*.
+- `verdict` / `verdictOf`: *Apostar* (EV ≥ 2 %, fiabilidad ≥ 55), *Valor ligero* (EV ≥ 1 %, fiabilidad ≥ 45) o *No apostar*. En baloncesto,
+  desde el 26-12-2026, *Valor ligero* también pide un 2 % (`MIN_PICK_EV`): por debajo cuenta como que ninguna sale a cuenta.
   **Es el único criterio de toda la app** (`BET_EV`, `BET_REL`, `LEAN_EV`, `LEAN_REL`): la etiqueta *Con valor* de las
   recomendaciones es *Apostar*, la banda de las mejores y la principal de cada perfil sólo cogen *Apostar* o *Valor ligero*, y lo usan
   también tenis, LoL y Acierto del modelo. Hasta noviembre de 2026 cada pantalla tenía el suyo (la banda cogía cualquier EV positivo y
@@ -138,8 +147,8 @@ vuelven a pedir.
   NBA sale entera con su madrugada, que en España ya es el día siguiente; pide los dos días y la tira no lleva número de partidos, porque
   los cuenta por día de España) y *Horario* (todas las ligas juntas). Hay un partido destacado (el que está en juego o el siguiente; por bloques, el primero del primer bloque, dentro
   de su bloque), los demás en tarjetas o, con más de 8 partidos, compactas, y los terminados en pequeño con sus puntos en barras de la misma escala. La barra de
-  probabilidad sale de las cuotas sin margen (`devig`) y sólo con las dos y antes de empezar. Los colores (`gameColors` de
-  `src/lib/basket-colors.ts`) cambian al alternativo si los dos equipos se parecen, y son grises si faltan; sin escudo, las siglas. La entrada
+  probabilidad sale de las cuotas sin margen (`devig`) y sólo con las dos, de la misma casa, y antes de empezar: Winamax y, si no las tiene, Betway o Bet365 (`FIRST` de `src/lib/basket-match.ts` en la ficha; `first: 'winamax'` de `/api/odds/board`, `oneBook`, en la lista). Las demás casas salen al lado, para comparar, con la que más paga en blanco. Los colores (`gameColors` de
+  `src/lib/basket-colors.ts`) cambian al alternativo si los dos equipos se parecen, y son grises si faltan; sin escudo, las siglas. Los nombres se enseñan con `teamName` (el largo) y `teamLabel` (el de las tarjetas): la Euroliga manda «Real» o «Hapoel», y ahí salen con su ciudad; `name` no se cambia, que es la clave de las cuotas. La entrada
   animada sale una vez por día y sesión. En pantallas anchas, debajo de los próximos, las mejores de las próximas 24 h. Se entra
   siempre en *Partidos*. Al pulsar un partido se abre su ficha a página completa
   (`GameDetail`, piezas en `views/basket/match/`): cabecera con media tarjeta de cada equipo, su puesto y la hora (el marcador desde que

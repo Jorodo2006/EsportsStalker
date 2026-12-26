@@ -1,5 +1,6 @@
+import { teamName } from './basket-list';
 import type { BasketLeagueId, BetModelo, BetRef, FootballLineRow, FootballTeam, MmaFighter, MmaLineRow, PickFaceData, TennisBoard, TennisMatch, TennisPick } from '@/lib/types';
-import { farAbove, playerKeyOf, type BasketPick } from '@/lib/basket-picks';
+import { farAbove, isApart, playerKeyOf, type BasketPick } from '@/lib/basket-picks';
 import { basketPrediction } from '@/lib/predictions';
 import type { PlanPick, PlanSport } from '@/lib/plan';
 
@@ -88,12 +89,12 @@ export function basketPlanPick(pk: BasketPick): PlanPick {
   const g = pk.game;
   const key = playerKeyOf(pk) ?? basketPrediction(pk)?.key;
   return {
-    id: `basket:${g.id}:${pk.id}`, sport: 'basket', match: `basket:${g.id}`, event: `${g.away.name} @ ${g.home.name}`, league: BASKET_LEAGUE[g.league] ?? g.league,
+    id: `basket:${g.id}:${pk.id}`, sport: 'basket', match: `basket:${g.id}`, event: `${teamName(g.league, g.away)} @ ${teamName(g.league, g.home)}`, league: BASKET_LEAGUE[g.league] ?? g.league,
     title: pk.title, start: g.date, book: pk.book ?? '', price: pk.price, p: pk.p, ev: pk.ev, rel: pk.rel.score,
-    market: pk.market, selection: pk.selection, face: basketFace(pk), pm: pk.pModel,
+    market: pk.market, selection: pk.selection, face: basketFace(pk), pm: pk.pModel, ...(isApart(pk) ? { apart: true } : {}),
     side: pk.who ? (pk.who.teamId === g.away.id ? 'a' : pk.who.teamId === g.home.id ? 'b' : null) : pk.pointKind === 'away' ? 'a' : pk.pointKind === 'home' ? 'b' : null,
     ...(key ? { ref: { sport: 'basket' as const, match: g.id, key, out: pk.side, start: g.date } } : {})
   };
 }
-// Las que se alejan mucho de la casa no entran: el plan busca lo más probable y ahí la probabilidad sale inflada
-export const fromBasket = (picks: BasketPick[]): PlanPick[] => unique(picks.filter(pk => !farAbove(pk)).map(basketPlanPick));
+// Las que se alejan mucho de la casa y en las que las casas no coinciden no entran: el plan busca lo más probable y ahí la probabilidad sale inflada
+export const fromBasket = (picks: BasketPick[]): PlanPick[] => unique(picks.filter(pk => !farAbove(pk) && !isApart(pk)).map(basketPlanPick));

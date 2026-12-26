@@ -1,6 +1,6 @@
 // Las tarjetas pequeñas de la lista de baloncesto: la compacta (días con muchos partidos) y la de un partido terminado
 import { cn } from '@/lib/format';
-import { pointsOf, teamLabel } from '@/lib/basket-list';
+import { pointsOf, teamLabel, teamName } from '@/lib/basket-list';
 import { LEAGUE_NAME, esTime } from '@/components/BasketAnalyzer';
 import { FitName, LiveDot, Score } from '@/components/sport';
 import { Rise } from '../football/stats/shared';
@@ -14,10 +14,10 @@ export function CompactCard({ game: g, id, odds, note, inSlip, onOpen, onOdd, le
   const row = (k: 'a' | 'b') => {
     const t = k === 'a' ? g.away : g.home;
     return (
-      <button type="button" onClick={onOpen} tabIndex={k === 'a' ? 0 : -1} aria-hidden={k === 'b' || undefined} aria-label={k === 'a' ? `${g.away.name} contra ${g.home.name}, ${live ? 'en juego' : esTime(g.date)}` : undefined}
+      <button type="button" onClick={onOpen} tabIndex={k === 'a' ? 0 : -1} aria-hidden={k === 'b' || undefined} aria-label={k === 'a' ? `${teamName(g.league, g.away)} contra ${teamName(g.league, g.home)}, ${live ? 'en juego' : esTime(g.date)}` : undefined}
         className="flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left">
         <LogoTile team={t} className="h-9 w-9" />
-        <FitName name={t.name} alt={teamLabel(g, t)} className="text-[15px] font-semibold text-zinc-50" />
+        <FitName name={teamName(g.league, t)} alt={teamLabel(g, t)} className="text-[15px] font-semibold text-zinc-50" />
         {live && <Score value={pointsOf(t) ?? '–'} className="shrink-0 text-[22px] font-bold tnum text-zinc-50" />}
       </button>
     );
@@ -47,7 +47,7 @@ export function DoneCard({ game: g, colors, id, top, onOpen }: Pick<GameCardProp
       <span className="grid grid-cols-[44px_minmax(0,1fr)_60px] items-center gap-3">
         <LogoTile team={t} className="h-11 w-11" />
         <span className="flex min-w-0 flex-col gap-1.5">
-          <span title={t.name} className={cn('truncate text-[15px] leading-5', won ? 'font-semibold text-zinc-50' : 'text-zinc-300')}>{teamLabel(g, t)}</span>
+          <span title={teamName(g.league, t)} className={cn('truncate text-[15px] leading-5', won ? 'font-semibold text-zinc-50' : 'text-zinc-300')}>{teamLabel(g, t)}</span>
           {p != null && <span className="h-2.5 rounded-[3px] bg-zinc-800"><span className="bk-sx block h-full origin-left rounded-[3px]" style={{ width: `${(p / top) * 100}%`, background: won ? colors[k].bar : '#5d6b80', animationDelay: '.3s' }} /></span>}
         </span>
         <span className={cn('text-right text-[28px] leading-none tnum', won ? 'font-extrabold text-zinc-50' : 'font-medium text-zinc-300')}><Rise value={p} delay={0.3} /></span>
@@ -55,7 +55,7 @@ export function DoneCard({ game: g, colors, id, top, onOpen }: Pick<GameCardProp
     );
   };
   return (
-    <button type="button" id={id} data-partido onClick={onOpen} aria-label={`${g.away.name} ${pa ?? 'sin marcador'}, ${g.home.name} ${pb ?? 'sin marcador'}, final`} className={cn(box, 'flex w-full min-w-0 cursor-pointer scroll-mt-4 flex-col gap-3.5 px-[18px] pb-[18px] pt-4 text-left')}>
+    <button type="button" id={id} data-partido onClick={onOpen} aria-label={`${teamName(g.league, g.away)} ${pa ?? 'sin marcador'}, ${teamName(g.league, g.home)} ${pb ?? 'sin marcador'}, final`} className={cn(box, 'flex w-full min-w-0 cursor-pointer scroll-mt-4 flex-col gap-3.5 px-[18px] pb-[18px] pt-4 text-left')}>
       <span className="text-sm text-zinc-300">{LEAGUE_NAME[g.league]}, {/final/i.test(g.status) || !g.status ? 'final' : g.status}</span>
       {row('a')}{row('b')}
     </button>

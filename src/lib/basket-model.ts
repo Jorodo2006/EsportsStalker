@@ -3,7 +3,7 @@
 // y el valor, la fiabilidad y el veredicto con las funciones comunes de value.ts.
 import type { BasketLogGame, BasketTeamLogs, MatchOdds } from './types';
 import type { GameCtx } from './basket-context';
-import { devig, devigBooks, lineProbs, relCommon, reliability, sideValue, tooFar, verdict, type Side, type SideValue, type Verdict } from './value';
+import { MIN_PICK_EV, devig, devigBooks, fairOdds, lineProbs, relCommon, reliability, sideValue, tooFar, verdict, type Side, type SideValue, type Verdict } from './value';
 
 type G = BasketLogGame;
 
@@ -185,7 +185,9 @@ export interface BasketAnalysis {
   factors: { label: string; f: number; n: number }[];
   pOver: number; pUnder: number; pPush: number; fairOver: number; fairUnder: number;
   modelOver: number; histOver: number;
-  market: ReturnType<typeof devig>;
+  market: { over: number | null; under: number | null; margin: number | null; exact: boolean };
+  // Lo que se separan las casas en esta línea y, para medirlo, la media y la más baja de cada lado (devigBooks); null con una sola casa
+  gap: number | null; houses: { avg: { over: number; under: number } | null; low: { over: number; under: number } | null };
   sides: SideValue[];
   rel: ReturnType<typeof reliability>; // la del lado con más valor
   relBySide: Record<Side, ReturnType<typeof reliability>>;
@@ -217,7 +219,8 @@ export function analyze(games: G[], market: BasketMarket, line: number, odds: Li
   pOver = clamp(pOver / norm, 0.02, 0.98);
   pUnder = clamp(pUnder / norm, 0.02, 0.98);
 
-  const mk = odds.books?.length ? devigBooks(odds.books, true) : devig(odds.over, odds.under, true);
+  const all = odds.books?.length ? devigBooks(odds.books, true) : null;
+  const mk = all ?? devig(odds.over, odds.under, true), gap = all?.gap ?? null;
   const w = playerWeightOf(market, pool.length < THIN_GAMES, !(odds.under && odds.under > 1));
   const sides: SideValue[] = [];
   if (odds.over && odds.over > 1) sides.push(sideValue('over', pOver, pPush, odds.over, mk.over, odds.book, w));
@@ -283,8 +286,8 @@ export function analyze(games: G[], market: BasketMarket, line: number, odds: Li
   return {
     mu, sigma, projMin: P.projMin, factors: P.factors,
     pOver, pUnder, pPush, fairOver: (1 - pPush) / pOver, fairUnder: (1 - pPush) / pUnder,
-    modelOver: model.over, histOver: empOver, market: mk, sides, rel, relBySide,
-    verdict: noFreshUnder(verdict(sides, rel.score, line, pOver >= pUnder ? 'over' : 'under', FAR_WARN.player), mates),
+    modelOver: model.over, histOver: empOver, market: mk, gap, houses: { avg: all?.avg ?? null, low: all?.low ?? null }, sides, rel, relBySide,
+    verdict: noFreshUnder(verdict(sides, rel.score, line, pOver >= pUnder ? 'over' : 'under', FAR_WARN.player, { minEv: MIN_PICK_EV, gap }), mates),
     splits, ladder, weight: w
   };
 }
@@ -302,17 +305,19 @@ export function scanMarkets(games: G[], ctx: BasketCtx) {
   });
 }
 
-// Una línea de un jugador para el escáner, con el mismo cálculo que el analizador: las dos pantallas dan la misma probabilidad
+// Una línea de un jugador para el escáner, con el mismo cálculo que el analizador: las dos pantallas dan la misma probabilidad.
+// p y fair son las que se enseñan al lado del valor y con las que sale: con cuota, el modelo mezclado con las casas; sin ella, el modelo
+// solo (pModel). Hasta el 26-12-2026 eran siempre las del modelo y salía «justa 3,93, cuota 3,70, valor +47 %»
 export function scanLine(games: G[], market: BasketMarket, line: number, side: Side, ctx: BasketCtx, odds: LineOdds = {}) {
   const R = analyze(games, market, line, odds, ctx);
   if (!R) return null;
   const f = BASKET_MARKETS[market].f;
   const reg = games.filter(g => g.type !== 'pre');
+  const value = R.sides.find(s => s.side === side) ?? null, pModel = side === 'over' ? R.pOver : R.pUnder, p = value?.p ?? pModel;
   const hit = (list: G[]) => ({ n: list.length, won: list.filter(g => (side === 'over' ? f(g) > line : f(g) < line)).length });
   return {
     mu: R.mu, projMin: R.projMin, rel: R.relBySide[side], push: R.pPush, w: R.weight,
-    p: side === 'over' ? R.pOver : R.pUnder, fair: side === 'over' ? R.fairOver : R.fairUnder,
-    value: R.sides.find(s => s.side === side) ?? null,
+    p, fair: fairOdds(p, R.pPush), pModel, value, gap: R.gap, pAvg: R.houses.avg?.[side] ?? null, pLow: R.houses.low?.[side] ?? null,
     played: reg.length, last5: hit(reg.slice(0, 5)), last10: hit(reg.slice(0, 10)), season: hit(reg.filter(g => g.season === ctx.currentSeason))
   };
 }

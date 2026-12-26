@@ -1,7 +1,7 @@
 // Un partido por jugar o en juego de la lista de baloncesto, con media tarjeta de cada equipo. big: el destacado. inGroup: va dentro del
 // bloque de su liga, que ya la dice
 import { cn } from '@/lib/format';
-import { pointsOf, teamLabel } from '@/lib/basket-list';
+import { pointsOf, teamLabel, teamName } from '@/lib/basket-list';
 import { LEAGUE_NAME, esTime } from '@/components/BasketAnalyzer';
 import { LiveDot, Score } from '@/components/sport';
 import { Half, OddButton, ProbBar, type GameCardProps } from './shared';
@@ -16,7 +16,7 @@ export function GameHero({ game: g, colors, odds, note, inSlip, onOpen, onOdd, b
         {live && <span className="flex shrink-0 items-center gap-1.5 font-semibold text-directo"><LiveDot />En juego</span>}
         {!inGroup && <span className="truncate">{[LEAGUE_NAME[g.league], g.round].filter(Boolean).join(', ')}</span>}
       </div>}
-      <button type="button" data-partido onClick={onOpen} aria-label={`${g.away.name} contra ${g.home.name}, ${live ? `en juego, ${sa ?? 'sin marcador'} a ${sb ?? 'sin marcador'}, ${g.status}` : time}`}
+      <button type="button" data-partido onClick={onOpen} aria-label={`${teamName(g.league, g.away)} contra ${teamName(g.league, g.home)}, ${live ? `en juego, ${sa ?? 'sin marcador'} a ${sb ?? 'sin marcador'}, ${g.status}` : time}`}
         className={cn('bk-lift relative flex w-full cursor-pointer overflow-hidden rounded-[14px]', big ? 'h-[210px] sm:h-[300px]' : 'h-[180px]')}>
         <Half game={g} side="away" color={colors.a} label={a} big={big} delay={at} />
         <Half game={g} side="home" color={colors.b} label={b} big={big} delay={at + 0.12} />

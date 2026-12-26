@@ -132,10 +132,24 @@ async function lastJob(m) {
 
 const setMoneyline = (id, ml) => query('UPDATE odds.imports SET ml = $2::jsonb WHERE id = $1', [id, JSON.stringify(ml)]);
 
+// Las dos cuotas de una sola casa: la de first si las tiene y, si no, la de otra. Mezclar casas da un porcentaje que no es de ninguna.
+// Bet365 llega pocas veces al día: la de más de 3 h no cuenta (como en src/lib/book-age.ts)
+const ORDER = ['winamax', 'betway', 'bet365'];
+function oneBook(rows, first, now = Date.now()) {
+  const rank = b => (b === first ? -1 : (ORDER.indexOf(b) + 1 || 9)), out = {};
+  const ok = r => r.ml?.a > 1 && r.ml?.b > 1 && !(r.book === 'bet365' && now - new Date(r.ts) > 3 * 3600e3);
+  for (const r of rows.filter(ok).sort((x, y) => rank(x.book) - rank(y.book) || new Date(y.ts) - new Date(x.ts))) out[r.match_key] ??= { a: r.ml.a, b: r.ml.b, ...(r.ml.x ? { x: r.ml.x } : {}) };
+  return out;
+}
+
 // Mejor cuota de ganador de cada partido entre las casas con importaciones vigentes: { matchKey: { a, b } }, y x (empate) en fútbol
-async function moneylines(events) {
+async function moneylines(events, first) {
   const keys = [...new Set(events.map(keyOf))];
   if (!keys.length) return {};
+  if (first) {
+    const { rows } = await query(`SELECT match_key, book, ts, ml FROM odds.imports i WHERE match_key = ANY($1) AND ml IS NOT NULL AND ${fresh}`, [keys]);
+    return oneBook(rows, first);
+  }
   const { rows } = await query(`SELECT match_key, max((ml->>'a')::float) AS a, max((ml->>'b')::float) AS b, max((ml->>'x')::float) AS x FROM odds.imports
     i WHERE match_key = ANY($1) AND ml IS NOT NULL AND ${fresh} GROUP BY match_key`, [keys]);
   return Object.fromEntries(rows.map(r => [r.match_key, { a: r.a, b: r.b, ...(r.x ? { x: r.x } : {}) }]));
@@ -311,6 +325,6 @@ async function importUrls(urls) {
 
 module.exports = {
   fresh,
-  BOOKS, keyOf, noteMatch, add, addApi, forMatch, lastJob, setMoneyline, moneylines, recordPrices, priceHistory, recentMoves, warmRecent, saveSnapshot,
+  BOOKS, keyOf, noteMatch, add, addApi, forMatch, lastJob, setMoneyline, moneylines, oneBook, recordPrices, priceHistory, recentMoves, warmRecent, saveSnapshot,
   newJob, getJob, pickJob, nextJob, jobProgress, cleanup, importUrls, lastPoll: () => lastPoll
 };

@@ -97,7 +97,7 @@ export interface BasketPicksReply {
 }
 const r5 = <T extends number | null | undefined>(v: T) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : v) as T;
 export const slim = (p: BasketPick): SlimPick => ({
-  ...p, game: p.game.id, p: r5(p.p), pModel: r5(p.pModel), pMarket: r5(p.pMarket), fair: r5(p.fair), ev: r5(p.ev), push: r5(p.push), w: r5(p.w),
+  ...p, game: p.game.id, p: r5(p.p), pModel: r5(p.pModel), pMarket: r5(p.pMarket), fair: r5(p.fair), ev: r5(p.ev), push: r5(p.push), w: r5(p.w), gap: r5(p.gap), pAvg: r5(p.pAvg), pLow: r5(p.pLow),
   rel: { ...p.rel, factors: [] }
 });
 

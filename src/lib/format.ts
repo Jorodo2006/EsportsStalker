@@ -26,6 +26,8 @@ export const pct = (x: number) => `${((Number(x) || 0) * 100).toLocaleString('es
 // Coma decimal en todo, como en el dinero y los porcentajes (antes las cuotas y las líneas iban con punto y el resto con
 // coma: «2.10» al lado de «4,5 puntos»)
 export const odd = (x: number | null | undefined) => (x ? Number(x).toFixed(2).replace('.', ',') : '–');
+// Dos cuotas que se ven iguales («1,91») empatan, aunque una casa mande más decimales
+export const sameOdd = (a?: number | null, b?: number | null) => !!a && !!b && odd(a) === odd(b);
 export const decimal = (v: number, d = 1) => v.toFixed(d).replace('.', ',');
 // Textos que llegan del servidor con punto decimal ("MEM -9.5", "Más de 220.5"): sólo al enseñarlos. Lo guardado no se
 // toca, porque el resolvedor de apuestas lee esos textos

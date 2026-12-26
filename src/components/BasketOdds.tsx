@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
-import { cn, decEs, fmtTime, odd, pct } from '@/lib/format';
+import { cn, decEs, fmtTime, odd, pct, sameOdd } from '@/lib/format';
 import type { AutoJob, BasketGame, EsportGame, MarketLine, PriceHistoryRow, SlipLeg, Sport, TeamRef } from '@/lib/types';
 import { inSlip } from '@/lib/slip-has';
 import { BookHead, BookIcon, bookKey } from './BookIcon';
@@ -195,7 +195,7 @@ function OddsCard({ group, lines, books, stale, moves, onPick, picked }: {
                 return (
                   <button key={bk} disabled={!p} aria-pressed={p ? on : undefined} onClick={() => p && onPick(group, o.label, bk, p, l.key, o.id)}
                     title={p ? `${bk}: ${o.label}.${move ? ` Antes ${odd(move.before)}, cambió ${ago(move.at)}.` : ''}${stale.includes(bk) ? ' Leída hace más de 3 h: puede haber cambiado.' : ''} ${on ? 'Está en tu cupón: clic para quitarla' : 'Clic para añadirla al cupón'}` : undefined}
-                    className={cn(oddBtn(!!p && !stale.includes(bk) && p === bests[i] && l.outcomes.some(x => Object.keys(x.prices).length > 1), on), 'relative h-8 w-[72px] text-[13px]', !p && 'bg-transparent text-zinc-700 hover:bg-transparent', !!p && !on && stale.includes(bk) && 'opacity-45')}>
+                    className={cn(oddBtn(!!p && !stale.includes(bk) && sameOdd(p, bests[i]) && l.outcomes.some(x => Object.keys(x.prices).length > 1), on), 'relative h-8 w-[72px] text-[13px]', !p && 'bg-transparent text-zinc-700 hover:bg-transparent', !!p && !on && stale.includes(bk) && 'opacity-45')}>
                     {p ? odd(p) : '–'}
                     {move && <span aria-label={move.now > move.before ? 'ha subido' : 'ha bajado'} className={cn('absolute right-1 top-0.5 text-[8px] leading-none', on ? 'text-zinc-950' : move.now > move.before ? 'text-emerald-400' : 'text-rose-400')}>{move.now > move.before ? '▲' : '▼'}</span>}
                   </button>

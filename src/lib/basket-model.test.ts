@@ -51,9 +51,27 @@ describe('analizador y escáner', () => {
     for (const side of ['over', 'under'] as const) {
       const A = analyze(g, 'pts', 19.5, { over: 2.3, under: 1.76, books }, ctx)!;
       const S = scanLine(g, 'pts', 19.5, side, ctx, { over: 2.3, under: 1.76, books })!;
-      expect(S.p).toBeCloseTo(side === 'over' ? A.pOver : A.pUnder, 12);
+      expect(S.p).toBeCloseTo(A.sides.find(x => x.side === side)!.p, 12);
+      expect(S.pModel).toBeCloseTo(side === 'over' ? A.pOver : A.pUnder, 12);
       expect(S.rel.score).toBe(A.relBySide[side].score);
     }
+  });
+  it('la justa que se enseña y el valor dicen lo mismo: positivo si y sólo si la cuota la supera', () => {
+    let up = 0, down = 0;
+    for (const line of [12.5, 15.5, 18.5, 19, 19.5, 22.5, 26.5]) for (const o of [1.28, 1.7, 2.3, 3.7, 9]) for (const other of [1.28, 1.9, 3.7]) for (const side of ['over', 'under'] as const) {
+      const S = scanLine(g, 'pts', line, side, ctx, { over: o, under: o, books: [{ over: o, under: o }, { over: other }] })!;
+      if (Math.abs(S.value!.ev) < 1e-9) continue;
+      expect(S.value!.ev > 0).toBe(S.value!.price > S.fair);
+      if (S.value!.ev > 0) up++; else down++;
+    }
+    expect(up).toBeGreaterThan(5);
+    expect(down).toBeGreaterThan(5);
+  });
+  it('sin cuota, la probabilidad y la justa son las del modelo solo', () => {
+    const S = scanLine(g, 'pts', 19.5, 'over', ctx)!;
+    expect(S.value).toBeNull();
+    expect(S.p).toBe(S.pModel);
+    expect(S.fair).toBeCloseTo(1 / S.pModel, 12);
   });
   it('con las cuotas de cada casa, la probabilidad de la casa no depende de la cuota que se pulse', () => {
     const fromPick = analyze(g, 'pts', 19.5, { over: 2.3, under: 1.76, books }, ctx)!;

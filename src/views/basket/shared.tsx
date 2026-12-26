@@ -1,5 +1,6 @@
 // Piezas comunes de los partidos de baloncesto: el escudo, la mitad de cada equipo, la barra de probabilidad y las cuotas. La entrada animada es la
 // de Estadísticas de fútbol (lib/stats-intro.ts) con sus propias animaciones (.bk-* de index.css)
+import { teamName } from '@/lib/basket-list';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { cn, decimal, odd } from '@/lib/format';
 import { sized } from '@/lib/img';
@@ -50,7 +51,7 @@ export function Half({ game, side, color, label, big, delay }: { game: BasketGam
         <span className={cn('bk-bote grid shrink-0 place-items-center', big ? cn('sm:h-44 sm:w-44', live ? 'h-[76px] w-[76px]' : 'h-[92px] w-[92px]') : live ? 'h-[68px] w-[68px] sm:h-[88px] sm:w-[88px]' : 'h-[88px] w-[88px]', plate && 'rounded-2xl bg-[#e8eef6] text-[#121215]')} style={{ animationDelay: `${delay}s` }}>
           <Logo team={team} px={big ? 176 : 96} className={plate ? 'h-[80%] w-[80%]' : 'h-full w-full'} />
         </span>
-        <span title={team.name} className={cn('line-clamp-2 max-w-full font-bold leading-[1.1] [overflow-wrap:anywhere]', big ? 'text-[17px] sm:text-[28px]' : 'text-[17px]')}>{label}</span>
+        <span title={teamName(game.league, team)} className={cn('line-clamp-2 max-w-full font-bold leading-[1.1] [overflow-wrap:anywhere]', big ? 'text-[17px] sm:text-[28px]' : 'text-[17px]')}>{label}</span>
       </span>
     </span>
   );

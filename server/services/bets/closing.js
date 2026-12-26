@@ -4,6 +4,7 @@
 // esto, nunca en una ruta.
 const { query } = require('../../shared/db');
 const client = require('../../shared/client');
+const { APART_SQL } = require('./predictions');
 
 const AFTER = 10 * 60e3;   // se busca a partir de 10 min después del inicio (la última lectura antes de empezar ya está)
 const GIVE_UP = 6 * 3600e3; // a las 6 h sin cuota de cierre se apunta que no la hay y no se busca más
@@ -89,7 +90,7 @@ async function predictionsBatch(seen) {
   const { rows } = await query(`SELECT id, sport, start, event, coalesce(close_key, key) AS key, coalesce(close_out, out) AS out, book FROM bets.predictions
     WHERE NOT close_checked AND start < now() - interval '10 minutes' AND start > now() - interval '${DAYS} days'
       AND id <> ALL($1::bigint[])
-    ORDER BY (sport <> 'basket' OR (ev >= 0.02 AND coalesce(rel, 0) >= 55)) DESC, start DESC LIMIT ${BATCH}`, [seen]);
+    ORDER BY (sport <> 'basket' OR (ev >= 0.02 AND coalesce(rel, 0) >= 55 AND NOT ${APART_SQL})) DESC, start DESC LIMIT ${BATCH}`, [seen]);
   const skipped = [];
   if (!rows.length) return { n: 0, size: 0, skipped };
   const found = await ask(rows.map(r => ({ sport: r.sport, start: r.start, event: r.event, key: r.key, out: r.out })));

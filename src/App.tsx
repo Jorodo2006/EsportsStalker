@@ -185,7 +185,8 @@ export default function App() {
       <WatchSync />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <main ref={mainRef} onScroll={onMainScroll} style={{ '--head': hideHead ? '0px' : `${headH}px` } as React.CSSProperties} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+        {/* relative: los textos para lectores de pantalla (sr-only) son absolutos y, sin él, alargan el documento: salía un segundo scroll */}
+        <main ref={mainRef} onScroll={onMainScroll} style={{ '--head': hideHead ? '0px' : `${headH}px` } as React.CSSProperties} className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
         <header ref={headRef} className={cn('sticky top-0 z-30 shrink-0 border-b border-zinc-800 bg-zinc-950 px-3 pt-[env(safe-area-inset-top)] transition-transform duration-200 lg:hidden', hideHead && '-translate-y-full')}>
           <div className="flex h-12 items-center gap-2">
             <Logo />

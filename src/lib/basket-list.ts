@@ -40,9 +40,22 @@ export function groupGames(games: BasketGame[], by: 'league' | 'round', order: B
   return [...map.values()].sort((a, b) => Number(b.live > 0) - Number(a.live > 0) || order.indexOf(a.league) - order.indexOf(b.league) || (a.day ?? '').localeCompare(b.day ?? ''));
 }
 
-// En la NBA, la WNBA y la NBL el primer nombre alternativo es el apodo («Trail Blazers»); en las europeas es el nombre largo con el
-// patrocinador, y el corto es el de siempre
-export const teamLabel = (g: Pick<BasketGame, 'league'>, t: BasketSide) => (g.league === 'euroleague' || g.league === 'eurocup' ? t.name : t.alt?.[0] || t.name);
+// Nombres cortos que no dicen de qué equipo se habla. La Euroliga manda «Real», «Hapoel» o «Virtus», y en la EuroCup hay dos Roma: por el
+// código del club, su nombre con la ciudad y sin el patrocinador. Sólo para enseñarlos: con `name` se guardan las cuotas, así que no se cambia
+const CLUB: Record<string, string> = {
+  MAD: 'Real Madrid', TEL: 'Maccabi Tel Aviv', HTA: 'Hapoel Tel Aviv', JER: 'Hapoel Jerusalem', RED: 'Crvena Zvezda', VIR: 'Virtus Bologna', BCR: 'Roma Basketball'
+};
+// Y los que suban otro año: si el corto es uno de estos, el largo de la fuente (con patrocinador, pero dice cuál es)
+const VAGUE = /^(real|maccabi|hapoel|virtus|crvena|roma|olimpia|fortitudo|dinamo|sporting|united|city)$/i;
+type Named = { id: string; name: string; alt?: string[] };
+const european = (league: BasketLeagueId) => league === 'euroleague' || league === 'eurocup';
+export const teamName = (league: BasketLeagueId, t: Named) => (!european(league) ? t.name : CLUB[t.id] ?? (VAGUE.test(t.name.trim()) ? t.alt?.[0] || t.name : t.name));
+
+// El nombre para las tarjetas. En la NBA, la WNBA y la NBL el primer nombre alternativo es el apodo («Trail Blazers»). En la NBL hay cuatro
+// que no identifican: Hawks y Kings también son de la NBA, y Phoenix y United no dicen la ciudad
+const NBL_FULL = ['4', '9', '8', '5'];
+export const teamLabel = (g: Pick<BasketGame, 'league'>, t: BasketSide) =>
+  (european(g.league) || (g.league === 'nbl' && NBL_FULL.includes(t.id)) ? teamName(g.league, t) : t.alt?.[0] || t.name);
 
 // El marcador como número, o null si no ha llegado: un hueco no es un 0
 export const pointsOf = (t: BasketSide) => (t.score != null && t.score.trim() !== '' && Number.isFinite(Number(t.score)) ? Number(t.score) : null);

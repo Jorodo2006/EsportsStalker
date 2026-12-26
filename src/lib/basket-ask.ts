@@ -6,7 +6,7 @@
 // cuota razonable tiene valor: la app diría siempre «Sin valor»
 import type { BasketPick } from './basket-picks';
 import { farAbove, pickVerdict } from './basket-picks';
-import { devig, sideValue, tooFar } from './value';
+import { devig, fairOdds, sideValue, tooFar } from './value';
 
 // Lo que se quita a la fiabilidad cuando el modelo se aleja mucho de la casa, como en analyze (basket-model.ts)
 const FAR_PENALTY = 10;
@@ -50,4 +50,4 @@ export function minPrice(check: (price: number) => PriceCheck, from = 1.05): num
 }
 
 // Lo que se manda al cupón con la cuota escrita
-export const withPrice = (x: BasketPick, c: PriceCheck): BasketPick => ({ ...x, price: c.price, p: c.p, ev: c.ev, pMarket: c.pMarket, book: undefined });
+export const withPrice = (x: BasketPick, c: PriceCheck): BasketPick => ({ ...x, price: c.price, p: c.p, ev: c.ev, pMarket: c.pMarket, fair: fairOdds(c.p, x.push), book: undefined });

@@ -65,7 +65,7 @@ export const usePickAdd = () => {
   });
 };
 
-const tip = (p: BasketPick) => `${p.market}: ${p.selection}. Modelo ${p0(p.pModel)}${p.pMarket != null ? `, casa ${p0(p.pMarket)}` : ''}. Fiabilidad ${p.rel.score}/100. Cuota justa ${odd(p.fair)}`;
+const tip = (p: BasketPick) => `${p.market}: ${p.selection}. Modelo ${p0(p.pModel)}${p.pMarket != null ? `, casas ${p0(p.pMarket)}, modelo + casas ${p0(p.p)}` : ''}. Fiabilidad ${p.rel.score}/100. Cuota justa ${odd(p.fair)}`;
 
 // La cara de cada recomendación, para que se vea de quién es y que se puede pulsar: la foto del jugador con el escudo de su equipo
 // en la esquina (sin foto, sus iniciales) o, en las de puntos, el escudo del equipo (los dos en las del total del partido)
@@ -157,7 +157,7 @@ function TopPick({ pick, over, oneGame, onOpen, onAdd, newsOf }: { pick: BasketP
           <OpenHint pick={pick} big />
         </span>
       </button>
-      <div className="text-center" title={`Modelo ${p0(pick.pModel)}${pick.pMarket != null ? `, casa ${p0(pick.pMarket)}` : ''}`}>
+      <div className="text-center" title={`Modelo ${p0(pick.pModel)}${pick.pMarket != null ? `, casas ${p0(pick.pMarket)}, modelo + casas ${p0(pick.p)}` : ''}`}>
         <div className="font-score text-5xl font-bold leading-[42px] text-[var(--tv-mark)] tnum">{p0(pick.p)}</div>
         <div className="font-score text-nota font-semibold text-zinc-400">Probabilidad</div>
       </div>
@@ -295,7 +295,7 @@ function BasketPicksBoardInner({ games, onOpen, onOdds }: { games: BasketGame[];
 
         <TvBand>La mejor opción</TvBand>
         {A.top ? <TopPick pick={A.top} over={A.over} {...props} /> : (
-          <p className="px-4 py-3 text-fila text-zinc-300">{!q.considered ? (q.loading ? 'Calculando…' : 'Las casas todavía no tienen líneas de jugadores ni totales que el modelo sepa calcular.') : 'Ninguna sale rentable con estos filtros. Abajo tienes las que menos pierden; prueba a bajar la cuota mínima o a quitar filtros.'}</p>
+          <p className="px-4 py-3 text-fila text-zinc-300">{!q.considered ? (q.loading ? 'Calculando…' : 'Las casas todavía no tienen líneas de jugadores ni totales que el modelo sepa calcular.') : 'Ninguna sale a cuenta con estos filtros: hace falta un valor de +2 % o más. Abajo tienes las que más se acercan; prueba a bajar la cuota mínima o a quitar filtros.'}</p>
         )}
 
         <PickTabs lists={{ easy: A.easy, mid: A.mid, hard: A.hard }} {...props} />
@@ -311,7 +311,7 @@ function BasketPicksBoardInner({ games, onOpen, onOdds }: { games: BasketGame[];
           </div>
         )}
         <p className="border-t border-white/10 px-3 py-1.5 text-nota text-zinc-400">
-          Las cuotas de Winamax y Betway se leen solas de sus webs y las de Bet365 llegan de OddsPapi unas pocas veces al día (mira de cuándo son en las cuotas del partido); alguna lectura puede equivocarse: compruébala en {book === 'all' ? 'la casa que sale en cada una' : book} antes de apostar.{book === 'all' ? ' Con «Todas», cada recomendación lleva la casa con la mejor cuota; elige una casa para ver sólo las suyas.' : ''} Es una estimación, no una garantía: el valor mezcla el modelo con la casa sin margen, y la casa pesa más. Sin cuotas históricas no se ha podido comprobar si a la larga da dinero. Las bajas de los compañeros cuentan por los minutos que gana cada uno sin ellos; si son nuevas, además bajan la fiabilidad de los «menos». En robos y tapones se desvía más. Ganador y hándicap no salen porque el modelo no los calcula.
+          Las cuotas de Winamax y Betway se leen solas de sus webs y las de Bet365 llegan de OddsPapi unas pocas veces al día (mira de cuándo son en las cuotas del partido); alguna lectura puede equivocarse: compruébala en {book === 'all' ? 'la casa que sale en cada una' : book} antes de apostar.{book === 'all' ? ' Con «Todas», cada recomendación lleva la casa con la mejor cuota; elige una casa para ver sólo las suyas.' : ''} Es una estimación, no una garantía: la probabilidad que sale es la del modelo mezclada con las casas sin su margen, que pesan más, y con ella se calcula el valor. Si las casas no coinciden (más de 15 puntos), esa línea no sale. Sin cuotas históricas no se ha podido comprobar si a la larga da dinero. Las bajas de los compañeros cuentan por los minutos que gana cada uno sin ellos; si son nuevas, además bajan la fiabilidad de los «menos». En robos y tapones se desvía más. Ganador y hándicap no salen porque el modelo no los calcula.
         </p>
       </TvFrame>
       <BasketAskOdds valuePicks={withN.picks.filter(p => hasValue(p) && !farAbove(p))} Face={PickFace} oneGame={oneGame} onOpen={onOpen} onAdd={add} />

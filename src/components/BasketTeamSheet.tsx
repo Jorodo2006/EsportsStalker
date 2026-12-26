@@ -1,5 +1,6 @@
 // Equipos de baloncesto: clasificación de cada liga, ficha de un equipo y los dos de un partido frente a frente.
 // NBA y WNBA salen de ESPN; Euroliga y EuroCup, de la API de la Euroliga (por eso algunos datos sólo están en unas ligas).
+import { teamName } from '@/lib/basket-list';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { cn, pct } from '@/lib/format';
@@ -40,7 +41,7 @@ export function BasketStandings({ league, onTeam }: { league: BasketLeagueId; on
                 {g.teams.map(t => (
                   <tr key={t.id} onClick={() => onTeam(t.id)} className="cursor-pointer hover:bg-zinc-800/30">
                     <td className={tdc + ' text-right text-zinc-500 tnum'}>{t.pos}</td>
-                    <td className={tdc}><span className="flex items-center gap-2 whitespace-nowrap"><TeamLogo src={t.logo} name={t.abbr} size={18} /><span className="font-medium">{t.name}</span></span></td>
+                    <td className={tdc}><span className="flex items-center gap-2 whitespace-nowrap"><TeamLogo src={t.logo} name={t.abbr} size={18} /><span className="font-medium">{teamName(league, t)}</span></span></td>
                     <td className={tdc + ' whitespace-nowrap text-right font-medium tnum'}>{t.w}-{t.l}</td>
                     <td className={tdc} title={pct(t.pct)}><span className="flex items-center gap-2"><span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><span className="block h-full rounded-full bg-amber-500" style={{ width: `${t.pct * 100}%` }} /></span><span className="w-7 text-right text-[11px] text-zinc-500 tnum">{Math.round(t.pct * 100)}</span></span></td>
                     <td className={tdc + ' text-right text-zinc-400 tnum'}>{t.home}</td><td className={tdc + ' text-right text-zinc-400 tnum'}>{t.road}</td><td className={tdc + ' text-right text-zinc-400 tnum'}>{t.last}</td>
@@ -82,7 +83,7 @@ export function BasketTeamSheet({ league, teamId, onBack, onPlayer, backLabel = 
     <div className="flex flex-col gap-2.5" style={theme?.vars}>
       {back}
       <TvFrame>
-        <TvHeader media={<span className={theme?.plate ? 'rounded-md bg-white/90 p-0.5' : logoGlow}><TeamLogo src={t.logo} name={t.abbr} size={44} /></span>} title={t.name} sub={<span title={meta.join(' · ')}>{meta.join(' · ')}</span>}>
+        <TvHeader media={<span className={theme?.plate ? 'rounded-md bg-white/90 p-0.5' : logoGlow}><TeamLogo src={t.logo} name={t.abbr} size={44} /></span>} title={teamName(league, t)} sub={<span title={meta.join(' · ')}>{meta.join(' · ')}</span>}>
           {!!form.length && <div className="shrink-0" title="Últimos partidos, del más reciente al más antiguo"><FormChips list={form.map(g => ({ win: g.us.winner, title: `${g.home ? 'vs' : '@'} ${g.them.name}: ${g.us.score}-${g.them.score}` }))} /></div>}
         </TvHeader>
         {s && <KpiStrip items={[

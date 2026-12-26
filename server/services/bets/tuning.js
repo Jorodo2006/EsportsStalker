@@ -14,6 +14,7 @@
 // que la casa sola: ese es el error que esto evita. Desde el 22-12-2026 la mejora se cuenta por partido y tiene que pasar de 1,5
 // errores (gainT), y en baloncesto sólo cuentan las líneas del modelo de ahora (MODEL_SINCE). Cada intento se guarda (bets.model_tuning), aplicado o no
 const { query } = require('../../shared/db');
+const { APART_SQL } = require('./predictions');
 
 const DEFAULTS = { player: 0.3, team: 0.25, fb_match: 0.25, fb_player: 0.3, fb_corners: 0.2, fb_teams: 0.2 };
 const RULES = { fitDays: 45, testDays: 7, minFit: 3000, minTest: 500, minGain: 0.0002, minT: 1.5, step: 0.05, max: 0.5 };
@@ -220,7 +221,7 @@ async function run() {
     FROM bets.predictions
     WHERE sport IN ('basket', 'football') AND status IN ('won', 'lost') AND p_model IS NOT NULL AND p_market IS NOT NULL
       AND start > now() - make_interval(days => $1) AND ${SOUND_SQL}
-      AND NOT (sport = 'basket' AND last_at < $2::date)`, [RULES.fitDays + RULES.testDays, MODEL_SINCE.basket]);
+      AND NOT (sport = 'basket' AND last_at < $2::date) AND NOT ${APART_SQL}`, [RULES.fitDays + RULES.testDays, MODEL_SINCE.basket]);
   const xs = tuningRows(rows);
   const out = {};
   for (const r of plan(xs, hist)) {

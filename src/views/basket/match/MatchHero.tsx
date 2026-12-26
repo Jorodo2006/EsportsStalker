@@ -1,6 +1,6 @@
 // La cabecera del partido: media tarjeta de cada equipo con su escudo, su puesto y su balance, y en el centro la hora o, desde que empieza, el marcador
 import { cn } from '@/lib/format';
-import { pointsOf, teamLabel } from '@/lib/basket-list';
+import { pointsOf, teamLabel, teamName } from '@/lib/basket-list';
 import { useIntro } from '@/lib/stats-intro';
 import type { TwoWay } from '@/lib/basket-match';
 import type { BasketGame, BasketStanding } from '@/lib/types';
@@ -25,7 +25,7 @@ function Side({ game, side, color, stand }: { game: BasketGame; side: 'away' | '
         </span>
         <div className="min-w-0 max-w-full">
           {!!stand?.pos && <div className="hidden font-extrabold leading-[.9] tracking-tight tnum @[720px]:block @[720px]:text-[44px] @[960px]:text-[64px]"><Rise value={stand.pos} suffix=".º" delay={0.5} /></div>}
-          <div title={t.name} className="line-clamp-2 text-base font-bold leading-[1.1] [overflow-wrap:anywhere] @[720px]:mt-2 @[720px]:text-lg @[960px]:text-[22px]">{teamLabel(game, t)}</div>
+          <div title={teamName(game.league, t)} className="line-clamp-2 text-base font-bold leading-[1.1] [overflow-wrap:anywhere] @[720px]:mt-2 @[720px]:text-lg @[960px]:text-[22px]">{teamLabel(game, t)}</div>
           {record && <div className="mt-0.5 text-[13px] text-white/85 tnum @[720px]:text-sm">{record}{stand?.pos ? <span className="@[720px]:hidden">, {stand.pos}.º</span> : null}</div>}
         </div>
       </div>
@@ -38,8 +38,8 @@ export function MatchHero({ game: g, colors, winner, stands }: { game: BasketGam
   const play = useIntro(`bk:${g.id}`), pre = g.state === 'pre', sa = pointsOf(g.away), sb = pointsOf(g.home);
   const tone = (x: number | null, y: number | null) => (x != null && y != null && x < y ? 'text-zinc-400' : 'text-zinc-50');
   return (
-    <Reveal play={play} aria-label={`${g.away.name} contra ${g.home.name}`} className="flex flex-col gap-2.5">
-      <h1 className="sr-only">{g.away.name} contra {g.home.name}</h1>
+    <Reveal play={play} aria-label={`${teamName(g.league, g.away)} contra ${teamName(g.league, g.home)}`} className="flex flex-col gap-2.5">
+      <h1 className="sr-only">{teamName(g.league, g.away)} contra {teamName(g.league, g.home)}</h1>
       <div className="vt-partido @container relative overflow-hidden rounded-[14px]">
         <div className="flex h-[176px] @[720px]:h-[220px] @[960px]:h-[270px]">
           <Side game={g} side="away" color={colors.a.bg} stand={stands.away} />
@@ -52,7 +52,7 @@ export function MatchHero({ game: g, colors, winner, stands }: { game: BasketGam
         </div>
       </div>
       {/* En juego las cuotas pueden ser de antes de empezar: la probabilidad ya no valdría */}
-      {pre && winner && <ProbBar odds={{ a: winner.sides[0].best.price, b: winner.sides[1].best.price }} colors={colors} labels={[teamLabel(g, g.away), teamLabel(g, g.home)]} />}
+      {pre && winner && <ProbBar odds={{ a: winner.sides[0].prices[0].price, b: winner.sides[1].prices[0].price }} colors={colors} labels={[teamLabel(g, g.away), teamLabel(g, g.home)]} />}
     </Reveal>
   );
 }

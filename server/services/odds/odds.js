@@ -842,9 +842,10 @@ async function afterImport(match, imp) {
 }
 
 // Cuota de ganador para las tarjetas del calendario: la mejor de las casas ya enviadas
-async function getBoardFor(events) {
+// first: la casa que manda (baloncesto, Winamax); sin ella, la mejor de cada lado entre todas
+async function getBoardFor(events, first) {
   const list = (events || []).filter(ev => ev?.a && ev?.b);
-  const best = await bridge.moneylines(list);
+  const best = await bridge.moneylines(list, bridge.BOOKS.includes(first) ? first : null);
   const out = {};
   for (const ev of list) {
     const m = best[bridge.keyOf(ev)];

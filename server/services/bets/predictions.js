@@ -11,6 +11,11 @@ const txt = (v, max) => String(v ?? '').trim().slice(0, max);
 // las webs de donde salen las fotos de verdad (ESPN y la Euroliga), para que nadie meta una imagen suya en las notificaciones de otros
 const PHOTO = /^https:\/\/(?:a\.espncdn\.com|media-cdn\.incrowdsports\.com|media-cdn\.cortextech\.io)\/[^\s?#]{1,300}$/i;
 
+// Las casas se separan demasiado en esa línea: nunca es una recomendación. El mismo número que BOOKS_APART de src/lib/value.ts (lo
+// comprueba predicciones.test.js)
+const BOOKS_APART = 0.15;
+const APART_SQL = `coalesce(books_gap, 0) > ${BOOKS_APART}`;
+
 // Lo que llega lo manda el navegador de cualquier usuario con sesión: se valida todo y lo que no cuadra se descarta
 function clean(x) {
   if (!x || typeof x !== 'object') return null;
@@ -28,6 +33,8 @@ function clean(x) {
     selection: txt(x.selection, 80) || null,
     // De escalera: la casa sólo tiene el «más» de esa línea (tuning.js le da su propio peso)
     oneSided: typeof x.oneSided === 'boolean' ? x.oneSided : null,
+    // Lo que se separan las casas y su probabilidad media y más baja (migración 037)
+    booksGap: num(x.booksGap, 0, 1), booksAvg: num(x.booksAvg, 0, 1), booksLow: num(x.booksLow, 0, 1),
     // La línea en las casas, si la clave es otra (fprop|… → wmx|…): sólo para buscar la cuota de cierre (closing.js)
     closeKey: /^(wmx|betway)\|/.test(String(x.closeKey || '')) && /^[\w:.-]{1,20}$/.test(String(x.closeOut || '')) ? txt(x.closeKey, 200) : null,
     closeOut: /^(wmx|betway)\|/.test(String(x.closeKey || '')) && /^[\w:.-]{1,20}$/.test(String(x.closeOut || '')) ? String(x.closeOut) : null
@@ -40,16 +47,16 @@ async function record(list) {
   const rows = list.slice(0, 400).map(clean).filter(Boolean);
   for (const r of rows) {
     await query(`
-      INSERT INTO bets.predictions (sport, match, key, out, start, grp, title, event, league, book, price, first_price, p, p_model, p_market, ev, rel, photo, close_key, close_out, selection, one_sided)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+      INSERT INTO bets.predictions (sport, match, key, out, start, grp, title, event, league, book, price, first_price, p, p_model, p_market, ev, rel, photo, close_key, close_out, selection, one_sided, books_gap, books_avg, books_low)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
       ON CONFLICT (match, key, out) DO UPDATE SET
         -- Los córners del partido los manda el servidor sin casa (sólo para medir): si alguien los vio recomendados, siguen contando
         book = CASE WHEN EXCLUDED.key LIKE 'corners|0|%' AND coalesce(EXCLUDED.book, '') = '' THEN bets.predictions.book ELSE EXCLUDED.book END, price = EXCLUDED.price, p = EXCLUDED.p, p_model = EXCLUDED.p_model, p_market = EXCLUDED.p_market,
         ev = EXCLUDED.ev, rel = EXCLUDED.rel, title = EXCLUDED.title, photo = coalesce(EXCLUDED.photo, bets.predictions.photo),
         close_key = coalesce(EXCLUDED.close_key, bets.predictions.close_key), close_out = coalesce(EXCLUDED.close_out, bets.predictions.close_out), selection = coalesce(EXCLUDED.selection, bets.predictions.selection),
-        one_sided = coalesce(EXCLUDED.one_sided, bets.predictions.one_sided), last_at = now()
+        one_sided = coalesce(EXCLUDED.one_sided, bets.predictions.one_sided), books_gap = EXCLUDED.books_gap, books_avg = EXCLUDED.books_avg, books_low = EXCLUDED.books_low, last_at = now()
       WHERE bets.predictions.status = 'pending' AND (bets.predictions.start IS NULL OR now() < bets.predictions.start)`,
-    [r.sport, r.match, r.key, r.out, r.start, r.grp, r.title, r.event, r.league, r.book, r.price, r.p, r.pModel, r.pMarket, r.ev, r.rel, r.photo, r.closeKey, r.closeOut, r.selection, r.oneSided]);
+    [r.sport, r.match, r.key, r.out, r.start, r.grp, r.title, r.event, r.league, r.book, r.price, r.p, r.pModel, r.pMarket, r.ev, r.rel, r.photo, r.closeKey, r.closeOut, r.selection, r.oneSided, r.booksGap, r.booksAvg, r.booksLow]);
   }
   return { saved: rows.length };
 }
@@ -109,30 +116,39 @@ const queueOf = r => ({ resolved: r.resolved, upcoming: r.upcoming, playing: r.p
 // isPick de src/lib/model-progress.ts); del resto de líneas de baloncesto, que son miles al día, una muestra al azar por semana, la misma
 // cada vez (extra: una recomendada que no entró en la muestra; no cuenta al medir todas las líneas, que saldrían inclinadas hacia ellas). Antes eran las 20.000 más recientes: unos días de baloncesto dejaban fuera las semanas anteriores y los demás deportes
 const WEEK_SAMPLE = 1500;
-const PICK_SQL = `(sport <> 'basket' OR (ev >= 0.02 AND coalesce(rel, 0) >= 55))`;
+const PICK_SQL = `(sport <> 'basket' OR (ev >= 0.02 AND coalesce(rel, 0) >= 55 AND NOT ${APART_SQL}))`;
+// Las líneas de baloncesto con dos casas o más, según lo que se separaban: cuánto acertaron frente a lo que decían de media y a la más
+// baja. Por encima del límite, si aciertan más cerca de la media que de la más baja, el límite sobra o es corto
+const GAPS_SQL = `SELECT band / 100.0 AS from, count(*)::int AS n, count(DISTINCT match)::int AS games, avg((status = 'won')::int)::float AS hit,
+    avg(books_avg)::float AS avg, avg(books_low)::float AS low, sum(CASE WHEN status = 'won' THEN price - 1 ELSE -1 END)::float AS units
+  FROM (SELECT *, CASE WHEN books_gap > 0.2 THEN 20 WHEN books_gap > 0.15 THEN 15 WHEN books_gap > 0.1 THEN 10 WHEN books_gap > 0.05 THEN 5 ELSE 0 END AS band
+    FROM bets.predictions WHERE sport = 'basket' AND books_gap IS NOT NULL AND books_avg IS NOT NULL AND books_low IS NOT NULL AND status IN ('won', 'lost')) x
+  GROUP BY band ORDER BY band`;
 async function report() {
   const { rows } = await query(`
     WITH done AS (
       SELECT *, ${PICK_SQL} AS pick, row_number() OVER (PARTITION BY sport, date_trunc('week', start AT TIME ZONE 'Europe/Madrid') ORDER BY md5(id::text)) AS k
       FROM bets.predictions WHERE status IN ('won', 'lost', 'void') AND start > now() - interval '365 days')
-    SELECT sport, grp, league, book, price::float, first_price::float, close_price::float, p::float, p_model::float, p_market::float, ev::float, rel, status, start, first_at, title, event, result, (sport = 'basket' AND k > ${WEEK_SAMPLE}) AS extra
+    SELECT sport, grp, league, book, price::float, first_price::float, close_price::float, p::float, p_model::float, p_market::float, ev::float, rel, status, start, first_at, title, event, result, ${APART_SQL} AS apart, (sport = 'basket' AND k > ${WEEK_SAMPLE}) AS extra
     FROM done WHERE pick OR k <= ${WEEK_SAMPLE}
     ORDER BY start DESC LIMIT 60000`);
   const { rows: [c] } = await query(`SELECT count(*) FILTER (WHERE status = 'pending')::int AS pending, ${QUEUE}, min(first_at) AS since FROM bets.predictions`);
   const { rows: per } = await query(`SELECT sport, ${QUEUE} FROM bets.predictions GROUP BY sport`);
+  const { rows: gaps } = await query(GAPS_SQL);
   return {
+    gaps: gaps.map(g => ({ ...g, from: Number(g.from) })),
     pending: c.pending, unknown: c.unknown, since: c.since, sampled: rows.length < c.resolved ? { shown: rows.length, total: c.resolved } : null,
     queue: { ...queueOf(c), bySport: Object.fromEntries(per.map(r => [r.sport, queueOf(r)])) },
     rows: rows.map(r => ({
       sport: r.sport, group: r.grp, league: r.league, book: r.book, price: r.price, firstPrice: r.first_price, closePrice: r.close_price, p: r.p, pModel: r.p_model,
-      pMarket: r.p_market, ev: r.ev, rel: r.rel, status: r.status, start: r.start, firstAt: r.first_at, title: r.title, event: r.event, result: r.result, ...(r.extra ? { extra: true } : {})
+      pMarket: r.p_market, ev: r.ev, rel: r.rel, status: r.status, start: r.start, firstAt: r.first_at, title: r.title, event: r.event, result: r.result, ...(r.apart ? { apart: true } : {}), ...(r.extra ? { extra: true } : {})
     }))
   };
 }
 
 // Descarga para medir el modelo fuera del servidor (scripts/racha-casa.ts y los backtests): las líneas resueltas de un deporte, en CSV.
 // Son recomendaciones de la app, no apuestas: aquí no hay nada de ningún usuario. Por tandas, que en baloncesto son cientos de miles
-const COLS = ['sport', 'match', 'key', 'out', 'start', 'grp', 'event', 'league', 'book', 'price', 'first_price', 'close_price', 'p', 'p_model', 'p_market', 'ev', 'rel', 'one_sided', 'status', 'result', 'first_at', 'last_at'];
+const COLS = ['sport', 'match', 'key', 'out', 'start', 'grp', 'event', 'league', 'book', 'price', 'first_price', 'close_price', 'p', 'p_model', 'p_market', 'ev', 'rel', 'one_sided', 'books_gap', 'books_avg', 'books_low', 'status', 'result', 'first_at', 'last_at'];
 // Entre comillas siempre que haga falta; un texto que empiece por = + - @ lo ejecutaría Excel como fórmula (un número negativo, no)
 const cell = v => {
   if (v == null) return '';
@@ -163,4 +179,4 @@ async function exportCsv(res, { sport, days }) {
   res.end();
 }
 
-module.exports = { record, settle, verdictOf, report, clean, exportCsv, cell };
+module.exports = { record, settle, verdictOf, report, clean, exportCsv, cell, BOOKS_APART, APART_SQL };

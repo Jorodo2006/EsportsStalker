@@ -398,7 +398,7 @@ Las lecturas de Bet365 se guardan en `odds.imports` como las de las otras casas 
 
 ## Migración 034 (22-12-2026)
 
-`bets.predictions.one_sided`: la línea es de una escalera (sólo «más»), con otro margen y otro peso en el reajuste. `mma.cache` guarda además `bio:<id>`
+`bets.predictions.books_gap`, `books_avg` y `books_low` (migración 037): lo que se separan las casas en una línea de baloncesto y su probabilidad media y más baja. `bets.predictions.one_sided`: la línea es de una escalera (sólo «más»), con otro margen y otro peso en el reajuste. `mma.cache` guarda además `bio:<id>`
 (fecha de nacimiento de cada luchador), que como `hist:` no se borra con la limpieza.
 
 ## Migración 035 (22-12-2026)

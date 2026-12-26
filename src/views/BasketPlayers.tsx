@@ -1,5 +1,6 @@
 // Baloncesto · Jugadores, equipos y líneas: buscador de NBA, Euroliga y EuroCup con el analizador de líneas del jugador elegido,
 // la clasificación y los puntos de cada liga con la ficha de cada equipo, y el escáner que ordena a los jugadores para una línea
+import { teamName } from '@/lib/basket-list';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Loader2, Search, User } from 'lucide-react';
@@ -123,7 +124,7 @@ function Roster({ game, side, injuries, current, onPick }: {
     <div className="overflow-hidden rounded-xl border border-zinc-800 bg-surface">
       <div className="flex items-center gap-2.5 border-b border-zinc-800/60 px-4 py-2.5">
         {team.logo && <img loading="lazy" decoding="async" src={sized(team.logo, 24)} onError={fallbackTo(team.logo)} alt="" className="h-6 w-6 object-contain" />}
-        <span className="font-semibold">{team.name}</span>
+        <span className="font-semibold">{teamName(game.league, team)}</span>
         <span className="ml-auto text-xs text-zinc-500">{side === 'home' ? 'Local' : 'Visitante'}</span>
       </div>
       {r.isLoading ? <div className="px-4"><Loading /></div> : r.error ? <div className="p-3"><ErrorBox error={r.error} /></div> : (

@@ -3,7 +3,7 @@
 import { AlertTriangle, Plus } from 'lucide-react';
 import { useCurrency } from '@/lib/app-context';
 import { cn, money, odd, pct } from '@/lib/format';
-import { LEAN_EV, SIDE_LABEL, VERDICT_LABEL, type Reliability, type Side, type SideValue, type ValueData, type VerdictCode } from '@/lib/value';
+import { LEAN_EV, SIDE_LABEL, booksApart, fairOdds, VERDICT_LABEL, type Reliability, type Side, type SideValue, type ValueData, type VerdictCode } from '@/lib/value';
 import { Button } from './ui';
 import { BookTag } from './BookIcon';
 
@@ -63,8 +63,11 @@ export function ValuePanel({ v, bank, onBet, onSlip, side: chosen, onSide }: {
       <div className="grid grid-cols-2 gap-3">
         {(['over', 'under'] as Side[]).map(side => {
           const s = v.sides.find(x => x.side === side);
-          const p = side === 'over' ? v.pOver : v.pUnder, fair = side === 'over' ? v.fairOver : v.fairUnder;
-          const good = !!s && s.ev >= LEAN_EV;
+          // La cifra grande es la que usa el valor: con cuota, el modelo mezclado con las casas (si el deporte lo mezcla); sin ella, el modelo
+          const pModel = side === 'over' ? v.pOver : v.pUnder, fairModel = side === 'over' ? v.fairOver : v.fairUnder;
+          const p = s?.p ?? pModel, fair = s ? fairOdds(s.p, v.pPush) : fairModel;
+          const mixed = !!s && s.edge != null && s.weight != null && s.weight < 1;
+          const good = !!s && !booksApart(v.gap) && s.ev >= (v.minEv ?? LEAN_EV);
           return (
             <div key={side} role={onSide ? 'button' : undefined} tabIndex={onSide ? 0 : undefined} aria-pressed={onSide ? chosen === side : undefined}
               title={onSide ? `Ver ${SIDE_LABEL[side].toLowerCase()} de ${v.line} en la gráfica` : undefined}
@@ -76,11 +79,16 @@ export function ValuePanel({ v, bank, onBet, onSlip, side: chosen, onSide }: {
                 <span className="font-mono text-xl font-bold tabular-nums">{pct(p)}</span>
               </div>
               <div className="mt-1 font-mono text-[11px] text-zinc-500">Cuota justa <span className="tabular-nums text-zinc-200">{odd(fair)}</span></div>
-              {s && Math.abs(s.p - p) >= 0.005 && <div className="mt-0.5 font-mono text-[11px] text-zinc-500" title="Mezcla del modelo con la probabilidad de la casa sin margen. Con ella se calcula el valor.">Con la casa <span className="tabular-nums text-zinc-200">{pct(s.p)}</span></div>}
+              {mixed && (
+                <dl className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-2.5 gap-y-0.5 border-t border-zinc-800 pt-2 text-[11px] text-zinc-500">
+                  <dt title="Lo que sale sólo de sus partidos">Modelo</dt><dd className="text-right tabular-nums text-zinc-300">{pct(pModel)}</dd><dd className="text-right tabular-nums">{odd(fairModel)}</dd>
+                  <dt title="El modelo mezclado con lo que dicen las casas sin su margen. Con ella se calcula el valor">Modelo + casas</dt><dd className="text-right font-semibold tabular-nums text-zinc-100">{pct(p)}</dd><dd className="text-right tabular-nums text-zinc-300">{odd(fair)}</dd>
+                </dl>
+              )}
               {s ? <>
                 <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
                   <div><div className="flex items-center gap-1 text-zinc-500">Cuota{s.book && <BookTag name={s.book} size={11} />}</div><div className="font-semibold tabular-nums">{odd(s.price)}</div></div>
-                  <div><div className="text-zinc-500">Valor (EV)</div><div className={cn('font-semibold tabular-nums', s.ev >= LEAN_EV ? 'text-emerald-400' : s.ev < 0 ? 'text-rose-400' : 'text-zinc-300')}>{s.ev > 0 ? '+' : ''}{pct(s.ev)}</div></div>
+                  <div><div className="text-zinc-500">Valor (EV)</div><div className={cn('font-semibold tabular-nums', good ? 'text-emerald-400' : s.ev < 0 ? 'text-rose-400' : 'text-zinc-300')}>{s.ev > 0 ? '+' : ''}{pct(s.ev)}</div></div>
                   <div title="Probabilidad estimada menos la de la casa sin margen"><div className="text-zinc-500">Ventaja</div><div className="font-semibold tabular-nums">{s.edge == null ? '–' : `${s.edge > 0 ? '+' : ''}${pct(s.edge)}`}</div></div>
                 </div>
                 {(onBet || onSlip) && (

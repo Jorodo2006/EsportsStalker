@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BasketGame, BasketSide } from './types';
-import { groupGames, planList, pointsOf, roundDay, roundGames, teamLabel } from './basket-list';
+import { groupGames, planList, pointsOf, roundDay, roundGames, teamLabel, teamName } from './basket-list';
 
 const side = (x: Partial<BasketSide> = {}): BasketSide => ({ id: '1', abbr: 'POR', name: 'Portland Trail Blazers', logo: '', score: null, record: '', ...x });
 const game = (id: string, state: BasketGame['state'], hour: number): BasketGame => ({ id, league: 'nba', state, date: `2026-12-26T${String(hour).padStart(2, '0')}:00Z`, status: '', clock: '', home: side(), away: side() });
@@ -54,6 +54,16 @@ it('teamLabel: el apodo en la NBA y el nombre de siempre en Europa', () => {
   expect(teamLabel({ league: 'nba' }, side({ alt: ['Trail Blazers'] }))).toBe('Trail Blazers');
   expect(teamLabel({ league: 'euroleague' }, side({ name: 'Efes', alt: ['Anadolu Efes Istanbul'] }))).toBe('Efes');
   expect(teamLabel({ league: 'nbl' }, side({ alt: undefined }))).toBe('Portland Trail Blazers');
+});
+
+it('los nombres cortos que no identifican al equipo salen enteros', () => {
+  const eu = (id: string, name: string, alt: string[] = []) => teamLabel({ league: 'euroleague' }, side({ id, name, alt }));
+  expect([eu('MAD', 'Real', ['Real Madrid']), eu('TEL', 'Maccabi', ['Maccabi Rapyd Tel Aviv']), eu('HTA', 'Hapoel'), eu('PAN', 'Panathinaikos')]).toEqual(['Real Madrid', 'Maccabi Tel Aviv', 'Hapoel Tel Aviv', 'Panathinaikos']);
+  // En la EuroCup hay dos Roma, y un club nuevo que no esté en la lista sale con el nombre largo de la fuente
+  expect([teamName('eurocup', side({ id: 'BCR', name: 'Roma' })), teamName('eurocup', side({ id: 'MRO', name: 'Maxima Roma' })), eu('XXX', 'Hapoel', ['Hapoel Holon'])]).toEqual(['Roma Basketball', 'Maxima Roma', 'Hapoel Holon']);
+  const nbl = (id: string, name: string, nick: string) => teamLabel({ league: 'nbl' }, side({ id, name, alt: [nick] }));
+  expect([nbl('4', 'Illawarra Hawks', 'Hawks'), nbl('3', 'Cairns Taipans', 'Taipans')]).toEqual(['Illawarra Hawks', 'Taipans']);
+  expect(teamName('nba', side({ id: 'MAD', name: 'Portland Trail Blazers' }))).toBe('Portland Trail Blazers');
 });
 
 it('pointsOf: un marcador que falta no es un 0', () => {

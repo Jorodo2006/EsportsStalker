@@ -93,7 +93,7 @@ function basketPicks({ teamLogs, leagueGames, injuries, gamesOf, dayOf, call, no
       try {
         const [r] = await results([g]);
         const fresh = r.lines.map(lib.basketPrediction).filter(Boolean)
-          .map(x => ({ x, id: `${x.match}|${x.key}|${x.out}`, sig: `${x.price}|${x.p.toFixed(3)}|${x.start}` })).filter(y => sent.get(y.id)?.sig !== y.sig);
+          .map(x => ({ x, id: `${x.match}|${x.key}|${x.out}`, sig: `${x.price}|${x.p.toFixed(3)}|${x.booksGap?.toFixed(2) ?? ''}|${x.start}` })).filter(y => sent.get(y.id)?.sig !== y.sig);
         for (let i = 0; i < fresh.length; i += BATCH) {
           const part = fresh.slice(i, i + BATCH);
           await call('bets', 'POST', '/internal/predictions', { list: part.map(y => y.x) });

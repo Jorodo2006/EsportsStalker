@@ -1,7 +1,7 @@
 // Valor común a los deportes (value.ts): quitar el margen, mezclar con la casa y el veredicto. Lo que se rompa aquí cambia
 // lo que la app dice que hay que apostar en todas las pantallas
 import { describe, expect, it } from 'vitest';
-import { blendWithMarket, devig, devigBooks, LADDER_POWER, lineProbs, sideValue, verdict, verdictOf } from './value';
+import { APART_LABEL, BOOKS_APART, MIN_PICK_EV, blendWithMarket, booksApart, devig, devigBooks, fairOdds, LADDER_POWER, lineProbs, sideValue, verdict, verdictOf } from './value';
 
 describe('devig', () => {
   it('con las dos cuotas quita el margen exacto', () => {
@@ -105,6 +105,64 @@ describe('lineProbs', () => {
       const p = lineProbs(mu, sd, line);
       expect(p.over + p.under + p.push).toBeCloseTo(1, 6);
       if (line % 1) expect(p.push).toBe(0);
+    }
+  });
+});
+
+describe('casas que no coinciden (BOOKS_APART)', () => {
+  // Sidy Cissoko, más de 2,5 asistencias, 26-12-2026: Winamax a 3,70 y Bet365 a 1,28; el modelo, 25,4 %
+  const cissoko = [{ over: 3.7 }, { over: 1.28 }], pModel = 0.2542522;
+
+  it('Cissoko: con la media salía +47 %; con la más baja, −23 %, y no se recomienda', () => {
+    const d = devigBooks(cissoko, true);
+    const old = sideValue('over', pModel, 0, 3.7, d.avg!.over, 'Winamax', 0.3), now = sideValue('over', pModel, 0, 3.7, d.over, 'Winamax', 0.3);
+    expect(d.gap!).toBeGreaterThan(0.5);
+    // El margen que se enseña es el que se quita, no el 7 % de siempre
+    expect(devigBooks([{ over: 3.7 }], true).margin).toBeCloseTo(devig(3.7, null, true).margin!, 12);
+    expect(old.ev).toBeCloseTo(0.47, 2);
+    expect(now.p).toBeCloseTo(0.207, 3);
+    expect(now.ev).toBeCloseTo(-0.232, 3);
+    expect(fairOdds(now.p)).toBeGreaterThan(3.7);
+    const v = verdict([now], 80, 2.5, 'under', 'mira cómo viene.', { minEv: MIN_PICK_EV, gap: d.gap });
+    expect(v.code).toBe('PASS');
+    expect(v.text).toContain(APART_LABEL);
+    // Tampoco aunque con la más baja siguiera saliendo valor
+    expect(verdict([sideValue('over', 0.6, 0, 3.7, 0.5, 'Winamax', 0.3)], 90, 2.5, 'over', 'x', { gap: d.gap }).code).toBe('PASS');
+  });
+  it('pasado el límite, la más baja de cada lado por separado', () => {
+    const d = devigBooks([{ over: 1.5, under: 2.6 }, { over: 2.6, under: 1.5 }]);
+    const hi = devig(1.5, 2.6).over!, lo = devig(2.6, 1.5).over!;
+    expect(d.gap).toBeCloseTo(hi - lo, 12);
+    expect(d.over).toBeCloseTo(lo, 12);
+    expect(d.under).toBeCloseTo(1 - hi, 12);
+    expect(d.over! + d.under!).toBeLessThan(1);
+    expect(d.avg!.over).toBeCloseTo(0.5, 12);
+  });
+  it('por debajo del límite, la media de siempre; con una sola casa no hay separación', () => {
+    const d = devigBooks([{ over: 1.9, under: 1.9 }, { over: 1.7, under: 2.1 }]);
+    expect(booksApart(d.gap)).toBe(false);
+    expect(d.over).toBeCloseTo(d.avg!.over, 12);
+    expect(devigBooks([{ over: 3.7 }], true).gap).toBeNull();
+    expect(booksApart(null)).toBe(false);
+    expect(booksApart(BOOKS_APART)).toBe(false);
+    expect(booksApart(BOOKS_APART + 0.001)).toBe(true);
+  });
+});
+
+describe('valor mínimo para recomendar (MIN_PICK_EV)', () => {
+  it('por debajo del 2 % no se recomienda, con la fiabilidad que sea', () => {
+    expect(verdictOf(0.001, 99, MIN_PICK_EV)).toBe('PASS');
+    expect(verdictOf(MIN_PICK_EV - 0.0001, 99, MIN_PICK_EV)).toBe('PASS');
+    expect(verdictOf(MIN_PICK_EV, 50, MIN_PICK_EV)).toBe('LEAN');
+    expect(verdictOf(MIN_PICK_EV, 55, MIN_PICK_EV)).toBe('BET');
+  });
+});
+
+describe('el valor y la cuota justa dicen lo mismo', () => {
+  it('valor positivo si y sólo si la cuota supera a la justa, con y sin nula', () => {
+    for (const push of [0, 0.08]) for (let m = 0.05; m < 0.95; m += 0.09) for (let h = 0.05; h < 0.95; h += 0.09) for (const price of [1.05, 1.28, 1.6, 2, 2.75, 3.7, 6, 12]) {
+      const s = sideValue('over', m * (1 - push), push, price, h, 'Winamax', 0.3);
+      if (Math.abs(s.ev) > 1e-9) expect(s.ev > 0).toBe(price > fairOdds(s.p, push));
     }
   });
 });

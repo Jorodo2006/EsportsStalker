@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, BarChart3, ChevronDown, ChevronsDownUp, ChevronsUpDown, Loader2, Plus, RefreshCw } from 'lucide-react';
 import { useApp, useRefreshMs } from '@/lib/app-context';
-import { cn, decEs, decimal, fmtDay, fmtTime, groupBy, k, odd, pct, summarize } from '@/lib/format';
+import { cn, decEs, decimal, fmtDay, fmtTime, groupBy, k, odd, pct, sameOdd, summarize } from '@/lib/format';
 import type { AutoJob, EventDetails, LiveSide, MarketLine, MatchEvent, SlipLeg, TeamForm, TeamRef } from '@/lib/types';
 import { inSlip } from '@/lib/slip-has';
 import { MIN_GAMES, analyzeLine, estimate, findPlayer, mapWinA, parseStat } from '@/lib/edge';
@@ -371,7 +371,7 @@ function MarketCard({ title, group, lines, books, moves, onPick, picked, open, o
                     <span className="min-w-0 flex-1 text-[13px] leading-snug text-zinc-200 sm:pl-3 lg:truncate" title={o.label}>{o.label}</span>
                     <span className="hidden w-11 text-right font-mono text-[11px] tabular-nums text-zinc-400 sm:inline">{sum ? pct(inv[oi] / sum) : '–'}</span>
                     {books.map(bk => (
-                      <OddButton key={bk} className="w-16 sm:w-[72px]" price={o.prices[bk]} best={bests[oi].n > 1 && o.prices[bk] === bests[oi].p} on={picked(group, o.label, bk, { key: l.key, out: o.id })}
+                      <OddButton key={bk} className="w-16 sm:w-[72px]" price={o.prices[bk]} best={bests[oi].n > 1 && sameOdd(o.prices[bk], bests[oi].p)} on={picked(group, o.label, bk, { key: l.key, out: o.id })}
                         move={(() => { const mv = moves.get(`${bookKey(bk)}|${l.key}|${o.id}`); return mv && Math.abs(mv.now - o.prices[bk]) < 0.005 ? mv : null; })()}
                         title={`${bk}: registrar apuesta`} onClick={add => onPick(group, o.label, bk, o.prices[bk], add, { key: l.key, out: o.id })} />
                     ))}
@@ -523,11 +523,11 @@ function PlayerLines({ markets, books, value, onPick, picked, open, onToggle }: 
                   </> : <td colSpan={3} className="cursor-help px-2 py-1 text-center text-xs text-zinc-700" title={v.reason}>–</td>}
                   {cols.map(bk => [
                     <td key={bk + 'o'} className="border-l border-zinc-800/60 py-1 pl-2 pr-1" onClick={e => e.stopPropagation()}>
-                      <OddButton className={cn('w-16', ring('over', bk))} price={over?.prices[bk]} best={!!bo && bo.n > 1 && over?.prices[bk] === bo.p} on={!!over && picked(m.group, over.label, bk)}
+                      <OddButton className={cn('w-16', ring('over', bk))} price={over?.prices[bk]} best={!!bo && bo.n > 1 && sameOdd(over?.prices[bk], bo.p)} on={!!over && picked(m.group, over.label, bk)}
                         title={`${bk}: ${over?.label}`} onClick={add => over && onPick(m.group, over.label, bk, over.prices[bk], add)} />
                     </td>,
                     <td key={bk + 'u'} className="py-1 pl-1 pr-2" onClick={e => e.stopPropagation()}>
-                      <OddButton className={cn('w-16', ring('under', bk))} price={under?.prices[bk]} best={!!bu && bu.n > 1 && under?.prices[bk] === bu.p} on={!!under && picked(m.group, under.label, bk)}
+                      <OddButton className={cn('w-16', ring('under', bk))} price={under?.prices[bk]} best={!!bu && bu.n > 1 && sameOdd(under?.prices[bk], bu.p)} on={!!under && picked(m.group, under.label, bk)}
                         title={`${bk}: ${under?.label}`} onClick={add => under && onPick(m.group, under.label, bk, under.prices[bk], add)} />
                     </td>
                   ])}

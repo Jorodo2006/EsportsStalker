@@ -4,6 +4,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useApp } from '@/lib/app-context';
 import { oddsMeta } from '@/lib/odds-live';
+import { winnerOf } from '@/lib/basket-match';
 import { sidesInSlip } from '@/lib/slip-has';
 import type { Sport } from '@/lib/types';
 import type { OddsTarget } from '@/components/BasketOdds';
@@ -27,7 +28,9 @@ export function useCardOdd() {
       });
       const line = data.markets.find(l => l.key === 'moneyline|0||');
       const out = line?.outcomes.find(o => o.id === side);
-      const best = Object.entries(out?.prices ?? {}).sort((x, y) => y[1] - x[1])[0];
+      // En baloncesto, la que enseña la tarjeta: la de Winamax o, si no la tiene, la de otra casa
+      const main = t.sport === 'basket' ? winnerOf(data)?.sides.find(s => s.id === side)?.prices[0] : null;
+      const best = main ? [main.book, main.price] as const : Object.entries(out?.prices ?? {}).sort((x, y) => y[1] - x[1])[0];
       if (!line || !out || !best) { toast('Todavía no hay cuotas de este partido'); return; }
       const [bookmaker, odds] = best;
       addToSlip({

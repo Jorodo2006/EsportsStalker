@@ -2,7 +2,7 @@
 // equipo de un partido, con la probabilidad de cualquier línea y el valor frente a la cuota (funciones comunes de value.ts).
 import { FAR_WARN, wmean, wvar } from './basket-model';
 import type { BasketLeagueGames, BasketPointSide, MatchOdds } from './types';
-import { devig, devigBooks, lineProbs, relCommon, reliability, sideValue, verdict, type SideValue, type ValueData } from './value';
+import { MIN_PICK_EV, devig, devigBooks, lineProbs, relCommon, reliability, sideValue, verdict, type SideValue, type ValueData } from './value';
 import type { TeamOuts } from './basket-absences';
 
 export type PointPeriod = 'game' | 'h1' | 'h2' | 'q1' | 'q2' | 'q3' | 'q4';
@@ -181,7 +181,7 @@ export function pointValues(kind: PointKind) {
   return kind === 'away' ? { a: (r: TeamRow) => r.us, b: (r: TeamRow) => r.them } : { a: (r: TeamRow) => r.them, b: (r: TeamRow) => r.us };
 }
 
-export interface PointAnalysis extends ValueData { mu: number; sd: number; modelOver: number; histOver: number }
+export interface PointAnalysis extends ValueData { houses: { avg: { over: number; under: number } | null; low: { over: number; under: number } | null }; mu: number; sd: number; modelOver: number; histOver: number }
 
 // outs: bajas de habituales de cada equipo (basket-absences.ts). La proyección ya resta lo medido (withOuts); con una baja grande, si
 // el modelo se inclina por el «más» del equipo afectado (o del total), además baja la fiabilidad y se avisa: se proyecta con partidos
@@ -203,7 +203,8 @@ export function analyzePoints(P: PointProjection, kind: PointKind, line: number,
   pOver = Math.min(0.98, Math.max(0.02, pOver / norm));
   pUnder = Math.min(0.98, Math.max(0.02, pUnder / norm));
 
-  const mk = odds.books?.length ? devigBooks(odds.books) : devig(odds.over, odds.under);
+  const byBook = odds.books?.length ? devigBooks(odds.books) : null;
+  const mk = byBook ?? devig(odds.over, odds.under), apart = byBook?.gap ?? null;
   const sides: SideValue[] = [];
   if (odds.over && odds.over > 1) sides.push(sideValue('over', pOver, pPush, odds.over, mk.over, odds.overBook, teamWeightOf(kind)));
   if (odds.under && odds.under > 1) sides.push(sideValue('under', pUnder, pPush, odds.under, mk.under, odds.underBook, teamWeightOf(kind)));
@@ -222,7 +223,7 @@ export function analyzePoints(P: PointProjection, kind: PointKind, line: number,
   ], [...(gap >= TOO_FAR ? [{ pts: 25, warning: `El modelo se aleja mucho de la casa (${Math.round(gap * 100)} puntos de probabilidad): lo normal es que ella sepa algo que él no` }] : []), ...outWarn]);
   return {
     line, pOver, pUnder, pPush, fairOver: (1 - pPush) / pOver, fairUnder: (1 - pPush) / pUnder, margin: mk.margin, exact: mk.exact, sides, rel,
-    verdict: verdict(sides, rel.score, line, pOver >= pUnder ? 'over' : 'under', FAR_WARN.team), mu, sd, modelOver: model.over, histOver
+    verdict: verdict(sides, rel.score, line, pOver >= pUnder ? 'over' : 'under', FAR_WARN.team, { minEv: MIN_PICK_EV, gap: apart }), gap: apart, minEv: MIN_PICK_EV, houses: { avg: byBook?.avg ?? null, low: byBook?.low ?? null }, mu, sd, modelOver: model.over, histOver
   };
 }
 

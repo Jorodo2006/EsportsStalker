@@ -34,20 +34,33 @@ export function devig(over?: number | null, under?: number | null, ladder = fals
 // da un lado) y se promedian, pesando menos las estimadas. Quitárselo a la mejor cuota de cada lado mezclando casas (el más de una y
 // el menos de otra) daba márgenes casi nulos (0,3 %) y una probabilidad inflada justo del lado que se iba a apostar: la misma
 // apuesta salía con +7 % desde la recomendación y con +0,8 % al pulsar la cuota de una sola casa
+// Si las casas se separan más de BOOKS_APART no se promedia: a cada lado se le da la probabilidad más baja que le da alguna (por eso
+// entonces no suman 1). Una de las dos se equivoca o va tarde y no se sabe cuál: con Winamax a 3,70 y Bet365 a 1,28 en la misma línea
+// (Cissoko, 26-12-2026), la media decía 47 % y salía un valor de +47 % que sólo venía de juntarlas. gap: lo que se separan (null con
+// una sola casa); avg y low: la media y la más baja de cada lado, que se guardan para medir si el límite es bueno
+export const BOOKS_APART = 0.15;
+export const booksApart = (gap?: number | null) => gap != null && gap > BOOKS_APART;
+export const APART_LABEL = 'Las casas no coinciden';
+export const apartText = (gap: number) => `${APART_LABEL}: se separan ${Math.round(gap * 100)} puntos en esta línea. Se usa la probabilidad más baja y no se recomienda.`;
+
 export function devigBooks(books: { over?: number | null; under?: number | null }[], ladder = false) {
-  let w = 0, over = 0, margin = 0, nExact = 0;
+  let w = 0, over = 0, margin = 0, guess = 0, nExact = 0, n = 0, lo = 1, hi = 0;
   for (const b of books) {
     const d = devig(b.over, b.under, ladder);
     const o = d.over ?? (d.under != null ? 1 - d.under : null);
     if (o == null) continue;
     const k = d.exact ? 1 : 0.5;
-    w += k; over += k * o;
-    if (d.exact) { margin += d.margin!; nExact++; }
+    w += k; over += k * o; n++;
+    lo = Math.min(lo, o); hi = Math.max(hi, o);
+    if (d.exact) { margin += d.margin!; nExact++; } else guess += d.margin!;
   }
-  if (!w) return { over: null, under: null, margin: null, exact: false };
-  const o = over / w;
-  return { over: o, under: 1 - o, margin: nExact ? margin / nExact : DEFAULT_MARGIN, exact: nExact > 0 };
+  if (!w) return { over: null, under: null, margin: null, exact: false, gap: null, avg: null, low: null };
+  const o = over / w, gap = n > 1 ? hi - lo : null, avg = { over: o, under: 1 - o }, low = { over: lo, under: 1 - hi };
+  return { ...(booksApart(gap) ? low : avg), margin: nExact ? margin / nExact : guess / n, exact: nExact > 0, gap, avg, low };
 }
+
+// La cuota justa de un lado: la que deja el valor en cero con esa probabilidad (la nula devuelve lo apostado)
+export const fairOdds = (p: number, push = 0) => (1 - push) / Math.max(1e-9, p);
 
 export interface SideValue {
   side: Side;
@@ -139,27 +152,32 @@ export const VERDICT_LABEL: Record<VerdictCode, string> = { BET: 'Apostar', LEAN
 // cada una usara el suyo, la misma apuesta saldría como "de las mejores" en una y "No apostar" en otra.
 // Apostar: EV ≥ 2 % y fiabilidad ≥ 55. Valor ligero: EV ≥ 1 % y fiabilidad ≥ 45. Lo demás, no apostar
 export const BET_EV = 0.02, BET_REL = 55, LEAN_EV = 0.01, LEAN_REL = 45;
-export const verdictOf = (ev: number, rel: number): 'BET' | 'LEAN' | 'PASS' =>
-  ev >= BET_EV && rel >= BET_REL ? 'BET' : ev >= LEAN_EV && rel >= LEAN_REL ? 'LEAN' : 'PASS';
+// minEv: el valor mínimo para no decir «No apostar». El baloncesto pide MIN_PICK_EV también en «Valor ligero» (decisión del 26-12-2026):
+// un +0,1 % es ruido, no una buena apuesta
+export const MIN_PICK_EV = 0.02;
+export const verdictOf = (ev: number, rel: number, minEv = LEAN_EV): 'BET' | 'LEAN' | 'PASS' =>
+  ev >= Math.max(BET_EV, minEv) && rel >= BET_REL ? 'BET' : ev >= minEv && rel >= LEAN_REL ? 'LEAN' : 'PASS';
 
 // farWarn: qué hacer cuando el modelo se aleja tanto de la casa (tooFar). Sin él (LoL, tenis) no se apuesta: lo normal es que ella
 // sepa algo que él no. El baloncesto lo pasa: medido en producción (12-11 a 2-12-2026, docs/specs/08-baloncesto.md), esas líneas no
 // salieron peores que las de «Apostar», así que llevan su veredicto de siempre con el aviso de mirar antes cómo viene (far). Si el
 // modelo está muy por debajo de la casa en el lado con más valor, tampoco se apuesta
-export function verdict(sides: SideValue[], rel: number, line: number, lean: Side, farWarn?: string): Verdict {
+// gap: lo que se separan las casas (devigBooks); pasado BOOKS_APART no se recomienda nada
+export function verdict(sides: SideValue[], rel: number, line: number, lean: Side, farWarn?: string, { minEv = LEAN_EV, gap = null }: { minEv?: number; gap?: number | null } = {}): Verdict {
   const best = sides.slice().sort((a, b) => b.ev - a.ev)[0] ?? null;
   const name = (s: Side) => `${SIDE_LABEL[s]} de ${line}`;
   if (!best) return { code: 'NOODDS', title: `Tendencia: ${name(lean)}`, text: 'Pon la cuota de la casa para calcular si hay valor.', best };
+  if (booksApart(gap)) return { code: 'PASS', title: 'No apostar', best, text: apartText(gap!) };
   const isFar = best.gap != null && tooFar(best.pModel, best.pModel - best.gap);
   if (isFar && (!farWarn || best.gap! < 0))
     return { code: 'PASS', title: 'No apostar', best, text: 'El modelo se aleja demasiado de la casa: lo normal es que ella sepa algo que él no (una baja, un cambio de rol).' };
   const far = isFar ? `El modelo ve mucho más que la casa (${Math.round(best.pModel * 100)} % frente a ${Math.round((best.pModel - best.gap!) * 100)} %): ${farWarn}` : undefined;
-  const code = verdictOf(best.ev, rel);
+  const code = verdictOf(best.ev, rel, minEv);
   if (code === 'BET') return { code, title: name(best.side), text: 'Hay valor y la muestra respalda el pronóstico.', best, far };
-  if (code === 'LEAN') return { code, title: `${name(best.side)} (valor ligero)`, text: 'Ventaja pequeña: stake bajo o espera a una cuota mejor.', best, far };
+  if (code === 'LEAN') return { code, title: `${name(best.side)} (valor ligero)`, text: best.ev < BET_EV ? 'Ventaja pequeña: stake bajo o espera a una cuota mejor.' : 'Hay valor, pero la fiabilidad del cálculo es justa: stake bajo.', best, far };
   return {
     code, title: 'No apostar', best, far,
-    text: best.ev < LEAN_EV ? 'La cuota no paga lo suficiente para la probabilidad estimada.' : 'Hay algo de valor, pero la fiabilidad es baja.'
+    text: best.ev < minEv ? 'La cuota no paga lo suficiente para la probabilidad estimada.' : 'Hay algo de valor, pero la fiabilidad es baja.'
   };
 }
 
@@ -172,6 +190,8 @@ export interface ValueData {
   sides: SideValue[];
   rel: Reliability;
   verdict: Verdict;
+  gap?: number | null; // lo que se separan las casas en esta línea (devigBooks)
+  minEv?: number; // desde qué valor se pinta como bueno (LEAN_EV si no se dice)
 }
 
 // ---------- distribuciones ----------

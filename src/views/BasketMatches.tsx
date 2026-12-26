@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarX } from 'lucide-react';
 import { cn } from '@/lib/format';
-import { roundGames, type GroupBy } from '@/lib/basket-list';
+import { roundGames, type GroupBy, teamName } from '@/lib/basket-list';
 import { injuryEs } from '@/lib/basket-labels';
 import { sectionId, useApp, useLostMatch, useRouteDay, useRouteMatch, useSections } from '@/lib/app-context';
 import { madridDay } from '@/lib/route';
@@ -80,10 +80,10 @@ export default function BasketMatches() {
     all: all.length, live: all.filter(g => g.state === 'in').length, pre: all.filter(g => g.state === 'pre').length, post: all.filter(g => g.state === 'post').length
   }), [all]);
   const shown = all.filter(g => filter === 'all' || stateOf(g) === filter);
-  // Mejor cuota de ganador de cada partido sin terminar (de lo que ya ha leído el lector)
+  // Cuota de ganador de cada partido sin terminar: Winamax primero (de lo que ya ha leído el lector)
   const pending = useMemo(() => all.filter(g => g.state !== 'post').map(g => ({ id: g.id, ...matchOfGame(g) })), [all]);
   const board = useQuery({
-    queryKey: ['board', 'basket', pending.map(e => e.id).join()], queryFn: () => window.api.odds.board(pending),
+    queryKey: ['board', 'basket', pending.map(e => e.id).join()], queryFn: () => window.api.odds.board(pending, 'winamax'),
     enabled: ok && showOdds && pending.length > 0, refetchInterval: 60_000
   });
   // Los que están en juego van arriba, destacados; el resto por competición
@@ -132,7 +132,7 @@ export default function BasketMatches() {
         </div>
         <Toggle on={showOdds} onChange={v => { setShowOdds(v); try { localStorage.setItem('basket-odds', v ? '1' : '0'); } catch { /* sin almacenamiento */ } }} label="Cuotas" />
       </StateFilterBar>
-      {showOdds && !!all.length && <p className="-mt-2 px-1 text-[13px] text-zinc-400">Pulsa una cuota para añadirla al cupón. Los porcentajes salen de las cuotas, sin el margen de las casas.</p>}
+      {showOdds && !!all.length && <p className="-mt-2 px-1 text-[13px] text-zinc-400">Cuotas de Winamax o, si no las tiene, de otra casa: pulsa una para añadirla al cupón. El porcentaje sale de esas cuotas, sin su margen.</p>}
       {loading ? <Loading label="Cargando partidos…" /> : failed ? <ErrorBox error={failed} />
         : !all.length ? <NoGames app="basket" text={`${noGamesText('basket', date)} Aquí salen la NBA, la Euroliga, la EuroCup, la NBL y la WNBA.`} next={nextDay} onDay={setDate} />
           : !shown.length ? <NoGames app="basket" text="Ningún partido de ese día con este filtro." onDay={setDate}><Button size="sm" variant="secondary" onClick={() => setFilter('all')}>Ver todos</Button></NoGames>
@@ -178,13 +178,13 @@ function BasketNewsDay({ games, outsOf }: { games: BasketGame[]; outsOf: (teamId
   const pre = useMemo(() => games.filter(g => g.state === 'pre'), [games]);
   const q = useBasketBacks(pre);
   const backsOf = (g: BasketGame) => (q.data ?? []).filter(b => b.game === g.id).map(b => ({
-    name: b.name, team: b.teamId === g.away.id ? g.away.name : g.home.name, photo: b.photo,
+    name: b.name, team: teamName(g.league, b.teamId === g.away.id ? g.away : g.home), photo: b.photo,
     why: `vuelve tras ${b.missed} partidos${b.debut ? ', su primero esta temporada' : ''}`
   }));
   return (
     <NewsDay sport="basket" backsLoading={q.isLoading} games={games.map(g => ({
-      id: g.id, title: `${g.away.name} @ ${g.home.name}`, when: new Date(g.date).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
-      teams: [g.away, g.home].map(t => ({ key: `${g.league}:${t.id}`, name: t.name, logo: t.logo })),
+      id: g.id, title: `${teamName(g.league, g.away)} @ ${teamName(g.league, g.home)}`, when: new Date(g.date).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+      teams: [g.away, g.home].map(t => ({ key: `${g.league}:${t.id}`, name: teamName(g.league, t), logo: t.logo })),
       outs: g.league === 'nba' ? [...outsOf(g.away.id), ...outsOf(g.home.id)] : [],
       backs: backsOf(g)
     }))} />

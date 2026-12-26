@@ -27,6 +27,14 @@ function OddChip({ slip, way, side, price: p, best, dark }: { slip: Slip; way: T
   );
 }
 
+// Las cuotas de un lado: primero la casa de la que sale la probabilidad (Winamax si la tiene) y luego las demás. En blanco, la que más paga
+const Prices = ({ slip, way, side, end }: { slip: Slip; way: TwoWay; side: TwoSide; end?: boolean }) => (
+  <span className={cn('flex flex-wrap gap-1.5', end && 'justify-end')}>{side.prices.map(p => <OddChip key={p.book} slip={slip} way={way} side={side} price={p} best={side.prices.length > 1 && side.bests.includes(p)} />)}</span>
+);
+
+// Si la línea no la tiene Winamax, de quién es
+const From = ({ way }: { way: TwoWay }) => (way.book === 'Winamax' ? null : <p className="mt-1.5 text-[13px] text-zinc-400">Probabilidad con las cuotas de {way.book}: Winamax no tiene esta línea.</p>);
+
 function Split({ way, colors, live, h, labels }: { way: TwoWay; colors: [string, string]; live: boolean; h: string; labels?: [string, string] }) {
   if (live) return null;
   const cell = 'flex min-w-[84px] items-center whitespace-nowrap font-bold text-[#101014] tnum transition-[width] duration-300';
@@ -45,7 +53,7 @@ export function OddsMain({ game, colors, odds }: { game: BasketGame; colors: Col
     <div className="flex flex-col gap-4">
       {live && !!(winner || totals.length) && <p className="px-1 text-sm text-zinc-400">Son las cuotas de la última lectura: con el partido en juego pueden haber cambiado, así que no damos probabilidades.</p>}
       {winner && (
-        <Card play={play} title="Quién gana" sub={live ? undefined : 'Probabilidad según las cuotas, sin el margen de las casas'}>
+        <Card play={play} title="Quién gana" sub={live ? undefined : `Probabilidad según las cuotas de ${winner.book}, sin su margen. En blanco, la que más paga`}>
           <div className={twoCols}>
             {(['away', 'home'] as const).map((s, i) => {
               const t = game[s], side = winner.sides[i], c = i ? colors.b : colors.a, plate = needsPlate(game, t);
@@ -56,7 +64,7 @@ export function OddsMain({ game, colors, odds }: { game: BasketGame; colors: Col
                     <div title={t.name} className="line-clamp-2 text-[15px] font-semibold leading-tight [overflow-wrap:anywhere]">{teamLabel(game, t)}</div>
                     {!live && <div className="mt-1 whitespace-nowrap text-[26px] font-extrabold leading-none tnum sm:text-4xl"><Rise value={(i ? 1 - winner.prob : winner.prob) * 100} digits={1} suffix=" %" delay={0.2} /></div>}
                   </div>
-                  <div className="flex shrink-0 flex-col gap-1.5">{side.prices.map((p, k) => <OddChip key={p.book} slip={slip} way={winner} side={side} price={p} best={k === 0} dark />)}</div>
+                  <div className="flex shrink-0 flex-col gap-1.5">{side.prices.map(p => <OddChip key={p.book} slip={slip} way={winner} side={side} price={p} best={side.bests.includes(p)} dark />)}</div>
                 </div>
               );
             })}
@@ -74,10 +82,11 @@ export function OddsMain({ game, colors, odds }: { game: BasketGame; colors: Col
                   return (
                     <div key={w.market.key}>
                       <div className="mb-2 flex items-center justify-between gap-2">
-                        <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 font-bold text-zinc-50 tnum"><span className="text-[15px] sm:text-lg">{game.away.abbr} {at(w.line!)}</span><OddChip slip={slip} way={w} side={w.sides[0]} price={w.sides[0].best} /></span>
-                        <span className="flex min-w-0 flex-wrap-reverse items-center justify-end gap-x-2.5 gap-y-1 font-bold text-zinc-50 tnum"><OddChip slip={slip} way={w} side={w.sides[1]} price={w.sides[1].best} /><span className="text-[15px] sm:text-lg">{game.home.abbr} {at(-w.line!)}</span></span>
+                        <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 font-bold text-zinc-50 tnum"><span className="text-[15px] sm:text-lg">{game.away.abbr} {at(w.line!)}</span><Prices slip={slip} way={w} side={w.sides[0]} /></span>
+                        <span className="flex min-w-0 flex-wrap-reverse items-center justify-end gap-x-2.5 gap-y-1 font-bold text-zinc-50 tnum"><Prices slip={slip} way={w} side={w.sides[1]} end /><span className="text-[15px] sm:text-lg">{game.home.abbr} {at(-w.line!)}</span></span>
                       </div>
                       <Split way={w} colors={[colors.a.bar, colors.b.bar]} live={live} h="h-[30px]" />
+                      {!live && <From way={w} />}
                     </div>
                   );
                 })}
@@ -109,8 +118,9 @@ function Total({ lines, slip, play, live }: { lines: TwoWay[]; slip: Slip; play:
         {step(1, 'Subir la línea', <Plus size={22} />)}
       </div>
       <Split way={w} colors={['var(--acc-500)', '#d5d5db']} live={live} h="h-14" labels={['Más', 'Menos']} />
-      <div className="mt-3 flex items-center justify-between gap-3">
-        {w.sides.map((s, k) => <span key={s.id} className={cn('flex items-center gap-2 text-sm text-zinc-300', k && 'flex-row-reverse')}>{k ? 'Menos' : 'Más'}<OddChip slip={slip} way={w} side={s} price={s.best} /></span>)}
+      {!live && <From way={w} />}
+      <div className="mt-3 flex items-start justify-between gap-3">
+        {w.sides.map((s, k) => <span key={s.id} className={cn('flex items-center gap-2 text-sm text-zinc-300', k && 'flex-row-reverse')}>{k ? 'Menos' : 'Más'}<Prices slip={slip} way={w} side={s} end={!!k} /></span>)}
       </div>
     </Card>
   );

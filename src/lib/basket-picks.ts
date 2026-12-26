@@ -10,7 +10,7 @@ import { gameCtx, teamGamesOf } from './basket-context';
 import { freshKeyOuts, matesOut } from './basket-mates';
 import { mateShift, shiftCtx } from './basket-mate-shift';
 import type { BasketGame, BasketInjury, BasketLeagueGames, BasketTeamLogs, MatchOdds } from './types';
-import { SIDE_LABEL, tooFar, verdictOf, type Reliability, type Side } from './value';
+import { MIN_PICK_EV, SIDE_LABEL, booksApart, fairOdds, tooFar, verdictOf, type Reliability, type Side } from './value';
 import { gameMinutes } from './basket-leagues';
 
 export type PickGroup = 'pts' | 'reb' | 'ast' | 'fg3m' | 'combo' | 'def' | 'team';
@@ -32,6 +32,9 @@ export interface BasketPick {
   back?: { k: number; missed: number; debut: boolean } | null;
   // La nula y el peso del modelo frente a la casa con que se calculó: con ellos se vuelve a calcular con otra cuota (basket-ask.ts)
   push?: number; w?: number;
+  // Lo que se separan las casas en esta línea y la probabilidad media y la más baja de ellas para este lado (devigBooks): se guardan para
+  // medir si BOOKS_APART es un buen límite. null con una sola casa
+  gap?: number | null; pAvg?: number | null; pLow?: number | null;
   oneSided?: boolean; // de escalera: la casa sólo tiene el «más» de esa línea
 }
 
@@ -110,7 +113,7 @@ export function playerPicks(game: BasketGame, side: 'home' | 'away', data: Baske
             title: `${sur(p.name)}: ${word(s)} de ${fmtLine(l.line)} ${M.label.toLowerCase()}`,
             market: `${M.label} · ${p.name}`, selection: `${SIDE_LABEL[s]} de ${l.line}`,
             who: { id: p.id, name: p.name, headshot: p.headshot, teamId: team.id }, marketKey: k, period: null, pointKind: null,
-            book: s === 'over' ? l.overBook : l.underBook, price: v.price, p: v.p, pModel: v.pModel, pMarket: v.gap == null ? null : v.pModel - v.gap, fair: (1 - r.push) / v.p, ev: v.ev, rel: r.rel,
+            book: s === 'over' ? l.overBook : l.underBook, price: v.price, p: v.p, pModel: v.pModel, pMarket: v.gap == null ? null : v.pModel - v.gap, fair: r.fair, ev: v.ev, rel: r.rel, gap: r.gap, pAvg: r.gap == null ? null : r.pAvg, pLow: r.gap == null ? null : r.pLow,
             push: r.push, w: r.w, oneSided: !(l.under && l.under > 1),
             why: `${whyPrefix(ctx, shift, k)}Proyecta ${dec(r.mu)} · ${r.last10.won}/${r.last10.n} últimos · ${Math.round(r.projMin)} min`, injury,
             back: ctx.back ? { k: ctx.back, missed: ctx.missed ?? 0, debut: !!ctx.debut } : null
@@ -149,7 +152,7 @@ export function teamPicks(game: BasketGame, d: BasketLeagueGames, odds: MatchOdd
             id: `${game.id}:${per.id}:${kind}:${l.line}:${v.side}`, kind: 'team', game, group: 'team', side: v.side, line: l.line,
             title: `${pre}${name}, ${word(v.side)} de ${fmtLine(l.line)} puntos`, market, selection: `${SIDE_LABEL[v.side]} de ${l.line}`,
             who: null, marketKey: null, period: per.id, pointKind: kind,
-            book: v.book, price: v.price, p: v.p, pModel: v.pModel, pMarket: v.gap == null ? null : v.pModel - v.gap, fair: (1 - A.pPush) / v.p, ev: v.ev, rel: A.rel,
+            book: v.book, price: v.price, p: v.p, pModel: v.pModel, pMarket: v.gap == null ? null : v.pModel - v.gap, fair: fairOdds(v.p, A.pPush), ev: v.ev, rel: A.rel, gap: A.gap, pAvg: A.gap == null ? null : A.houses.avg![v.side], pLow: A.gap == null ? null : A.houses.low![v.side],
             push: A.pPush, w: v.weight,
             why: `Proyecta ${dec(A.mu)} (entre ${Math.round(A.mu - 1.2816 * A.sd)} y ${Math.round(A.mu + 1.2816 * A.sd)})`, injury: noteOf(kind)
           });
@@ -168,13 +171,16 @@ export const farAbove = (x: BasketPick) => x.pMarket != null && x.pModel > x.pMa
 export const farNote = (x: BasketPick) =>
   `El modelo ve mucho más que la casa (${Math.round(x.pModel * 100)} % frente a ${Math.round(x.pMarket! * 100)} %): ${x.kind === 'player' ? FAR_WARN.player : FAR_WARN.team}`;
 
-// Lo que no se recomienda nunca: el modelo muy por debajo de la casa en el lado que se apostaría
-export const saneLine = (x: BasketPick) => x.price >= MIN_PRICE && x.price <= MAX_PRICE && x.rel.score >= MIN_REL && x.ev >= MIN_EV && (x.pMarket == null || !tooFar(x.pModel, x.pMarket) || x.pModel > x.pMarket);
+// Las casas se separan demasiado en esta línea (BOOKS_APART de value.ts): se calcula con la más baja, se avisa y no se recomienda
+export const isApart = (x: Pick<BasketPick, 'gap'>) => booksApart(x.gap);
+
+// Lo que no se recomienda nunca: el modelo muy por debajo de la casa en el lado que se apostaría y las casas que no coinciden
+export const saneLine = (x: BasketPick) => !isApart(x) && x.price >= MIN_PRICE && x.price <= MAX_PRICE && x.rel.score >= MIN_REL && x.ev >= MIN_EV && (x.pMarket == null || !tooFar(x.pModel, x.pMarket) || x.pModel > x.pMarket);
 
 // Sólo se llama valor a lo que lo tiene y además tiene detrás un cálculo fiable (lo mismo que en tenis)
-export const hasValue = (x: BasketPick) => verdictOf(x.ev, x.rel.score) === 'BET';
+export const hasValue = (x: BasketPick) => pickVerdict(x) === 'BET';
 // El mismo veredicto que el análisis del jugador (value.ts): Apostar, Valor ligero o No apostar
-export const pickVerdict = (x: BasketPick) => verdictOf(x.ev, x.rel.score);
+export const pickVerdict = (x: BasketPick) => (isApart(x) ? 'PASS' : verdictOf(x.ev, x.rel.score, MIN_PICK_EV));
 
 export interface PickFilters { group: PickGroup | 'all'; side: Side | 'all'; line: number | null; minOdds: number; onlyValue: boolean }
 
@@ -238,7 +244,7 @@ export const playerKeyOf = (p: BasketPick) => (p.kind === 'player' && p.who && p
 export function returningPicks(lines: BasketPick[], max = 6) {
   const by = new Map<string, BasketPick[]>();
   for (const p of lines) {
-    if (p.back?.k !== 1 || !p.who || p.ev <= 0 || p.price < MIN_PRICE || p.price > MAX_PRICE) continue;
+    if (p.back?.k !== 1 || !p.who || isApart(p) || p.ev < MIN_PICK_EV || p.price < MIN_PRICE || p.price > MAX_PRICE) continue;
     const k = `${p.game.id}|${p.who.id}`;
     by.set(k, [...(by.get(k) ?? []), p]);
   }

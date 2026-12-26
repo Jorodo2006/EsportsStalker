@@ -1,4 +1,5 @@
 // La ficha de un partido de baloncesto: la cabecera con los dos equipos y cinco pestañas (lib/basket-tabs.ts). Cada una lleva sus vistas dentro
+import { teamName } from '@/lib/basket-list';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Plus } from 'lucide-react';
@@ -111,7 +112,7 @@ export function GameDetail({ game, injuries, from, onClose }: { game: BasketGame
         : view === 'teams' ? <TeamsTab game={game} colors={colors} teams={teams} error={ta.error ?? th.error} onTeam={setSheet} />
         : view === 'h2h' ? <HeadToHead game={game} odds={odds.data} colors={colors} />
         : view === 'rosters' ? rosters
-        : view === 'news' ? <MatchNews cards sport="basket" teams={[game.away, game.home].map(t => ({ key: `${game.league}:${t.id}`, name: t.name, logo: t.logo }))} />
+        : view === 'news' ? <MatchNews cards sport="basket" teams={[game.away, game.home].map(t => ({ key: `${game.league}:${t.id}`, name: teamName(game.league, t), logo: t.logo }))} />
         : player ? <BasketAnalyzer key={`${player.id}:${player.market}:${player.line}`} player={player} games={[game]} injuries={injuries} odds={odds.data} />
         : <div className="flex flex-col gap-3"><p className="px-1 text-sm text-zinc-300">Elige un jugador para ver su proyección y el valor de sus líneas en este partido.</p>{rosters}</div>}
     </div>

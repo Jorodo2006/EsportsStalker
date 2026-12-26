@@ -4,7 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://nadie@localhost/nada'; // el pool no conecta hasta usarse
-const { clean, cell } = require('../services/bets/predictions');
+const { clean, cell, BOOKS_APART } = require('../services/bets/predictions');
+const { modelo } = require('../shared/modelo');
 
 const ok = {
   sport: 'basket', match: 'nba:401909956', key: 'player|Puntos|demar derozan|10.5', out: 'over', start: '2026-11-10T01:30:00Z',
@@ -63,4 +64,11 @@ test('el CSV de la descarga: comillas y nada que Excel ejecute como fórmula', (
   assert.equal(cell('=1+1'), "'=1+1");
   assert.equal(cell('-0.031'), '-0.031');
   assert.equal(cell('di "hola"'), '"di ""hola"""');
+});
+
+test('lo que se separan las casas se guarda, y el límite del servidor es el del modelo', async () => {
+  const r = clean({ ...ok, booksGap: 0.539, booksAvg: 0.467, booksLow: 0.197 });
+  assert.deepEqual([r.booksGap, r.booksAvg, r.booksLow], [0.539, 0.467, 0.197]);
+  assert.deepEqual([clean(ok).booksGap, clean({ ...ok, booksGap: 3 }).booksGap], [null, null]);
+  assert.equal(BOOKS_APART, (await modelo('value')).BOOKS_APART);
 });

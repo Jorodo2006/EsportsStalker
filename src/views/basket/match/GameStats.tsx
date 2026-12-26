@@ -1,4 +1,5 @@
 // Estadísticas del partido en juego o terminado: puntos por cuarto, evolución, los dos equipos y la tabla de cada uno. Pulsar un jugador abre su partido
+import { teamName } from '@/lib/basket-list';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from 'lucide-react';
@@ -108,7 +109,7 @@ function BoxTable({ team, game, onPick, focus }: { team: BoxTeam; game: BasketGa
     <div className="overflow-hidden rounded-xl border border-zinc-800 bg-surface">
       <div className="flex items-center gap-2.5 border-b border-zinc-800/60 px-4 py-2.5">
         {team.logo && <img loading="lazy" decoding="async" src={sized(team.logo, 24)} onError={fallbackTo(team.logo)} alt="" className="h-6 w-6 object-contain" />}
-        <span className="font-semibold">{team.name}</span>
+        <span className="font-semibold">{teamName(game.league, team)}</span>
         <span className="ml-auto hidden text-xs text-zinc-500 sm:inline">Pulsa un jugador para ver su partido</span>
       </div>
       {/* En el móvil, una fila por jugador con minutos, puntos, rebotes y asistencias (lo que más se mira); al pulsarla, su partido

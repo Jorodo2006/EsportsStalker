@@ -33,7 +33,7 @@ function Result({ pick, c, before, need }: { pick: BasketPick; c: PriceCheck; be
         {c.verdict !== 'BET' && need != null && <span className="text-zinc-400"> · para que lo tenga, {odd(need)} o más</span>}
         {c.verdict !== 'BET' && need == null && <span className="text-zinc-400"> · con esta fiabilidad no se recomienda a ninguna cuota</span>}
       </p>
-      <p className="text-nota text-zinc-400">Probabilidad {pct(c.p)} (modelo {pct(pick.pModel)}, tu cuota sin margen {pct(c.pMarket)})</p>
+      <p className="text-nota text-zinc-400">Modelo + casas {pct(c.p)} (modelo {pct(pick.pModel)}, tu cuota sin margen {pct(c.pMarket)})</p>
       {c.far && <p className="flex items-start gap-1.5 text-nota text-amber-300"><AlertTriangle size={12} className="mt-px shrink-0" />{farNote({ ...pick, pMarket: c.pMarket })}</p>}
     </div>
   );

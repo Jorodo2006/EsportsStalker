@@ -1,5 +1,6 @@
 // Puntos de los equipos de baloncesto: tabla de toda la liga, puntos de un equipo por tramos y cuartos, y el partido con la
 // proyección del total y de los puntos de cada uno, la probabilidad de la línea que se elija y el valor frente a las casas.
+import { teamName } from '@/lib/basket-list';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -95,7 +96,7 @@ export function LeaguePoints({ league, onTeam }: { league: BasketLeagueId; onTea
               {rows.map((t, i) => (
                 <tr key={t.id} onClick={() => onTeam(t.id)} className="cursor-pointer hover:bg-zinc-800/30">
                   <td className={tdc + ' text-right text-zinc-500 tnum'}>{i + 1}</td>
-                  <td className={tdc}><span className="flex items-center gap-2 whitespace-nowrap"><TeamLogo src={t.logo} name={t.abbr} size={18} /><span className="font-medium">{t.name}</span></span></td>
+                  <td className={tdc}><span className="flex items-center gap-2 whitespace-nowrap"><TeamLogo src={t.logo} name={t.abbr} size={18} /><span className="font-medium">{teamName(league, t)}</span></span></td>
                   <td className={tdc + ' text-right text-zinc-400 tnum'}>{t.n}</td>
                   <td className={tdc + ' text-right tnum'}>{dec(t.us)}</td><td className={tdc + ' text-right tnum'}>{dec(t.them)}</td>
                   <td className={tdc + ' text-right font-semibold tnum'}>{dec(t.total)}</td>
@@ -319,7 +320,7 @@ export function GamePoints({ game, odds, initial }: { game: BasketGame; odds?: M
 
   const { away, home } = game;
   const cards: { id: PointKind; title: string; logo?: string; abbr?: string }[] = [
-    { id: 'total', title: 'Total del partido' }, { id: 'away', title: away.name, logo: away.logo, abbr: away.abbr }, { id: 'home', title: home.name, logo: home.logo, abbr: home.abbr }
+    { id: 'total', title: 'Total del partido' }, { id: 'away', title: teamName(game.league, away), logo: away.logo, abbr: away.abbr }, { id: 'home', title: teamName(game.league, home), logo: home.logo, abbr: home.abbr }
   ];
   const label = POINT_PERIODS.find(p => p.id === period)!.label;
   const pre = period === 'game' ? '' : `${label} · `;
@@ -401,8 +402,8 @@ export function GamePoints({ game, odds, initial }: { game: BasketGame; odds?: M
       )}
 
       <div className="grid grid-cols-1 items-start gap-2.5 2xl:grid-cols-2">
-        <Panel title={`${away.name}: ${label.toLowerCase()}`}><SplitsTable splits={pointSplits(P.rowsAway, season)} value={f.a} line={L} /></Panel>
-        <Panel title={`${home.name}: ${label.toLowerCase()}`}><SplitsTable splits={pointSplits(P.rowsHome, season)} value={f.b} line={L} /></Panel>
+        <Panel title={`${teamName(game.league, away)}: ${label.toLowerCase()}`}><SplitsTable splits={pointSplits(P.rowsAway, season)} value={f.a} line={L} /></Panel>
+        <Panel title={`${teamName(game.league, home)}: ${label.toLowerCase()}`}><SplitsTable splits={pointSplits(P.rowsHome, season)} value={f.b} line={L} /></Panel>
       </div>
       {!!h2h.length && <Panel title={`${home.abbr} contra ${away.abbr}: ${label.toLowerCase()}`}><RowsTable rows={h2h} value={r => r.total} line={kind === 'total' ? L : null} /></Panel>}
       <p className="px-1 text-xs text-zinc-500">Parte de la media de la liga y suma lo que el equipo anota y su rival encaja por encima de ella, con el factor campo. No tiene en cuenta las bajas ni el cansancio: míralas en la pestaña Equipos. En la NBA falla el total por unos 15 puntos de media, y a principio de temporada, cuando sale muy lejos de la media de la liga, se pasa unos 7. Es una referencia, no una predicción.</p>

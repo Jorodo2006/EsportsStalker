@@ -10,7 +10,7 @@ import { gameCtx, teamGamesOf } from '@/lib/basket-context';
 import { freshKeyOuts, matesOut } from '@/lib/basket-mates';
 import { mateShift, shiftCtx } from '@/lib/basket-mate-shift';
 import { BASKET_MARKETS, fmtLine, gameExtras, missedByPlayer, parseLine, playerLines, playerOut, scanLine, type BasketMarket } from '@/lib/basket-model';
-import { LEAN_EV, SIDE_LABEL, type Side } from '@/lib/value';
+import { APART_LABEL, MIN_PICK_EV, SIDE_LABEL, apartText, booksApart, type Side } from '@/lib/value';
 import type { BasketGame, BasketInjury, BasketSide, BasketTeamLogs } from '@/lib/types';
 import { LEAGUE_NAME, badInjury, esTime, type Picked } from './BasketAnalyzer';
 import { targetOfGame } from './BasketOdds';
@@ -191,11 +191,11 @@ export function BasketLineScanner({ games, injuries, onPick }: { games: BasketGa
               <thead className="bg-zinc-900/60"><tr>
                 <th className={th + ' w-8 text-right'}>#</th><th className={th}>Jugador</th>{!oneGame && <th className={th}>Partido</th>}
                 <th className={th + ' text-right'} title="Proyección del modelo y minutos previstos">Proyección</th>
-                <th className={th + ' w-36'} title="Probabilidad estimada de que se cumpla">Probabilidad</th>
-                <th className={th + ' text-right'} title="La cuota a la que la apuesta no ganaría ni perdería a la larga">Justa</th>
+                <th className={th + ' w-36'} title="Con cuota, la del modelo mezclada con las casas: es la que usa el EV. Sin cuota, la del modelo solo">Probabilidad</th>
+                <th className={th + ' text-right'} title="La cuota a la que la apuesta no ganaría ni perdería a la larga con esa probabilidad. Si la casa paga más, el EV es positivo">Justa</th>
                 <th className={th + ' text-right'}>Últ. 5</th><th className={th + ' text-right'}>Últ. 10</th><th className={th + ' text-right'} title="Veces que se cumplió esta temporada">Temp.</th>
                 <th className={th} title="Muestra, regularidad, minutos estables y margen sobre la línea">Fiabilidad</th>
-                <th className={th + ' text-right'} title="La mejor cuota de las casas para esta línea. Clic: al cupón">Cuota</th><th className={th + ' text-right'} title="Valor esperado con esa cuota, mezclando el modelo con la casa sin margen">EV</th>
+                <th className={th + ' text-right'} title="La mejor cuota de las casas para esta línea. Clic: al cupón">Cuota</th><th className={th + ' text-right'} title="Valor esperado: probabilidad por cuota, menos 1. En verde, desde el 2 %">EV</th>
               </tr></thead>
               <tbody className="divide-y divide-zinc-800/50">
                 {list.map((r, i) => (
@@ -211,7 +211,7 @@ export function BasketLineScanner({ games, injuries, onPick }: { games: BasketGa
                     </td>
                     {!oneGame && <td className={tdc + ' whitespace-nowrap'}><span className="font-medium">{r.team.abbr}</span> <span className="text-zinc-500">{r.home ? 'vs' : '@'}</span> {r.opp.abbr}<span className="ml-2 text-[11px] text-zinc-500" title={LEAGUE_NAME[r.game.league]}>{esTime(r.game.date)}</span></td>}
                     <td className={tdc + ' whitespace-nowrap text-right tnum'}><span className="font-semibold">{r.mu.toFixed(1).replace('.', ',')}</span> <span className="text-[11px] text-zinc-500">{Math.round(r.projMin)} min</span></td>
-                    <td className={tdc}>
+                    <td className={tdc} title={r.value ? `Modelo ${pct(r.pModel)}. Modelo + casas ${pct(r.p)}` : `Modelo ${pct(r.pModel)} (sin cuota de las casas)`}>
                       <span className="flex items-center gap-2">
                         <span className="w-12 text-right font-score text-[16px] font-bold tnum">{pct(r.p)}</span>
                         <span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><span className="block h-full rounded-full bg-amber-500" style={{ width: `${r.p * 100}%` }} /></span>
@@ -232,7 +232,8 @@ export function BasketLineScanner({ games, injuries, onPick }: { games: BasketGa
                         <span className="whitespace-nowrap text-xs text-zinc-500" title={`Las casas tienen otra línea: ${fmtLine(r.near.line)} (Más ${odd(r.near.over)} · Menos ${odd(r.near.under)})`}>línea {fmtLine(r.near.line)}</span>
                       ) : <span className="text-zinc-700">–</span>}
                     </td>
-                    <td className={cn(tdc, 'text-right font-medium tnum', !r.value ? 'text-zinc-700' : r.value.ev >= LEAN_EV ? 'text-emerald-400' : r.value.ev < 0 ? 'text-rose-400' : 'text-zinc-300')}>{r.value ? `${r.value.ev > 0 ? '+' : ''}${pct(r.value.ev)}` : '–'}</td>
+                    <td className={cn(tdc, 'text-right font-medium tnum', !r.value ? 'text-zinc-700' : r.value.ev >= MIN_PICK_EV && !booksApart(r.gap) ? 'text-emerald-400' : r.value.ev < 0 ? 'text-rose-400' : 'text-zinc-300')}>{r.value ? `${r.value.ev > 0 ? '+' : ''}${pct(r.value.ev)}` : '–'}
+                      {r.value && booksApart(r.gap) && <span className="block whitespace-nowrap text-[11px] font-normal text-amber-300" title={apartText(r.gap!)}>{APART_LABEL}</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -243,8 +244,8 @@ export function BasketLineScanner({ games, injuries, onPick }: { games: BasketGa
       )}
       <div className="flex flex-col gap-1 px-1 text-xs text-zinc-500">
         {(hidden > 0 || shortMin > 0 || lowOdds > 0) && <p>{hidden > 0 && `${hidden} ocultos por baja o por no jugar los últimos 3 partidos de su equipo. `}{shortMin > 0 && `${shortMin} ocultos por jugar menos de ${minMin} minutos. `}{lowOdds > 0 && `${lowOdds} ocultos por pagar menos de ${odd(minOdds).replace('.', ',')} (sin cuota de la casa, por tener una justa menor).`}</p>}
-        <p>Probabilidad del modelo, la misma que en Valor de jugador. Cuidado con los primeros de la lista: en la NBA (25-26) el 1.º de cada jornada decía un 77 % y se cumplió un 71 %, y los 5 primeros, un 68 % y un 63 %. En robos y tapones se desvía más. Las bajas de los compañeros no cambian la proyección: si son nuevas, bajan la fiabilidad de los «menos».</p>
-        <p>Una probabilidad alta no quiere decir que la apuesta valga la pena: eso lo dice el EV, que mezcla el modelo con la casa sin margen. Si no hay cuota de la casa, la columna Justa es lo mínimo que tendrían que pagar para que saliera rentable.</p>
+        <p>Con cuota de las casas, la probabilidad es la del modelo mezclada con lo que dicen ellas sin su margen, y la justa sale de ella: si la cuota supera a la justa, el EV es positivo. Sin cuota, las dos son del modelo solo. Al pulsar un jugador se ven las dos: «Modelo» y «Modelo + casas». Cuidado con los primeros de la lista: en la NBA (25-26), con el modelo solo, el 1.º de cada jornada decía un 77 % y se cumplió un 71 %, y los 5 primeros, un 68 % y un 63 %. En robos y tapones se desvía más. Las bajas de los compañeros no cambian la proyección: si son nuevas, bajan la fiabilidad de los «menos».</p>
+        <p>Una probabilidad alta no quiere decir que la apuesta valga la pena: eso lo dice el EV, y por debajo del +2 % no se recomienda porque es ruido. Con «Las casas no coinciden» se separan más de 15 puntos: se usa la probabilidad más baja y nunca se recomienda. Si no hay cuota de la casa, la columna Justa es lo mínimo que tendrían que pagar para que saliera rentable.</p>
       </div>
     </div>
   );

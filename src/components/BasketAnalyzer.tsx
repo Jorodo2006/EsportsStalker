@@ -5,7 +5,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from '
 import { useQuery } from '@tanstack/react-query';
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useApp, useBets } from '@/lib/app-context';
-import { cn, decimal, odd, pct, summarize } from '@/lib/format';
+import { cn, decimal, odd, pct, sameOdd, summarize } from '@/lib/format';
 import { injuryDetailEs, injuryEs } from '@/lib/basket-labels';
 import { BASKET_MARKETS, analyze, fmtLine, playerLines, scanMarkets, suggestedLine, type BasketCtx, type BasketMarket, type CasaLine } from '@/lib/basket-model';
 import { BookHead } from './BookIcon';
@@ -13,7 +13,7 @@ import { BasketContext } from './BasketContext';
 import { freshKeyOuts, matesOut } from '@/lib/basket-mates';
 import { mateShift, shiftCtx } from '@/lib/basket-mate-shift';
 import { gameCtx } from '@/lib/basket-context';
-import { SIDE_LABEL, type Side, type SideValue } from '@/lib/value';
+import { MIN_PICK_EV, SIDE_LABEL, type Side, type SideValue } from '@/lib/value';
 import type { BasketAbsence, BasketGame, BasketInjury, BasketLeagueId, BasketLogGame, MatchOdds } from '@/lib/types';
 import { ValuePanel } from './ValuePanel';
 import { Badge, Card, Empty, ErrorBox, Input, Loading, Select, Tabs, oddBtn, td, th } from './ui';
@@ -183,7 +183,7 @@ export function BasketAnalyzer({ player, games = [], injuries = [], odds }: { pl
         <Moved seen={player.market === market && player.line === L ? player.seen : undefined} now={R.sides} />
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_1fr]">
           <ValuePanel bank={bank}
-            v={{ line: L!, pOver: R.pOver, pUnder: R.pUnder, pPush: R.pPush, fairOver: R.fairOver, fairUnder: R.fairUnder, margin: R.market.margin, exact: R.market.exact, sides: R.sides, rel: R.rel, verdict: R.verdict }}
+            v={{ line: L!, pOver: R.pOver, pUnder: R.pUnder, pPush: R.pPush, fairOver: R.fairOver, fairUnder: R.fairUnder, margin: R.market.margin, exact: R.market.exact, sides: R.sides, rel: R.rel, verdict: R.verdict, gap: R.gap, minEv: MIN_PICK_EV }}
             side={side} onSide={setSide}
             onSlip={s => addToSlip({ sport: 'basket', status: 'pending', ...betOf(s) })} />
           <div className="flex flex-col gap-5">
@@ -213,17 +213,17 @@ export function BasketAnalyzer({ player, games = [], injuries = [], odds }: { pl
               </tbody>
             </table>
           </Card>
-          <Card className="overflow-hidden" title="Escalera de líneas (cuotas justas)">
+          <Card className="overflow-hidden" title="Escalera de líneas (sólo el modelo)">
             <table className="-m-5 w-[calc(100%+2.5rem)]">
               <thead className="bg-zinc-900/60"><tr><th className={th + ' text-right'}>Línea</th><th className={th + ' text-right'}>P(Más)</th><th className={th + ' text-right'}>Justa Más</th><th className={th + ' text-right'}>Justa Menos</th></tr></thead>
               <tbody className="divide-y divide-zinc-800/70">
                 {R.ladder.map(r => {
-                  const sel = Math.abs(r.line - L!) < 1e-9, o = num(over), u = num(under);
+                  const sel = Math.abs(r.line - L!) < 1e-9;
                   return (
                     <tr key={r.line} className={cn('cursor-pointer hover:bg-zinc-800/40', sel && 'bg-amber-500/10')} onClick={() => setLine(String(r.line).replace('.', ','))} title="Usar esta línea">
                       <td className={td + ' text-right tabular-nums'}>{r.line}</td><td className={td + ' text-right tabular-nums'}>{pct(r.pOver)}</td>
-                      <td className={cn(td, 'text-right tabular-nums', sel && o && o > r.fairOver && 'font-semibold text-emerald-400')}>{odd(r.fairOver)}</td>
-                      <td className={cn(td, 'text-right tabular-nums', sel && u && u > r.fairUnder && 'font-semibold text-emerald-400')}>{odd(r.fairUnder)}</td>
+                      <td className={td + ' text-right tabular-nums'}>{odd(r.fairOver)}</td>
+                      <td className={td + ' text-right tabular-nums'}>{odd(r.fairUnder)}</td>
                     </tr>
                   );
                 })}
@@ -286,7 +286,7 @@ function CasaTable({ casa, line, onPick, note }: { casa: CasaLine[]; line: numbe
                   <Fragment key={b}>
                     {(['over', 'under'] as const).map(s => {
                       const p = c.books[b]?.[s];
-                      const best = !!p && p === c[s] && Object.values(c.books).filter(x => x[s]).length > 1;
+                      const best = sameOdd(p, c[s]) && Object.values(c.books).filter(x => x[s]).length > 1;
                       return (
                         <td key={s} className="px-1 py-1.5 text-center">
                           {p

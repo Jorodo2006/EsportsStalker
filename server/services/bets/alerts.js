@@ -9,6 +9,7 @@
 const { query, notify } = require('../../shared/db');
 const client = require('../../shared/client');
 const push = require('./push');
+const { APART_SQL } = require('./predictions');
 const { norm, mentionsTeam } = require('../../shared/mentions');
 
 const PREF_KEYS = ['drop', 'rise', 'value', 'news', 'sure', 'lines', 'chat'];
@@ -287,7 +288,7 @@ async function valuePicks() {
   // Baloncesto: las líneas que han calculado los navegadores en las últimas 2 horas, de partidos que no han empezado (cada una se
   // avisa una vez)
   const { rows } = await query(`SELECT match, key, out, start, grp, title, event, league, book, price, p, ev, rel, photo FROM bets.predictions
-    WHERE sport = 'basket' AND last_at > now() - interval '2 hours' AND start > now() AND ev >= $1 AND rel >= $2`, [VALUE_BASKET.ev, VALUE_BASKET.rel]);
+    WHERE sport = 'basket' AND last_at > now() - interval '2 hours' AND start > now() AND ev >= $1 AND rel >= $2 AND NOT ${APART_SQL}`, [VALUE_BASKET.ev, VALUE_BASKET.rel]);
   for (const r of rows) out.push({ sport: 'basket', id: r.match, date: r.start, event: r.event, league: r.league, photo: r.photo, pick: { key: r.key, out: r.out, title: r.title, market: r.grp, price: Number(r.price), book: r.book, ev: Number(r.ev), p: Number(r.p) } });
   return out;
 }

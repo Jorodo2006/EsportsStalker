@@ -8,11 +8,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import { useDraw } from '@/lib/motion';
 import { cn, odd, pct, tone } from '@/lib/format';
-import { tooFar } from '@/lib/value';
+import { BOOKS_APART, tooFar } from '@/lib/value';
 import { isPick } from '@/lib/model-progress';
 import { MIN_GROUP, MIN_PRECISE, tuningHealth, weekly, type TuningHealth, type WeekGroup, type WeekSummary } from '@/lib/model-weeks';
-import type { ModelTuningRow, ModelWatch, PredictionQueue, PredictionReport, PredictionRow, Sport } from '@/lib/types';
-import { Button, chip, Empty, ErrorBox, Loading, Tabs } from '@/components/ui';
+import type { GapBand, ModelTuningRow, ModelWatch, PredictionQueue, PredictionReport, PredictionRow, Sport } from '@/lib/types';
+import { Button, chip, Empty, ErrorBox, Loading, Tabs, td, th } from '@/components/ui';
 import { Panel, panel, TvTabs } from '@/components/viz';
 
 type SportF = 'all' | Sport;
@@ -275,6 +275,7 @@ export default function ModelTab() {
         </Panel>
       </div>
 
+      {(sport === 'all' || sport === 'basket') && <GapBands list={data.gaps ?? []} />}
       <Breakdown groups={groups} sportAll={sport === 'all'} />
       <RecentResolved rows={rows} />
     </>
@@ -322,6 +323,38 @@ function Registry({ data, sport }: { data: PredictionReport; sport: SportF }) {
             Hay {n(q.waiting)} esperando resultado y la más antigua es de un partido del {new Date(q.oldestWaiting!).toLocaleString('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.
             Lo normal es que se resuelvan en menos de una hora: si no bajan, el resolvedor no encuentra esos resultados (mira el registro del servicio bets).
           </p>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+// ¿Es bueno el límite de BOOKS_APART (15 puntos)? Las líneas de baloncesto con dos casas o más, según lo que se separan: lo que decían
+// de media, la más baja y lo que salió. Se guardan desde el 26-12-2026 y no les afecta el periodo elegido
+function GapBands({ list }: { list: GapBand[] }) {
+  return (
+    <Panel title="Cuando las casas no coinciden" aside="Baloncesto" className="mb-4">
+      <div className="flex flex-col gap-3 p-4">
+        <Lead>Lo que se separan las casas en la misma línea. Por encima de {Math.round(BOOKS_APART * 100)} puntos se calcula con la más baja y no se recomienda. Si ahí lo que sale se parece más a la media que a la más baja, el límite es demasiado prudente.</Lead>
+        {!list.length ? <p className="text-[13px] text-zinc-400">Todavía no hay ninguna resuelta: se guardan desde el 26 de diciembre de 2026.</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px]">
+              <thead><tr><th className={th}>Separación</th><th className={th + ' text-right'}>Líneas</th><th className={th + ' text-right'}>Partidos</th><th className={th + ' text-right'}>Media</th><th className={th + ' text-right'}>Más baja</th><th className={th + ' text-right'}>Salió</th><th className={th + ' text-right'}>A 1 unidad</th></tr></thead>
+              <tbody className="divide-y divide-zinc-800/70">
+                {list.map(g => {
+                  const from = Math.round(g.from * 100);
+                  return (
+                    <tr key={from}>
+                      <td className={td}>{from === 20 ? 'Más de 20 puntos' : `${from} a ${from + 5} puntos`}{g.games < 20 && <span className="ml-2 text-xs text-zinc-500">poca muestra</span>}</td>
+                      <td className={td + ' text-right tabular-nums'}>{g.n.toLocaleString('es-ES')}</td><td className={td + ' text-right tabular-nums text-zinc-400'}>{g.games}</td>
+                      <td className={td + ' text-right tabular-nums'}>{pct(g.avg)}</td><td className={td + ' text-right tabular-nums'}>{pct(g.low)}</td>
+                      <td className={td + ' text-right font-semibold tabular-nums'}>{pct(g.hit)}</td><td className={cn(td, 'text-right tabular-nums', tone(g.units))}>{units(g.units)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </Panel>
