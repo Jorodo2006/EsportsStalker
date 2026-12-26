@@ -11,6 +11,7 @@ import { BASKET_MARKETS, fmtLine } from '@/lib/basket-model';
 import { farAbove, farNote, type BasketPick } from '@/lib/basket-picks';
 import { POINT_PERIODS } from '@/lib/basket-teams';
 import { cn, decimal, odd } from '@/lib/format';
+import { inPeriod } from '@/lib/period-text';
 import { useBackLayer } from '@/lib/history';
 import { sized } from '@/lib/img';
 import { inSlip } from '@/lib/slip-has';
@@ -34,10 +35,11 @@ const signed = (ev: number) => `${ev > 0 ? '+' : ev < 0 ? '−' : ''}${pct(Math.
 // Cómo se lee cada una: de quién es, la línea y qué cuenta
 function wordsOf(p: BasketPick) {
   const g = p.game, side = p.who ? (p.who.teamId === g.home.id ? 'home' : 'away') : p.pointKind === 'home' || p.pointKind === 'away' ? p.pointKind : null;
-  const per = p.period && p.period !== 'game' ? POINT_PERIODS.find(x => x.id === p.period)?.label ?? '' : '';
+  const per = p.period && p.period !== 'game' ? POINT_PERIODS.find(x => x.id === p.period)?.label : undefined;
   return {
-    side, name: p.who?.name ?? (side ? teamLabel(g, g[side]) : 'Total del partido'), team: p.who && side ? teamLabel(g, g[side]) : per || (side ? 'Puntos del equipo' : 'Puntos de los dos'),
-    line: `${SIDE_LABEL[p.side]} de`, what: p.marketKey ? BASKET_MARKETS[p.marketKey].label.toLowerCase() : 'puntos'
+    side, name: p.who?.name ?? (side ? teamLabel(g, g[side]) : 'Total del partido'), team: p.who && side ? teamLabel(g, g[side]) : side ? 'Puntos del equipo' : 'Puntos de los dos',
+    line: `${SIDE_LABEL[p.side]} de`, what: p.marketKey ? BASKET_MARKETS[p.marketKey].label.toLowerCase() : 'puntos',
+    when: per ? inPeriod(per) : '' // de un cuarto o una mitad: se lee igual de grande que la estadística
   };
 }
 
@@ -122,10 +124,10 @@ function Actions({ p, big, on, onAdd, onOpen }: { p: BasketPick; big?: boolean; 
 }
 // Lo que hay que saber antes de apostarla: cuota alta, la proyección en contra o el modelo muy lejos de la casa
 function notesOf(p: BasketPick) {
-  const w = wordsOf(p), less = p.side === 'over' ? 'menos' : 'más';
+  const w = wordsOf(p), what = [w.what, w.when].filter(Boolean).join(' '), less = p.side === 'over' ? 'menos' : 'más';
   return [
     isHigh(p) && HIGH_TEXT,
-    isAgainst(p) && (isGood(p) ? `El modelo espera ${less} ${w.what}, pero la cuota paga de más` : `El modelo espera ${less} ${w.what} que esta línea`),
+    isAgainst(p) && (isGood(p) ? `El modelo espera ${less} ${what}, pero la cuota paga de más` : `El modelo espera ${less} ${what} que esta línea`),
     farAbove(p) && farNote(p)
   ].filter(t => !!t) as string[];
 }
@@ -154,8 +156,8 @@ function BigPick({ p, colors, play, on, onAdd, onOpen }: ItemProps) {
         <div className="bk-door-r relative flex min-w-0 flex-1 flex-col items-end justify-end overflow-hidden pb-5 pr-4 text-right sm:justify-center sm:pb-0 sm:pr-9" style={{ background: c.right }}>
           {!c.team && <Ghost team={p.game.home} right />}
           <span className="relative text-lg font-semibold sm:text-[26px]">{w.line}</span>
-          <span className={cn('relative font-extrabold leading-[.95] tracking-tight tnum', p.line >= 100 ? 'text-[42px] sm:text-[88px] @[760px]:text-[112px]' : 'text-[76px] sm:text-[124px]')}><Rise value={p.line} digits={p.line % 1 ? 1 : 0} delay={0.5} /></span>
-          <span className={cn('relative mt-2 font-semibold leading-tight sm:mt-4', long ? 'text-sm sm:text-xl' : 'text-lg sm:text-[26px]')}>{w.what}</span>
+          <span className={cn('relative font-extrabold leading-[.95] tracking-tight tnum', p.line >= 100 ? 'text-[42px] sm:text-[88px] @[760px]:text-[112px]' : w.when ? 'text-[76px] sm:text-[104px]' : 'text-[76px] sm:text-[124px]')}><Rise value={p.line} digits={p.line % 1 ? 1 : 0} delay={0.5} /></span>
+          <span className={cn('relative mt-2 font-semibold leading-tight', !w.when && 'sm:mt-4', long ? 'text-sm sm:text-xl' : 'text-lg sm:text-[26px]')}>{w.what}{w.when && <span className="block">{w.when}</span>}</span>
         </div>
         <div className="absolute left-1/2 top-3 -translate-x-1/2 rounded-[14px] bg-zinc-950 px-3 py-2.5 text-center sm:top-1/2 sm:-translate-y-1/2 sm:px-5 sm:py-3.5">
           <div className="text-[30px] font-bold leading-none tnum sm:text-[52px]">{odd(p.price)}</div><div className="mt-1 text-[13px] text-zinc-300 sm:text-sm">{p.book}</div>
@@ -184,7 +186,7 @@ function PickCard({ p, colors, play, on, onAdd, onOpen }: ItemProps) {
         <div className={cn('absolute right-3 flex justify-end', p.who?.headshot ? 'bottom-[58px]' : 'top-4')}><Figure p={p} /></div>
         <div className="relative flex h-full max-w-[66%] flex-col justify-between px-5 py-[18px]">
           <div><div className="line-clamp-2 text-[17px] font-semibold leading-tight">{w.name}</div><div className="mt-0.5 text-[13px] text-white/85">{w.team}</div><Doubt p={p} /></div>
-          <div><div className="whitespace-nowrap text-[30px] font-extrabold leading-none tracking-tight tnum">{w.line} {fmtLine(p.line)}</div><div className="mt-1 text-[17px] font-semibold leading-tight">{w.what}</div></div>
+          <div><div className="whitespace-nowrap text-[30px] font-extrabold leading-none tracking-tight tnum">{w.line} {fmtLine(p.line)}</div><div className="mt-1 text-[17px] font-semibold leading-tight">{w.what} {w.when}</div></div>
         </div>
         <div className="absolute bottom-3 right-3 rounded-[10px] bg-zinc-950 px-3 py-2 text-center"><div className="text-[24px] font-bold leading-none tnum">{odd(p.price)}</div><div className="mt-0.5 text-[11px] text-zinc-300">{p.book}</div></div>
       </div>

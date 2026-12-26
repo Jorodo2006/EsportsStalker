@@ -12,6 +12,7 @@ import { mateShift, shiftCtx } from './basket-mate-shift';
 import type { BasketGame, BasketInjury, BasketLeagueGames, BasketTeamLogs, MatchOdds } from './types';
 import { MIN_PICK_EV, SIDE_LABEL, booksApart, cheapLadder, fairOdds, tooFar, verdictOf, type Reliability, type Side } from './value';
 import { gameMinutes } from './basket-leagues';
+import { inPeriod } from './period-text';
 
 export type PickGroup = 'pts' | 'reb' | 'ast' | 'fg3m' | 'combo' | 'def' | 'team';
 export const PICK_GROUPS: { value: PickGroup | 'all'; label: string; title?: string }[] = [
@@ -145,7 +146,7 @@ export function teamPicks(game: BasketGame, d: BasketLeagueGames, odds: MatchOdd
       const txt = list.filter(([, o]) => o.outs.length).map(([k, o]) => `${game[k as 'away' | 'home'].abbr} sin ${outsText(o, 2)}`);
       return txt.length ? txt.join(' · ') : null;
     };
-    const pre = per.id === 'game' ? '' : `${per.label}: `;
+    const when = per.id === 'game' ? '' : ` ${inPeriod(per.label)}`;
     for (const kind of ['total', 'away', 'home'] as PointKind[]) {
       const name = kind === 'total' ? 'Total' : game[kind].abbr;
       for (const l of pointLines(odds, kind, per.id)) {
@@ -154,7 +155,7 @@ export function teamPicks(game: BasketGame, d: BasketLeagueGames, odds: MatchOdd
           const market = `${per.id === 'game' ? '' : `${per.label} · `}${kind === 'total' ? 'Total de puntos' : `Puntos de ${name}`}`;
           out.push({
             id: `${game.id}:${per.id}:${kind}:${l.line}:${v.side}`, kind: 'team', game, group: 'team', side: v.side, line: l.line,
-            title: `${pre}${name}, ${word(v.side)} de ${fmtLine(l.line)} puntos`, market, selection: `${SIDE_LABEL[v.side]} de ${l.line}`,
+            title: `${name}, ${word(v.side)} de ${fmtLine(l.line)} puntos${when}`, market, selection: `${SIDE_LABEL[v.side]} de ${l.line}`,
             who: null, marketKey: null, period: per.id, pointKind: kind,
             book: v.book, price: v.price, p: v.p, pModel: v.pModel, pMarket: v.gap == null ? null : v.pModel - v.gap, fair: fairOdds(v.p, A.pPush), ev: v.ev, rel: A.rel, mu: A.mu, gap: A.gap, pAvg: A.gap == null ? null : A.houses.avg![v.side], pLow: A.gap == null ? null : A.houses.low![v.side],
             push: A.pPush, w: v.weight,

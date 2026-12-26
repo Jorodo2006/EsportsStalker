@@ -355,6 +355,8 @@ servidor (`best` de `/api/basket/picks`): una por jugador, una por equipo y una 
 - Total, equipo y cuarto hacia el mismo lado son la misma idea: sólo sale una, la de más valor de las que pueden ir en grande con un 2 % o más y, si no hay, la de más valor, con sus avisos. Si quedan ligadas los puntos de un equipo (o el total) y lo que anota
   o reparte un jugador suyo, se avisa (`linkedPairs`, con las correlaciones de 0,1 o más de `combo-corr.ts`).
 - El botón de las que no salen a cuenta va sin relleno.
+- Si es de un cuarto o una mitad se dice al lado de la línea («26,5 puntos en el 1.er cuarto»), en grande, en tarjeta, en «Ver todas» y en el cupón
+  (`src/lib/period-text.ts`). Sólo al pintarlo: la apuesta se guarda como «1.er cuarto · Puntos de CHA», que es lo que lee el resolvedor.
 - Estas reglas y sus constantes no se tocan mirando la simulación hasta tener 100 recomendaciones publicadas y resueltas (decisión de Roberto, 26-12-2026): con
   tan pocos partidos sería ajustar al azar.
 - Sin cuenta, el aviso de crear cuenta con el mismo aspecto, y la ficha se abre en *Claves*.

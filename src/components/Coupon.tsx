@@ -14,6 +14,7 @@ import { ArrowDown, ArrowUp, ChevronDown, Pencil, RefreshCw, Send, Ticket, Trash
 import { useApp, useCurrency, useWallet } from '@/lib/app-context';
 import { cn, decEs, money, odd, stakeCanalDe, stakeOf } from '@/lib/format';
 import type { AutoJob, BetDraft, MatchOdds, SlipLeg, SlipLive } from '@/lib/types';
+import { selectionText } from '@/lib/period-text';
 import { ageOf, applyOdds, isStale, matchKeyOf } from '@/lib/slip-live';
 import { jobStage, waitJob } from '@/lib/odds-read';
 import { comboOdds } from './BetForm';
@@ -198,7 +199,7 @@ export function Coupon({ docked }: { docked?: boolean }) {
                     {l.bookmaker && <BookTag name={l.bookmaker} size={12} className="mr-1 align-middle font-semibold text-amber-400" />}
                     <span className="text-zinc-500">{l.bookmaker ? ' · ' : ''}{decEs(l.market)}</span>
                   </div>
-                  <div className="mt-0.5 truncate text-sm font-semibold text-zinc-50">{decEs(l.selection)}</div>
+                  <div className="mt-0.5 line-clamp-2 text-sm font-semibold leading-[18px] text-zinc-50">{decEs(selectionText(l.market, l.selection))}</div>
                   <div className="truncate font-mono text-[11px] text-zinc-500">{[SPORT_TAG[l.sport || 'lol'], l.event].filter(Boolean).join(' · ')}</div>
                   {l.live && <LiveNote live={l.live} odds={l.odds} />}
                 </div>
