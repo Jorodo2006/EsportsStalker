@@ -31,6 +31,10 @@ gratuita y sin clave, la misma que usan la NBA y el tenis.
 El orden de la tabla es el de la lista de partidos. Para añadir una liga basta con una fila en `LEAGUES` (servicio), en
 `FootballLeagueId` (`src/lib/types.ts`) y, si tiene tabla, en `src/views/FootballStandings.tsx`.
 
+**Pestaña *Estadísticas* de la ficha**: antes de empezar, los dos equipos frente a frente como en la NBA (`SeasonCompare` de
+`src/views/football/Stats.tsx`, `compareTeams` de `src/lib/football-season.ts`): clasificación, medias por partido de esa competición y
+forma, con los datos que ya se guardan (nada nuevo a ESPN). Al empezar, las del partido.
+
 **Estadísticas de la temporada** (*Clasificación → Jugadores / Equipos*; `server/services/football/season.js`,
 `GET /api/football/season-stats/:liga`, pública como el resto de estadísticas; `src/views/football/SeasonStats.tsx` y el orden en
 `src/lib/football-season.ts`, con pruebas): por jugador, tiros, a puerta, goles, asistencias, faltas hechas y recibidas y tarjetas;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { leagueAverages, playerLines, playerRows, teamLines, teamRows } from '@/lib/football-season';
-import type { FootballSeasonStats } from '@/lib/types';
+import { compareTeams, leagueAverages, playerLines, playerRows, teamLines, teamRows } from '@/lib/football-season';
+import type { FootballGroup, FootballSeasonStats } from '@/lib/types';
 
 const team = (id: string, name: string, games: number, cf: number, ca: number, y: number, ya: number, log: number[][] = []) =>
   ({ id, name, logo: '', games, cornersFor: cf, cornersAgainst: ca, shots: games * 10, shotsOnTarget: games * 4, shotsAgainst: games * 9, yellow: y, yellowAgainst: ya, red: 0, fouls: 0, log });
@@ -24,6 +24,23 @@ describe('playerRows', () => {
   it('busca por jugador o equipo, sin acentos', () => {
     expect(playerRows(stats, 'shots', 1, 'alvaro').map(p => p.name)).toEqual(['Álvaro']);
     expect(playerRows(stats, 'shots', 1, 'sydney').map(p => p.name)).toEqual(['Álvaro', 'Ziereis']);
+  });
+});
+
+describe('compareTeams', () => {
+  const groups: FootballGroup[] = [{ name: '', rows: [{ rank: 3, team: { id: '1', name: 'Newcastle Jets', abbr: '', logo: '' }, played: 4, won: 2, drawn: 1, lost: 1, gf: 7, ga: 4, gd: 3, points: 7, zone: null }] }];
+  const val = (l: ReturnType<typeof compareTeams>['season'], label: string) => { const r = l.find(x => x.label === label); return [r?.a, r?.b]; };
+  it('medias por partido de cada equipo, local a la izquierda', () => {
+    const c = compareTeams(stats, groups, '1', '2');
+    expect(val(c.perGame, 'Tiros')).toEqual([10, 10]);
+    expect(val(c.perGame, 'Córners de sus partidos')).toEqual([11, 8]);
+    expect(val(compareTeams(stats, groups, '2', '1').perGame, 'Córners a favor')).toEqual([4, 7.5]);
+  });
+  it('sin clasificación de uno, hueco y no un cero', () => {
+    expect(val(compareTeams(stats, groups, '1', '2').season, 'Goles por partido')).toEqual([1.75, null]);
+  });
+  it('sin datos de ninguno, listas vacías', () => {
+    expect(compareTeams(undefined, undefined, '1', '2')).toMatchObject({ season: [], perGame: [], gamesA: 0 });
   });
 });
 

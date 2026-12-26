@@ -1,4 +1,4 @@
-import type { FootballSeasonPlayer, FootballSeasonStats, FootballSeasonTeam } from '@/lib/types';
+import type { FootballGroup, FootballSeasonPlayer, FootballSeasonStats, FootballSeasonTeam } from '@/lib/types';
 
 // Las tablas de la temporada del fútbol (src/views/football/SeasonStats.tsx): orden, mínimo de partidos y medias por partido.
 // Pruebas en football-season.test.ts
@@ -46,6 +46,41 @@ export function leagueAverages(stats: FootballSeasonStats) {
   const games = stats.teams.reduce((s, t) => s + t.games, 0) / 2;
   const sum = (f: (t: FootballSeasonTeam) => number) => stats.teams.reduce((s, t) => s + f(t), 0);
   return { games, corners: per(sum(t => t.cornersFor), games), yellow: per(sum(t => t.yellow), games), shots: per(sum(t => t.shots), games) };
+}
+
+// ---------- Los dos equipos de un partido, frente a frente (pestaña Estadísticas antes de empezar) ----------
+// null: no hay dato de ese equipo (aún no ha jugado en la competición). spread: la diferencia que lleva la barra al tope
+export interface CompareRow { label: string; a: number | null; b: number | null; digits: number; better?: 'low'; spread: number }
+export function compareTeams(stats: FootballSeasonStats | undefined, groups: FootballGroup[] | undefined, home: string, away: string) {
+  const rows = (groups ?? []).flatMap(g => g.rows);
+  const stand = (id: string) => rows.find(r => String(r.team.id) === String(id) && r.played > 0) ?? null;
+  const team = (id: string) => stats?.teams.find(t => String(t.id) === String(id) && t.games > 0) ?? null;
+  const sa = stand(home), sb = stand(away), ta = team(home), tb = team(away);
+  const row = <T,>(x: T | null, y: T | null, label: string, of: (v: T) => number | null, spread: number, digits = 1, better?: 'low'): CompareRow =>
+    ({ label, a: x && of(x), b: y && of(y), digits, spread, better });
+  const known = (l: CompareRow[]) => l.filter(r => r.a != null || r.b != null);
+  return {
+    standA: sa, standB: sb, gamesA: ta?.games ?? 0, gamesB: tb?.games ?? 0,
+    season: known([
+      row(sa, sb, 'Puesto', r => r.rank, 12, 0, 'low'),
+      row(sa, sb, 'Puntos', r => r.points, 20, 0),
+      row(sa, sb, 'Victorias (%)', r => (100 * r.won) / r.played, 50, 0),
+      row(sa, sb, 'Goles por partido', r => r.gf / r.played, 1.5, 2),
+      row(sa, sb, 'Encajados por partido', r => r.ga / r.played, 1.5, 2, 'low')
+    ]),
+    perGame: known([
+      row(ta, tb, 'Tiros', t => t.shots / t.games, 8),
+      row(ta, tb, 'Tiros a puerta', t => t.shotsOnTarget / t.games, 4),
+      row(ta, tb, 'Tiros del rival', t => t.shotsAgainst / t.games, 8, 1, 'low'),
+      row(ta, tb, 'Córners a favor', t => t.cornersFor / t.games, 4),
+      row(ta, tb, 'Córners en contra', t => t.cornersAgainst / t.games, 4, 1, 'low'),
+      row(ta, tb, 'Córners de sus partidos', t => (t.cornersFor + t.cornersAgainst) / t.games, 4),
+      row(ta, tb, 'Faltas hechas', t => t.fouls / t.games, 6, 1, 'low'),
+      row(ta, tb, 'Amarillas', t => t.yellow / t.games, 2, 1, 'low'),
+      row(ta, tb, 'Amarillas de sus partidos', t => (t.yellow + t.yellowAgainst) / t.games, 3),
+      row(ta, tb, 'Rojas en la temporada', t => t.red, 4, 0, 'low')
+    ])
+  };
 }
 
 // ---------- Líneas: «más de 1,5 remates en 7 de sus 9 partidos» ----------
