@@ -4,7 +4,7 @@ import { pointsOf, teamLabel, teamName } from '@/lib/basket-list';
 import { useIntro } from '@/lib/stats-intro';
 import type { TwoWay } from '@/lib/basket-match';
 import type { BasketGame, BasketStanding } from '@/lib/types';
-import { esTime } from '@/components/BasketAnalyzer';
+import { esTime } from '@/lib/basket-names';
 import { FavStar } from '@/components/Favorites';
 import { LiveDot, Score } from '@/components/sport';
 import { Rise } from '@/views/football/stats/shared';

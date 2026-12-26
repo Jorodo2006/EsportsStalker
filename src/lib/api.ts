@@ -1,6 +1,6 @@
 // Cliente del backend para el navegador: la web y el gateway van por el mismo origen (/api y /events).
 // Se publica en window.api para que las vistas no tengan que saber cómo se habla con el backend.
-import marcador from '../../chrome/bookmarklet/marcador.js?raw';
+import { loadChunk } from './chunk';
 import { fromCsv, toCsv } from './csv';
 import { footballPredictions, logPredictions, mmaPredictions } from './predictions';
 import type { Api, AutoJob, FootballDayPick, MmaDayPick, TeamRef } from './types';
@@ -344,7 +344,7 @@ export const api: Api = {
   },
   onOddsAuto: cb => listen(onAuto, cb),
   marcador: {
-    url: async () => 'javascript:' + part(marcador.replace(/__PORT__/g, '47365').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')),
+    url: async () => 'javascript:' + part((await loadChunk(() => import('../../chrome/bookmarklet/marcador.js?raw'))).default.replace(/__PORT__/g, '47365').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')),
     paste: async m => {
       let data: unknown;
       try { data = JSON.parse(await navigator.clipboard.readText()); } catch { throw new Error('El portapapeles no tiene cuotas del marcador'); }

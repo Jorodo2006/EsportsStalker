@@ -296,6 +296,16 @@ como notificación del sistema aunque la app esté cerrada (Web Push).
 
 ## Rendimiento de la web
 
+- **La app en trozos** (`src/views/pages.ts`, `src/lib/lazy-page.tsx`): cada pantalla se baja al abrirla (`React.lazy`), y las fichas de baloncesto y de LoL
+  van aparte de su lista. Recharts sólo se baja donde se pinta una gráfica (`src/components/Charts.tsx`). Una pantalla se adelanta al pasar por su botón del
+  menú, y la de la dirección, al arrancar. JS inicial, de 1.967 KB (595 comprimido) a 565 KB (181), más el trozo de la pantalla que se abre. Con un móvil lento
+  simulado (1,6 Mbps, 150 ms, procesador 4 veces más lento; mediana de 3, sin anuncios): Fútbol de 4,4 a 3,1 s, Baloncesto de 4,7 a 2,8 y Ranking de 4,4 a 2,4.
+- **Huecos** (`src/components/Skeletons.tsx`): la forma y las medidas de cada pantalla mientras llega, y también la de su lista mientras llegan los datos. Antes de
+  que haya JavaScript los pone el propio `index.html` (`#arranque`, que quita `AuthGate`): sale a los 0,75 s donde antes había casi 4 s en negro. Mientras algo
+  carga, el pie queda por debajo de la pantalla (`has-[…role=status]` en `App.tsx`), para que no suba y baje.
+- **Desplegar con la web abierta** (`src/lib/chunk.ts`, con pruebas): los trozos de la versión anterior ya no existen (404). Se recarga la página una sola vez por
+  versión, apuntándolo en `sessionStorage`; si aun así falla, o el servidor no contesta, sale el aviso con «Reintentar» (`ScreenGuard`) y el resto sigue.
+
 - **Compresión y caché** (`web/nginx.conf`, `web/Dockerfile`): la compilación deja una copia `.gz` (nivel 9) de cada fichero
   de texto y nginx la sirve con `gzip_static`; el JSON de la API se comprime al vuelo (`gzip_proxied any`). `/assets/` (con
   hash en el nombre) va con `Cache-Control: public, max-age=31536000, immutable` e `index.html` con `no-cache`. Las

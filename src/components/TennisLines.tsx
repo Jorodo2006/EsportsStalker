@@ -7,7 +7,7 @@
 // recomendaciones (al ganador) son las del motor de los Challenger, en la ficha de su partido
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Charts } from '@/components/Charts';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useApp, useBets } from '@/lib/app-context';
 import { cn, decimal, odd, pct, summarize } from '@/lib/format';
@@ -218,7 +218,7 @@ function History({ list, market, line, side, onSide, surface, onSurface, expecte
       </div>
       {!played.length ? <Empty>Sin partidos con este dato{surface !== 'all' ? ` en ${SURFACE_ES[surface].toLowerCase()}` : ''}.</Empty> : (
         <div className="h-52">
-          <ResponsiveContainer width="100%" height="100%">
+          <Charts>{({ Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
               <CartesianGrid stroke="#2b3034" vertical={false} />
               <XAxis dataKey="k" tickFormatter={k => data[k]?.x ?? ''} stroke="#85948f" fontSize={10} tickLine={false} axisLine={false} interval={many ? 'preserveStartEnd' : 0} minTickGap={many ? 4 : 0} />
@@ -232,7 +232,7 @@ function History({ list, market, line, side, onSide, surface, onSurface, expecte
                 {data.map(d => <Cell key={d.k} fill={wins(market, d.v, line, side) ? 'var(--color-emerald-400)' : 'var(--color-rose-400)'} />)}
               </Bar>
             </BarChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}</Charts>
         </div>
       )}
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-zinc-500">

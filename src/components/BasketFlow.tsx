@@ -3,7 +3,7 @@
 // cambios de líder, los empates y el mayor parcial. Sale de las jugadas de ESPN (GET /api/basket/flow/:id); en directo se
 // refresca sola. La Euroliga no da jugada a jugada: no sale
 import { useQuery } from '@tanstack/react-query';
-import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Charts } from '@/components/Charts';
 import type { BasketGame } from '@/lib/types';
 import { Panel } from './viz';
 
@@ -52,7 +52,7 @@ export function BasketFlow({ game, colorA, colorB }: { game: BasketGame; colorA:
           <span className="flex items-center gap-1.5 text-zinc-300"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: colorB }} />{B} por delante (abajo)</span>
         </div>
         <div className="h-56 sm:h-64">
-          <ResponsiveContainer width="100%" height="100%">
+          <Charts>{({ Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
               <CartesianGrid stroke="#27272a" vertical={false} />
               <XAxis dataKey="t" type="number" domain={[0, end]} ticks={mids} tickFormatter={v => perShort(mids.indexOf(v) + 1)} stroke="#71717a" fontSize={11} tickLine={false} axisLine={false} />
@@ -74,7 +74,7 @@ export function BasketFlow({ game, colorA, colorB }: { game: BasketGame; colorA:
               <Area type="stepAfter" dataKey="up" stroke={colorA} fill={colorA} fillOpacity={0.35} strokeWidth={1.5} isAnimationActive={false} />
               <Area type="stepAfter" dataKey="down" stroke={colorB} fill={colorB} fillOpacity={0.35} strokeWidth={1.5} isAnimationActive={false} />
             </AreaChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}</Charts>
         </div>
       </div>
     </Panel>

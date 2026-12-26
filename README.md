@@ -13,7 +13,7 @@ Documentación para desarrollo: [`AGENTS.md`](AGENTS.md) y las especificaciones 
 
 ## Tecnología
 
-- Interfaz: **React 19 + TypeScript + Vite + Tailwind CSS 4**, con TanStack Query para los datos en directo y Recharts para las gráficas.
+- Interfaz: **React 19 + TypeScript + Vite + Tailwind CSS 4**, con TanStack Query para los datos en directo y Recharts para las gráficas (sólo se baja donde hay una).
 - Backend: microservicios Node (gateway, apuestas, esports, baloncesto, tenis y cuotas) con **PostgreSQL 17** y un Chromium sin cabeza que lee las cuotas, todo en Docker Compose junto con la web.
 
 ## Requisitos

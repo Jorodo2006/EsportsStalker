@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Charts } from '@/components/Charts';
 import { Activity, Dices, Flame, Gauge, TrendingDown } from 'lucide-react';
 import { useCurrency } from '@/lib/app-context';
 import { MIN_LUCK, byMonth, clvOf, combinedSeries, edgeOf, luckOf, runsOf, settledOf } from '@/lib/bet-stats';
@@ -69,7 +69,7 @@ export function MonthlyChart({ bets }: { bets: Bet[] }) {
     <Card title="Beneficio por mes" action={data.length ? <span className="text-xs text-zinc-500 tnum">{up} de {data.length} meses en positivo</span> : undefined}>
       {!data.length ? <Empty>Resuelve alguna apuesta para ver los meses</Empty> : (
         <div className="h-60">
-          <ResponsiveContainer width="100%" height="100%">
+          <Charts>{({ Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis dataKey="label" stroke={AXIS} fontSize={11} tickLine={false} axisLine={false} />
@@ -81,7 +81,7 @@ export function MonthlyChart({ bets }: { bets: Bet[] }) {
                 {data.map(m => <Cell key={m.month} fill={m.profit >= 0 ? POS : NEG} />)}
               </Bar>
             </BarChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}</Charts>
         </div>
       )}
     </Card>
@@ -115,7 +115,7 @@ export function CombinedChart({ all, app }: { all: Bet[]; app: string }) {
           {sport && <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded" style={{ background: sport.color }} />{sport.label}</span>}
         </div>
         <div className="h-60">
-          <ResponsiveContainer width="100%" height="100%">
+          <Charts>{({ CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis dataKey="k" tickFormatter={k => data[k]?.date ? fmtDate(data[k].date) : ''} stroke={AXIS} fontSize={11} tickLine={false} axisLine={false} minTickGap={30} />
@@ -127,7 +127,7 @@ export function CombinedChart({ all, app }: { all: Bet[]; app: string }) {
               <Line type="monotone" dataKey="total" stroke={TOTAL} strokeWidth={2} dot={false} {...draw} />
               {sport && <Line type="monotone" dataKey="part" stroke={sport.color} strokeWidth={2} dot={false} {...draw} />}
             </LineChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}</Charts>
         </div>
       </>}
       <SportsTable all={all} />

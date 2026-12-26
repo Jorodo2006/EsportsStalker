@@ -7,7 +7,7 @@ import { changeOf, minPrice, parsePrice, repricePick, withPrice, type PriceCheck
 import { farNote, type BasketPick } from '@/lib/basket-picks';
 import { injuryEs } from '@/lib/basket-labels';
 import type { BasketGame } from '@/lib/types';
-import { esTime } from './BasketAnalyzer';
+import { esTime } from '@/lib/basket-names';
 import { Input } from './ui';
 import { TvBand, TvFrame } from './viz';
 import { BookTag } from './BookIcon';

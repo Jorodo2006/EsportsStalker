@@ -12,9 +12,45 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7136005008857495"
      crossorigin="anonymous"></script>
+    <style>
+      html { background: #121215 }
+      #arranque { position: fixed; inset: 0; z-index: 70; display: flex; background: #121215; font: 14px/20px Inter, "Segoe UI", system-ui, sans-serif; overflow: hidden }
+      #arranque i, #arranque b { display: block; border-radius: 6px; background: #1d1d22 }
+      #arranque b { width: 60%; height: 12px; margin: 14px 12px }
+      #arranque strong { display: block; color: #f4f4f6; font-size: 20px; font-weight: 700; letter-spacing: -.02em }
+      .a-menu { display: none; box-sizing: border-box; width: 232px; flex: none; padding: 20px 10px; border-right: 1px solid #2a2a30; background: #18181c }
+      .a-menu strong { height: 28px; margin: 4px 0 8px 10px }
+      .a-centro { display: flex; flex: 1; min-width: 0; flex-direction: column }
+      .a-cabecera { box-sizing: content-box; height: 92px; padding: env(safe-area-inset-top) 12px 0; border-bottom: 1px solid #2a2a30 }
+      .a-cabecera strong { height: 24px; padding: 14px 0 10px }
+      .a-pagina { flex: 1; min-height: 0; padding: 16px 12px; overflow: hidden }
+      .a-pagina > div { display: none; flex-direction: column; gap: 16px }
+      html:not([data-forma]) .a-lista, [data-forma=lista] .a-lista, [data-forma=otra] .a-otra, [data-forma=partido] .a-partido { display: flex }
+      .a-equipos { height: 176px; border-radius: 14px !important }
+      .a-barra { height: calc(57px + env(safe-area-inset-bottom)); border-top: 1px solid #2a2a30 }
+      #arranque p { margin: 16px 0; color: #94949d; opacity: 0; animation: a-tarda 0s 15s forwards }
+      @keyframes a-tarda { to { opacity: 1 } }
+      @media (min-width: 1024px) { .a-menu { display: block } .a-cabecera, .a-barra { display: none } .a-pagina { padding: 20px } .a-equipos { height: 270px } }
+    </style>
+    <script>document.documentElement.dataset.forma = /\/partido\//.test(location.pathname) ? 'partido' : /^\/((lol|baloncesto|tenis|futbol|mma)\/?)?$/.test(location.pathname) ? 'lista' : 'otra'</script>
   </head>
   <body>
     <div id="root"></div>
+    <!-- La forma de la app mientras se baja: sin esto la pantalla se quedaba en negro. Lo quita AuthGate al haber algo que pintar. data-forma
+         (partido, otra o lista) sale de la dirección. Las medidas, las de App.tsx y components/Skeletons.tsx -->
+    <div id="arranque" role="status" aria-label="Cargando Sharpex">
+      <div class="a-menu"><strong>Sharpex</strong><i style="height:36px;margin-bottom:20px"></i><b></b><b></b><b></b><b></b><b></b><b style="margin-top:16px"></b><b></b><b></b><b></b><b></b><b></b></div>
+      <div class="a-centro">
+        <div class="a-cabecera"><strong>Sharpex</strong><i style="height:36px"></i></div>
+        <div class="a-pagina">
+          <div class="a-lista"><i style="width:130px;height:24px"></i><i style="width:200px;height:12px"></i><i style="height:52px"></i><i style="height:36px"></i><i style="width:300px;height:36px"></i><i style="height:210px;border-radius:14px"></i><i style="height:180px;border-radius:14px"></i></div>
+          <div class="a-otra"><i style="width:180px;height:24px"></i><i style="width:240px;height:12px"></i><i style="width:220px;height:36px"></i><i style="height:420px;border-radius:12px"></i></div>
+          <div class="a-partido"><i style="width:100px;height:16px"></i><i class="a-equipos"></i><i style="height:54px;border-radius:12px"></i><i style="height:130px;border-radius:12px"></i><i style="height:300px;border-radius:12px"></i></div>
+          <p>Está tardando más de lo normal. Comprueba tu conexión y recarga la página.</p>
+        </div>
+        <div class="a-barra"></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

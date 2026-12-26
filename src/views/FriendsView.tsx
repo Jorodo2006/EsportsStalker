@@ -7,6 +7,7 @@ import { onChat, takeChat } from '@/lib/alert-focus';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, Copy, MessageCircle, Send, UserMinus, UserPlus, X } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
+import { friendsError as errMsg, useFriends, useInbox } from '@/lib/friends';
 import { useMedia } from '@/lib/use-media';
 import { useBackLayer } from '@/lib/history';
 import { STATUS_LABEL, STATUS_TONE, cn, odd } from '@/lib/format';
@@ -14,25 +15,7 @@ import type { Bet, ChatItem, FriendRow, LegStatus, SharedBet, SharedBetData, Sha
 import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, Input, Loading, PageHeader, panelCls } from '@/components/ui';
 
 const SPORT_NAME: Record<string, string> = { basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', lol: 'Esports', mix: 'Varios' };
-const errMsg = (e: unknown) => (e as Error)?.message || 'No se ha podido';
-const useFriends = () => useQuery({ queryKey: ['friends'], queryFn: () => window.api.friends.list(), staleTime: 30e3, refetchInterval: 2 * 60e3 });
-const useInbox = () => useQuery({ queryKey: ['shared'], queryFn: () => window.api.shared.inbox(), staleTime: 30e3, refetchInterval: 2 * 60e3 });
 const when = (iso: string) => new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
-
-// Lo que hay por mirar (solicitudes, mensajes y apuestas sin ver), para el menú. Como está siempre en pantalla, también
-// recarga los amigos y el chat cuando llega un aviso (sólo le llegan al destinatario: gateway)
-export function FriendsBadge() {
-  const qc = useQueryClient();
-  const f = useFriends(), s = useInbox();
-  useEffect(() => window.api.onChat(() => {
-    qc.invalidateQueries({ queryKey: ['friends'] });
-    qc.invalidateQueries({ queryKey: ['shared'] });
-    qc.invalidateQueries({ queryKey: ['chat'] });
-  }), [qc]);
-  const unread = (f.data?.friends ?? []).reduce((n, u) => n + (u.unread || 0), 0);
-  const n = (f.data?.incoming.length ?? 0) + (s.data?.unseen ?? 0) + unread;
-  return n ? <span className="ml-auto rounded bg-amber-500/20 px-1.5 text-[11px] font-semibold text-amber-300 tnum">{n}</span> : null;
-}
 
 // Copiar a tus apuestas una que te han pasado: se abre el formulario con lo apostado y sin importe (cada uno pone el suyo)
 function useCopyBet() {
@@ -393,52 +376,6 @@ function PickBet({ open, friend, onClose }: { open: boolean; friend: FriendRow; 
           </ul>
         )}
       </div>
-    </Dialog>
-  );
-}
-
-// Enviar una apuesta tuya a uno o varios amigos (desde Mis apuestas)
-export function ShareDialog({ bet, onClose }: { bet: Bet | null; onClose: () => void }) {
-  const { toast, go } = useApp();
-  const f = useFriends();
-  const [to, setTo] = useState<string[]>([]);
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { setTo([]); setNote(''); }, [bet?.id]);
-  const send = async () => {
-    if (!bet || !to.length) return;
-    setBusy(true);
-    try { const r = await window.api.bets.share(bet.id, to, note.trim() || undefined); toast(r.sent === 1 ? 'Apuesta enviada' : `Apuesta enviada a ${r.sent} amigos`); onClose(); }
-    catch (e) { toast(errMsg(e)); }
-    finally { setBusy(false); }
-  };
-  const friends = f.data?.friends ?? [];
-  return (
-    <Dialog open={!!bet} onClose={onClose} title="Pasar la apuesta a un amigo">
-      {bet && <div className="flex flex-col gap-4">
-        <div className="rounded-md border border-zinc-800 px-3 py-2 text-sm">
-          <div className="truncate font-medium text-zinc-50">{(bet.legs?.length ?? 0) > 1 ? `Combinada de ${bet.legs!.length}` : bet.selection} <span className="tnum text-zinc-400">· {odd(bet.odds)}</span></div>
-          <div className="truncate text-xs text-zinc-500">{[bet.market, bet.event].filter(Boolean).join(' · ')}</div>
-          <div className="mt-1 text-[11px] text-zinc-500">Le llega lo apostado y cómo va, sin tu importe ni tus notas. Si ya está resuelta, la verá pero no podrá copiarla.</div>
-        </div>
-        {f.isLoading ? <Loading label="Cargando tus amigos…" /> : !friends.length ? (
-          <p className="text-sm text-zinc-400">Todavía no tienes amigos. <button type="button" className="cursor-pointer text-amber-400 underline" onClick={() => { onClose(); go('friends'); }}>Añade alguno</button> y, cuando acepte, podrás pasarle apuestas.</p>
-        ) : <>
-          <div className="flex flex-wrap gap-2">
-            {friends.map(u => {
-              const on = to.includes(u.id);
-              return (
-                <button key={u.id} type="button" aria-pressed={on} onClick={() => setTo(on ? to.filter(x => x !== u.id) : [...to, u.id])}
-                  className={cn('inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-sm transition', on ? 'border-amber-500/60 bg-amber-500/10 text-amber-200' : 'border-zinc-700 text-zinc-300 hover:bg-zinc-800')}>
-                  {on && <Check size={13} />}{u.username}
-                </button>
-              );
-            })}
-          </div>
-          <Field label="Mensaje (opcional)"><Input value={note} onChange={e => setNote(e.target.value)} maxLength={200} placeholder="Por qué te gusta" /></Field>
-          <Button onClick={send} disabled={busy || !to.length}><Send size={15} />{to.length > 1 ? `Enviar a ${to.length} amigos` : 'Enviar'}</Button>
-        </>}
-      </div>}
     </Dialog>
   );
 }

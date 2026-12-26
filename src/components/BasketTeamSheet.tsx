@@ -6,7 +6,7 @@ import { ArrowLeft } from 'lucide-react';
 import { cn, pct } from '@/lib/format';
 import { useTeamThemes } from '@/lib/team-colors';
 import type { BasketLeagueId, BasketTeamGame, BasketTeamInfo, BasketTeamPlayer } from '@/lib/types';
-import { LEAGUE_NAME, badInjury } from './BasketAnalyzer';
+import { LEAGUE_NAME, badInjury } from '@/lib/basket-names';
 import { TeamPoints, dec, restart, signed } from './BasketPoints';
 import { Badge, Empty, Loading, TeamLogo, th } from './ui';
 import { FormChips, KpiStrip, Panel, TvFrame, TvHeader, logoGlow, panel, tdc } from './viz';

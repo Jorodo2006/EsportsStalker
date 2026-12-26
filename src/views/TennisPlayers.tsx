@@ -5,6 +5,7 @@
 // su ficha: la de ESPN o, del 151 de la ATP en adelante, la de TennisMyLife; las de la WTA fuera del top 150 de ESPN no tienen
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { RowsSkeleton } from '@/components/Skeletons';
 import { Camera, ChevronDown, Link2, Search, X } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import { cn } from '@/lib/format';
@@ -13,7 +14,7 @@ import type { SheetTour, SofascoreImport, TennisRank, Tour } from '@/lib/types';
 import { SOFASCORE_MARCADOR } from '@/lib/sofascore-marcador';
 import { useUser } from '@/components/AuthGate';
 import { TennisPlayerSheet } from '@/components/TennisPlayerSheet';
-import { Button, ErrorBox, Input, Loading, PageHeader, Tabs, td, th } from '@/components/ui';
+import { Button, ErrorBox, Input, PageHeader, Tabs, td, th } from '@/components/ui';
 import { sized, fallbackTo, squareJpeg } from '@/lib/img';
 import { useBackLayer } from '@/lib/history';
 
@@ -47,7 +48,7 @@ export default function TennisPlayers() {
           <Input className="w-64 pl-9" placeholder="Jugador o país" value={q} onChange={e => { setQ(e.target.value); setShown(PAGE); }} />
         </div>
       </PageHeader>
-      {r.isLoading ? <Loading label="Cargando el ranking…" /> : r.error ? <ErrorBox error={r.error} /> : (
+      {r.isLoading ? <RowsSkeleton /> : r.error ? <ErrorBox error={r.error} /> : (
         <>
           {isAdmin && (
             <>

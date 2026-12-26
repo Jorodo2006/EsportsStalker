@@ -23,6 +23,7 @@ import { mmaPhoto } from '@/components/Faces';
 import { SheetScroll, CompetitionBlock, LiveSection, addDays, MatchCard, ModeSwitch, longDay, OddsLegend, NoGames, Scoreboard, SheetTabs, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
 import { Badge, Button, ErrorBox, Loading } from '@/components/ui';
 import { Panel, TvFrame, TvHeader, panel } from '@/components/viz';
+import { GamesSkeleton, MatchSkeleton } from '@/components/Skeletons';
 import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
 import { SavedPicksPanel } from '@/components/SavedPicks';
@@ -108,6 +109,7 @@ export default function MmaFights() {
 
   if (!ok) return <ErrorBox error="Falta reiniciar la app">Para MMA hay que parar <code>npm run dev</code> y volver a lanzarlo.</ErrorBox>;
   if (open) return <FightDetail key={open.id} f={open} onClose={closeMatch} />;
+  if (openId && games.isLoading) return <MatchSkeleton app="mma" />;
 
   const modes = <ModeSwitch value={mode} onChange={pickMode} news sub={sel ? `${sel.event} · ${cardDaysText(sel)}` : longDay(date)} />;
   const strip = <MmaCardStrip cards={cards} value={sel?.key ?? null} onChange={pickCard} loading={cardsQ.isLoading} />;
@@ -119,7 +121,7 @@ export default function MmaFights() {
     return (
       <div className="flex min-w-0 flex-col gap-5">{modes}
         {strip}
-        {games.isLoading ? <Loading label="Cargando combates…" /> : games.error ? <ErrorBox error={games.error} />
+        {games.isLoading ? <GamesSkeleton app="mma" /> : games.error ? <ErrorBox error={games.error} />
           : <NewsDay sport="mma" games={[...liveNow, ...byEvent.flatMap(([, list]) => list)].map(g => ({
             id: g.id, title: `${g.a.name} vs ${g.b.name}`, when: `${g.event} · ${g.cancelled ? 'Cancelado' : whenOf(g)}`, teams: [newsSide(g.a), newsSide(g.b)]
           }))} />}
@@ -161,7 +163,7 @@ export default function MmaFights() {
       {showOdds && !!shown.length && <OddsLegend />}
       <div className={cn('grid items-start gap-4', side && 'grid-cols-[minmax(0,1fr)_minmax(300px,380px)]')}>
       <div className="flex min-w-0 flex-col gap-5">
-      {games.isLoading ? <Loading label="Cargando combates…" /> : games.error ? <ErrorBox error={games.error} />
+      {games.isLoading ? <GamesSkeleton app="mma" /> : games.error ? <ErrorBox error={games.error} />
         : !shown.length ? (
           filter !== 'all' && all.length
             ? <NoGames app="mma" text="Ningún combate de ese día con este filtro." onDay={setDate}><Button size="sm" variant="secondary" onClick={() => setFilter('all')}>Ver todos</Button></NoGames>

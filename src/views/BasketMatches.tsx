@@ -1,7 +1,7 @@
 // Baloncesto · Partidos. Tira de días (hora de España), filtro por estado, la lista (views/basket/GameList.tsx: uno destacado, los demás en
 // tarjetas y los terminados) y, al pulsar uno, su ficha (views/basket/GameDetail.tsx).
 import { useCardOdd, useSlipSides } from '@/lib/card-odds';
-import { useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarX } from 'lucide-react';
 import { cn } from '@/lib/format';
@@ -10,8 +10,8 @@ import { injuryEs } from '@/lib/basket-labels';
 import { sectionId, useApp, useLostMatch, useRouteDay, useRouteMatch, useSections } from '@/lib/app-context';
 import { madridDay } from '@/lib/route';
 import type { BasketGame, BasketLeagueId } from '@/lib/types';
-import { LEAGUE_NAME } from '@/components/BasketAnalyzer';
-import { DayStrip, ModeSwitch, longDay, NoGames, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
+import { LEAGUE_NAME } from '@/lib/basket-names';
+import { DayStrip, ModeSwitch, SheetScroll, longDay, NoGames, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
 import { NewsDay, type NewsDayGame } from '@/components/MatchNews';
 import { matchOfGame, targetOfGame } from '@/components/BasketOdds';
 import { BasketDayPicks, BasketPicksBoard } from '@/components/BasketPicks';
@@ -20,7 +20,8 @@ import { RangeFilters, useUpcomingGames } from '@/components/BasketRange';
 import type { BasketPick } from '@/lib/basket-picks';
 import { useBasketColors } from '@/lib/team-colors';
 import { GameList } from './basket/GameList';
-import { GameDetail } from './basket/GameDetail';
+import { lazyPage } from '@/lib/lazy-page';
+import { GamesSkeleton, MatchSkeleton } from '@/components/Skeletons';
 import { Button, Empty, ErrorBox, Loading, seg, segWrap } from '@/components/ui';
 import { AdSlot } from '@/components/AdSlot';
 import { useMedia } from '@/lib/use-media';
@@ -39,7 +40,11 @@ const GROUPS: [GroupBy, string, string][] = [
 function loadSet(key: string) { try { return new Set<string>(JSON.parse(localStorage.getItem(key) || '[]')); } catch { return new Set<string>(); } }
 function saveSet(key: string, s: Set<string>) { try { localStorage.setItem(key, JSON.stringify([...s])); } catch { /* sin almacenamiento */ } }
 
+// La ficha va en su trozo; se adelanta con la lista ya a la vista
+const GameDetail = lazyPage(async () => ({ default: (await import('./basket/GameDetail')).GameDetail }));
+
 export default function BasketMatches() {
+  useEffect(() => { const t = setTimeout(GameDetail.preload, 1500); return () => clearTimeout(t); }, []);
   // Para saber desde cuándo se leen las cuotas (lib/odds-window.ts) y decirlo en las tarjetas que aún no tienen
   const { settings, openGame, closeMatch } = useApp();
   const addOdd = useCardOdd(), slipSides = useSlipSides('basket');
@@ -102,7 +107,8 @@ export default function BasketMatches() {
   const toggle = (id: string) => { const s = new Set(closed); if (s.has(id)) s.delete(id); else s.add(id); setClosed(s); saveSet('basket-closed', s); };
   const openPick = (p: BasketPick) => { setFromPick(p); openGame(p.game.id, madridDay(p.game.date)); };
 
-  if (open) return <GameDetail key={open.id} game={open} injuries={injuries.data ?? []} from={fromPick?.game.id === open.id ? fromPick : null} onClose={closeMatch} />;
+  if (open) return <Suspense fallback={<MatchSkeleton app="basket"><SheetScroll /></MatchSkeleton>}><GameDetail key={open.id} game={open} injuries={injuries.data ?? []} from={fromPick?.game.id === open.id ? fromPick : null} onClose={closeMatch} /></Suspense>;
+  if (openId && loading) return <MatchSkeleton app="basket" />;
 
   const modes = <ModeSwitch value={mode} onChange={pickMode} news sub={longDay(date)} />;
   // Noticias y bajas del día: las bajas de la NBA con la foto del jugador (ESPN) y las noticias de cada equipo
@@ -132,11 +138,11 @@ export default function BasketMatches() {
         </div>
         <Toggle on={showOdds} onChange={v => { setShowOdds(v); try { localStorage.setItem('basket-odds', v ? '1' : '0'); } catch { /* sin almacenamiento */ } }} label="Cuotas" />
       </StateFilterBar>
-      {showOdds && !!all.length && <p className="-mt-2 px-1 text-[13px] text-zinc-400">Cuotas de Winamax o, si no las tiene, de otra casa: pulsa una para añadirla al cupón. El porcentaje sale de esas cuotas, sin su margen.</p>}
-      {loading ? <Loading label="Cargando partidos…" /> : failed ? <ErrorBox error={failed} />
+      {showOdds && (loading || !!all.length) && <p className="-mt-2 px-1 text-[13px] text-zinc-400">Cuotas de Winamax o, si no las tiene, de otra casa: pulsa una para añadirla al cupón. El porcentaje sale de esas cuotas, sin su margen.</p>}
+      {loading ? <GamesSkeleton app="basket" /> : failed ? <ErrorBox error={failed} />
         : !all.length ? <NoGames app="basket" text={`${noGamesText('basket', date)} Aquí salen la NBA, la Euroliga, la EuroCup, la NBL y la WNBA.`} next={nextDay} onDay={setDate} />
           : !shown.length ? <NoGames app="basket" text="Ningún partido de ese día con este filtro." onDay={setDate}><Button size="sm" variant="secondary" onClick={() => setFilter('all')}>Ver todos</Button></NoGames>
-            : !colors.ready ? <Loading label="Cargando partidos…" />
+            : !colors.ready ? <GamesSkeleton app="basket" />
               : <GameList key={date} date={date} games={shown} by={by} order={ORDER} colorOf={colors.of} leagues={leagues.data} closed={closed} onToggle={toggle} slipOf={slipSides}
                 oddsOf={g => (showOdds ? board.data?.[g.id] ?? null : null)} noteOf={g => (showOdds && board.data ? cardNote(g.date, { sport: 'basket' }, settings) : null)}
                 onOpen={g => openGame(g.id, madridDay(g.date))} onOdd={(g, s) => addOdd(targetOfGame(g), s)}

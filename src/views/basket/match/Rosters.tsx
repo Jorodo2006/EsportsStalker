@@ -5,7 +5,7 @@ import { cn } from '@/lib/format';
 import { injuryEs, posEs } from '@/lib/basket-labels';
 import { teamLabel, teamName } from '@/lib/basket-list';
 import type { BasketGame, BasketInjury, BasketRosterPlayer } from '@/lib/types';
-import { badInjury } from '@/components/BasketAnalyzer';
+import { badInjury } from '@/lib/basket-names';
 import { PickAvatar } from '@/components/PickParts';
 import { Badge, ErrorBox, Loading } from '@/components/ui';
 import { LogoTile, twoCols, type Colors } from './parts';

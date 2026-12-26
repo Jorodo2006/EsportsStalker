@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Charts } from '@/components/Charts';
 import { Check, CircleSlash, Download, Pencil, Percent, Plus, RefreshCw, Send, Target, Upload, Wallet, X } from 'lucide-react';
-import { ShareDialog } from './FriendsView';
+import { PageSkeleton } from '@/components/Skeletons';
+import { ShareDialog } from '@/components/ShareDialog';
 import { TicketUpload } from '@/components/TicketScan';
 import { History } from '@/views/bets/History';
 import { AutoMark } from '@/views/bets/AutoMark';
@@ -13,7 +14,7 @@ import { useApp, useCurrency, useWallet } from '@/lib/app-context';
 import { useDraw } from '@/lib/motion';
 import { STATUS_LABEL, STATUS_TONE, betProfit, cn, decEs, fmtDate, money, moneyTick, odd, pct, summarize, tone } from '@/lib/format';
 import type { Bet, BetStatus, LegStatus } from '@/lib/types';
-import { Badge, Button, Card, Empty, Loading, PageHeader, Stat, Tabs } from '@/components/ui';
+import { Badge, Button, Card, Empty, PageHeader, Stat, Tabs } from '@/components/ui';
 
 
 
@@ -51,7 +52,7 @@ export default function BetsView() {
     qc.invalidateQueries({ queryKey: ['bets'] });
   }
 
-  if (isLoading) return <Loading />;
+  if (isLoading) return <PageSkeleton view="bets" app={app} />;
 
   return (
     <>
@@ -171,7 +172,7 @@ function ProfitChart({ bets, label }: { bets: Bet[]; label: string }) {
     <Card title={<>Evolución del beneficio <span className="font-normal text-zinc-500">· {label}</span></>} action={<Tabs value={range} onChange={setRange} items={[{ value: 'all', label: 'Todo' }, { value: '30', label: '30 días' }, { value: '7', label: '7 días' }]} />}>
       {data.length < 3 ? <Empty>Registra y resuelve al menos 2 apuestas para ver la gráfica</Empty> : (
         <div className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
+          <Charts>{({ Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
               <defs>
                 <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1">
@@ -190,7 +191,7 @@ function ProfitChart({ bets, label }: { bets: Bet[]; label: string }) {
                 labelFormatter={(_, p) => p?.[0] ? `${p[0].payload.date} · ${p[0].payload.event}` : ''} />
               <Area type="monotone" dataKey="profit" stroke={color} strokeWidth={2} fill="url(#pg)" {...draw} />
             </AreaChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}</Charts>
         </div>
       )}
     </Card>

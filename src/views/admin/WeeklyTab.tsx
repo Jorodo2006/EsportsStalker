@@ -3,7 +3,7 @@
 // el beneficio) y, con «Ver más detalle», el beneficio acumulado, la calibración, la ventaja frente a la casa, la cuota de cierre y la
 // tabla de todas las semanas. Mismos datos que Acierto del modelo (/api/admin/predictions), sólo de administradores
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Charts } from '@/components/Charts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronLeft, ChevronRight, Minus, X } from 'lucide-react';
 import { useDraw } from '@/lib/motion';
@@ -144,7 +144,7 @@ function Weekly({ rows, plan }: { rows: PredictionRow[]; plan: FocusPlan }) {
 
       <div className="grid gap-4 2xl:grid-cols-2">
         <ChartPanel title="Objetivos cumplidos cada semana" aside={`de ${GOALS.length}`}>
-          <ResponsiveContainer width="100%" height="100%">
+          <Charts>{({ Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%">
             <BarChart data={ws.map((x, k) => ({ k, d: shortWeek(x.week), met: x.met, judged: x.judged }))} margin={{ top: 8, right: 12, left: -20, bottom: 0 }}
               onClick={e => { const k = Number(e?.activeTooltipIndex); if (Number.isFinite(k)) setPick(k); }}>
               <CartesianGrid stroke={GRID} vertical={false} />
@@ -155,11 +155,11 @@ function Weekly({ rows, plan }: { rows: PredictionRow[]; plan: FocusPlan }) {
                 {ws.map((_, k) => <Cell key={k} fill={ACC} fillOpacity={k === pick ? 1 : 0.45} cursor="pointer" />)}
               </Bar>
             </BarChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}</Charts>
         </ChartPanel>
 
         <ChartPanel title="Beneficio de las recomendaciones" aside="1 unidad cada una">
-          <ResponsiveContainer width="100%" height="100%">
+          <Charts>{({ Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%">
             <BarChart data={ws.map(x => ({ d: shortWeek(x.week), pl: x.picks.pl, n: x.picks.n }))} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
               onClick={e => { const k = Number(e?.activeTooltipIndex); if (Number.isFinite(k)) setPick(k); }}>
               <CartesianGrid stroke={GRID} vertical={false} />
@@ -171,7 +171,7 @@ function Weekly({ rows, plan }: { rows: PredictionRow[]; plan: FocusPlan }) {
                 {ws.map((x, k) => <Cell key={k} fill={x.picks.pl >= 0 ? POS : NEG} fillOpacity={k === pick ? 1 : 0.5} cursor="pointer" />)}
               </Bar>
             </BarChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}</Charts>
         </ChartPanel>
       </div>
 
@@ -213,13 +213,13 @@ function GoalCard({ g, w, ws, onPick }: { g: Goal; w: WeekProgress; ws: WeekProg
       <div className={cn('mt-1 font-score text-2xl font-semibold tnum', s.ok == null ? 'text-zinc-400' : 'text-zinc-50')}>{goalValue(g, s.value)}</div>
       <div className="text-nota text-zinc-500 tnum">{goalSub(g, w)}</div>
       <div className="mt-2 h-12" aria-hidden>
-        <ResponsiveContainer width="100%" height="100%">
+        <Charts>{({ Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip }) => <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 4, right: 4, left: 4, bottom: 0 }} onClick={e => { const k = Number(e?.activeTooltipIndex); if (Number.isFinite(k)) onPick(k); }}>
             <ReferenceLine y={g.target * scale} stroke={AXIS} strokeDasharray="3 3" />
             <Line dataKey="v" type="monotone" stroke={ACC} strokeWidth={2} dot={{ r: 2, fill: ACC }} connectNulls {...draw} />
             <Tooltip {...TIP} formatter={v => [goalValue(g, Number(v) / scale), g.label]} />
           </LineChart>
-        </ResponsiveContainer>
+        </ResponsiveContainer>}</Charts>
       </div>
       <div className="mt-1 text-nota leading-4 text-zinc-400">Objetivo: {g.text}</div>
     </section>
@@ -308,7 +308,7 @@ function Detail({ rows, ws, w, plan }: { rows: PredictionRow[]; ws: WeekProgress
     <>
       <div className="grid gap-4 2xl:grid-cols-2">
         <ChartPanel title="Beneficio acumulado" aside={`${WEEKS} semanas, en unidades`}>
-          <ResponsiveContainer width="100%" height="100%">
+          <Charts>{({ Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis dataKey="d" {...axis} minTickGap={8} />
@@ -317,11 +317,11 @@ function Detail({ rows, ws, w, plan }: { rows: PredictionRow[]; ws: WeekProgress
               <Tooltip {...TIP} formatter={v => [units(Number(v)), 'Acumulado']} />
               <Area dataKey="acc" type="monotone" stroke={ACC} strokeWidth={2} fill={ACC} fillOpacity={0.08} dot={false} {...draw} />
             </AreaChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}</Charts>
         </ChartPanel>
 
         <ChartPanel title="Acierta lo que dice" aside="todas las líneas, %">
-          <ResponsiveContainer width="100%" height="100%">
+          <Charts>{({ CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 8, right: 12, left: -2, bottom: 0 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis dataKey="d" {...axis} minTickGap={8} />
@@ -331,11 +331,11 @@ function Detail({ rows, ws, w, plan }: { rows: PredictionRow[]; ws: WeekProgress
               <Line dataKey="said" type="monotone" stroke={AXIS} strokeDasharray="4 4" strokeWidth={2} dot={false} connectNulls {...draw} />
               <Line dataKey="hit" type="monotone" stroke={ACC} strokeWidth={2} dot={{ r: 3, fill: ACC }} connectNulls {...draw} />
             </LineChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}</Charts>
         </ChartPanel>
 
         <ChartPanel title="Ventaja frente a la casa" aside="milésimas de Brier; arriba de 0, la app falla menos">
-          <ResponsiveContainer width="100%" height="100%">
+          <Charts>{({ Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 8, right: 12, left: -2, bottom: 0 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis dataKey="d" {...axis} minTickGap={8} />
@@ -346,11 +346,11 @@ function Detail({ rows, ws, w, plan }: { rows: PredictionRow[]; ws: WeekProgress
                 {data.map((x, k) => <Cell key={k} fill={(x.edge ?? 0) >= 0 ? POS : NEG} />)}
               </Bar>
             </BarChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}</Charts>
         </ChartPanel>
 
         <ChartPanel title="Cuota de cierre (CLV)" aside="%; arriba de 0, el mercado fue hacia lo recomendado">
-          <ResponsiveContainer width="100%" height="100%">
+          <Charts>{({ Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 8, right: 12, left: -2, bottom: 0 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis dataKey="d" {...axis} minTickGap={8} />
@@ -361,12 +361,12 @@ function Detail({ rows, ws, w, plan }: { rows: PredictionRow[]; ws: WeekProgress
                 {data.map((x, k) => <Cell key={k} fill={(x.clv ?? 0) >= 0 ? POS : NEG} />)}
               </Bar>
             </BarChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}</Charts>
         </ChartPanel>
 
         <ChartPanel title="Calibración: cuando dice X %, ¿sale un X %?" aside="la raya: acertar justo lo que dice" h="h-64">
           {!calib.length ? <Empty>Aún no hay tramos con casos suficientes.</Empty> : (
-            <ResponsiveContainer width="100%" height="100%">
+            <Charts>{({ CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%">
               <LineChart data={calib} margin={{ top: 8, right: 12, left: -4, bottom: 8 }}>
                 <CartesianGrid stroke={GRID} vertical={false} />
                 <XAxis dataKey="said" type="number" domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]} {...axis} tickFormatter={v => `${v} %`} />
@@ -377,12 +377,12 @@ function Detail({ rows, ws, w, plan }: { rows: PredictionRow[]; ws: WeekProgress
                 <Line dataKey="all" type="monotone" stroke={AXIS} strokeWidth={2} dot={{ r: 3, fill: AXIS }} {...draw} />
                 <Line dataKey="week" type="monotone" stroke={ACC} strokeWidth={2} dot={{ r: 4, fill: ACC }} connectNulls {...draw} />
               </LineChart>
-            </ResponsiveContainer>
+            </ResponsiveContainer>}</Charts>
           )}
         </ChartPanel>
 
         <ChartPanel title="ROI por semana" aside="%; la raya, el objetivo (+2 %)">
-          <ResponsiveContainer width="100%" height="100%">
+          <Charts>{({ CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 8, right: 12, left: -2, bottom: 0 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis dataKey="d" {...axis} minTickGap={8} />
@@ -392,7 +392,7 @@ function Detail({ rows, ws, w, plan }: { rows: PredictionRow[]; ws: WeekProgress
               <Tooltip {...TIP} formatter={v => [`${decimal(Number(v))} %`, 'ROI']} />
               <Line dataKey="roi" type="monotone" stroke={ACC} strokeWidth={2} dot={{ r: 3, fill: ACC }} connectNulls {...draw} />
             </LineChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}</Charts>
         </ChartPanel>
       </div>
 

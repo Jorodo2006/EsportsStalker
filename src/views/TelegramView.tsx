@@ -12,6 +12,7 @@ import { Badge, Button, Empty, ErrorBox, Field, Loading, PageHeader, Select, Tab
 import { Toggle } from '@/components/sport';
 import { KpiStrip, panel } from '@/components/viz';
 import { cn, decimal, stakeCanalDe, units } from '@/lib/format';
+import { useCanalResumen } from '@/lib/canal';
 import { fmtWhen } from '@/views/admin/shared';
 import { squareJpeg } from '@/lib/img';
 
@@ -33,8 +34,6 @@ const HORAS: { k: keyof CanalHorarios; label: string; hint: string }[] = [
 const RETIRABLE = 47 * 3600e3;
 
 const api = () => window.api.admin.canal;
-// La cabecera y el número del menú: cada minuto, y al momento tras publicar, descartar o cambiar algo (useRun recarga ['admin', 'canal'])
-export const useCanalResumen = (on = true) => useQuery({ queryKey: ['admin', 'canal', 'resumen'], queryFn: () => api().resumen(), enabled: on, refetchInterval: 60e3 });
 const usePanel = (vista: Exclude<Vista, 'a-mano'>) => useQuery({ queryKey: ['admin', 'canal', vista], queryFn: () => api().panel(vista), refetchInterval: 30e3 });
 
 // Ejecuta una acción, avisa y recarga el canal; el error se queda a la vista en vez de en un aviso que se va

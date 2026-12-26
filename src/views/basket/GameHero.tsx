@@ -2,7 +2,7 @@
 // bloque de su liga, que ya la dice
 import { cn } from '@/lib/format';
 import { pointsOf, teamLabel, teamName } from '@/lib/basket-list';
-import { LEAGUE_NAME, esTime } from '@/components/BasketAnalyzer';
+import { LEAGUE_NAME, esTime } from '@/lib/basket-names';
 import { LiveDot, Score } from '@/components/sport';
 import { Half, OddButton, ProbBar, type GameCardProps } from './shared';
 

@@ -3,7 +3,7 @@
 import { teamName } from '@/lib/basket-list';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Charts } from '@/components/Charts';
 import { useApp, useBets } from '@/lib/app-context';
 import { cn, odd, pct, summarize } from '@/lib/format';
 import {
@@ -13,7 +13,7 @@ import {
 import { SIDE_LABEL } from '@/lib/value';
 import { NO_OUTS, outsText, teamOuts, withOuts } from '@/lib/basket-absences';
 import type { BasketGame, BasketLeagueId, MatchOdds } from '@/lib/types';
-import { LEAGUE_NAME } from './BasketAnalyzer';
+import { LEAGUE_NAME } from '@/lib/basket-names';
 import { ValuePanel } from './ValuePanel';
 import { Empty, ErrorBox, Input, Loading, TeamLogo, chip, th } from './ui';
 import { Panel, TvBand, TvFrame, TvHeader, TvTabs, panel, tdc } from './viz';
@@ -164,7 +164,7 @@ function LineChart({ title, rows, value, line }: { title: string; rows: TeamRow[
       </div>
       <div className="px-3 text-[11px] text-zinc-500">Puntos por encima y por debajo de la línea</div>
       <div className="h-44 px-1 pb-1">
-        <ResponsiveContainer width="100%" height="100%">
+        <Charts>{({ Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 8, right: 8, left: -14, bottom: 0 }} barCategoryGap={2}>
             <CartesianGrid stroke="#2b3034" vertical={false} />
             <XAxis dataKey="k" tickFormatter={k => data[k]?.x ?? ''} stroke="#85948f" fontSize={9} tickLine={false} axisLine={false} interval={0} angle={-45} textAnchor="end" height={34} />
@@ -177,7 +177,7 @@ function LineChart({ title, rows, value, line }: { title: string; rows: TeamRow[
               {data.map((d, i) => <Cell key={i} fill={d.d > 0 ? '#55f28c' : d.d < 0 ? '#ff8a7f' : '#85948f'} />)}
             </Bar>
           </BarChart>
-        </ResponsiveContainer>
+        </ResponsiveContainer>}</Charts>
       </div>
     </div>
   );

@@ -14,7 +14,7 @@ import { VERDICT_LABEL } from '@/lib/value';
 import type { BasketGame, BasketSide, SlipLeg } from '@/lib/types';
 import { sized } from '@/lib/img';
 import type { Side } from '@/lib/value';
-import { LEAGUE_NAME, esTime } from './BasketAnalyzer';
+import { LEAGUE_NAME, esTime } from '@/lib/basket-names';
 import { matchOfGame } from './BasketOdds';
 import { RefreshOdds } from './RefreshOdds';
 import { restart } from './BasketPoints';

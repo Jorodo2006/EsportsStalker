@@ -7,7 +7,7 @@ import { mainLine, pointLines, type PointKind } from '@/lib/basket-teams';
 import { useBasketWeights } from '@/lib/basket-weights';
 import { useIntro } from '@/lib/stats-intro';
 import type { BasketGame, BasketInjury, BasketStanding, BasketTeamInfo, MatchOdds } from '@/lib/types';
-import { badInjury } from '@/components/BasketAnalyzer';
+import { badInjury } from '@/lib/basket-names';
 import { useProjection } from '@/components/BasketPoints';
 import { restText, useRest } from '@/components/BasketContext';
 import { PickAvatar } from '@/components/PickParts';

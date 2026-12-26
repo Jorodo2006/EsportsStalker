@@ -6,8 +6,10 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Loader2, Search, User } from 'lucide-react';
 import { cn } from '@/lib/format';
 import { injuryEs, posEs } from '@/lib/basket-labels';
-import { BasketAnalyzer, LEAGUE_NAME, badInjury, esTime, type Picked } from '@/components/BasketAnalyzer';
+import { BasketAnalyzer, type Picked } from '@/components/BasketAnalyzer';
+import { LEAGUE_NAME, badInjury, esTime } from '@/lib/basket-names';
 import { useUpcomingGames } from '@/components/BasketRange';
+import { RowsSkeleton } from '@/components/Skeletons';
 import { LeaguePoints } from '@/components/BasketPoints';
 import { BasketStandings, BasketTeamSheet } from '@/components/BasketTeamSheet';
 import BasketLines from './BasketLines';
@@ -92,6 +94,7 @@ function TodayPlayers({ onPick }: { onPick: (p: Picked) => void }) {
   const u = useUpcomingGames();
   const [sel, setSel] = useState<string | null>(null);
   const game = u.games.find(g => g.id === sel) ?? u.games[0] ?? null;
+  if (!game && u.loading) return <RowsSkeleton />;
   if (!game) return <Empty icon={<User size={26} />}>Escribe al menos dos letras del nombre del jugador.</Empty>;
   const pick = (g: BasketGame) => (p: { id: string; name: string; headshot?: string }, teamId: string) =>
     onPick({ id: p.id, name: p.name, league: g.league, headshot: p.headshot, teamId, game: g });

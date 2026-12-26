@@ -3,7 +3,7 @@
 // Vale para cualquier liga del servicio basket (NBA con ESPN, Euroliga y EuroCup con sus box scores).
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Charts } from '@/components/Charts';
 import { useApp, useBets } from '@/lib/app-context';
 import { cn, decimal, odd, pct, sameOdd, summarize } from '@/lib/format';
 import { injuryDetailEs, injuryEs } from '@/lib/basket-labels';
@@ -21,14 +21,12 @@ import { espnLeague, gameMinutes } from '@/lib/basket-leagues';
 import { sized } from '@/lib/img';
 import { useBasketWeights } from '@/lib/basket-weights';
 import { ageOf, ageText } from '@/lib/book-age';
+import { LEAGUE_NAME, badInjury, esTime } from '@/lib/basket-names';
 
 const BOOKS = ['Winamax', 'Betway', 'Bet365'];
-export const LEAGUE_NAME: Record<BasketLeagueId, string> = { nba: 'NBA', wnba: 'WNBA', euroleague: 'Euroliga', eurocup: 'EuroCup', nbl: 'NBL' };
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
-export const esTime = (iso: string) => new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const num = (v: string) => { const n = parseFloat(v.replace(',', '.')); return isFinite(n) ? n : null; };
 const fx = (v: number | null | undefined, d = 1) => (v == null || !isFinite(v) ? '–' : decimal(v, d));
-export const badInjury = (s: string) => /out/i.test(s);
 
 // market y line: con qué abrir el análisis (lo manda el escáner de líneas)
 // seen: cómo estaba la recomendación con la que se abrió, para avisar si la cuota ha cambiado desde entonces
@@ -353,7 +351,7 @@ function LastGames({ games, missed = [], market, line, mu, season, side, onSide 
         {avg != null && <span className="text-zinc-500">Media <span className="tnum text-zinc-200">{fx(avg)}</span></span>}
       </div>
       {!n ? <Empty>Todavía no ha jugado esta temporada.</Empty> : <div className="h-52">
-        <ResponsiveContainer width="100%" height="100%">
+        <Charts>{({ Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
             <CartesianGrid stroke="#2b3034" vertical={false} />
             <XAxis dataKey="k" tickFormatter={k => data[k]?.x ?? ''} stroke="#85948f" fontSize={10} tickLine={false} axisLine={false} interval={many ? 'preserveStartEnd' : 0} minTickGap={many ? 4 : 0} />
@@ -368,7 +366,7 @@ function LastGames({ games, missed = [], market, line, mu, season, side, onSide 
             </Bar>
             <Bar dataKey="na" stackId="g" radius={[3, 3, 0, 0]} fill="#3f3f46" fillOpacity={0.55} isAnimationActive={false} />
           </BarChart>
-        </ResponsiveContainer>
+        </ResponsiveContainer>}</Charts>
       </div>}
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-nota text-zinc-500">
         <span><span className="text-amber-400">- -</span> línea {line}</span><span><span className="text-zinc-300">··</span> proyección {fx(mu)}</span>

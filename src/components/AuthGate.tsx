@@ -1,11 +1,11 @@
 // Puerta de entrada. Sin cuenta se ven los partidos, las estadísticas y las cuotas (lo que abre el gateway, public.js); lo de
 // cada usuario y las recomendaciones piden entrar. La pantalla de entrar o crear cuenta sale cuando se pide (askLogin) y se
 // puede volver sin entrar. Cada usuario tiene su cartera.
-import { useEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowLeft, CalendarDays, Check, Eye, EyeOff, Loader2, Scale, Target, Wallet } from 'lucide-react';
 import { cn } from '@/lib/format';
-import { Button, ErrorBox, Field, Input, Loading, seg } from './ui';
+import { Button, ErrorBox, Field, Input, seg } from './ui';
 import { FooterJuego } from './FooterJuego';
 import { useBackLayer } from '@/lib/history';
 
@@ -36,7 +36,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => { if (user) setAsk(null); }, [user]);
   // Atrás del navegador hace lo mismo que «Seguir sin cuenta»
   useBackLayer(!user && !!ask, () => setAsk(null));
-  if (isLoading) return <div className="grid h-full place-items-center"><Loading /></div>;
+  // Mientras se mira la sesión sigue a la vista el hueco de index.html, que se quita al haber algo que pintar
+  useLayoutEffect(() => { if (!isLoading) document.getElementById('arranque')?.remove(); }, [isLoading]);
+  if (isLoading) return null;
   if (error) return (
     <div className="mx-auto max-w-md p-6">
       <ErrorBox error={error} />

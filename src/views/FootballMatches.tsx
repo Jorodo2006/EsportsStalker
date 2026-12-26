@@ -21,6 +21,7 @@ import { SheetScroll, CompetitionBlock, DayStrip, LiveSection, MatchCard, ModeSw
 import { esTime } from '@/components/football';
 import { Button, Empty, ErrorBox, Loading, Tabs } from '@/components/ui';
 import { FootballMatchPlan } from '@/components/MatchPlan';
+import { GamesSkeleton } from '@/components/Skeletons';
 import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
 import { SavedPicksPanel } from '@/components/SavedPicks';
@@ -149,7 +150,7 @@ export default function FootballMatches() {
         <Toggle on={showOdds} onChange={v => { setShowOdds(v); saveFlag('football-odds', v); }} label="Cuotas" />
       </StateFilterBar>
       {showOdds && !!shown.length && <OddsLegend />}
-      {games.isLoading ? <Loading label="Cargando partidos…" /> : games.error ? <ErrorBox error={games.error} />
+      {games.isLoading ? <GamesSkeleton app="football" /> : games.error ? <ErrorBox error={games.error} />
         : !shown.length ? (
           filter !== 'all' && all.length
             ? <NoGames app="football" text="Ningún partido de ese día con este filtro." onDay={setDate}><Button size="sm" variant="secondary" onClick={() => setFilter('all')}>Ver todos</Button></NoGames>

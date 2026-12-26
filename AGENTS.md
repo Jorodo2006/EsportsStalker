@@ -352,6 +352,12 @@ Más detalle en [`docs/specs/01-arquitectura.md`](docs/specs/01-arquitectura.md)
 - **CSP con nonce** (`web/cabeceras.conf`, `location = /index.html` de `web/nginx.conf`): nginx pone el nonce de cada petición
   (`$request_id`) en los `<script>` de `index.html` y en la cabecera, con `'strict-dynamic'`, como admite AdSense. No vuelvas a
   servir `index.html.gz` (sub_filter no toca lo comprimido) ni pongas scripts en línea sin nonce.
+- **La app va en trozos** (`docs/specs/07-backend.md`, "Rendimiento de la web"): las pantallas se cargan sólo desde `src/views/pages.ts` (`lazyPage`). No importes una
+  vista, `recharts` ni un componente pesado desde `App.tsx`, `Coupon` u otra pieza siempre visible: volvería al trozo inicial (lo pequeño y común va aparte, como
+  `src/lib/basket-names.ts`). Las gráficas, dentro de `<Charts>{({ BarChart, … }) => …}</Charts>`; si usas otra pieza de recharts, añádela a `src/lib/charts-lib.ts`.
+  Todo `import()` nuevo pasa por `lazyPage` o `loadChunk` (`src/lib/chunk.ts`), que recarga una sola vez si el trozo ya no existe tras un despliegue: no quites
+  el apunte de `sessionStorage`, que es lo que evita el bucle. Una pantalla nueva lleva su hueco en `Skeletons.tsx`; si cambias la cabecera o los filtros de una,
+  ajusta también el suyo.
 - **Rendimiento** (`docs/specs/07-backend.md`, "Rendimiento de la web"): las consultas de cuotas no sondean cada minuto;
   llevan `meta: oddsMeta(partido)` y las recarga el aviso `odds:imported` (`src/lib/odds-live.ts`). Si añades una, haz lo
   mismo. Las imágenes de ESPN y de la Euroliga van con `sized(src, píxeles)` (`src/lib/img.ts`), no con el original de

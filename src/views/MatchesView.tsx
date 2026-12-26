@@ -3,7 +3,7 @@
 // ganador opcionales, los partidos en juego destacados arriba y el resto en tarjetas agrupadas por liga.
 // Al abrir uno se ve su ficha completa (marcador, cuotas y partida en vivo).
 import { useCardOdd, useSlipSides } from '@/lib/card-odds';
-import { useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { sectionId, useApp, useLostMatch, useRefreshMs, useRouteDay, useRouteMatch, useSections } from '@/lib/app-context';
@@ -13,9 +13,10 @@ import { GAMES, GAME_NAME, gameOfId, leagueTag } from '@/lib/esports';
 import { PediaCredit } from '@/components/PediaCredit';
 import { GameIcon } from '@/components/GameIcon';
 import { useUser } from '@/components/AuthGate';
-import { CompetitionBlock, DayStrip, LiveSection, MatchCard, MatchesTitle, OddsLegend, NoGames, StateFilterBar, Toggle, isoDay, noGamesText, today, type MatchState, type StateFilter } from '@/components/sport';
-import { Button, ErrorBox, Loading, Select, seg, segWrap } from '@/components/ui';
-import MatchDetail from './MatchDetail';
+import { CompetitionBlock, DayStrip, LiveSection, MatchCard, MatchesTitle, OddsLegend, NoGames, StateFilterBar, Toggle, SheetScroll, isoDay, noGamesText, today, type MatchState, type StateFilter } from '@/components/sport';
+import { Button, ErrorBox, Select, seg, segWrap } from '@/components/ui';
+import { lazyPage } from '@/lib/lazy-page';
+import { GamesSkeleton, MatchSkeleton } from '@/components/Skeletons';
 import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
 import { cardNote } from '@/lib/odds-window';
@@ -26,7 +27,11 @@ const dayOf = (m: MatchEvent) => isoDay(new Date(m.startTime));
 function loadPref<T>(key: string, def: T): T { try { const v = localStorage.getItem(key); return v == null ? def : JSON.parse(v); } catch { return def; } }
 function savePref(key: string, v: unknown) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* sin almacenamiento */ } }
 
+// La ficha va en su trozo; se adelanta con la lista ya a la vista
+const MatchDetail = lazyPage(() => import('./MatchDetail'));
+
 export default function MatchesView() {
+  useEffect(() => { const t = setTimeout(MatchDetail.preload, 1500); return () => clearTimeout(t); }, []);
   const { settings, saveSettings, openMatch: opened, setOpenMatch } = useApp();
   const addOdd = useCardOdd(), slipSides = useSlipSides('lol');
   const refreshMs = useRefreshMs();
@@ -96,8 +101,8 @@ export default function MatchesView() {
   ]);
   useLostMatch(!!openId && !openMatch && schedule.isSuccess && !live.isLoading);
 
-  if (openMatch) return <MatchDetail match={openMatch} onClose={() => setOpenMatch(null)} />;
-  if (openId) return <Loading label="Cargando el partido…" />;
+  if (openMatch) return <Suspense fallback={<MatchSkeleton app="lol"><SheetScroll /></MatchSkeleton>}><MatchDetail match={openMatch} onClose={() => setOpenMatch(null)} /></Suspense>;
+  if (openId) return <MatchSkeleton app="lol" />;
 
   const stateCounts = { all: ofDay.length, live: ofDay.filter(e => e.state === 'inProgress').length, pre: ofDay.filter(e => e.state === 'unstarted').length, post: ofDay.filter(e => e.state === 'completed').length };
   const loaded = Object.keys(counts).sort();
@@ -143,7 +148,7 @@ export default function MatchesView() {
       </StateFilterBar>
       {showOdds && !!shown.length && <OddsLegend />}
 
-      {schedule.isLoading ? <Loading label={other ? `Cargando los partidos de ${GAME_NAME[game]}…` : 'Cargando calendario…'} /> : schedule.error ? (
+      {schedule.isLoading ? <GamesSkeleton app="lol" /> : schedule.error ? (
         // El motivo técnico (falta el contacto de Liquipedia, nos limitan las lecturas…) sólo para el administrador
         other && !isAdmin ? <NoGames app="lol" text={`Los partidos de ${GAME_NAME[game]} no están disponibles ahora mismo. Prueba otra vez dentro de unos minutos.`} onDay={setDate} /> : <ErrorBox error={schedule.error} />
       ) : !shown.length ? (

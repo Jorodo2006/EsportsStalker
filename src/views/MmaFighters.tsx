@@ -2,11 +2,12 @@
 // WOW, con buscador. Al pulsar uno se abre su ficha.
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { RowsSkeleton } from '@/components/Skeletons';
 import { Search } from 'lucide-react';
 import { MmaFighterSheet } from '@/components/MmaFighterSheet';
 import { mmaPhoto } from '@/components/Faces';
 import { PickAvatar } from '@/components/PickParts';
-import { Empty, ErrorBox, Input, Loading, PageHeader, Tabs, td, th } from '@/components/ui';
+import { Empty, ErrorBox, Input, PageHeader, Tabs, td, th } from '@/components/ui';
 import type { MmaOrg } from '@/lib/types';
 import { useBackLayer } from '@/lib/history';
 
@@ -33,7 +34,7 @@ export default function MmaFighters() {
           <Input className="w-64 pl-9" placeholder="Luchador" value={q} onChange={e => setQ(e.target.value)} />
         </div>
       </PageHeader>
-      {r.isLoading ? <Loading label="Calculando el ranking…" /> : r.error ? <ErrorBox error={r.error} />
+      {r.isLoading ? <RowsSkeleton /> : r.error ? <ErrorBox error={r.error} />
         : !list.length ? <Empty>No hay luchadores con ese filtro.</Empty> : (
           <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-surface">
             <table className="w-full">

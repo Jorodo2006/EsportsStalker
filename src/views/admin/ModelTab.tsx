@@ -3,7 +3,7 @@
 // competiciones, mercados y casas? ¿Acierta más el modelo o la casa? ¿Se mueve la cuota hacia lo que decía (CLV)? Las guarda
 // bets.predictions (server/services/bets/predictions.js) y sólo las ven los administradores (/api/admin/predictions).
 import { useMemo, useState, type ReactNode } from 'react';
-import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Charts } from '@/components/Charts';
 import { useQuery } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import { useDraw } from '@/lib/motion';
@@ -578,7 +578,7 @@ function ProfitCurve({ rows }: { rows: PredictionRow[] }) {
         <div><div className="text-[11px] text-zinc-500">lo que esperaba el modelo</div><div className={cn('font-score text-lg font-semibold tnum', tone(last.ev))}>{units(last.ev)}</div></div>
       </div>
       <div className="h-56 px-2 pb-3 pt-2">
-        <ResponsiveContainer width="100%" height="100%">
+        <Charts>{({ Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis }) => <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}>
             <CartesianGrid stroke="#2b3034" vertical={false} />
             <XAxis dataKey="d" stroke="#85948f" fontSize={10} tickLine={false} axisLine={false} minTickGap={24} />
@@ -589,7 +589,7 @@ function ProfitCurve({ rows }: { rows: PredictionRow[] }) {
             <Area dataKey="ev" type="monotone" stroke="#85948f" strokeDasharray="4 4" fill="none" dot={false} {...draw} />
             <Area dataKey="pl" type="monotone" stroke="var(--acc-400)" strokeWidth={2} fill="var(--acc-400)" fillOpacity={0.08} dot={false} {...draw} />
           </AreaChart>
-        </ResponsiveContainer>
+        </ResponsiveContainer>}</Charts>
       </div>
     </Panel>
   );

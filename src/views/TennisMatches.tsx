@@ -22,7 +22,8 @@ import { ChallengerPicksPanel } from '@/components/ChallengerPicks';
 import { TennisCompare } from '@/components/TennisStats';
 import { TennisRecent } from '@/components/TennisRecent';
 import { SheetScroll, DayStrip, ModeSwitch, longDay, OddsLegend, NoGames, Scoreboard, SheetTabs, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
-import { Button, Empty, ErrorBox, Loading, td, th } from '@/components/ui';
+import { Button, Empty, ErrorBox, td, th } from '@/components/ui';
+import { GamesSkeleton, MatchSkeleton } from '@/components/Skeletons';
 import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
 import { SavedPicksPanel } from '@/components/SavedPicks';
@@ -123,6 +124,7 @@ export default function TennisMatches() {
   // Un Challenger desde sus recomendaciones (motor aparte): por su id y su día, en la pestaña Recomendaciones
   const openChallenger = (id: string, day: string) => { setFromPick(null); openMatch(id, 'picks', day); };
   if (open) return <MatchDetail key={open.id} m={open} date={date} initialTab={openTab?.id === open.id ? openTab.tab : undefined} onClose={closeMatch} />;
+  if (openId && (doublesOpen ? pairs.isLoading : games.isLoading)) return <MatchSkeleton app="tennis" />;
 
   const modes = <ModeSwitch value={mode} onChange={pickMode} sub={longDay(date)} />;
   if (mode === 'picks') return <div className="flex min-w-0 flex-col gap-5">{modes}<TennisPicksPage onOpen={openPick} onOpenChallenger={openChallenger} /></div>;
@@ -145,7 +147,7 @@ export default function TennisMatches() {
         <Toggle on={showOdds} onChange={v => { setShowOdds(v); savePref('tennis-odds', v); }} label="Cuotas" />
       </StateFilterBar>
       {showOdds && !!shown.length && <OddsLegend />}
-      {games.isLoading ? <Loading label="Cargando partidos…" /> : games.error ? <ErrorBox error={games.error} />
+      {games.isLoading ? <GamesSkeleton app="tennis" /> : games.error ? <ErrorBox error={games.error} />
         : !shown.length ? (
           filter !== 'all' && all.length
             ? <NoGames app="tennis" text="Ningún partido de ese día con este filtro." onDay={setDate}><Button size="sm" variant="secondary" onClick={() => setFilter('all')}>Ver todos</Button></NoGames>

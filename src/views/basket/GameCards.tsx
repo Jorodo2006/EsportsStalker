@@ -1,7 +1,7 @@
 // Las tarjetas pequeñas de la lista de baloncesto: la compacta (días con muchos partidos) y la de un partido terminado
 import { cn } from '@/lib/format';
 import { pointsOf, teamLabel, teamName } from '@/lib/basket-list';
-import { LEAGUE_NAME, esTime } from '@/components/BasketAnalyzer';
+import { LEAGUE_NAME, esTime } from '@/lib/basket-names';
 import { FitName, LiveDot, Score } from '@/components/sport';
 import { Rise } from '../football/stats/shared';
 import { LogoTile, OddButton, type GameCardProps } from './shared';

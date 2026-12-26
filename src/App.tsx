@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CalendarDays, CircleUser, Dribbble, Scale, Target, Search, Send, ServerCrash, Settings as Cog, Shield, Swords, Trophy, UserPlus, Users, Wallet } from 'lucide-react';
 import { useApp, useCurrency, useWallet, type AppId, type View } from '@/lib/app-context';
 import { madridDay } from '@/lib/route';
@@ -10,41 +10,25 @@ import { BetFormDialog } from '@/components/BetForm';
 import { Welcome } from '@/components/Welcome';
 import { Coupon } from '@/components/Coupon';
 import { SavedPicksPanel } from '@/components/SavedPicks';
-import { LEAGUE_NAME } from '@/components/BasketAnalyzer';
+import { LEAGUE_NAME } from '@/lib/basket-names';
 import { LiveDot } from '@/components/sport';
 import { panelCls } from '@/components/ui';
 import { FooterJuego } from '@/components/FooterJuego';
 import { surname } from '@/components/viz';
 import { AdSlot } from '@/components/AdSlot';
 import { useMedia } from '@/lib/use-media';
-import MatchesView from '@/views/MatchesView';
-import PlayersView from '@/views/PlayersView';
-import BasketMatches from '@/views/BasketMatches';
-import BasketPlayers from '@/views/BasketPlayers';
-import TennisMatches from '@/views/TennisMatches';
-import TennisPlayers from '@/views/TennisPlayers';
-import FootballMatches from '@/views/FootballMatches';
-import FootballStandings from '@/views/FootballStandings';
+import { AccountView, AdminView, BetsView, FriendsView, LegalView, MATCHES, PLAYERS, PlanView, RankingView, SettingsView, SurebetsView, TelegramView, preloadPage } from '@/views/pages';
+import { PageSkeleton } from '@/components/Skeletons';
+import { FriendsBadge } from '@/components/FriendsBadge';
+import { useCanalResumen } from '@/lib/canal';
 import { FootballIcon } from '@/components/football';
-import MmaFights from '@/views/MmaFights';
-import MmaFighters from '@/views/MmaFighters';
 import { MmaIcon } from '@/components/mma';
-import BetsView from '@/views/BetsView';
-import SettingsView from '@/views/SettingsView';
-import TelegramView, { useCanalResumen } from '@/views/TelegramView';
-import AdminView from '@/views/AdminView';
-import PlanView from '@/views/PlanView';
-import SurebetsView from '@/views/SurebetsView';
-import RankingView from '@/views/RankingView';
-import AccountView from '@/views/AccountView';
-import LegalView from '@/views/LegalView';
 import { askLogin, useMember, useUser } from '@/components/AuthGate';
 import { JoinPrompt } from '@/components/MemberOnly';
-import { Button, Card, Loading, PageHeader } from '@/components/ui';
+import { Button, Card, PageHeader } from '@/components/ui';
 import { ScreenGuard } from '@/components/ScreenGuard';
 import { Notifier } from '@/components/Notifier';
 import { SearchDialog, useSearchShortcut } from '@/components/Search';
-import FriendsView, { FriendsBadge } from './views/FriendsView';
 import { AlertsBell, WatchSync } from './components/Alerts';
 import { countScreen, screenOf } from '@/lib/usage';
 
@@ -167,7 +151,7 @@ export default function App() {
   const appTabs = (
     <div className="grid grid-cols-5 gap-0.5 rounded-lg bg-zinc-900 p-0.5 ring-1 ring-inset ring-zinc-800" role="tablist" aria-label="App">
       {APPS.map(({ id, label, color }) => (
-        <button key={id} role="tab" aria-selected={app === id} onClick={() => switchApp(id)} data-app={id}
+        <button key={id} role="tab" aria-selected={app === id} onClick={() => switchApp(id)} onPointerEnter={() => preloadPage(view === 'players' || view === 'bets' ? view : 'matches', id)} data-app={id}
           className={cn('flex h-8 min-w-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-md px-1 text-xs font-medium transition sm:gap-1.5 sm:px-2 sm:text-[13px]',
             app === id ? 'bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:text-zinc-100')}>
           <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />
@@ -177,6 +161,10 @@ export default function App() {
       ))}
     </div>
   );
+
+  // El hueco de la pantalla mientras se baja, con su forma
+  const page = <PageSkeleton view={view} app={app} match={!!(route.match || openMatch)} param={viewParam} />;
+  const Matches = MATCHES[app], Players = PLAYERS[app];
 
   return (
     <div data-app={app} className="flex h-full">
@@ -208,12 +196,12 @@ export default function App() {
         </header>
 
           <div className="mx-auto flex w-full max-w-[1680px] flex-1 items-start gap-5 px-3 py-4 lg:px-5 lg:py-5">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 has-[[role=status]]:min-h-dvh">
               <BackendBanner />
-              <ScreenGuard key={`${app}:${view}`}>
-              {starting && <Loading label="Buscando los partidos de hoy…" />}
-              {view === 'matches' && !starting && (app === 'lol' ? <MatchesView /> : app === 'basket' ? <BasketMatches /> : app === 'tennis' ? <TennisMatches /> : app === 'football' ? <FootballMatches /> : <MmaFights />)}
-              {view === 'players' && (app === 'lol' ? <PlayersView /> : app === 'basket' ? <BasketPlayers /> : app === 'tennis' ? <TennisPlayers /> : app === 'football' ? <FootballStandings /> : <MmaFighters />)}
+              <ScreenGuard key={`${app}:${view}`}><Suspense fallback={page}>
+              {starting && page}
+              {view === 'matches' && !starting && <Matches />}
+              {view === 'players' && <Players />}
               {view === 'bets' && (member ? <BetsView key={app} /> : <GuestScreen title="Mis apuestas" what="tu registro de apuestas y tu cartera" />)}
               {view === 'plan' && (member ? <PlanView /> : <GuestScreen title="Plan" what="el plan de apuestas" />)}
               {view === 'surebets' && (member ? <SurebetsView /> : <GuestScreen title="Surebets" what="las surebets" />)}
@@ -225,7 +213,7 @@ export default function App() {
               {view === 'account' && (member ? <AccountView /> : <GuestScreen title="Tu cuenta" what="tu cuenta" />)}
               {view === 'legal' && <LegalView />}
               {view === 'notfound' && <NotFound />}
-              </ScreenGuard>
+              </Suspense></ScreenGuard>
             </div>
             {wide && (
               <aside className="sticky top-5 flex max-h-[calc(100dvh-2.5rem)] w-[300px] shrink-0 flex-col gap-4 overflow-y-auto no-scrollbar">
@@ -242,7 +230,7 @@ export default function App() {
 
         <nav className="flex shrink-0 justify-between border-t border-zinc-800 bg-zinc-950 px-0.5 pb-[env(safe-area-inset-bottom)] lg:hidden">
           {NAV.map(({ view: v, label, icon: Icon }) => (
-            <button key={v} onClick={() => go(v)} aria-current={view === v}
+            <button key={v} onClick={() => go(v)} onPointerEnter={() => preloadPage(v, app)} aria-current={view === v}
               className={cn('flex min-w-[44px] flex-auto cursor-pointer flex-col items-center gap-1 py-2 text-[10px] font-medium max-[349px]:text-[9px] min-[420px]:text-[11px]', view === v ? 'text-zinc-50' : 'text-zinc-500')}>
               <span className={cn('grid h-7 place-items-center transition', view === v ? 'text-amber-400' : '')}><Icon size={19} /></span>
               <span className="flex items-center gap-1 whitespace-nowrap">{shortNav(navLabel(app, v, label))}{v === 'friends' && member && <FriendsBadge />}</span>
@@ -297,7 +285,7 @@ function Sidebar({ live, onSearch }: { live: Record<AppId, number>; onSearch: ()
           {label('Deportes')}
           <div className="flex flex-col gap-1">
             {APPS.map(({ id, long, color, icon: Icon }) => (
-              <button key={id} onClick={() => switchApp(id)} aria-pressed={app === id} data-app={id}
+              <button key={id} onClick={() => switchApp(id)} onPointerEnter={() => preloadPage(view === 'players' || view === 'bets' ? view : 'matches', id)} aria-pressed={app === id} data-app={id}
                 className={cn('flex h-9 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-left text-sm transition',
                   app === id ? 'bg-zinc-800 font-medium text-zinc-50' : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-100')}>
                 <span className="grid w-4 place-items-center" style={{ color }}><Icon size={16} /></span>
@@ -311,25 +299,25 @@ function Sidebar({ live, onSearch }: { live: Record<AppId, number>; onSearch: ()
         <div>
           <nav className="flex flex-col gap-1">
             {NAV.map(({ view: v, label: l, icon: Icon }) => (
-              <button key={v} onClick={() => go(v)} aria-current={view === v} className={navRow(view === v)}>
+              <button key={v} onClick={() => go(v)} onPointerEnter={() => preloadPage(v, app)} aria-current={view === v} className={navRow(view === v)}>
                 <Icon size={16} className={view === v ? 'text-zinc-50' : ''} />{v === 'bets' ? 'Mis apuestas' : navLabel(app, v, l)}{v === 'friends' && me && <FriendsBadge />}
               </button>
             ))}
             {isAdmin && (
-              <button onClick={() => go('telegram')} aria-current={view === 'telegram'} className={navRow(view === 'telegram')} title="El canal de Telegram: bandeja, publicar, registro y ajustes">
+              <button onClick={() => go('telegram')} onPointerEnter={() => preloadPage('telegram', app)} aria-current={view === 'telegram'} className={navRow(view === 'telegram')} title="El canal de Telegram: bandeja, publicar, registro y ajustes">
                 <Send size={16} className={view === 'telegram' ? 'text-zinc-50' : ''} />Telegram<TelegramBadge />
               </button>
             )}
-            <button onClick={() => go('account')} aria-current={view === 'account'} className={navRow(view === 'account')}>
+            <button onClick={() => go('account')} onPointerEnter={() => preloadPage('account', app)} aria-current={view === 'account'} className={navRow(view === 'account')}>
               <CircleUser size={16} className={view === 'account' ? 'text-zinc-50' : ''} />Tu cuenta
             </button>
             {isAdmin && (
-              <button onClick={() => go('settings')} aria-current={view === 'settings'} className={navRow(view === 'settings')} title="De la app entera: valen para todos">
+              <button onClick={() => go('settings')} onPointerEnter={() => preloadPage('settings', app)} aria-current={view === 'settings'} className={navRow(view === 'settings')} title="De la app entera: valen para todos">
                 <Cog size={16} className={view === 'settings' ? 'text-zinc-50' : ''} />Ajustes
               </button>
             )}
             {isAdmin && (
-              <button onClick={() => go('admin')} aria-current={view === 'admin'} className={navRow(view === 'admin')} title="Cuentas y registro de actividad">
+              <button onClick={() => go('admin')} onPointerEnter={() => preloadPage('admin', app)} aria-current={view === 'admin'} className={navRow(view === 'admin')} title="Cuentas y registro de actividad">
                 <Shield size={16} className={view === 'admin' ? 'text-zinc-50' : ''} />Administración
               </button>
             )}

@@ -15,7 +15,8 @@ import { startView, tabOf, tabsFor, viewFor, type GameTab, type GameView } from 
 import { useBasketColors } from '@/lib/team-colors';
 import type { BasketPick } from '@/lib/basket-picks';
 import type { BasketGame, BasketInjury, BasketSide } from '@/lib/types';
-import { BasketAnalyzer, LEAGUE_NAME, type Picked } from '@/components/BasketAnalyzer';
+import { BasketAnalyzer, type Picked } from '@/components/BasketAnalyzer';
+import { LEAGUE_NAME } from '@/lib/basket-names';
 import { BasketLineScanner } from '@/components/BasketLineScanner';
 import { useBasketOdds } from '@/components/BasketOdds';
 import { GamePoints } from '@/components/BasketPoints';

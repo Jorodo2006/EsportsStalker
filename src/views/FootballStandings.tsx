@@ -2,8 +2,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { FootballLeagueId } from '@/lib/types';
+import { RowsSkeleton } from '@/components/Skeletons';
 import { StandingsTable } from '@/components/football';
-import { ErrorBox, Loading, PageHeader, Tabs } from '@/components/ui';
+import { ErrorBox, PageHeader, Tabs } from '@/components/ui';
 import { SeasonStats } from '@/views/football/SeasonStats';
 import { TvTabs } from '@/components/viz';
 
@@ -36,7 +37,7 @@ export default function FootballStandings() {
       <Tabs value={mode} onChange={setMode} items={[{ value: 'table', label: 'Clasificación' }, { value: 'players', label: 'Jugadores' }, { value: 'teams', label: 'Equipos' }]} />
       <TvTabs value={shown} onChange={pick} items={mode === 'table' ? LEAGUES : [...LEAGUES, ...STATS_ONLY]} />
       {mode !== 'table' ? <SeasonStats league={league} kind={mode} />
-        : q.isLoading ? <Loading label="Cargando la clasificación…" /> : q.error ? <ErrorBox error={q.error} /> : <StandingsTable groups={q.data ?? []} />}
+        : q.isLoading ? <RowsSkeleton rows={20} height="h-[36.5px]" /> : q.error ? <ErrorBox error={q.error} /> : <StandingsTable groups={q.data ?? []} />}
     </div>
   );
 }

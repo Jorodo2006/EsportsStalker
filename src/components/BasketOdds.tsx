@@ -9,7 +9,7 @@ import { cn, decEs, fmtTime, odd, pct, sameOdd } from '@/lib/format';
 import type { AutoJob, BasketGame, EsportGame, MarketLine, PriceHistoryRow, SlipLeg, Sport, TeamRef } from '@/lib/types';
 import { inSlip } from '@/lib/slip-has';
 import { BookHead, BookIcon, bookKey } from './BookIcon';
-import { LEAGUE_NAME } from './BasketAnalyzer';
+import { LEAGUE_NAME } from '@/lib/basket-names';
 import { Button, Empty, ErrorBox, Loading, chip, oddBtn, panelCls } from './ui';
 import { ODDS_FALLBACK, oddsMeta } from '@/lib/odds-live';
 import { oddsExplanation } from '@/lib/odds-window';

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/format';
 import type { BasketGame, BasketLeagueId } from '@/lib/types';
-import { LEAGUE_NAME, esTime } from './BasketAnalyzer';
+import { LEAGUE_NAME, esTime } from '@/lib/basket-names';
 import { addDays, today } from './sport';
 import { Select } from './ui';
 import { TvTabs, panel } from './viz';

@@ -6,7 +6,7 @@ import { gameColors } from '@/lib/basket-colors';
 import { useIntro } from '@/lib/stats-intro';
 import { sectionId } from '@/lib/app-context';
 import type { BasketGame, BasketLeague, BasketLeagueId, BasketTeamColor } from '@/lib/types';
-import { LEAGUE_NAME } from '@/components/BasketAnalyzer';
+import { LEAGUE_NAME } from '@/lib/basket-names';
 import { CompetitionBlock } from '@/components/sport';
 import { CompactCard, DoneCard } from './GameCards';
 import { GameHero } from './GameHero';
