@@ -175,6 +175,26 @@ function pickDistinct(list, n, used = new Set()) {
   return out;
 }
 
+// Reparte las líneas de un partido: la más fiable, la de más valor y tres listas por riesgo, sin huecos entre ellas. Hasta el
+// 26-12-2026 no había nada entre el 45 y el 60 %, y las cuotas de 1,60 a 2,20 no salían en ninguna lista. Pura (futbol-listas.test.js)
+const EASY = 0.6, MID = 0.45;
+function listsOf(picks, fav, focus) {
+  const sane = q => Math.abs(q.pModel - q.pMarket) <= MAX_DISAGREE;
+  const decent = q => sane(q) && q.price >= MIN_PRICE && q.ev >= -0.1 && q.rel.score >= 40;
+  // La mejor opción y el orden según el foco de la semana (shared/focus.js; con Equilibrado, lo de siempre). La primera parte
+  // cuenta menos: más azar y más margen de la casa
+  const F = rules(focus);
+  const score = q => F.score(q, /^1\.ª parte/.test(q.family) ? -0.04 : 0);
+  const good = picks.filter(decent);
+  const top = good.filter(q => q.p >= F.minP).sort((a, b) => score(b) - score(a)).find(F.topOk) ?? null;
+  const rest = good.filter(q => q !== top).sort(F.easyOrder);
+  const easy = pickDistinct(rest.filter(q => q.p >= EASY), 3, new Set(top ? [top.family] : []));
+  const mid = pickDistinct(rest.filter(q => q.p >= MID && q.p < EASY), 3);
+  const hard = pickDistinct(picks.filter(q => q !== top && sane(q) && q.p >= 0.15 && q.p < MID && q.price >= 2.2 && q.price <= MAX_PRICE_HARD && q.ev >= -0.12 && q.rel.score >= 35 && (!q.side || q.side === fav || q.ev >= 0.03))
+    .sort((a, b) => b.ev - a.ev), 3);
+  return { top, value: bestValue(good, score), easy, mid, hard };
+}
+
 // Mercados de jugador de Winamax con modelo: "Goleador" y los "N o más" de remates, remates a puerta, paradas y faltas (scorers.js; cifras y
 // pesos en docs/specs/11-futbol.md). La casa no da una probabilidad limpia (las cuotas de cada lista suman mucho más que los jugadores que
 // se esperan), así que la de la casa se reparte según sus cuotas pero con el total del modelo: sólo cuenta cómo reparte entre jugadores, no
@@ -408,20 +428,7 @@ async function picksFor(match, espn, opts = {}) {
   }
 
   const pFav = Math.max(x.h, x.a), fav = x.h >= x.a ? 'a' : 'b';
-  const sane = q => Math.abs(q.pModel - q.pMarket) <= MAX_DISAGREE;
-  const decent = q => sane(q) && q.ev >= -0.1 && q.rel.score >= 40;
-  // La mejor opción y el orden de las fáciles según el foco de la semana (shared/focus.js; con Equilibrado, lo de siempre). La primera
-  // parte cuenta menos: más azar y más margen de la casa
-  const F = rules(W.focus);
-  const score = q => F.score(q, /^1\.ª parte/.test(q.family) ? -0.04 : 0);
-  const easyPool = picks.filter(q => q.p >= 0.6 && q.price >= MIN_PRICE && decent(q));
-  const top = picks.filter(q => q.p >= F.minP && q.price >= MIN_PRICE && decent(q)).sort((a, b) => score(b) - score(a)).find(F.topOk) ?? null;
-  const value = bestValue(picks.filter(q => q.price >= MIN_PRICE && decent(q)), score);
-  const used = new Set(top ? [top.family] : []);
-  const easy = pickDistinct(easyPool.filter(q => q !== top).sort(F.easyOrder), 3, used);
-  const hardPool = picks.filter(q => sane(q) && q.p >= 0.15 && q.p <= 0.45 && q.price >= 2.2 && q.price <= MAX_PRICE_HARD && q.ev >= -0.12 && q.rel.score >= 35 && (!q.side || q.side === fav || q.ev >= 0.03))
-    .sort((a, b) => b.ev - a.ev);
-  const hard = pickDistinct(hardPool, 3);
+  const { top, value, easy, mid, hard } = listsOf(picks, fav, W.focus);
 
   const warnings = [];
   if (e.games.h < THIN_GAMES) warnings.push(`Pocos partidos recientes de ${m.home.name}: pesa casi todo la casa`);
@@ -435,7 +442,7 @@ async function picksFor(match, espn, opts = {}) {
   return {
     ready: true, oddsAge: age,
     match: { home: x.h, draw: x.d, away: x.a, pMarketHome, goalsHome: e.lh, goalsAway: e.la, weight: w, fav, pFav },
-    top: withWhy(top), value: withWhy(value), easy: easy.map(withWhy), hard: hard.map(withWhy), considered: picks.length, warnings, basis,
+    top: withWhy(top), value: withWhy(value), easy: easy.map(withWhy), mid: mid.map(withWhy), hard: hard.map(withWhy), considered: picks.length, warnings, basis,
     ...(opts.all ? { all: picks.map(withWhy) } : {})
   };
 }
@@ -444,4 +451,4 @@ async function picksFor(match, espn, opts = {}) {
 // fiabilidad de 40 o más, cuota de 1,15 o más y un EV de −12 % o más); la interfaz las filtra y las ordena
 const scannable = q => Math.abs(q.pModel - q.pMarket) <= MAX_DISAGREE && q.rel.score >= 40 && q.price >= MIN_PRICE && q.ev >= -0.12;
 
-module.exports = { ticketStatPicks, ticketPlayerPicks, ticketCardPicks, weightsNow, picksFor, stateOf, scannable, samePlayer, oddsOfMatch, marketProb, COUNT_MARKETS };
+module.exports = { listsOf, ticketStatPicks, ticketPlayerPicks, ticketCardPicks, weightsNow, picksFor, stateOf, scannable, samePlayer, oddsOfMatch, marketProb, COUNT_MARKETS };

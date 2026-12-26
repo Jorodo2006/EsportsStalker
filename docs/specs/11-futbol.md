@@ -226,10 +226,11 @@ Como en tenis: el modelo está en el servicio y la interfaz sólo enseña lo que
   tenis. Mercados: 1X2, doble oportunidad, empate no válido, ambos marcan, total de goles, goles de cada equipo y hándicap
   asiático, del partido y de la 1.ª parte; sólo líneas x,5 (las enteras y las de cuarto pueden devolverse). El modelo pesa
   un 25 % frente a las casas sin margen (10 % si un equipo tiene pocos partidos) y menos cuanto más se aleja de ellas en
-  el 1X2. Salen la más fiable, tres fáciles y tres complicadas. Se registran en `bets.predictions` (Acierto del modelo).
+  el 1X2. Salen la más fiable, tres fáciles (60 % o más), tres equilibradas (45-60 %, cuotas de 1,60 a 2,20 más o menos; desde el
+  26-12-2026: antes ese tramo no salía en ninguna lista) y tres complicadas (menos del 45 %; `listsOf`). Se registran en `bets.predictions` (Acierto del modelo).
 - **Interfaz** (`src/components/FootballPicks.tsx`): pestaña Recomendaciones en la ficha (se abre en ella antes de empezar),
   pantalla *Recomendaciones* con el selector *Partidos / Recomendaciones* de arriba (`FootballPicksPage`: hoy, mañana o pasado,
-  la más fiable de cada partido y las más complicadas; al pulsar una se abre su partido en esa pestaña) y, en pantallas
+  la más fiable de cada partido, la mejor equilibrada y la más complicada; al pulsar una se abre su partido en esa pestaña) y, en pantallas
   anchas, "Recomendaciones del día" al lado de la lista. Encima de la lista no: primero los partidos.
 
 ### Descanso entre partidos: medido y descartado (noviembre de 2026)

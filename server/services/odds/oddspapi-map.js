@@ -59,18 +59,29 @@ function priceOf(outcome) {
   return p && p.active !== false && Number(p.price) > 1 ? { price: Number(p.price), main: !!p.mainLine } : null;
 }
 
+const namesOf = info => Object.fromEntries((info?.outcomes || []).map(o => [String(o.outcomeId), String(o.outcomeName)]));
+const hasPlayers = mk => Object.values(mk.outcomes || {}).some(o => Object.values(o.players || {}).some(p => p.playerName));
+// Cómo vienen las selecciones de un mercado, con los números quitados para que una escalera entera sea una sola línea: «N+», «Over/Under»
+const formatOf = (mk, names) => [...new Set(Object.keys(mk.outcomes || {}).map(id => (names[id] || '?').replace(/\d+(?:[.,]\d+)?/g, 'N')))].slice(0, 3).join('/');
+
 // Convierte las cuotas de un partido de OddsPapi (bookmakerOdds[BOOKMAKER].markets) con el diccionario de /v4/markets
 // (marketId → { marketType, marketName, period, handicap, playerProp, outcomes: [{ outcomeId, outcomeName }] }).
 // swapped: el primer equipo de OddsPapi (el local) es el b de la app. Devuelve { std, props } para Book.addStd y addPlayerLine, wmx
-// (los de jugador de fútbol, { title, suffix, players: [{ name, price }] }, con el sufijo de la clave de Winamax) y unknown (los de jugador de fútbol que no se han reconocido)
+// (los de jugador de fútbol, { title, suffix, players: [{ name, price }] }, con el sufijo de la clave de Winamax) y unknown
+// (los de jugador que no se han convertido; los de baloncesto, «Baloncesto · nombre · formato · motivo»)
 function convert(markets, dict, sport, swapped = false) {
   const std = [], props = new Map(), wmx = new Map(), unknown = new Set();
   const A = swapped ? 'b' : 'a', B = swapped ? 'a' : 'b';
   const periods = PERIOD[sport] || {};
+  // Los de jugador de baloncesto que no se convierten, con el formato en que llegan: así se ve si faltan porque OddsPapi no los manda
+  // (Pts + Reb, Robos + Tapones…) o porque los descartamos nosotros
+  const skip = (name, mk, names, why) => unknown.add(['Baloncesto', name, formatOf(mk, names), why].filter(Boolean).join(' · '));
   for (const [mid, mk] of Object.entries(markets || {})) {
     const info = dict[mid] || dict[Number(mid)];
+    if (sport === 'basket' && (!info || !info.playerProp) && hasPlayers(mk)) skip(info?.marketName || `mercado ${mid}`, mk, namesOf(info), info ? 'no viene como de jugador' : 'sin nombre en OddsPapi');
+    if (sport === 'basket' && info?.playerProp && mk.marketActive === false) skip(info.marketName, mk, namesOf(info), 'cerrado');
     if (!info || mk.marketActive === false) continue;
-    const names = Object.fromEntries((info.outcomes || []).map(o => [String(o.outcomeId), String(o.outcomeName)]));
+    const names = namesOf(info);
     const type = String(info.marketType || '');
     const line = Number(info.handicap) || 0;
 
@@ -106,21 +117,23 @@ function convert(markets, dict, sport, swapped = false) {
 
     // ---------- Líneas de jugador (sólo baloncesto, del partido entero) ----------
     if (info.playerProp) {
-      if (sport !== 'basket' || info.period !== 'result') continue;
+      if (sport !== 'basket') continue;
       const name = String(info.marketName || '');
-      if (/double|triple|first/i.test(name)) continue;
+      // Los de un cuarto o una mitad (p1, p2, p1+p2…) no se apuntan: se sabe que llegan y no tienen fila en la app
+      if (info.period !== 'result') { if (!/^[pq]\d/i.test(String(info.period))) skip(name, mk, names, `periodo ${info.period}`); continue; }
+      if (/double|triple|first/i.test(name)) { skip(name, mk, names); continue; }
       const stat = basketStat(name);
-      if (!stat) continue;
+      if (!stat) { skip(name, mk, names, 'estadística sin reconocer'); continue; }
       // Los «Over Under» de jugador no se pueden apostar en bet365.es (no tiene «menos» de jugador: sólo la escalera «15+», «20+»…).
       // OddsPapi los manda igual, con una línea y 1,89 / 1,89 que en la web no existen (salía un 16,5 de Castle): fuera
-      if (/^over under/i.test(name)) continue;
+      if (/^over under/i.test(name)) { skip(name, mk, names, 'más/menos'); continue; }
       for (const [oid, o] of Object.entries(mk.outcomes || {})) {
         const label = names[oid] || '';
         for (const [pk, p] of Object.entries(o.players || {})) {
           if (pk === '0' || p.active === false || !(Number(p.price) > 1) || !p.playerName) continue;
           // Escalera «20+» = más de 19,5, sólo con el Más (como las escaleras de Winamax)
           const ladder = /^(\d+)\+$/.exec(label);
-          if (!ladder) continue;
+          if (!ladder) { skip(name, mk, names, 'no es una escalera'); continue; }
           const L = Number(ladder[1]) - 0.5, side = 'over';
           const who = playerName(p.playerName);
           const k = `${stat}|${who.toLowerCase()}|${L}`;

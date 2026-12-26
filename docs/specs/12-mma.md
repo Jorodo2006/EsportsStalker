@@ -28,6 +28,8 @@ si no, la de UFC 335 salía partida en dos días (4 y 9 combates). Un combate se
 añade o quita un combate, los demás conservan el id). `match` acepta el día (`date`) para mirar sólo ese día y los dos de al lado; sin él, dos
 meses a cada lado.
 
+Las recomendaciones de un combate van en fáciles (60 % o más), equilibradas (45-60 %, cuotas de 1,60 a 2,20 más o menos) y complicadas (menos del 45 %); en la pantalla *Recomendaciones*, una de cada combate.
+
 Un combate (`MmaFight`): `{ id, org, orgName, event, eventId, date, state, status, weightClass, title, rounds, cardPos, venue, city, cancelled?, a, b, result? }`
 con `result = { winner: 'a'|'b'|null, method: 'ko'|'sub'|'dec'|'other'|'', round, time, draw, noContest }`. Los cancelados
 o aplazados llevan `cancelled: true` y no traen resultado.

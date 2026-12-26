@@ -249,7 +249,7 @@ async function read(sports, tournaments, reason) {
     if (!r.ids.length) continue;
     const err = error || (r.fixtures && !r.withOdds ? `Ningún partido trae cuotas de ${BOOKMAKER}` : null);
     await query('INSERT INTO odds.api_reads (sport, tournaments, reason, fixtures, matched, error, missed, unknown) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-      [sport, r.ids, reason, r.fixtures, r.matched, err, r.missed.slice(0, 30), [...r.unknown].slice(0, 30)]);
+      [sport, r.ids, reason, r.fixtures, r.matched, err, r.missed.slice(0, 30), [...r.unknown].slice(0, 60)]);
     if (err) console.warn(`Bet365 (${sport}, ${reason}):`, err);
   }
   return { fixtures: [...by.values()].reduce((n, r) => n + r.fixtures, 0), matched: [...by.values()].reduce((n, r) => n + r.matched, 0), error };
@@ -396,8 +396,8 @@ async function status() {
   const [keys, { rows }, unk] = await Promise.all([api.status(), query(`SELECT sport, tournaments, reason, fixtures, matched, error, missed, at FROM (
       SELECT *, row_number() OVER (PARTITION BY sport ORDER BY at DESC) AS n FROM odds.api_reads WHERE tournaments <> '{}') r
     WHERE n <= 15 ORDER BY at DESC`),
-  // Mercados de jugador de fútbol que no se supo convertir en la última semana (sus nombres en OddsPapi no se conocían)
-  query(`SELECT DISTINCT unnest(unknown) AS name FROM odds.api_reads WHERE at > now() - interval '7 days' ORDER BY 1 LIMIT 40`)]);
+  // Mercados de jugador de fútbol y baloncesto que no se convirtieron en la última semana (los de baloncesto, con su formato)
+  query(`SELECT DISTINCT unnest(unknown) AS name FROM odds.api_reads WHERE at > now() - interval '7 days' ORDER BY 1 LIMIT 120`)]);
   if (!api.keyFor('esports')) keys.push({ sports: ['esports'], missing: 'ODDSPAPI_KEY_ESPORTS' });
   return { keys, reads: rows, unknown: unk.rows.map(r => r.name) };
 }

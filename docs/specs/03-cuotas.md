@@ -335,7 +335,9 @@ API de cuotas del proyecto, por decisión del equipo.
   `afterImport` como las demás. En las surebets, Bet365 sólo cuenta con una lectura de menos de una hora (`API_MAX_AGE`).
 - **Administración → Bet365**: el cupo de cada clave, cuánto se habrá gastado a fin de mes a este ritmo (`projectMonth` de
   `src/lib/bet365-quota.ts`, desde el día 3), las últimas lecturas (`odds.api_reads`) con cuántos partidos emparejó, los partidos que
-  no se emparejaron (`missed`) y los mercados de jugador de fútbol que no se supo convertir (`unknown`), migración 004.
+  no se emparejaron (`missed`) y los mercados de jugador que no se convirtieron (`unknown`), migración 004. Los de baloncesto
+  empiezan por «Baloncesto · » y llevan el formato en que llegaron («Over/Under», «N+») y el motivo (más/menos, estadística sin reconocer, no es una
+  escalera, cerrado…), salvo los de un cuarto o una mitad: sirve para saber si las sumas (Pts + Reb…) no llegan o las descartamos nosotros.
 
 ### Lo que se saca de cada lectura (diciembre de 2026)
 

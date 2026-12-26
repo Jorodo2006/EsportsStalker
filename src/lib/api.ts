@@ -266,7 +266,7 @@ export const api: Api = {
     picksMatch: (id, date, book) => get('/api/football/picks/match', { id, date, book }),
     picksCombos: (date, book) => get('/api/football/picks/combos', { date, book }),
     picksDay: (date, book) => get('/api/football/picks/day', { date, book }).then((list: FootballDayPick[]) => {
-      if (!book) logPredictions(list.flatMap(d => footballPredictions(d, [d.top, d.hard])));
+      if (!book) logPredictions(list.flatMap(d => footballPredictions(d, [d.top, d.mid, d.hard])));
       return list;
     })
   },
@@ -285,7 +285,7 @@ export const api: Api = {
     picksPrice: legs => call('POST', '/api/mma/picks/price', { legs }),
     news: teams => get('/api/mma/news', { teams: teams.join(',') }),
     picksDay: (date, book) => get('/api/mma/picks/day', { date, book }).then((list: MmaDayPick[]) => {
-      if (!book) logPredictions(list.flatMap(d => mmaPredictions(d, [d.top, d.hard])));
+      if (!book) logPredictions(list.flatMap(d => mmaPredictions(d, [d.top, d.mid, d.hard])));
       return list;
     })
   },

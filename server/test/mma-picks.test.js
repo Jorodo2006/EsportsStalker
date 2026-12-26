@@ -76,3 +76,11 @@ test('en el método la casa no suma 100 % entre A y B (faltan sumisión y decisi
   assert.ok(Math.abs(b.pMarket - (1 / 7) / 1.07) < 1e-9);
   assert.ok(a.pMarket + b.pMarket < 0.6, 'no suman 1');
 });
+
+test('Equilibradas: lo que va del 45 al 60 % sale en su lista y no se repite en las otras', () => {
+  const r = buildPicks(fight, pred, odds);
+  assert.ok(r.mid.length > 0);
+  assert.ok(r.mid.every(p => p.p >= 0.45 && p.p < 0.6 && p.ev >= -0.1));
+  const ids = [r.top, ...r.easy, ...r.mid, ...r.hard].filter(Boolean).map(p => p.id);
+  assert.strictEqual(new Set(ids).size, ids.length);
+});

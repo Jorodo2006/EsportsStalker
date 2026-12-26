@@ -89,7 +89,7 @@ function pickDistinct(list, n, used = new Set()) {
 
 // Pura: sin red. f: el combate; pred: lo que dice model.predict; odds: { markets, sources } del servicio odds; focus: el de la semana
 function buildPicks(f, pred, odds, focus = 'balanced') {
-  const empty = warnings => ({ all: [], top: null, value: null, easy: [], hard: [], considered: 0, warnings });
+  const empty = warnings => ({ all: [], top: null, value: null, easy: [], mid: [], hard: [], considered: 0, warnings });
   if (f.cancelled) return empty(['Combate anulado']);
   if (f.state !== 'pre') return empty(['Combate ya empezado o terminado']);
   const age = Math.max(0, Date.now() - Math.max(0, ...Object.values(odds?.sources || {}).map(s => s.ts || 0)));
@@ -131,7 +131,9 @@ function buildPicks(f, pred, odds, focus = 'balanced') {
   const value = bestValue(all.filter(x => x.price >= MIN_PRICE && decent(x)), F.score);
   const used = new Set(top ? [top.family] : []);
   const easy = pickDistinct(easyPool.filter(x => x !== top).sort(F.easyOrder), 3, used);
-  const hardPool = all.filter(x => sane(x) && x.p >= 0.15 && x.p <= 0.45 && x.price >= 2.2 && x.price <= MAX_PRICE_HARD && x.ev >= -0.12 && x.rel.score >= 35 && (!x.side || x.side === fav || x.ev >= 0.03))
+  // Entre las fáciles y las complicadas: sin ella, las cuotas de 1,60 a 2,20 no salían en ninguna lista (como en fútbol)
+  const mid = pickDistinct(all.filter(x => x !== top && x.p >= 0.45 && x.p < 0.6 && x.price >= MIN_PRICE && decent(x)).sort(F.easyOrder), 3);
+  const hardPool = all.filter(x => x !== top && sane(x) && x.p >= 0.15 && x.p < 0.45 && x.price >= 2.2 && x.price <= MAX_PRICE_HARD && x.ev >= -0.12 && x.rel.score >= 35 && (!x.side || x.side === fav || x.ev >= 0.03))
     .sort((x, y) => y.ev - x.ev);
   const hard = pickDistinct(hardPool, 3);
 
@@ -139,7 +141,7 @@ function buildPicks(f, pred, odds, focus = 'balanced') {
   if (pred.reliability === 'baja') warnings.push('Poco historial de alguno de los luchadores: pesa casi todo la casa');
   if (f.org === 'wow') warnings.push('WOW: modelo con menos datos que el de UFC y PFL');
   if (age > STALE_MS && Object.keys(odds?.sources || {}).length) warnings.push(`Cuotas de hace ${Math.round(age / 3600e3)} h: actualízalas antes de apostar`);
-  return { all, top, value, easy, hard, considered: all.length, warnings, match: { pModel: pred.pA, pMarket: mlMarket, pFinal: mlMarket == null ? pred.pA : blend(pred.pA, mlMarket, w), weight: w } };
+  return { all, top, value, easy, mid, hard, considered: all.length, warnings, match: { pModel: pred.pA, pMarket: mlMarket, pFinal: mlMarket == null ? pred.pA : blend(pred.pA, mlMarket, w), weight: w } };
 }
 
 // Con red: pide las cuotas leídas y calcula con el Elo de los luchadores (ctx: { a, b } de history.fighterCtx)

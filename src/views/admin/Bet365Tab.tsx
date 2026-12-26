@@ -10,6 +10,7 @@ import { cn } from '@/lib/format';
 import { fmtWhen } from '@/views/admin/shared';
 
 const SPORT: Record<string, string> = { basket: 'Baloncesto', football: 'Fútbol', tennis: 'Tenis', mma: 'MMA', esports: 'Esports' };
+const BK = 'Baloncesto · '; // así empiezan los mercados de baloncesto sin convertir (oddspapi-map.js)
 const REASON: Record<string, string> = { morning: 'Mañana', midday: 'Mediodía', afternoon: 'Tarde', evening: 'Tarde-noche', night: 'Noche', prematch: 'Antes del partido', manual: 'A mano' };
 
 function KeyCard({ k }: { k: Bet365Key }) {
@@ -102,10 +103,15 @@ export default function Bet365Tab() {
         <Panel title="Mercados de jugador sin convertir" aside={`${unknown.length}`}>
           <div className="flex flex-col gap-2 p-4">
             <p className="text-xs leading-5 text-zinc-500">
-              Mercados de jugador de fútbol que trajo OddsPapi esta semana y no se reconocen (oddspapi-map.js). Si alguno es de remates,
-              faltas, goleador o tarjetas, hay que añadir su nombre ahí para que salga en el comparador y en «Remates y faltas».
+              Mercados de jugador que trajo OddsPapi esta semana y no usamos. En baloncesto, con el formato en que llegaron y el motivo:
+              si tras leer partidos de la NBA no hay ninguna suma (puntos + rebotes…) ni aquí ni en el comparador, es que OddsPapi no las manda.
             </p>
-            <div className="flex flex-wrap gap-1.5">{unknown.map(n => <Badge key={n}>{n}</Badge>)}</div>
+            {[['Baloncesto', unknown.filter(n => n.startsWith(BK)).map(n => n.slice(BK.length))], ['Fútbol', unknown.filter(n => !n.startsWith(BK))]].map(([label, list]) => !!list.length && (
+              <div key={String(label)} className="flex flex-col gap-1.5">
+                <h4 className="text-xs font-medium text-zinc-300">{label}</h4>
+                <ul className="flex flex-col gap-1 text-xs leading-5 text-zinc-400">{(list as string[]).map(n => <li key={n} className="break-words">{n}</li>)}</ul>
+              </div>
+            ))}
           </div>
         </Panel>
       )}

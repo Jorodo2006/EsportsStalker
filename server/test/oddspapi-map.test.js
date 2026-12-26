@@ -88,6 +88,23 @@ test('baloncesto: periodos y líneas de jugador sólo de la escalera (bet365.es 
   assert.equal(props.length, 1); // ni más/menos, ni el 1.er cuarto, ni el doble-doble
 });
 
+test('baloncesto: los mercados de jugador que no se convierten quedan apuntados una vez, con su formato y el motivo', () => {
+  const m = (marketName, outcomes, period = 'result') => ({ marketType: 'x', marketName, period, handicap: 0, playerProp: true, outcomes: outcomes.map(([outcomeId, outcomeName]) => ({ outcomeId, outcomeName })) });
+  const d = { ...dict, 1: m('Player Points + Rebounds', [[11, 'Over 30.5'], [12, 'Under 30.5']]), 2: m('Over Under Player Points + Assists', [[21, 'Over'], [22, 'Under']]),
+    3: m('Player Dunks', [[31, '1+'], [32, '2+']]), 4: m('Player Rebounds + Assists', [[41, '10+'], [42, '15+']]) };
+  const p = byPlayer([['Mitchell, Donovan', 1.9], ['Allen, Jarrett', 2]]);
+  const { props, unknown } = convert({ 1: { outcomes: { 11: p, 12: p } }, 2: { outcomes: { 21: p, 22: p } }, 3: { outcomes: { 31: p, 32: p } }, 4: { outcomes: { 41: p, 42: p } },
+    3200: { outcomes: { 3200: p } }, 3400: { outcomes: { 3400: p } }, 999: { outcomes: { 9991: p } } }, d, 'basket');
+  assert.deepEqual([...unknown].sort(), [
+    'Baloncesto · Over Under Player Points + Assists · Over/Under · más/menos',
+    'Baloncesto · Player Double - Double · Yes',
+    'Baloncesto · Player Dunks · N+ · estadística sin reconocer',
+    'Baloncesto · Player Points + Rebounds · Over N/Under N · no es una escalera',
+    'Baloncesto · mercado 999 · ? · sin nombre en OddsPapi'
+  ]); // el de un cuarto (3200) no se apunta y la escalera de rebotes + asistencias se convierte
+  assert.equal(props.filter(x => x.stat === 'Reb + Ast').length, 4);
+});
+
 test('una selección cerrada o sin cuota no entra', () => {
   const { std } = convert({ 101: { outcomes: { 101: { players: { 0: { active: false, price: 3 } } }, 102: one(1), 103: one(2) } } }, dict, 'football');
   assert.deepEqual(std[0].prices, { b: 2 });

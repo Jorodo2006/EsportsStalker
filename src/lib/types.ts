@@ -156,7 +156,7 @@ export interface PredictionQueue { resolved: number; upcoming: number; playing: 
 // Bet365 por OddsPapi (server/services/odds/oddspapi-sync.js): el cupo de cada clave y las últimas lecturas
 export interface Bet365Key { sports: string[]; limit?: number; used?: number; today?: number; usedToday?: number; error?: string; missing?: string } // missing: la variable del .env que falta
 export interface Bet365Read { sport: string; tournaments: number[]; reason: 'morning' | 'midday' | 'afternoon' | 'evening' | 'night' | 'prematch' | 'manual'; fixtures: number; matched: number; error: string | null; missed?: string[]; at: string }
-// unknown: mercados de jugador de fútbol de la última semana que no se supo convertir (sus nombres en OddsPapi no se conocían)
+// unknown: mercados de jugador de la última semana que no se convirtieron; los de baloncesto empiezan por «Baloncesto · » y llevan el formato en que llegaron
 export interface Bet365Status { keys: Bet365Key[]; reads: Bet365Read[]; unknown?: string[] }
 export interface PredictionReport { pending: number; unknown: number; since: string | null; sampled?: { shown: number; total: number } | null; queue: PredictionQueue & { bySport: Partial<Record<Sport, PredictionQueue>> }; rows: PredictionRow[] }
 
@@ -553,7 +553,7 @@ export type FootballPick = TennisPick & { who?: 'a' | 'b' | null };
 export interface FootballPicks {
   ready: boolean; reason?: 'started' | 'finished' | 'noodds' | 'nomodel'; oddsAge?: number;
   match?: { home: number; draw: number; away: number; pMarketHome: number | null; goalsHome: number; goalsAway: number; weight: number; fav: 'a' | 'b'; pFav: number };
-  all?: FootballPick[]; top?: FootballPick | null; easy?: FootballPick[]; hard?: FootballPick[]; considered?: number; warnings?: string[];
+  all?: FootballPick[]; top?: FootballPick | null; easy?: FootballPick[]; mid?: FootballPick[]; hard?: FootballPick[]; considered?: number; warnings?: string[];
   // Cómo están los jugadores según las noticias de las últimas 48 h; removed: se han quitado sus líneas (no juega o sancionado)
   basis?: (PlayerNews & { removed: boolean; news: NewsBasis })[];
 }
@@ -596,11 +596,11 @@ export interface MmaPred { pA: number; pB: number; method: { ko: number; sub: nu
 export interface MmaPicks {
   ready: boolean; reason?: 'started' | 'finished' | 'noodds'; pred?: MmaPred;
   match?: { pModel: number; pMarket: number | null; pFinal: number; weight: number };
-  all?: MmaPick[]; top?: MmaPick | null; easy?: MmaPick[]; hard?: MmaPick[]; considered?: number; warnings?: string[];
+  all?: MmaPick[]; top?: MmaPick | null; easy?: MmaPick[]; mid?: MmaPick[]; hard?: MmaPick[]; considered?: number; warnings?: string[];
 }
 // Una línea del escáner: el combate y lo que el modelo calcula de ella
 export interface MmaLineRow { id: string; org: MmaOrg; orgName: string; date: string; a: MmaFighter; b: MmaFighter; pick: MmaPick }
-export interface MmaDayPick { id: string; org: MmaOrg; orgName: string; date: string; a: MmaFighter; b: MmaFighter; top: MmaPick | null; value: MmaPick | null; hard: MmaPick | null }
+export interface MmaDayPick { id: string; org: MmaOrg; orgName: string; date: string; a: MmaFighter; b: MmaFighter; top: MmaPick | null; value: MmaPick | null; mid?: MmaPick | null; hard: MmaPick | null }
 // Buscador (GET /api/search): partidos de ayer a dentro de una semana y competiciones de los cuatro deportes. team: encaja por
 // equipo o jugador (no sólo por la competición). event: en LoL, el partido entero para abrirlo
 export interface SearchMatch {
@@ -611,7 +611,7 @@ export interface SearchMatch {
 export interface SearchCompetition { sport: Sport; id: string; name: string; sub: string; next: string | null }
 export interface SearchResults { matches: SearchMatch[]; competitions: SearchCompetition[] }
 // top: la más fiable del partido, que puede pagar poco (valor negativo); value: la mejor con valor positivo, para «Recomendaciones del día»
-export interface FootballDayPick { id: string; league: FootballLeagueId; leagueName: string; date: string; home: FootballTeam; away: FootballTeam; top: FootballPick | null; value: FootballPick | null; hard: FootballPick | null }
+export interface FootballDayPick { id: string; league: FootballLeagueId; leagueName: string; date: string; home: FootballTeam; away: FootballTeam; top: FootballPick | null; value: FootballPick | null; mid?: FootballPick | null; hard: FootballPick | null }
 // Una línea del escáner: el partido y lo que el modelo calcula de ella
 export interface FootballLineRow { id: string; league: FootballLeagueId; leagueName: string; date: string; home: FootballTeam; away: FootballTeam; pick: FootballPick }
 export type TennisPicks = ({ ready: true } & TennisMatchPicks) | { ready: false; reason: 'started' | 'finished' | 'noodds' };

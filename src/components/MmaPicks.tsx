@@ -20,7 +20,7 @@ import { TvBand, TvFrame, TvHeader, TvStat } from './viz';
 import { PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
 import { useMember } from './AuthGate';
-import { NoValueToday, BookSelect, FromAlert, PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, PickAvatar, type TierDef } from './PickParts';
+import { NoValueToday, BookSelect, FromAlert, PickNums, PickOdd, PickOddText, PicksTitle, PickLine, TierTabs, p0, PickAvatar, type TierDef } from './PickParts';
 import { BookTag } from './BookIcon';
 import { bookQuery, usePickBook } from '@/lib/pick-book';
 import type { PickBook } from '@/lib/basket-picks';
@@ -66,9 +66,16 @@ export function PredBlock({ m, pred }: { m: MmaFight; pred: MmaPred }) {
 }
 
 // Las de un combate, por perfil de riesgo (TierTabs, como en el baloncesto)
-const TIERS: TierDef<'easy' | 'hard'>[] = [
-  { value: 'easy', label: 'Más fáciles', short: 'Fáciles', hint: 'Las más probables: salen a menudo y pagan poco' },
-  { value: 'hard', label: 'Más complicadas', short: 'Complicadas', hint: 'Menos probables, con cuota alta' }
+const TIERS: TierDef<'easy' | 'mid' | 'hard'>[] = [
+  { value: 'easy', label: 'Más fáciles', short: 'Fáciles', hint: 'Probabilidad de 60 % o más: salen a menudo y pagan poco' },
+  { value: 'mid', label: 'Equilibradas', short: 'Equilibradas', hint: 'Probabilidad de 45 a 60 %, con cuotas de 1,60 a 2,20 más o menos' },
+  { value: 'hard', label: 'Más complicadas', short: 'Complicadas', hint: 'Probabilidad de menos de 45 %, cuota de 2,20 o más' }
+];
+// Las de la pantalla Recomendaciones: una de cada combate
+const DAY_TIERS: TierDef<'top' | 'mid' | 'hard'>[] = [
+  { value: 'top', label: 'La más fiable de cada combate', short: 'Más fiables', hint: 'Una por combate' },
+  { value: 'mid', label: 'Equilibradas', short: 'Equilibradas', hint: 'La mejor de cada combate con probabilidad de 45 a 60 % (cuotas de 1,60 a 2,20 más o menos), de más a menos valor' },
+  { value: 'hard', label: 'Más complicadas', short: 'Complicadas', hint: 'La más complicada de cada combate, de más a menos valor' }
 ];
 
 function MmaPicksPanelInner({ m, onOdds }: { m: MmaFight; onOdds: () => void }) {
@@ -79,7 +86,7 @@ function MmaPicksPanelInner({ m, onOdds }: { m: MmaFight; onOdds: () => void }) 
   // Se registran para medir después si el modelo acierta
   useEffect(() => {
     const r = q.data;
-    if (r?.ready) logPredictions(mmaPredictions(m, r.all ?? [r.top, ...(r.easy ?? []), ...(r.hard ?? [])]));
+    if (r?.ready) logPredictions(mmaPredictions(m, r.all ?? [r.top, ...(r.easy ?? []), ...(r.mid ?? []), ...(r.hard ?? [])]));
   }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const add = (p: MmaPick) => addPick(m, p);
   if (!pre) return <Empty>Las recomendaciones son para antes de empezar: el modelo no sigue el combate en directo.</Empty>;
@@ -137,7 +144,7 @@ function MmaPicksPanelInner({ m, onOdds }: { m: MmaFight; onOdds: () => void }) 
         </p>
       )}
 
-      <TierTabs tiers={TIERS} lists={{ easy: r.easy ?? [], hard: r.hard ?? [] }} remember="mma-picks-tier" empty="Ninguna que merezca la pena."
+      <TierTabs tiers={TIERS} lists={{ easy: r.easy ?? [], mid: r.mid ?? [], hard: r.hard ?? [] }} remember="mma-picks-tier" empty="Ninguna que merezca la pena."
         keyOf={p => p.id} row={p => <PickRow pick={p} onAdd={add} match={mmaMatchOf(m)} save={mmaPlanPick(m, p)} />} />
 
       {!!r.warnings?.length && <div className="flex flex-col gap-1 border-t border-white/10 px-3 py-1.5">{r.warnings.map(w => <div key={w} className="flex items-center gap-2 text-xs text-amber-300"><AlertTriangle size={12} />{w}</div>)}</div>}
@@ -194,8 +201,9 @@ function MmaLineScanner({ date, onOpen, book }: { date: string; onOpen: (id: str
 // Las mejores del día al lado de la lista de combates: cinco, y el resto al pulsar. page: la pantalla Recomendaciones, con todas y
 // las líneas abiertas
 function MmaDayPicksInner({ date, onOpen, page }: { date: string; onOpen: (id: string) => void; page?: boolean }) {
-  const [all, setAll] = useState(!!page);
+  const [all, setAll] = useState(false);
   const [lines, setLines] = useState(!!page);
+  const add = useMmaAdd();
   // El filtro «Casa» sólo está en la pantalla Recomendaciones; al lado de la lista de combates, siempre con todas
   const [saved, setBook] = usePickBook('mma');
   const book: PickBook = page ? saved : 'all';
@@ -208,11 +216,21 @@ function MmaDayPicksInner({ date, onOpen, page }: { date: string; onOpen: (id: s
       : <Empty>{book === 'all' ? 'Ese día no hay combates con recomendaciones todavía. Salen cuando las casas dan sus cuotas, desde 48 h antes del combate.' : `Ese día no hay combates con cuotas de ${book} todavía. Elige «Todas» en Casa para ver las de las demás casas.`}</Empty>}</div>;
   }
   // Al lado de la lista, sólo lo que tiene valor; en la pantalla Recomendaciones, la más fiable de cada combate, que puede pagar poco
-  const good = data.flatMap(d => { const p = page ? d.top : d.value; return p ? [{ ...d, top: p }] : []; });
+  const only = (k: 'top' | 'value' | 'mid' | 'hard') => data.flatMap(d => { const p = d[k]; return p ? [{ ...d, top: p }] : []; });
+  const byEv = (k: 'mid' | 'hard') => only(k).sort((x, y) => y.top.ev - x.top.ev);
+  const good = page ? [] : only('value');
   const list = all ? good : good.slice(0, 5);
+  const face = (d: MmaDayPick & { top: MmaPick }) => { const s = d.top.side ?? d.top.who ?? null; return s ? <PickAvatar photo={d[s].photo} name={d[s].name} badge={d[s].flag} /> : <PickAvatar pair={[d.a.flag, d.b.flag]} />; };
+  // La de la pantalla: como la de fútbol, con las cifras debajo en el móvil (en una línea, el nombre de la apuesta no cabía)
+  const pageRow = (d: MmaDayPick & { top: MmaPick }) => (
+    <PickLine face={face(d)} title={d.top.title} tip={`${d.top.market}: ${d.top.selection}. ${d.top.why}`} onOpen={() => onOpen(d.id)}
+      context={<><span className="tnum text-zinc-300">{esTime(d.date)}</span><span className="text-zinc-300"> · {surname(d.a.name)} - {surname(d.b.name)}</span> · {d.orgName}</>}
+      nums={<PickNums p={d.top.p} ev={d.top.ev} good={verdictOf(d.top.ev, d.top.rel.score) === 'BET'} />}
+      odds={<><RefreshOdds match={mmaMatchOf(d)} focus={d.top.id.split('#')[0]} /><PickOdd price={d.top.price} book={d.top.book} fair={d.top.fair} onAdd={() => add(d, d.top)} /><SaveStar pick={mmaPlanPick(d, d.top)} /></>} />
+  );
   const row = (d: MmaDayPick & { top: MmaPick }) => (
     <button key={d.id} onClick={() => onOpen(d.id)} title={`${d.top.market}: ${d.top.selection}. ${d.top.why}`} className="group flex w-full cursor-pointer items-center gap-3 border-b border-zinc-800 px-4 py-2.5 text-left transition last:border-0 hover:bg-white/[.04]">
-      {(() => { const s = d.top.side ?? d.top.who ?? null; return s ? <PickAvatar photo={d[s].photo} name={d[s].name} badge={d[s].flag} /> : <PickAvatar pair={[d.a.flag, d.b.flag]} />; })()}
+      {face(d)}
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 font-score text-[15px] font-semibold leading-[18px] text-white transition group-hover:text-amber-300">{d.top.title}</span>
         <span className="block truncate text-xs text-zinc-500"><span className="tnum">{esTime(d.date)}</span> · {surname(d.a.name)} - {surname(d.b.name)} · {d.orgName}</span>
@@ -224,8 +242,9 @@ function MmaDayPicksInner({ date, onOpen, page }: { date: string; onOpen: (id: s
   );
   const frame = (
     <TvFrame>
-      <TvBand aside={book !== 'all' ? `sólo ${book}` : undefined}>{page ? 'La más fiable de cada combate' : 'Recomendaciones del día'}</TvBand>
-      {!good.length && <NoValueToday what="combates" />}
+      <TvBand aside={book !== 'all' ? `sólo ${book}` : undefined}>{page ? 'Una de cada combate' : 'Recomendaciones del día'}</TvBand>
+      {page && <TierTabs tiers={DAY_TIERS} lists={{ top: only('top'), mid: byEv('mid'), hard: byEv('hard') }} remember="mma-picks-day-tier" page={16} empty="Ninguna que merezca la pena." keyOf={d => d.id} row={pageRow} />}
+      {!page && !good.length && <NoValueToday what="combates" />}
       {list.map(row)}
       {good.length > 5 && (
         <button onClick={() => setAll(v => !v)} className="w-full cursor-pointer border-t border-zinc-800 px-4 py-2 text-left text-[13px] text-amber-400 hover:underline">
