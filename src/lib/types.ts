@@ -22,7 +22,10 @@ export interface BetModelo { p: number; fiab?: number; ev?: number; titulo?: str
 // Cuota de cierre (la última de la casa antes de empezar), la pone sólo el servidor (bets/closing.js) para el CLV. price null: se
 // buscó y no la hay (el partido no se leyó cerca del inicio)
 export interface BetClose { price: number | null; book: string }
-export interface BetLeg { event: string; league: string; market: string; selection: string; odds: number; status: LegStatus; sport?: Sport; ref?: BetRef; close?: BetClose }
+// De dónde sale una cuota que ha puesto la app (no el usuario): el servidor la rechaza si el partido ya ha empezado y no es de directo
+// (server/services/bets/en-juego.js). No se guarda en la apuesta
+export interface BetQuote { sport: Sport; match?: string; start?: string; book?: string; live?: { match: SlipLive['match']; key: string; out: string } }
+export interface BetLeg { quote?: BetQuote; event: string; league: string; market: string; selection: string; odds: number; status: LegStatus; sport?: Sport; ref?: BetRef; close?: BetClose }
 // En el boleto se guarda también la casa de donde salió la cuota
 // Para volver a leer la cuota desde el cupón: el partido como lo pide el comparador, la clave del mercado y la selección.
 // at: cuándo se leyó la cuota (o se añadió); was: la cuota de antes si al actualizar cambió; gone: la casa ya no ofrece la línea.
@@ -188,7 +191,7 @@ export interface PredictionReport { pending: number; unknown: number; since: str
 export interface GapBand { from: number; n: number; games: number; hit: number; avg: number; low: number; units: number }
 
 // fromSlip: la combinada viene del boleto (se vacía al guardarla)
-export type BetDraft = Partial<Bet> & { fromSlip?: boolean };
+export type BetDraft = Partial<Bet> & { fromSlip?: boolean; quote?: BetQuote };
 // Lo leído de la captura de un ticket: el borrador y, por selección, si se ha enlazado a su partido (y si no, por qué)
 export interface TicketScan {
   book: string; kind: 'single' | 'combo' | 'builder'; draft: BetDraft; warnings: string[];
@@ -878,6 +881,8 @@ export interface Api {
     list(): Promise<Bet[]>; save(b: BetDraft, o?: { canal?: boolean; stake?: number; personal?: boolean }): Promise<Bet>; delete(id: string): Promise<void>;
     // Mira ya los resultados de las pendientes (el servidor también lo hace solo cada 5 minutos)
     settle(): Promise<{ changed: number }>;
+    // ¿Han empezado ya estos partidos? En el mismo orden
+    started(list: Pick<BetQuote, 'sport' | 'match' | 'start'>[]): Promise<boolean[]>;
     export(): Promise<string | null>; import(): Promise<number>;
     // Recomendaciones del modelo, para medir si acierta (no son de ningún usuario)
     published(): Promise<PublishedHit>;

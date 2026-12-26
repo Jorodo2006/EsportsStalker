@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import { cn, decEs, fmtTime, odd, pct, sameOdd } from '@/lib/format';
-import type { AutoJob, BasketGame, EsportGame, MarketLine, PriceHistoryRow, SlipLeg, Sport, TeamRef } from '@/lib/types';
+import type { AutoJob, BasketGame, EsportGame, MarketLine, MatchOdds, PriceHistoryRow, SlipLeg, Sport, TeamRef } from '@/lib/types';
 import { inSlip } from '@/lib/slip-has';
 import { BookHead, BookIcon, bookKey } from './BookIcon';
 import { LEAGUE_NAME } from '@/lib/basket-names';
@@ -16,18 +16,21 @@ import { oddsExplanation } from '@/lib/odds-window';
 import { askLogin, useMember } from './AuthGate';
 import { jobFailed, jobStage, waitJob } from '@/lib/odds-read';
 import { matchOfGame } from '@/lib/basket-day';
+import { realLive } from '@/lib/in-play';
+import { useNow } from '@/lib/use-started';
 import { SLOW_BOOKS, ageOf, ageText, isStale } from '@/lib/book-age';
 
 export { matchOfGame };
 
 // Lo que necesita el comparador de cualquier deporte: el partido para el lector y cómo apuntarlo en el cupón
 export interface OddsTarget {
-  id: string; done: boolean; sport: Sport; event: string; league: string;
+  // started: en juego. Sus cuotas se ven, pero sólo se añaden las leídas en directo hace menos de un minuto (lib/in-play.ts)
+  id: string; done: boolean; started?: boolean; sport: Sport; event: string; league: string;
   // doubles: un dobles de tenis; el lector lo busca en los torneos de dobles de las casas, y no se lee solo
   match: { a: TeamRef; b: TeamRef; start?: string; sport: Sport; league?: string; event?: string; doubles?: boolean; game?: Exclude<EsportGame, 'lol'> };
 }
 export const targetOfGame = (g: BasketGame): OddsTarget => ({
-  id: g.id, done: g.state === 'post', sport: 'basket', event: `${g.away.abbr} @ ${g.home.abbr}`, league: LEAGUE_NAME[g.league], match: matchOfGame(g)
+  id: g.id, done: g.state === 'post', started: g.state === 'in', sport: 'basket', event: `${g.away.abbr} @ ${g.home.abbr}`, league: LEAGUE_NAME[g.league], match: matchOfGame(g)
 });
 
 export function useMatchOdds(t: OddsTarget) {
@@ -36,14 +39,36 @@ export function useMatchOdds(t: OddsTarget) {
     meta: oddsMeta(t.match), refetchInterval: ODDS_FALLBACK, enabled: !t.done
   });
 }
-// Apuntar en el cupón una cuota de un partido, y saber si ya está
-export function useOddsSlip(target: OddsTarget): { pick: PickOdd; picked: IsPicked } {
+// ¿Se puede añadir la cuota de esta casa? Antes de empezar, sí; en juego, sólo la leída en directo hace menos de un minuto
+export function useUsable(target: Pick<OddsTarget, 'started' | 'match'>, data: MatchOdds | undefined) {
+  const now = useNow(5000, !!target.started);
+  return (book: string) => !target.started || realLive(book, data?.sources[book]?.ts, target.match.start, Math.max(now, Date.now()));
+}
+
+// En juego: de cuándo son las cuotas que se ven y por qué no se pueden añadir
+export function InPlayNote({ target, data }: { target: Pick<OddsTarget, 'started' | 'match'>; data?: MatchOdds }) {
+  const usable = useUsable(target, data);
+  if (!target.started || !data?.markets.length) return null;
+  const start = +new Date(target.match.start ?? 0);
+  const now = data.books.filter(usable), last = Math.max(0, ...data.books.map(b => data.sources[b]?.ts ?? 0));
+  const [tag, text] = now.length ? ['En directo', `${now.join(' y ')}: leídas hace menos de un minuto. Se pueden añadir hasta que pase ese minuto.`]
+    : last > start && target.match.start ? ['Ya no valen', `Leídas ${ago(last)}, con el partido en juego. Pulsa «Actualizar cuotas» para ver las de ahora.`]
+      : ['Antes del partido', 'Son las últimas cuotas de antes de empezar. Se pueden ver, pero no añadir al cupón.'];
+  return (
+    <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-1 text-[13px] text-zinc-400">
+      <span className={cn('rounded-md px-2 py-0.5 text-xs font-semibold', now.length ? 'bg-rose-500/15 text-rose-300' : 'bg-zinc-800 text-zinc-100')}>{tag}</span>{text}
+    </p>
+  );
+}
+
+// Apuntar en el cupón una cuota de un partido, y saber si ya está. data: para saber de cuándo es cada cuota
+export function useOddsSlip(target: OddsTarget, data?: MatchOdds): { pick: PickOdd; picked: IsPicked } {
   const { addToSlip, slip } = useApp();
   // Con su ref (partido, clave del mercado y selección): el servidor la resolverá sola cuando acabe el partido
   const legOf = (market: string, sel: string, bk: string, price: number, key: string, out: string): SlipLeg => ({
     sport: target.sport, league: target.league, event: target.event, market, selection: sel, bookmaker: bk, odds: price, status: 'pending',
     ref: { sport: target.sport, match: target.id, key, out, ...(target.match.start ? { start: target.match.start } : {}) },
-    live: { match: target.match, key, out }
+    live: { match: target.match, key, out, ...(data?.sources[bk]?.ts ? { at: data.sources[bk].ts } : {}) }
   });
   return { pick: (...x) => addToSlip(legOf(...x)), picked: (...x) => !!slip.length && inSlip(slip, legOf(...x)) };
 }
@@ -59,9 +84,10 @@ const SECTIONS: [string, (m: MarketLine) => boolean][] = [
 ];
 const typeOf = (m: MarketLine) => m.key.split('|')[0];
 
-export const BasketOdds = ({ game }: { game: BasketGame }) => <SportOdds target={targetOfGame(game)} />;
+export const BasketOdds = ({ game, noNote }: { game: BasketGame; noNote?: boolean }) => <SportOdds target={targetOfGame(game)} noNote={noNote} />;
 
-export function SportOdds({ target }: { target: OddsTarget }) {
+// noNote: el aviso de «Antes del partido» ya está encima
+export function SportOdds({ target, noNote }: { target: OddsTarget; noNote?: boolean }) {
   const { toast, settings } = useApp();
   const qc = useQueryClient();
   const { data, isLoading, error, dataUpdatedAt, isFetching } = useMatchOdds(target);
@@ -78,7 +104,7 @@ export function SportOdds({ target }: { target: OddsTarget }) {
   const books = data?.books.length ? data.books : ['Winamax', 'Betway'];
   // Bet365 (OddsPapi) leída hace más de 3 h: sus cuotas salen apagadas y no cuentan como la mejor (lib/book-age.ts)
   const stale = books.filter(b => isStale(data, b));
-  const { pick, picked } = useOddsSlip(target);
+  const { pick, picked } = useOddsSlip(target, data), usable = useUsable(target, data);
 
   const groups = useMemo(() => {
     const out = new Map<string, MarketLine[]>();
@@ -135,6 +161,7 @@ export function SportOdds({ target }: { target: OddsTarget }) {
           {oddsExplanation(target.match.start, { sport: target.sport, challenger: target.id.startsWith('ch:'), doubles: !!target.match.doubles }, settings, data?.sources).map(t => <span key={t} className="mt-1.5 block">{t}</span>)}
         </Empty>
       ) : <>
+        {!noNote && <InPlayNote target={target} data={data} />}
         <div className="flex flex-wrap gap-1">
           {SECTIONS.filter(([n]) => counts[n]).map(([n]) => (
             <button key={n} onClick={() => setSection(n)}
@@ -145,7 +172,7 @@ export function SportOdds({ target }: { target: OddsTarget }) {
         </div>
         {!!stale.length && <p className="text-xs text-amber-300/90">Las cuotas de {stale.join(' y ')} son de {ageText(ageOf(data, stale[0])!)}: salen apagadas y no cuentan como la mejor, porque pueden haber cambiado. Bet365 se lee unas pocas veces al día.</p>}
         <div className="grid grid-cols-1 gap-3 2xl:grid-cols-2">
-          {groups.map(([group, lines]) => <OddsCard key={group} group={group} lines={lines} books={books} stale={stale} moves={moves} onPick={pick} picked={picked} />)}
+          {groups.map(([group, lines]) => <OddsCard key={group} group={group} lines={lines} books={books} stale={stale} moves={moves} onPick={pick} picked={picked} usable={usable} />)}
         </div>
       </>}
     </div>
@@ -157,8 +184,9 @@ type PickOdd = (...x: OddArgs) => void;
 type IsPicked = (...x: OddArgs) => boolean;
 
 // Una tarjeta de mercado: filas de selecciones y una columna por casa. Clic: al cupón; las que ya están en él salen rellenas
-function OddsCard({ group, lines, books, stale, moves, onPick, picked }: {
-  group: string; lines: MarketLine[]; books: string[]; stale: string[]; moves: Map<string, Move>; onPick: PickOdd; picked: IsPicked;
+// usable: si la cuota de esa casa se puede añadir; si no, se ve pero no es un botón
+function OddsCard({ group, lines, books, stale, moves, onPick, picked, usable }: {
+  group: string; lines: MarketLine[]; books: string[]; stale: string[]; moves: Map<string, Move>; onPick: PickOdd; picked: IsPicked; usable: (book: string) => boolean;
 }) {
   // Las casas que cuentan para la mejor cuota y la probabilidad: sin las de lectura vieja
   const live = books.filter(b => !stale.includes(b));
@@ -191,6 +219,7 @@ function OddsCard({ group, lines, books, stale, moves, onPick, picked }: {
                 // La flecha sólo si la cuota que se ve es la última del histórico (si no, el movimiento es de otra)
                 const mv = moves.get(`${bookKey(bk)}|${l.key}|${o.id}`);
                 const move = p && mv && Math.abs(mv.now - p) < 0.005 ? mv : null;
+                if (p && !usable(bk)) return <span key={bk} title={`${bk}: ${o.label}. No se puede añadir: el partido ha empezado`} className="grid h-8 w-[72px] place-items-center text-[13px] text-zinc-400 tnum">{odd(p)}</span>;
                 const on = !!p && picked(group, o.label, bk, p, l.key, o.id);
                 return (
                   <button key={bk} disabled={!p} aria-pressed={p ? on : undefined} onClick={() => p && onPick(group, o.label, bk, p, l.key, o.id)}

@@ -93,7 +93,8 @@ export default function MmaFights() {
     return [...m.entries()].map(([k, list]) => [k, list.slice().sort((x, y) => x.cardPos - y.cardPos)] as const)
       .sort((x, y) => x[1].map(f => f.date).sort()[0].localeCompare(y[1].map(f => f.date).sort()[0]));
   }, [shown]);
-  const pending = useMemo(() => all.filter(g => g.state !== 'post' && !g.cancelled).map(g => ({ id: g.id, ...targetOfFight(g).match, start: g.date })), [all]);
+  // Sólo los que no han empezado: en juego, las cuotas guardadas son de antes (lib/in-play.ts)
+  const pending = useMemo(() => all.filter(g => g.state === 'pre' && !g.cancelled).map(g => ({ id: g.id, ...targetOfFight(g).match, start: g.date })), [all]);
   const board = useQuery({
     queryKey: ['board', 'mma', pending.map(e => e.id).join()], queryFn: () => window.api.odds.board(pending),
     enabled: ok && showOdds && pending.length > 0, refetchInterval: 60_000

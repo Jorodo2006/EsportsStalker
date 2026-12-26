@@ -112,7 +112,7 @@ export function TennisLines({ tour, id, name }: { tour: SheetTour; id: string; n
         </div>
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          {v ? <ValuePanel v={v} bank={bank} side={side} onSide={setSide} onSlip={(s: SideValue) => { const p = s.side === 'over' ? b?.over : b?.under; if (p) addPick(p); }} />
+          {v ? <ValuePanel v={v} bank={bank} side={side} onSide={setSide} onSlip={next && next.state !== 'pre' ? undefined : (s: SideValue) => { const p = s.side === 'over' ? b?.over : b?.under; if (p) addPick(p); }} />
             : b ? <BookCard b={b} match={next!} onAdd={addPick} />
               : ready && M.model ? <Card title="En las casas"><p className="text-[13px] text-zinc-400">{L!.withOdds ? `Las casas no dan esta línea de ${M.label.toLowerCase()} en su próximo partido.` : 'Todavía no hay cuotas de su próximo partido: las casas las sacan uno o dos días antes. La escalera dice a qué cuota tendría valor cada línea.'}</p></Card>
                 : null}

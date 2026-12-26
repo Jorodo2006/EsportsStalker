@@ -381,8 +381,9 @@ export function GamePoints({ game, odds, initial }: { game: BasketGame; odds?: M
 
       {!A || L == null ? <Empty>Escribe una línea válida (por ejemplo 225,5)</Empty> : (
         <div className="grid grid-cols-1 items-start gap-2.5 2xl:grid-cols-2">
-          <ValuePanel bank={bank} v={A} onSlip={s => addToSlip({
-            sport: 'basket', status: 'pending', league: LEAGUE_NAME[game.league], event: `${away.abbr} @ ${home.abbr}`, market, selection: `${SIDE_LABEL[s.side]} de ${L}`, odds: s.price, bookmaker: s.book
+          <ValuePanel bank={bank} v={A} onSlip={game.state !== 'pre' ? undefined : s => addToSlip({
+            sport: 'basket', status: 'pending', league: LEAGUE_NAME[game.league], event: `${away.abbr} @ ${home.abbr}`, market, selection: `${SIDE_LABEL[s.side]} de ${L}`, odds: s.price, bookmaker: s.book,
+            quote: { sport: 'basket', match: game.id, start: game.date }
           })} />
           <div className="flex flex-col gap-2.5">
             <Panel title={market} aside={`Modelo ${pct(A.modelOver)} · histórico ${pct(A.histOver)} de Más`}>

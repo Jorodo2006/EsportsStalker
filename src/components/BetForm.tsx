@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Ban, Check, Clock, Layers, Plus, Trash2, X } from 'lucide-react';
 import { useApp, useCurrency, useBets } from '@/lib/app-context';
 import { cn, money, odd, pct } from '@/lib/format';
-import type { BetDraft, BetLeg, BetRef, BetStatus, LegStatus, MatchOdds, Schedule } from '@/lib/types';
+import type { BetDraft, BetLeg, BetQuote, BetRef, BetStatus, LegStatus, MatchOdds, Schedule } from '@/lib/types';
 import { Badge, Button, Dialog, Field, Input, Select, inputCls, seg, segWrap } from './ui';
 import { MatchPicker, matchName } from './MatchPicker';
 import { OptionInput, type Option } from './OptionInput';
@@ -75,13 +75,17 @@ export function BetFormDialog() {
   const [legs, setLegs] = useState<BetLeg[] | null>(null); // null = apuesta simple
   // El partido y mercado de una simple (para que se resuelva sola) va aparte: f sólo guarda textos
   const [ref, setRef] = useState<BetRef | undefined>(undefined);
+  // La cuota la ha puesto la app: el servidor la rechaza si el partido ya ha empezado. Al escribir otra, o cambiar lo apostado, es del usuario
+  const [quote, setQuote] = useState<BetQuote | undefined>(undefined);
+  const mine = () => { setQuote(undefined); setLegs(ls => ls && ls.map(({ quote: _, ...l }) => l)); };
   // Combinada: una sola cuota, la de la casa para toda la apuesta. Si las selecciones traen la suya (del cupón), sale ya calculada
   const [total, setTotal] = useState('');
 
   useEffect(() => {
     if (!betDraft) return;
-    const { legs: dl, fromSlip: _, ref: r, ...rest } = betDraft;
+    const { legs: dl, fromSlip: _, ref: r, quote: from, ...rest } = betDraft;
     setRef(r);
+    setQuote(from);
     const d: BetDraft = { date: today(), market: 'Ganador del partido', status: 'pending', sport: 'lol', ...rest };
     setF(Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v == null || v === 0 && k === 'cashout' ? '' : String(v)])));
     setLegs(dl?.length ? dl.map(l => ({ ...emptyLeg(), ...l, status: l.status || 'pending' })) : null);
@@ -89,7 +93,7 @@ export function BetFormDialog() {
     setTotal(t > 1 ? String(t) : '');
   }, [betDraft]);
 
-  const set = (k: string) => (e: { target: { value: string } }) => setF(p => ({ ...p, [k]: e.target.value }));
+  const set = (k: string) => (e: { target: { value: string } }) => { if (k === 'odds' || k === 'selection') setQuote(undefined); setF(p => ({ ...p, [k]: e.target.value })); };
   const o = legs ? parseFloat(total) : parseFloat(f.odds), s = parseFloat(f.stake);
   const setLeg = (i: number, p: Partial<BetLeg>) => setLegs(ls => ls && ls.map((l, j) => j === i ? { ...l, ...p } : l));
   const events = useMemo(() => [...new Set(bets.flatMap(b => b.legs ? b.legs.map(l => l.event) : [b.event]).filter(Boolean))].slice(0, 200), [bets]);
@@ -123,6 +127,7 @@ export function BetFormDialog() {
   function toSingle() {
     const l = legs?.[0];
     if (l) setF(p => ({ ...p, event: l.event, league: l.league || p.league || '', market: l.market, selection: l.selection, odds: l.odds ? String(l.odds) : '' }));
+    if (l?.quote) setQuote(l.quote);
     setLegs(null);
   }
 
@@ -145,7 +150,7 @@ export function BetFormDialog() {
         await window.api.bets.save({ ...f, id: betDraft?.id, odds: t, legs: sent, status: f.status === 'cashout' ? 'cashout' : 'pending' } as unknown as BetDraft);
         if (betDraft?.fromSlip) clearSlip();
       } else {
-        await window.api.bets.save({ ...f, id: betDraft?.id, ...(ref ? { ref } : {}) } as unknown as BetDraft);
+        await window.api.bets.save({ ...f, id: betDraft?.id, ...(ref ? { ref } : {}), ...(quote ? { quote } : {}) } as unknown as BetDraft);
       }
       await qc.invalidateQueries({ queryKey: ['bets'] });
       toast(legs ? 'Combinada guardada' : 'Apuesta guardada');
@@ -266,7 +271,7 @@ export function BetFormDialog() {
             <div className={sec}>Dinero y resultado</div>
             <div className="grid grid-cols-2 gap-3">
               {legs
-                ? <Field label="Cuota total"><Input type="number" step="0.01" min="1.01" required placeholder="La de la casa" value={total} onChange={e => setTotal(e.target.value)} /></Field>
+                ? <Field label="Cuota total"><Input type="number" step="0.01" min="1.01" required placeholder="La de la casa" value={total} onChange={e => { mine(); setTotal(e.target.value); }} /></Field>
                 : <Field label="Cuota (decimal)"><Input type="number" step="0.01" min="1.01" required value={f.odds || ''} onChange={set('odds')} /></Field>}
               <Field label={`Stake (${currency})`}><Input type="number" step="0.01" min="0.01" required value={f.stake || ''} onChange={set('stake')} /></Field>
             </div>
@@ -300,7 +305,7 @@ export function BetFormDialog() {
           <Button type="button" variant="ghost" onClick={closeBet}>Cancelar</Button>
           {canAdd && (
             <Button type="button" variant="secondary" className="ml-auto" title="Guarda la selección en el boleto para combinarla con otras"
-              onClick={() => { addToSlip({ event: f.event || '', league: f.league || '', market: f.market || '', selection: f.selection, odds: parseFloat(f.odds), status: 'pending', bookmaker: f.bookmaker, sport: sportNow }); closeBet(); }}>
+              onClick={() => { addToSlip({ event: f.event || '', league: f.league || '', market: f.market || '', selection: f.selection, odds: parseFloat(f.odds), status: 'pending', bookmaker: f.bookmaker, sport: sportNow, ...(quote ? { quote } : {}) }); closeBet(); }}>
               <Layers size={15} />Añadir a combinada
             </Button>
           )}

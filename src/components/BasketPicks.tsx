@@ -63,7 +63,8 @@ export const legOf = (p: BasketPick): SlipLeg => ({
       const key = playerKeyOf(p);
       // modelo: lo que decía la recomendación, para el sello «Modelo Sharpex» si la apunta la cuenta oficial del canal de Telegram
       const modelo = { p: p.p, fiab: p.rel.score, ev: p.ev, titulo: p.title, partido: eventOf(p.game), cara: basketFace(p) };
-      return key ? { ref: { sport: 'basket' as const, match: p.game.id, start: p.game.date, key, out: p.side, modelo }, live: { match: matchOfGame(p.game), key, out: p.side } } : {};
+      const quote = { sport: 'basket' as const, match: p.game.id, start: p.game.date };
+      return key ? { ref: { sport: 'basket' as const, match: p.game.id, start: p.game.date, key, out: p.side, modelo }, live: { match: matchOfGame(p.game), key, out: p.side } } : { quote };
     })()
   });
 

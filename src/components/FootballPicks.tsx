@@ -7,6 +7,7 @@ import { AlertTriangle, ChevronRight, Plus } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import type { PickBook } from '@/lib/basket-picks';
 import { cn, odd } from '@/lib/format';
+import { useStarted } from '@/lib/use-started';
 import { footballPredictions, logPredictions } from '@/lib/predictions';
 import { verdictOf } from '@/lib/value';
 import type { FootballDayPick, FootballLineRow, FootballMatch, FootballPick } from '@/lib/types';
@@ -179,7 +180,8 @@ function LineScanner({ date, onOpen, book }: { date: string; onOpen: (id: string
   const [onlyValue, setOnlyValue] = useState(true);
   const [limit, setLimit] = useState(40);
   const q = useQuery({ queryKey: ['football', 'picks-lines', date, book], queryFn: () => window.api.football.picksLines(date, bookQuery(book)), staleTime: 3 * 60e3, refetchInterval: 5 * 60e3, retry: false });
-  const rows = q.data ?? [];
+  const started = useStarted();
+  const rows = (q.data ?? []).filter(r => !started.has(r.id));
   const kinds = [...new Set(rows.map(r => kindOf(r.pick.family)))].sort();
   const shown = rows.filter(r => (!kind || kindOf(r.pick.family) === kind) && r.pick.price >= minPrice && (!onlyValue || verdictOf(r.pick.ev, r.pick.rel.score) === 'BET'));
   const news = useTeamNews('football', [...new Set(rows.flatMap(r => newsKeys(r)))]).data;
@@ -228,7 +230,8 @@ function FootballPicksPageInner({ days, onOpen }: { days: { value: string; label
   const addPick = useFootballAdd();
   // Con «Todas», la misma consulta que la columna de la lista de partidos (footballDayQuery)
   const q = useQuery({ queryKey: book === 'all' ? ['football', 'picks-day', date] : ['football', 'picks-day', date, book], queryFn: () => window.api.football.picksDay(date, bookQuery(book)), staleTime: 3 * 60e3, refetchInterval: 5 * 60e3, retry: false });
-  const data = q.data ?? [];
+  const started = useStarted();
+  const data = (q.data ?? []).filter(d => !started.has(d.id));
   const tops = data.filter(d => d.top).sort((x, y) => y.top!.p - x.top!.p);
   const mid = data.filter(d => d.mid).sort((x, y) => y.mid!.ev - x.mid!.ev);
   const hard = data.filter(d => d.hard).sort((x, y) => y.hard!.ev - x.hard!.ev);
@@ -281,7 +284,8 @@ export const footballDayQuery = (date: string) => ({
 function FootballDayPicksInner({ date, onOpen, onAll }: { date: string; onOpen: (id: string) => void; onAll?: () => void }) {
   const [all, setAll] = useState(false);
   const q = useQuery(footballDayQuery(date));
-  const data = q.data ?? [];
+  const started = useStarted();
+  const data = (q.data ?? []).filter(d => !started.has(d.id));
   if (!data.length) return null;
   // Sólo lo que tiene valor: antes iba la más fiable de cada partido, con valores de −0,9 % a −5,4 %
   const good = data.flatMap(d => (d.value ? [{ ...d, top: d.value }] : [])).sort((x, y) => y.top.p - x.top.p);

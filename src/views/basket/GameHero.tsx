@@ -27,9 +27,9 @@ export function GameHero({ game: g, colors, odds, note, inSlip, onOpen, onOdd, b
           {live && g.status && <span className="max-w-[104px] truncate text-xs font-medium text-zinc-300 sm:max-w-[200px]">{g.status}</span>}
         </span>
       </button>
-      {odds && (odds.a > 1 || odds.b > 1) && <>
-        {/* En juego las cuotas son de antes de empezar: la probabilidad ya no valdría */}
-        {!live && <ProbBar odds={odds} colors={colors} labels={[a, b]} delay={at + 0.35} />}
+      {/* En juego, ni cuotas ni probabilidad: las guardadas son de antes de empezar */}
+      {!live && odds && (odds.a > 1 || odds.b > 1) && <>
+        <ProbBar odds={odds} colors={colors} labels={[a, b]} delay={at + 0.35} />
         <div className="flex gap-2.5">
           <OddButton value={odds.a} label={a} on={inSlip.includes('a')} onClick={() => onOdd('a')} />
           <OddButton value={odds.b} label={b} on={inSlip.includes('b')} onClick={() => onOdd('b')} />

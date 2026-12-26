@@ -95,6 +95,17 @@ se recomendó por primera vez): si las de más antelación baten más al cierre,
   Se guarda en el ajuste de usuario `marketAliases` ({ texto sin acentos: mercado de la app }, como mucho 200) y vale para las
   siguientes apuestas de ese usuario.
 
+## Cuotas de un partido que ya ha empezado (`server/services/bets/en-juego.js`)
+
+- Cada cuota que pone la app viaja con `quote` (deporte, partido, hora, casa y con qué volver a mirarla). `POST /api/bets` la rechaza (409) en
+  una apuesta nueva si el partido ha empezado, también en cada selección de una combinada y en las que se suben a Telegram. Se mira el
+  estado del partido en el servicio de su deporte (15 s en caché); si no contesta, la hora.
+- Excepción: la de directo, leída en juego hace menos de 60 s en esa casa y con la misma cuota. Lo comprueba el servidor en `odds`.
+- Lo escrito a mano, un ticket y los cambios de una apuesta ya guardada van sin `quote` y no se miran. En el formulario, escribir la cuota o
+  la selección la quita. `quote` no se guarda.
+- El cupón pregunta cada 20 s qué partidos han empezado (`POST /api/bets/started`), avisa y ofrece «Ya la tenía apostada», que abre el
+  formulario sin cuota.
+
 ## Combinadas
 
 - **Guardado.** `normalizeBet` lee `legs`, que puede llegar como array o como texto JSON desde el CSV. Si hay 2 o más

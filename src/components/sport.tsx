@@ -331,17 +331,20 @@ const oddsTag = (t: RowTeam) => (t.short && t.short.length <= 4 ? t.short : t.na
 // featured: más grande, para "En directo", con la competición en la cabecera.
 // En tenis en juego, tras los sets van los juegos del set y los puntos del juego.
 // items-stretch: un <button> flex alinea al principio por defecto y la cabecera crecía con el texto en vez de recortarlo
+// Las cuotas sólo salen antes de empezar (lib/in-play.ts).
 // noOdds: lo que se dice en lugar de las cuotas cuando todavía no hay ("Cuotas desde el dom 15, 18:00"), de cardNote en
 // lib/odds-window.ts; así el usuario sabe que no es un fallo
 // inSlip: los lados que ya están en el cupón (salen rellenos).
 // onOdd: cada cuota es un botón que la añade al cupón, en el móvil y en el ordenador; el resto de la tarjeta abre el partido.
 // Antes, desde `lg`, la cuota abría el partido: la misma ficha hacía dos cosas según la pantalla. La resaltada es la del
 // favorito (la más baja), y lo explica OddsLegend encima de la lista
-export function MatchCard({ state, time, status, a, b, odds, noOdds, active, onClick, onOdd, inSlip, tag, competition, featured }: {
+export function MatchCard({ state, time, status, a, b, odds: read, noOdds, active, onClick, onOdd, inSlip, tag, competition, featured }: {
   state: MatchState; time: string; status?: string; a: RowTeam; b: RowTeam; odds?: { a: number; b: number; x?: number } | null; noOdds?: string | null;
   active?: boolean; onClick: () => void; onOdd?: (side: 'a' | 'x' | 'b') => void; inSlip?: string[]; tag?: string; competition?: string; featured?: boolean;
 }) {
   const pick = onOdd;
+  // Con el partido empezado no hay cuotas que valgan: las guardadas son de antes
+  const odds = state === 'pre' ? read : null;
   const games = state === 'live' && (a.games != null || b.games != null), points = state === 'live' && (a.points != null || b.points != null);
   const team = (t: RowTeam) => (
     <div className="flex min-w-0 items-center gap-2.5">

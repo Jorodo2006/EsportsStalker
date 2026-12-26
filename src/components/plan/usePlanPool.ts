@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import type { PlanPick, PlanSport } from '@/lib/plan';
+import { useStarted } from '@/lib/use-started';
 import { fromBasket, fromFootballLines, fromMmaLines, fromTennisBoard, windowDays } from '@/lib/plan-sources';
 import { useBasketPicks } from '@/lib/use-basket-picks';
 import type { PickBook } from '@/lib/basket-picks';
@@ -55,12 +56,15 @@ export function usePlanPool(chosen: PlanSport[], book: PickBook = 'all', every =
   const basketLoading = basketOn && (gamesQ.some(q => q.isLoading) || basket.loading);
 
   // results cambia de identidad en cada render; las firmas de lo que importa evitan recalcular el reparto sin motivo
+  // Lo que ha empezado con la pantalla abierta, fuera: sus cuotas son de antes
+  const started = useStarted();
   const sig = results.map(r => `${r.dataUpdatedAt}:${r.status}`).join('|');
   return useMemo(() => {
     const pool: PlanPick[] = [];
+    const off = (p: PlanPick) => started.has(p.match.slice(p.sport.length + 1));
     const seen = new Set<string>();
-    for (const r of results) for (const p of r.data ?? []) if (!seen.has(p.id)) { seen.add(p.id); pool.push(p); }
-    if (basketOn) pool.push(...basketPool);
+    for (const r of results) for (const p of r.data ?? []) if (!seen.has(p.id) && !off(p)) { seen.add(p.id); pool.push(p); }
+    if (basketOn) pool.push(...basketPool.filter(p => !off(p)));
     const sports = {} as Record<PlanSport, SportState>;
     for (const s of SERVER) {
       const mine = results.filter((_, i) => jobs[i].sport === s);
@@ -75,5 +79,5 @@ export function usePlanPool(chosen: PlanSport[], book: PickBook = 'all', every =
     const done = results.filter(r => r.dataUpdatedAt > 0).map(r => r.dataUpdatedAt);
     return { pool, sports, updatedAt: done.length ? Math.min(...done) : null };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig, basketPool, basketLoading, basketOn, chosen.join(), book]);
+  }, [sig, started.key, basketPool, basketLoading, basketOn, chosen.join(), book]);
 }

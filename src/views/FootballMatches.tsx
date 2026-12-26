@@ -83,7 +83,8 @@ export default function FootballMatches() {
     return [...m.entries()].sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0]));
   }, [shown, order.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   // Cuota 1X2 de las tarjetas: la mejor de las casas ya leídas
-  const pending = useMemo(() => all.filter(g => g.state !== 'post' && !g.off).map(g => ({ id: g.id, ...targetOfFootball(g).match, start: g.date })), [all]);
+  // Sólo los que no han empezado: en juego, las cuotas guardadas son de antes (lib/in-play.ts)
+  const pending = useMemo(() => all.filter(g => g.state === 'pre' && !g.off).map(g => ({ id: g.id, ...targetOfFootball(g).match, start: g.date })), [all]);
   const board = useQuery({
     queryKey: ['board', 'football', pending.map(e => e.id).join()], queryFn: () => window.api.odds.board(pending),
     enabled: ok && showOdds && pending.length > 0, refetchInterval: 60_000

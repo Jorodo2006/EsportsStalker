@@ -11,6 +11,7 @@ import { useEffect, useMemo } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { ChevronRight, Plus } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
+import { useStarted } from '@/lib/use-started';
 import { cn, odd } from '@/lib/format';
 import { challengerPredictions, logPredictions } from '@/lib/predictions';
 import type { ChallengerAviso, ChallengerDay, ChallengerMatchPicks, ChallengerPick, TennisSurface } from '@/lib/types';
@@ -179,13 +180,14 @@ function ChallengerPicksPanelInner({ id, date, onOdds }: { id: string; date: str
 // ---------- Pantalla Recomendaciones: la sección de los Challenger ----------
 // days: los días que se miran; until: sólo los que empiezan antes (las próximas 24 horas). onOpen: abrir el partido
 export function ChallengerBoard({ days, until, onOpen }: { days: string[]; until?: number; onOpen: (id: string, day: string) => void }) {
+  const started = useStarted();
   const qs = useQueries({ queries: days.map(challengerQuery) });
   const data = qs.map(q => q.data);
   useLogChallenger(data);
   const add = usePickAdd();
   const stamp = qs.map(q => q.dataUpdatedAt).join();
   const r = useMemo(() => {
-    const list = data.flatMap(d => (d?.partidos ?? []).map(m => ({ m, day: d!.fecha }))).filter(x => !until || +new Date(x.m.fecha) < until);
+    const list = data.flatMap(d => (d?.partidos ?? []).map(m => ({ m, day: d!.fecha }))).filter(x => (!until || +new Date(x.m.fecha) < until) && !started.has(x.m.id));
     const visible = (p: ChallengerPick) => p.visible && (p.tipo === 'probabilidad' || data.some(d => d?.valorVisible));
     const picks = list.flatMap(x => x.m.picks.filter(visible).map(p => ({ ...x, p }))).sort((a, b) => b.p.p - a.p.p);
     return { list, alta: picks.filter(x => x.p.tipo === 'probabilidad'), valor: picks.filter(x => x.p.tipo === 'valor'), conCuotas: list.filter(x => x.m.casa != null).length };
@@ -222,7 +224,8 @@ export function ChallengerBoard({ days, until, onOpen }: { days: string[]; until
 export function ChallengerBestRows({ date, max = 3, onOpen }: { date: string; max?: number; onOpen: (id: string, day: string) => void }) {
   const q = useQuery(challengerQuery(date));
   useLogChallenger([q.data]);
-  const best = (q.data?.partidos ?? []).flatMap(m => m.picks.filter(p => p.visible && p.tipo === 'probabilidad').map(p => ({ m, p })))
+  const started = useStarted();
+  const best = (q.data?.partidos ?? []).filter(m => !started.has(m.id)).flatMap(m => m.picks.filter(p => p.visible && p.tipo === 'probabilidad').map(p => ({ m, p })))
     .sort((a, b) => b.p.p - a.p.p).slice(0, max);
   if (!best.length) return null;
   return <>

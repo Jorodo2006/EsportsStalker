@@ -107,7 +107,8 @@ export default function TennisMatches() {
     const live = (l: TennisMatch[]) => Number(l.some(g => g.state === 'in'));
     return [...m.entries()].sort((x, y) => tier(x[1][0]) - tier(y[1][0]) || live(y[1]) - live(x[1]) || x[0].localeCompare(y[0]));
   }, [shown]);
-  const pending = useMemo(() => all.filter(g => g.state !== 'post').map(g => ({ id: g.id, ...targetOfMatch(g).match, start: g.date })), [all]);
+  // Sólo los que no han empezado: en juego, las cuotas guardadas son de antes (lib/in-play.ts)
+  const pending = useMemo(() => all.filter(g => g.state === 'pre').map(g => ({ id: g.id, ...targetOfMatch(g).match, start: g.date })), [all]);
   const board = useQuery({
     queryKey: ['board', 'tennis', pending.map(e => e.id).join()], queryFn: () => window.api.odds.board(pending),
     enabled: ok && showOdds && pending.length > 0, refetchInterval: 60_000

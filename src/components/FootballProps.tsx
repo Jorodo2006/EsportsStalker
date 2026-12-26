@@ -126,7 +126,9 @@ function PlayerProps({ m }: { m: FootballMatch }) {
     const title = cfg.winamax(n);
     openBet({
       sport: 'football', league: m.leagueName, event: `${m.home.name} - ${m.away.name}`, market: title, selection: r.player.name, odds: price ?? undefined, bookmaker: book || undefined,
-      ref: { sport: 'football', match: m.id, start: m.date, key: `wmx|${title}|`, out: 'yes' }
+      ref: { sport: 'football', match: m.id, start: m.date, key: `wmx|${title}|`, out: 'yes' },
+      // Con casa, la cuota es la que hemos leído; sin ella, la que ha escrito el usuario
+      ...(book ? { quote: { sport: 'football' as const, match: m.id, start: m.date, book } } : {})
     });
   };
   const confirmed = d.teams.filter(t => t.confirmed).map(t => t.name);

@@ -10,7 +10,7 @@ const box = 'bk-lift rounded-[14px] border border-zinc-800 bg-surface';
 
 // league: dice su liga (en la lista por hora, que no va por bloques)
 export function CompactCard({ game: g, id, odds, note, inSlip, onOpen, onOdd, league }: GameCardProps & { league?: boolean }) {
-  const live = g.state === 'in', any = !!odds && (odds.a > 1 || odds.b > 1);
+  const live = g.state === 'in', any = !live && !!odds && (odds.a > 1 || odds.b > 1);
   const row = (k: 'a' | 'b') => {
     const t = k === 'a' ? g.away : g.home;
     return (

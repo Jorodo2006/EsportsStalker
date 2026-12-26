@@ -85,8 +85,9 @@ export default function BasketMatches() {
     all: all.length, live: all.filter(g => g.state === 'in').length, pre: all.filter(g => g.state === 'pre').length, post: all.filter(g => g.state === 'post').length
   }), [all]);
   const shown = all.filter(g => filter === 'all' || stateOf(g) === filter);
-  // Cuota de ganador de cada partido sin terminar: Winamax primero (de lo que ya ha leído el lector)
-  const pending = useMemo(() => all.filter(g => g.state !== 'post').map(g => ({ id: g.id, ...matchOfGame(g) })), [all]);
+  // Cuota de ganador de cada partido por jugar: Winamax primero (de lo que ya ha leído el lector). En juego no: las casas se dejan de leer al
+  // empezar y salía la de antes (Portland a 1,34 perdiendo de 12 a falta de 2:26)
+  const pending = useMemo(() => all.filter(g => g.state === 'pre').map(g => ({ id: g.id, ...matchOfGame(g) })), [all]);
   const board = useQuery({
     queryKey: ['board', 'basket', pending.map(e => e.id).join()], queryFn: () => window.api.odds.board(pending, 'winamax'),
     enabled: ok && showOdds && pending.length > 0, refetchInterval: 60_000

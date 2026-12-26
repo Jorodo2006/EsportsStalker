@@ -121,8 +121,10 @@ export function TournamentGroup({ id, matches, open, onToggle, odds, selected, o
 // ---------- Partido en la lista ----------
 // onOdd: la cuota de cada jugador es un botón que la añade al cupón, en el móvil y en el ordenador (antes en el ordenador abría
 // el partido, y la misma cuota hacía dos cosas según la pantalla); el resto de la fila abre el partido
-function MatchRow({ m, photoOf, odds, active, inSlip, onClick, onOdd }: { m: TennisMatch; inSlip?: string[]; photoOf: TennisPhotoOf; odds: Odds; active: boolean; onClick: () => void; onOdd?: (side: 'a' | 'b') => void }) {
+function MatchRow({ m, photoOf, odds: read, active, inSlip, onClick, onOdd }: { m: TennisMatch; inSlip?: string[]; photoOf: TennisPhotoOf; odds: Odds; active: boolean; onClick: () => void; onOdd?: (side: 'a' | 'b') => void }) {
   const st = stOf(m);
+  // Con el partido empezado no hay cuotas que valgan: las guardadas son de antes (lib/in-play.ts)
+  const odds = st === 'pre' ? read : null;
   const n = Math.max(m.a.sets.length, m.b.sets.length);
   const pts = st === 'live' ? m.points ?? null : null;
   const fav = odds && odds.a && odds.b ? (odds.a <= odds.b ? 'a' : 'b') : null;
@@ -183,8 +185,8 @@ function MatchRow({ m, photoOf, odds, active, inSlip, onClick, onOdd }: { m: Ten
 // ---------- Partido elegido ----------
 // La ficha corta del partido elegido: quién juega, el marcador o la hora, las cuotas de ganador con lo que dan las casas sin su
 // margen y, si hay, la más fiable de Sharpex. onOpen: la ficha entera, en una pestaña
-export function TennisSpotlight({ m, odds, date, onOpen }: { m: TennisMatch; odds: Odds; date: string; onOpen: (tab?: 'odds' | 'picks') => void }) {
-  const st = stOf(m);
+export function TennisSpotlight({ m, odds: read, date, onOpen }: { m: TennisMatch; odds: Odds; date: string; onOpen: (tab?: 'odds' | 'picks') => void }) {
+  const st = stOf(m), odds = st === 'pre' ? read : null;
   const surface = useSurface(m);
   const { settings } = useApp();
   const member = useMember();

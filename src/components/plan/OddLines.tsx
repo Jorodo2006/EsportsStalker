@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ageMinutes } from '@/lib/surebets';
+import { useStarted } from '@/lib/use-started';
 import { cn, decEs, decimal, fmtTime, odd, pct, shortDay } from '@/lib/format';
 import type { OddLine, OddLineMatch } from '@/lib/types';
 import { Badge, chip, Empty, ErrorBox, Loading, panelCls, PlayNotice, ScrollRow } from '@/components/ui';
@@ -22,7 +23,8 @@ const dayTime = (iso: string) => {
 export function OddLines() {
   const [sport, setSport] = useState<SportF>('all');
   const { data, isLoading, error } = useQuery({ queryKey: ['odd-lines'], queryFn: () => window.api.odds.oddLines(), staleTime: 2 * 60e3, refetchInterval: 5 * 60e3 });
-  const all = data?.list ?? [];
+  const started = useStarted();
+  const all = (data?.list ?? []).filter(m => !started.match(m.match));
   const list = sport === 'all' ? all : all.filter(m => m.match.sport === sport);
   const count = (s: SportF) => all.filter(m => s === 'all' || m.match.sport === s).reduce((n, m) => n + m.lines.length, 0);
   return (

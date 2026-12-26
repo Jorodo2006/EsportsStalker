@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ChevronRight, Plus } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
+import { useStarted } from '@/lib/use-started';
 import { cn, odd } from '@/lib/format';
 import { verdictOf } from '@/lib/value';
 import { logPredictions, mmaPredictions } from '@/lib/predictions';
@@ -164,7 +165,8 @@ function MmaLineScanner({ date, onOpen, book }: { date: string; onOpen: (id: str
   const [minPrice, setMinPrice] = useState(1.5);
   const [onlyValue, setOnlyValue] = useState(true);
   const q = useQuery({ queryKey: ['mma', 'picks-lines', date, book], queryFn: () => window.api.mma.picksLines(date, bookQuery(book)), staleTime: 3 * 60e3, refetchInterval: 5 * 60e3, retry: false });
-  const rows = q.data ?? [];
+  const started = useStarted();
+  const rows = (q.data ?? []).filter(r => !started.has(r.id));
   const kinds = [...new Set(rows.map(r => r.pick.family))].sort();
   const shown = rows.filter((r: MmaLineRow) => (!kind || r.pick.family === kind) && r.pick.price >= minPrice && (!onlyValue || verdictOf(r.pick.ev, r.pick.rel.score) === 'BET'));
   return (
@@ -208,7 +210,8 @@ function MmaDayPicksInner({ date, onOpen, page }: { date: string; onOpen: (id: s
   const [saved, setBook] = usePickBook('mma');
   const book: PickBook = page ? saved : 'all';
   const q = useQuery({ queryKey: book === 'all' ? ['mma', 'picks-day', date] : ['mma', 'picks-day', date, book], queryFn: () => window.api.mma.picksDay(date, bookQuery(book)), staleTime: 3 * 60e3, refetchInterval: 5 * 60e3, retry: false });
-  const data = q.data ?? [];
+  const started = useStarted();
+  const data = (q.data ?? []).filter(d => !started.has(d.id));
   const bookBar = page && <div className="flex justify-end"><BookSelect value={book} onChange={setBook} /></div>;
   if (!data.length) {
     if (!page) return null;

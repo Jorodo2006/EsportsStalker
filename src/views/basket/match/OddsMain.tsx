@@ -6,17 +6,19 @@ import { teamLabel } from '@/lib/basket-list';
 import { mainIndex, spreadsOf, totalsOf, winnerOf, type Price, type TwoSide, type TwoWay } from '@/lib/basket-match';
 import { useIntro } from '@/lib/stats-intro';
 import type { BasketGame, MatchOdds } from '@/lib/types';
-import { BasketOdds, targetOfGame, useOddsSlip } from '@/components/BasketOdds';
+import { BasketOdds, InPlayNote, targetOfGame, useOddsSlip, useUsable } from '@/components/BasketOdds';
 import { BookIcon } from '@/components/BookIcon';
 import { Rise } from '@/views/football/stats/shared';
 import { needsPlate } from '../shared';
 import { Card, Logo, twoCols, type Colors } from './parts';
 
-type Slip = ReturnType<typeof useOddsSlip>;
+type Slip = ReturnType<typeof useOddsSlip> & { usable: (book: string) => boolean };
 const pc = (p: number) => `${decimal(p * 100, 1)} %`;
 
 function OddChip({ slip, way, side, price: p, best, dark }: { slip: Slip; way: TwoWay; side: TwoSide; price: Price; best?: boolean; dark?: boolean }) {
   const args = [way.market.group, side.label, p.book, p.price, way.market.key, side.id] as const, on = slip.picked(...args);
+  // En juego, las de antes del partido se ven pero no se añaden
+  if (!slip.usable(p.book)) return <span title={`${p.book}: no se puede añadir, el partido ha empezado`} className={cn('inline-flex min-h-9 items-center justify-between gap-2 rounded-lg px-2.5 text-[15px] font-semibold tnum', dark ? 'text-white/80' : 'text-zinc-400')}><BookIcon name={p.book} size={18} />{odd(p.price)}</span>;
   return (
     <button type="button" onClick={() => slip.pick(...args)} aria-pressed={on} aria-label={`${on ? 'Quitar del' : 'Añadir al'} cupón: ${side.label} a ${odd(p.price)} en ${p.book}`}
       title={p.stale ? `${p.book}: leída hace más de 3 h, puede haber cambiado` : p.book}
@@ -47,11 +49,11 @@ function Split({ way, colors, live, h, labels }: { way: TwoWay; colors: [string,
 }
 
 export function OddsMain({ game, colors, odds }: { game: BasketGame; colors: Colors; odds?: MatchOdds }) {
-  const play = useIntro(`bk:${game.id}:odds`), slip = useOddsSlip(targetOfGame(game)), live = game.state === 'in';
+  const target = targetOfGame(game), play = useIntro(`bk:${game.id}:odds`), slip = { ...useOddsSlip(target, odds), usable: useUsable(target, odds) }, live = game.state === 'in';
   const winner = winnerOf(odds), totals = totalsOf(odds), spreads = spreadsOf(odds);
   return (
     <div className="flex flex-col gap-4">
-      {live && !!(winner || totals.length) && <p className="px-1 text-sm text-zinc-400">Son las cuotas de la última lectura: con el partido en juego pueden haber cambiado, así que no damos probabilidades.</p>}
+      <InPlayNote target={target} data={odds} />
       {winner && (
         <Card play={play} title="Quién gana" sub={live ? undefined : `Probabilidad según las cuotas de ${winner.book}, sin su margen. En blanco, la que más paga`}>
           <div className={twoCols}>
@@ -97,7 +99,7 @@ export function OddsMain({ game, colors, odds }: { game: BasketGame; colors: Col
       )}
       <div className="flex flex-col gap-3">
         {!!odds?.markets.length && <h2 className="px-1 text-xl font-bold text-zinc-50">Todas las cuotas</h2>}
-        <BasketOdds game={game} />
+        <BasketOdds game={game} noNote />
       </div>
     </div>
   );

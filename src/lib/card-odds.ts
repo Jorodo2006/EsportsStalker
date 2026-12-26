@@ -22,6 +22,7 @@ export function useCardOdd() {
   const qc = useQueryClient();
   const { addToSlip, toast } = useApp();
   return async (t: OddsTarget, side: CardSide) => {
+    if (t.started || t.done) { toast('El partido ha empezado: esa cuota es de antes y ya no vale'); return; }
     try {
       const data = await qc.fetchQuery({
         queryKey: t.sport === 'lol' ? ['odds', t.id] : ['odds', t.sport, t.id], queryFn: () => window.api.odds.match(t.match), staleTime: 60_000, meta: oddsMeta(t.match)

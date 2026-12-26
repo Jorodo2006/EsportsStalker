@@ -88,7 +88,8 @@ export default function MatchesView() {
     return [...m.entries()];
   }, [shown]);
 
-  const pending = useMemo(() => ofDay.filter(e => e.state !== 'completed').map(e => ({ id: e.id, a: e.teams[0], b: e.teams[1], start: e.startTime, ...(e.game ? { game: e.game } : {}) })), [ofDay]);
+  // Sólo los que no han empezado: en juego, las cuotas guardadas son de antes (lib/in-play.ts)
+  const pending = useMemo(() => ofDay.filter(e => e.state === 'unstarted').map(e => ({ id: e.id, a: e.teams[0], b: e.teams[1], start: e.startTime, ...(e.game ? { game: e.game } : {}) })), [ofDay]);
   const board = useQuery({
     queryKey: ['board', pending.map(e => e.id).join()], queryFn: () => window.api.odds.board(pending),
     enabled: showOdds && pending.length > 0, refetchInterval: 60_000

@@ -10,7 +10,7 @@ import { BET_EV, SIDE_LABEL, VERDICT_LABEL, type SideValue, type ValueData } fro
 import { ReliabilityMeter, ValuePanel, VerdictBadge } from '@/components/ValuePanel';
 import { Badge, Button, Empty, ErrorBox, Loading, chip, oddBtn, panelCls, ScrollRow, td, th } from '@/components/ui';
 import { BookHead, BookIcon, bookKey } from '@/components/BookIcon';
-import { ago, movesOf, type Move } from '@/components/BasketOdds';
+import { ago, InPlayNote, movesOf, useUsable, type Move } from '@/components/BasketOdds';
 import { SheetScroll, Scoreboard, SheetTabs } from '@/components/sport';
 import { useLolPhotos } from '@/components/Faces';
 import { PickAvatar } from '@/components/PickParts';
@@ -244,11 +244,13 @@ function OddsPanel({ match, eventName }: { match: MatchEvent; eventName: string 
   // Cualquier cuota va al cupón (allí se pone el stake y se registra como simple o combinada)
   // El ganador y el hándicap del partido entero llevan su ref para que el servidor los resuelva solo; lo de cada mapa, a mano
   const legOf = (market: string, sel: string, bk: string, price: number, r?: { key: string; out: string }): SlipLeg => ({
-    sport: 'lol', league: match.game ? leagueTag(match) : match.league, event: eventName, market, selection: sel, bookmaker: bk, odds: price, status: 'pending',
+    sport: 'lol', league: match.game ? leagueTag(match) : match.league, event: eventName, market, selection: sel, bookmaker: bk, odds: price, status: 'pending', quote: { sport: 'lol', match: match.id, start: match.startTime },
     ...(r && /^(moneyline|spread)\|0\|/.test(r.key) ? { ref: { sport: 'lol' as const, match: match.id, key: r.key, out: r.out, start: match.startTime } } : {}),
     // Con la clave del comparador, el cupón puede volver a leer la cuota (la misma consulta que esta pestaña)
-    ...(r ? { live: { match: { a: { name: a.name, code: a.code }, b: { name: b.name, code: b.code }, start: match.startTime, ...(match.game ? { game: match.game } : {}) }, key: r.key, out: r.out } } : {})
+    ...(r ? { live: { match: { a: { name: a.name, code: a.code }, b: { name: b.name, code: b.code }, start: match.startTime, ...(match.game ? { game: match.game } : {}) }, key: r.key, out: r.out, ...(data?.sources[bk]?.ts ? { at: data.sources[bk].ts } : {}) } } : {})
   });
+  const target = { started: match.state === 'inProgress', match: { a, b, start: match.startTime, sport: 'lol' as const } };
+  const usable = useUsable(target, data);
   const pick: Pick = (market, sel, bk, price, _add, r) => addToSlip(legOf(market, sel, bk, price, r));
   const picked: Picked = (market, sel, bk, r) => !!slip.length && inSlip(slip, legOf(market, sel, bk, 0, r));
 
@@ -271,6 +273,7 @@ function OddsPanel({ match, eventName }: { match: MatchEvent; eventName: string 
         </Empty>
       ) : (
         <>
+          <InPlayNote target={target} data={data} />
           <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-950 px-3 py-2 shadow-lg shadow-black/40">
             <div className="w-full min-w-0 sm:w-auto"><ScrollRow className="gap-1 sm:flex-wrap">
               {(['all', ...sections] as Section[]).map(s => (
@@ -300,10 +303,10 @@ function OddsPanel({ match, eventName }: { match: MatchEvent; eventName: string 
             return (
               <section key={s} className="space-y-3">
                 {section === 'all' && <h3 className="label-data flex items-center gap-2 pt-2 text-zinc-400"><span className="h-px w-4 bg-amber-500" />{SECTION_LABEL(s)}</h3>}
-                {s === 'players' && <PlayerLines markets={ms.filter(isPlayerLine)} books={books} value={value} onPick={pick} picked={picked} open={!closed.has('__jugadores')} onToggle={() => toggle('__jugadores')} />}
+                {s === 'players' && <PlayerLines usable={usable} markets={ms.filter(isPlayerLine)} books={books} value={value} onPick={pick} picked={picked} open={!closed.has('__jugadores')} onToggle={() => toggle('__jugadores')} />}
                 <div className="grid grid-cols-1 items-start gap-3 2xl:grid-cols-2">
                   {[...groupBy(ms.filter(m => !isPlayerLine(m)), m => m.group)].map(([group, lines]) => (
-                    <MarketCard key={group} title={shortGroup(group)} group={group} lines={lines} books={books} moves={moves} onPick={pick} picked={picked}
+                    <MarketCard key={group} usable={usable} title={shortGroup(group)} group={group} lines={lines} books={books} moves={moves} onPick={pick} picked={picked}
                       open={!closed.has(shortGroup(group))} onToggle={() => toggle(shortGroup(group))} />
                   ))}
                 </div>
@@ -327,8 +330,10 @@ function bestOf(prices: Record<string, number>, books: string[]) {
   return { bk, p, n };
 }
 
-function OddButton({ price, best, on, onClick, title, className, move }: { price?: number; best?: boolean; on?: boolean; onClick?: (add: boolean) => void; title?: string; className?: string; move?: Move | null }) {
+// off: se ve pero no se puede añadir (el partido ha empezado)
+function OddButton({ price, off, best, on, onClick, title, className, move }: { price?: number; off?: boolean; best?: boolean; on?: boolean; onClick?: (add: boolean) => void; title?: string; className?: string; move?: Move | null }) {
   if (!price) return <span className={cn('grid h-8 place-items-center font-mono text-xs text-zinc-700', className)}>–</span>;
+  if (off) return <span title="No se puede añadir: el partido ha empezado" className={cn('grid h-9 place-items-center text-[13px] text-zinc-400 tnum lg:h-8', className)}>{odd(price)}</span>;
   return (
     <button aria-pressed={!!on} onClick={e => onClick?.(e.shiftKey)} onContextMenu={e => { e.preventDefault(); onClick?.(true); }}
       title={title && title + (move ? ` · antes ${odd(move.before)}, cambió ${ago(move.at)}` : '') + (on ? ' · está en tu cupón: clic para quitarla' : ' · clic derecho: añadir a combinada')}
@@ -341,8 +346,8 @@ function OddButton({ price, best, on, onClick, title, className, move }: { price
 
 // Un mercado: selecciones en filas y una columna fija por casa (con su icono); la mejor cuota con el acento.
 // Se pliega pulsando la cabecera y los mercados largos se recortan.
-function MarketCard({ title, group, lines, books, moves, onPick, picked, open, onToggle }: {
-  title: string; group: string; lines: MarketLine[]; books: string[]; moves: Map<string, Move>; onPick: Pick; picked: Picked; open: boolean; onToggle: () => void;
+function MarketCard({ usable, title, group, lines, books, moves, onPick, picked, open, onToggle }: {
+  usable: (book: string) => boolean; title: string; group: string; lines: MarketLine[]; books: string[]; moves: Map<string, Move>; onPick: Pick; picked: Picked; open: boolean; onToggle: () => void;
 }) {
   const [all, setAll] = useState(false);
   const limit = 4;
@@ -371,7 +376,7 @@ function MarketCard({ title, group, lines, books, moves, onPick, picked, open, o
                     <span className="min-w-0 flex-1 text-[13px] leading-snug text-zinc-200 sm:pl-3 lg:truncate" title={o.label}>{o.label}</span>
                     <span className="hidden w-11 text-right font-mono text-[11px] tabular-nums text-zinc-400 sm:inline">{sum ? pct(inv[oi] / sum) : '–'}</span>
                     {books.map(bk => (
-                      <OddButton key={bk} className="w-16 sm:w-[72px]" price={o.prices[bk]} best={bests[oi].n > 1 && sameOdd(o.prices[bk], bests[oi].p)} on={picked(group, o.label, bk, { key: l.key, out: o.id })}
+                      <OddButton key={bk} off={!usable(bk)} className="w-16 sm:w-[72px]" price={o.prices[bk]} best={bests[oi].n > 1 && sameOdd(o.prices[bk], bests[oi].p)} on={picked(group, o.label, bk, { key: l.key, out: o.id })}
                         move={(() => { const mv = moves.get(`${bookKey(bk)}|${l.key}|${o.id}`); return mv && Math.abs(mv.now - o.prices[bk]) < 0.005 ? mv : null; })()}
                         title={`${bk}: registrar apuesta`} onClick={add => onPick(group, o.label, bk, o.prices[bk], add, { key: l.key, out: o.id })} />
                     ))}
@@ -427,8 +432,8 @@ function lineValue(m: MarketLine, name: string, books: string[], ctx: ValueCtx):
 // Líneas de jugador (kills, asistencias, muertes): una tabla por estadística con Más / Menos de cada casa,
 // la probabilidad estimada con las stats de los jugadores, el valor de la mejor cuota, la fiabilidad y el veredicto.
 // Al pulsar una fila se abre el mismo panel de valor que en la sección NBA.
-function PlayerLines({ markets, books, value, onPick, picked, open, onToggle }: {
-  markets: MarketLine[]; books: string[]; value: ValueCtx; onPick: Pick; picked: Picked; open: boolean; onToggle: () => void;
+function PlayerLines({ usable, markets, books, value, onPick, picked, open, onToggle }: {
+  usable: (book: string) => boolean; markets: MarketLine[]; books: string[]; value: ValueCtx; onPick: Pick; picked: Picked; open: boolean; onToggle: () => void;
 }) {
   const { settings } = useApp();
   const { data: bets = [] } = useQuery({ queryKey: ['bets'], queryFn: () => window.api.bets.list() });
@@ -523,11 +528,11 @@ function PlayerLines({ markets, books, value, onPick, picked, open, onToggle }: 
                   </> : <td colSpan={3} className="cursor-help px-2 py-1 text-center text-xs text-zinc-700" title={v.reason}>–</td>}
                   {cols.map(bk => [
                     <td key={bk + 'o'} className="border-l border-zinc-800/60 py-1 pl-2 pr-1" onClick={e => e.stopPropagation()}>
-                      <OddButton className={cn('w-16', ring('over', bk))} price={over?.prices[bk]} best={!!bo && bo.n > 1 && sameOdd(over?.prices[bk], bo.p)} on={!!over && picked(m.group, over.label, bk)}
+                      <OddButton className={cn('w-16', ring('over', bk))} off={!usable(bk)} price={over?.prices[bk]} best={!!bo && bo.n > 1 && sameOdd(over?.prices[bk], bo.p)} on={!!over && picked(m.group, over.label, bk)}
                         title={`${bk}: ${over?.label}`} onClick={add => over && onPick(m.group, over.label, bk, over.prices[bk], add)} />
                     </td>,
                     <td key={bk + 'u'} className="py-1 pl-1 pr-2" onClick={e => e.stopPropagation()}>
-                      <OddButton className={cn('w-16', ring('under', bk))} price={under?.prices[bk]} best={!!bu && bu.n > 1 && sameOdd(under?.prices[bk], bu.p)} on={!!under && picked(m.group, under.label, bk)}
+                      <OddButton className={cn('w-16', ring('under', bk))} off={!usable(bk)} price={under?.prices[bk]} best={!!bu && bu.n > 1 && sameOdd(under?.prices[bk], bu.p)} on={!!under && picked(m.group, under.label, bk)}
                         title={`${bk}: ${under?.label}`} onClick={add => under && onPick(m.group, under.label, bk, under.prices[bk], add)} />
                     </td>
                   ])}
@@ -537,8 +542,8 @@ function PlayerLines({ markets, books, value, onPick, picked, open, onToggle }: 
                     <td colSpan={nCols} className="px-4 py-4">
                       <div className="max-w-3xl">
                         <ValuePanel v={v.data} bank={bank}
-                          onBet={s => { const o = outcomeOf(s); if (o && s.book) onPick(m.group, o.label, s.book, s.price); }}
-                          onSlip={s => { const o = outcomeOf(s); if (o && s.book) onPick(m.group, o.label, s.book, s.price, true); }} />
+                          onBet={!cols.every(usable) ? undefined : s => { const o = outcomeOf(s); if (o && s.book) onPick(m.group, o.label, s.book, s.price); }}
+                          onSlip={!cols.every(usable) ? undefined : s => { const o = outcomeOf(s); if (o && s.book) onPick(m.group, o.label, s.book, s.price, true); }} />
                       </div>
                     </td>
                   </tr>

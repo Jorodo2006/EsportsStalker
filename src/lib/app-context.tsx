@@ -8,6 +8,8 @@ import { listenOdds } from './odds-live';
 import { askLogin, useMember, useUser } from '@/components/AuthGate';
 import { backTo, currentRoute, navigate, startHistory } from './history';
 import { sameLeg } from './slip-has';
+import { quoteOf, realLive } from './in-play';
+import { inPlayNow } from './use-started';
 import { listDay, localDay, parseRoute, titleOf, type Route, type View } from './route';
 import { busiestSport } from './live';
 
@@ -201,6 +203,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     addToSlip(l) {
       const same = (x: SlipLeg) => sameLeg(x, l);
       if (slip.some(same)) { setSlip(s => s.filter(x => !same(x))); toast('Quitada del cupón'); return; }
+      // Con el partido empezado, una cuota de antes no entra (una pantalla puede llevar minutos abierta). Las de directo, sí
+      const q = quoteOf(l);
+      if (q && inPlayNow(qc, q.match) && !realLive(l.bookmaker, l.live?.at, q.start)) { toast('El partido ha empezado: esa cuota es de antes y ya no vale'); return; }
       // La hora a la que se vio la cuota, para decir en el cupón de cuándo es
       setSlip(s => [...s, { sport: route.app, ...l, ...(l.live ? { live: { ...l.live, at: l.live.at ?? Date.now() } } : {}) }]);
       toast(`Añadida al cupón (${slip.length + 1})`);

@@ -24,7 +24,9 @@ function useCopyBet() {
   return (shareId: string, from: string, b: SharedBetData, note: string) => {
     openBet({
       sport: b.sport, league: b.league, event: b.event, market: b.market, selection: b.selection, bookmaker: b.bookmaker, odds: b.odds,
-      ...(b.legs?.length ? { legs: b.legs.map(l => ({ ...l, status: 'pending' as const })) } : {}), ...(b.ref ? { ref: b.ref } : {}),
+      // La cuota es de cuando la apuntó: con el partido empezado ya no vale, salvo que escribas la de tu boleto
+      ...(b.ref ? { quote: { sport: b.ref.sport, match: b.ref.match, start: b.ref.start } } : {}),
+      ...(b.legs?.length ? { legs: b.legs.map(l => ({ ...l, status: 'pending' as const, ...(l.ref ? { quote: { sport: l.ref.sport, match: l.ref.match, start: l.ref.start } } : {}) })) } : {}), ...(b.ref ? { ref: b.ref } : {}),
       status: 'pending', notes: `Me la pasó ${from}${note ? `: ${note}` : ''}`
     });
     window.api.shared.copied(shareId).then(() => { qc.invalidateQueries({ queryKey: ['shared'] }); qc.invalidateQueries({ queryKey: ['chat'] }); }).catch(() => {});

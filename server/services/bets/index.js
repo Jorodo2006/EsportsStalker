@@ -28,6 +28,7 @@ const ticket = require('./ticket');
 const canal = require('./canal/canal');
 const health = require('./health');
 const usage = require('./usage');
+const enJuego = require('./en-juego');
 const ipOf = req => String(req.headers['x-real-ip'] || req.socket?.remoteAddress || '');
 
 // Una apuesta apuntada a mano se enlaza a su partido en la pasada del resolvedor: tras guardar se lanza una enseguida (una para
@@ -167,6 +168,10 @@ const routes = [
   ['GET', '/api/bets', ({ req }) => store.listBets(who(req).id)],
   ['POST', '/api/bets', async ({ req, body }) => {
     const u = who(req);
+    // Una cuota que ha puesto la app no se apunta si su partido ya ha empezado (en-juego.js). Lo escrito a mano y los cambios de una ya
+    // apuntada, sí
+    const own = body?.id ? await store.getOwnBet(u.id, body.id) : null;
+    if (!own) await enJuego.check(body);
     // canal: una apuesta nueva marcada «Subir a Telegram» en el cupón (sólo administradores): canal.registrar la apunta en la cuenta
     // oficial (y en la suya con personal) y deja su pronóstico en la bandeja. canalStake: el stake en unidades que se publica
     if (u.isAdmin && body?.canal === true && !body.id) {
@@ -174,13 +179,15 @@ const routes = [
       soonSettle();
       return bet;
     }
-    if (!body?.id || !(await store.getOwnBet(u.id, body.id))) store.checkNewStake(body);
+    if (!own) store.checkNewStake(body);
     const bet = await store.saveBet(u.id, body || {});
     soonSettle();
     // Si ya tenía pronóstico, se rehace o sale su resultado. Sin esperar, que no frene el guardado
     canal.alGuardar(u.id, bet).catch(e => console.error('canal:', e.message));
     return bet;
   }],
+  // Cuáles de estos partidos han empezado ya: el cupón lo pregunta mientras tiene selecciones
+  ['POST', '/api/bets/started', async ({ req, body }) => { who(req); return Promise.all((Array.isArray(body?.list) ? body.list.slice(0, 30) : []).map(enJuego.started)); }],
   ['DELETE', '/api/bets/:id', async ({ req, params }) => {
     const id = who(req).id;
     const out = await store.deleteBet(id, params.id);

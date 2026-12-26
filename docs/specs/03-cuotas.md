@@ -167,6 +167,8 @@ programadas, de LoL, baloncesto y tenis). Todo lo leído se guarda en PostgreSQL
 - **Lector colgado**: cada lectura tiene 4 min como mucho (`JOB_MAX` en `server/lector/runner.js`); si se pasa, se cierra el
   navegador, las casas que faltan se dan por fallidas («no ha terminado en 4 min») y el lector sigue con la siguiente. Antes una
   lectura colgada (pasó al cambiar de red a mitad) lo dejaba parado hasta reiniciar el contenedor.
+- **En juego**: las cuotas guardadas son de antes de empezar. Se ven con «Antes del partido» y no son botones; las leídas en directo
+  con *Actualizar cuotas* se pueden añadir durante 60 s (`src/lib/in-play.ts`, `InPlayNote` y `useUsable` de `BasketOdds.tsx`).
 - **Pestañas de sección** fijas arriba: Todo, Partido, Mapa N, Jugadores y Otros.
 - **Mercados plegables**: el estado se guarda en `localStorage` con la clave `oddsClosed`, y hay *Plegar/Desplegar todo*.
 - **Columnas**: una fija por casa destacada (`featuredBooks`), con su icono. Para usar iconos reales, deja

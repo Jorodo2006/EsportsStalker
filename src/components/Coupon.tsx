@@ -9,13 +9,15 @@
 // su importe; sin él no hace falta importe). Los dos se apagan después de cada registro
 import { localDay } from '@/lib/route';
 import { useId, useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ChevronDown, Pencil, RefreshCw, Send, Ticket, Trash2, User, X } from 'lucide-react';
 import { useApp, useCurrency, useWallet } from '@/lib/app-context';
 import { cn, decEs, money, odd, stakeCanalDe, stakeOf } from '@/lib/format';
-import type { AutoJob, BetDraft, MatchOdds, SlipLeg, SlipLive } from '@/lib/types';
+import type { AutoJob, BetDraft, BetLeg, MatchOdds, SlipLeg, SlipLive } from '@/lib/types';
 import { selectionText } from '@/lib/period-text';
 import { ageOf, applyOdds, isStale, matchKeyOf } from '@/lib/slip-live';
+import { blocked, quoteOf, realLive } from '@/lib/in-play';
+import { useNow, useStarted } from '@/lib/use-started';
 import { jobStage, waitJob } from '@/lib/odds-read';
 import { comboOdds } from './BetForm';
 import { Button, chip, PlayNotice, seg } from './ui';
@@ -30,6 +32,12 @@ const num = (v: string) => stakeOf(v).n;
 // verano) quedaba con la fecha del día anterior, y el resumen del día del canal de Telegram, que iba por la fecha, no la contaba
 const today = () => localDay();
 const keyOf = (l: SlipLeg) => `${l.event}|${l.market}|${l.selection}`;
+
+// Una selección para guardarla en una combinada: sin lo del cupón y con de dónde sale su cuota (lo comprueba el servidor)
+function withQuote({ bookmaker, live, ...l }: SlipLeg): BetLeg {
+  const quote = quoteOf({ ...l, bookmaker, live });
+  return { ...l, ...(quote ? { quote } : {}) };
+}
 
 export function Coupon({ docked }: { docked?: boolean }) {
   const { slip, removeFromSlip, keepInSlip, updateSlip, clearSlip, openBet, betDraft, toast } = useApp();
@@ -70,6 +78,21 @@ export function Coupon({ docked }: { docked?: boolean }) {
     });
     return () => { off = true; };
   }, [unchecked]);
+  // Qué partidos han empezado, según el servidor (tenis y MMA empiezan antes o después de su hora). Si no contesta, lo que haya en juego
+  // y la hora. Una cuota de antes de un partido empezado ya no se puede usar (lib/in-play.ts)
+  const quotes = slip.map(quoteOf);
+  const asked = quotes.filter(q => q?.start && +new Date(q.start) < Date.now() + 6 * 3600e3).map(q => ({ sport: q!.sport, match: q!.match, start: q!.start }));
+  const uniq = [...new Map(asked.map(q => [JSON.stringify(q), q])).values()].slice(0, 30);
+  const startedQ = useQuery({ queryKey: ['started', JSON.stringify(uniq)], queryFn: async () => { const r = await window.api.bets.started(uniq); return Object.fromEntries(uniq.map((q, i) => [JSON.stringify(q), r[i]])) as Record<string, boolean>; }, enabled: member && uniq.length > 0, refetchInterval: 20_000, retry: 1, placeholderData: keepPreviousData });
+  const playing = useStarted();
+  const began = (l: SlipLeg) => {
+    const q = quoteOf(l);
+    if (!q) return false;
+    if (q.match && playing.has(q.match)) return true;
+    return startedQ.data?.[JSON.stringify({ sport: q.sport, match: q.match, start: q.start })] ?? ((!member || startedQ.isError) && !!q.start && +new Date(q.start) <= Date.now());
+  };
+  const now = useNow(5000, slip.some(began));
+  const off = (l: SlipLeg) => blocked(l, began(l), Math.max(now, Date.now()));
   // El flotante desplegado tapa casi toda la pantalla del móvil: atrás del navegador lo pliega
   useBackLayer(!docked && open && slip.length > 0 && !betDraft, () => setOpen(false));
   if (!slip.length) return docked ? <EmptyCoupon balance={money(w.balance, cur)} /> : null;
@@ -81,8 +104,9 @@ export function Coupon({ docked }: { docked?: boolean }) {
   // Por qué no se puede pulsar «Combinada»: escrito debajo, porque en el móvil no hay ratón que pasar por encima
   const noCombo = canCombo ? '' : clash ? 'Para combinar, quita una: hay dos selecciones del mismo mercado y partido.' : 'Para una combinada, añade al menos dos selecciones.';
   const m = mode === 'combo' && canCombo ? 'combo' : 'single';
-  const total = m === 'combo' ? num(comboStake) : slip.reduce((s, l) => s + num(stakes[keyOf(l)] || ''), 0);
-  const win = m === 'combo' ? num(comboStake) * comboOdds(slip) : slip.reduce((s, l) => s + num(stakes[keyOf(l)] || '') * l.odds, 0);
+  const gone = slip.filter(off), ok = slip.filter(l => !off(l));
+  const total = m === 'combo' ? num(comboStake) : ok.reduce((s, l) => s + num(stakes[keyOf(l)] || ''), 0);
+  const win = m === 'combo' ? num(comboStake) * comboOdds(slip) : ok.reduce((s, l) => s + num(stakes[keyOf(l)] || '') * l.odds, 0);
   const setAll = (v: string) => setStakes(Object.fromEntries(slip.map(l => [keyOf(l), v])));
   const books = [...new Set(slip.map(l => l.bookmaker).filter(Boolean))];
   const live = slip.filter(l => l.live);
@@ -90,7 +114,7 @@ export function Coupon({ docked }: { docked?: boolean }) {
   // Sólo a la cuenta oficial: va con el stake de Telegram y el importe no hace falta
   const sinImporte = aOficial && !personal;
   // Con un importe mal escrito no se registra nada, aunque los demás estén bien: se saltaba esa apuesta sin decirlo
-  const badStake = !sinImporte && (m === 'combo' ? !!stakeOf(comboStake).error : slip.some(l => stakeOf(stakes[keyOf(l)] || '').error));
+  const badStake = !sinImporte && (m === 'combo' ? !!stakeOf(comboStake).error : ok.some(l => stakeOf(stakes[keyOf(l)] || '').error));
 
   // Vuelve a leer las cuotas de los partidos del cupón (con cuenta, el lector las trae al momento; sin cuenta, las de la última
   // lectura automática) y las pone en cada selección, diciendo cuáles han cambiado y cuáles ya no están
@@ -121,9 +145,11 @@ export function Coupon({ docked }: { docked?: boolean }) {
 
   async function place() {
     if (!member) { askLogin({ mode: 'register', why: 'Para apuntar tus apuestas y llevar tu cartera hace falta una cuenta. El cupón se queda como está.' }); return; }
-    if (badStake) return;
+    if (badStake || !ok.length || (m === 'combo' && gone.length)) return;
     setSaving(true);
     const canal = isAdmin && toCanal;
+    // Las que ya se han guardado salen del cupón aunque falle otra: si no, al repetir se apuntarían dos veces
+    const done = new Set<string>();
     try {
       if (canal && !stakeCanal) throw new Error('Escribe el stake con el que sale en Telegram: más de 0 y hasta 5');
       const o = { canal, stake: stakeCanal ?? undefined, personal: aOficial && personal };
@@ -131,20 +157,19 @@ export function Coupon({ docked }: { docked?: boolean }) {
         if (!sinImporte && !num(comboStake)) throw new Error('Pon cuánto le metes a la combinada');
         await window.api.bets.save({
           date: today(), stake: num(comboStake), status: 'pending', bookmaker: books.length === 1 ? books[0] : '',
-          legs: slip.map(({ bookmaker: _, live: __, ...l }) => ({ ...l, status: 'pending' }))
+          legs: slip.map(withQuote).map(l => ({ ...l, status: 'pending' }))
         } as BetDraft, o);
       } else {
-        const list = sinImporte ? slip : slip.filter(l => num(stakes[keyOf(l)] || ''));
+        const list = sinImporte ? ok : ok.filter(l => num(stakes[keyOf(l)] || ''));
         if (!list.length) throw new Error('Pon el stake de al menos una apuesta');
         for (const l of list) {
+          const quote = quoteOf(l);
           await window.api.bets.save({
             date: today(), sport: l.sport, league: l.league, event: l.event, market: l.market, selection: l.selection,
-            odds: l.odds, bookmaker: l.bookmaker || '', stake: num(stakes[keyOf(l)] || ''), status: 'pending', ref: l.ref
+            odds: l.odds, bookmaker: l.bookmaker || '', stake: num(stakes[keyOf(l)] || ''), status: 'pending', ref: l.ref, ...(quote ? { quote } : {})
           }, o);
+          done.add(keyOf(l));
         }
-        // Las que no tenían stake se quedan en el cupón
-        const done = new Set(list.map(keyOf));
-        keepInSlip(l => !done.has(keyOf(l)));
       }
       await qc.invalidateQueries({ queryKey: ['bets'] });
       if (m === 'combo') clearSlip();
@@ -153,8 +178,12 @@ export function Coupon({ docked }: { docked?: boolean }) {
       toast(`${m === 'combo' ? 'Combinada registrada' : 'Apuestas registradas'}${donde}${canal ? ' · pronóstico en la bandeja de Telegram' : ''}`);
       // El borrador lo hace el servidor después de guardar (caras y tarjeta): el número del menú Telegram se pone al día a los 4 s
       if (canal) setTimeout(() => qc.invalidateQueries({ queryKey: ['admin', 'canal'] }), 4000);
-    } catch (e) { toast((e as Error).message); }
-    finally { setSaving(false); }
+    } catch (e) { toast((e as Error).message); if (done.size) qc.invalidateQueries({ queryKey: ['bets'] }); startedQ.refetch(); }
+    finally {
+      // Las que no tenían importe, o no se han podido guardar, se quedan
+      if (done.size) keepInSlip(l => !done.has(keyOf(l)));
+      setSaving(false);
+    }
   }
 
   const quick = (on: boolean) => cn(chip(on), 'justify-center px-0 font-mono tnum');
@@ -201,13 +230,22 @@ export function Coupon({ docked }: { docked?: boolean }) {
                   </div>
                   <div className="mt-0.5 line-clamp-2 text-sm font-semibold leading-[18px] text-zinc-50">{decEs(selectionText(l.market, l.selection))}</div>
                   <div className="truncate font-mono text-[11px] text-zinc-500">{[SPORT_TAG[l.sport || 'lol'], l.event].filter(Boolean).join(' · ')}</div>
-                  {l.live && <LiveNote live={l.live} odds={l.odds} />}
+                  {off(l) ? (
+                    <div role="alert" className="mt-1 text-[12px] leading-snug text-rose-300">
+                      <b className="font-semibold">El partido ha empezado.</b> Esta cuota ya no vale.{' '}
+                      <button type="button" className="cursor-pointer text-zinc-300 underline underline-offset-2 hover:text-zinc-50" title="Abre el formulario para escribir la cuota de tu boleto"
+                        onClick={() => openBet({ sport: l.sport, league: l.league, event: l.event, market: l.market, selection: l.selection, bookmaker: l.bookmaker, ref: l.ref })}>Ya la tenía apostada</button>
+                    </div>
+                  ) : <>
+                    {l.live && <LiveNote live={l.live} odds={l.odds} />}
+                    {began(l) && realLive(l.bookmaker, l.live?.at, quoteOf(l)?.start, Date.now()) && <div className="mt-1 text-[11px] text-rose-300">Cuota en directo: vale un minuto desde que se lee</div>}
+                  </>}
                 </div>
                 <button title="Quitar" onClick={() => removeFromSlip(i)} className="grid h-6 w-6 cursor-pointer place-items-center rounded-md text-zinc-500 transition hover:bg-rose-500/15 hover:text-rose-300"><X size={14} /></button>
               </div>
               <div className="mt-2 flex items-center gap-2">
-                <span className={cn('whitespace-nowrap font-mono text-sm font-bold tnum', l.live?.gone ? 'text-zinc-500 line-through' : 'text-amber-400')}>@ {odd(l.odds)}</span>
-                {m === 'single' && <>
+                <span className={cn('whitespace-nowrap font-mono text-sm font-bold tnum', l.live?.gone || off(l) ? 'text-zinc-500 line-through' : 'text-amber-400')}>@ {odd(l.odds)}</span>
+                {m === 'single' && !off(l) && <>
                   <span className="ml-auto hidden font-mono text-[11px] text-zinc-500 min-[380px]:inline">gana <b className="font-semibold text-emerald-400 tnum">{money(num(stakes[keyOf(l)] || '') * (l.odds - 1), cur)}</b></span>
                   <StakeInput value={stakes[keyOf(l)] || ''} onChange={v => setStakes(s => ({ ...s, [keyOf(l)]: v }))} cur={cur} />
                 </>}
@@ -275,11 +313,12 @@ export function Coupon({ docked }: { docked?: boolean }) {
                 : `Se apunta en ${oficialNombre} con el stake de Telegram. No cuenta en tus estadísticas y el importe no hace falta.`}</div>
             </div>
           )}
+          {!!gone.length && <p role="alert" className="text-xs text-rose-300">{m === 'combo' ? 'Para registrar la combinada, quita las selecciones de partidos que ya han empezado.' : ok.length ? 'Las de partidos que ya han empezado no se registran.' : 'No se puede registrar: el partido ha empezado.'}</p>}
           {badStake && <p role="alert" className="text-xs text-rose-300">{m === 'combo' ? 'Corrige el importe para poder registrar la combinada.' : 'Hay un importe mal escrito: corrígelo o bórralo para poder registrar.'}</p>}
           <div className="flex gap-1.5">
-            <Button className="h-10 flex-1" disabled={saving || badStake || (!total && !sinImporte)} onClick={place}>{m === 'combo' ? 'Registrar combinada' : 'Registrar apuestas'}</Button>
+            <Button className="h-10 flex-1" disabled={saving || badStake || !ok.length || (m === 'combo' && !!gone.length) || (!total && !sinImporte)} onClick={place}>{m === 'combo' ? 'Registrar combinada' : 'Registrar apuestas'}</Button>
             {m === 'combo' && <Button variant="secondary" className="h-10 w-10" size="icon" title="Abrir en el formulario (más opciones)"
-              onClick={() => openBet({ legs: slip.map(({ bookmaker: _, live: __, ...l }) => l), stake: num(comboStake) || undefined, bookmaker: books.length === 1 ? books[0] : '', fromSlip: true })}><Pencil size={15} /></Button>}
+              onClick={() => openBet({ legs: slip.map(l => (off(l) ? { ...withQuote({ ...l, quote: undefined }), odds: 0, quote: undefined } : withQuote(l))), stake: num(comboStake) || undefined, bookmaker: books.length === 1 ? books[0] : '', fromSlip: true })}><Pencil size={15} /></Button>}
             <Button variant="secondary" className="h-10 w-10" size="icon" title="Vaciar el cupón" onClick={clearSlip}><Trash2 size={15} /></Button>
           </div>
           <PlayNotice className="text-center" />

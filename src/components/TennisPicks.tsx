@@ -5,6 +5,7 @@
 // Challenger tienen su propio motor (servicio challenger).
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useModelFocus } from '@/lib/use-model-focus';
+import { useStarted } from '@/lib/use-started';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { AlertTriangle, CalendarX, ChevronRight, Plus } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
@@ -95,6 +96,7 @@ export function useUpcomingTennis() {
   const [tour, setTour] = useState<'all' | Circuit>('all');
   const [matchId, setMatchId] = useState('');
   const [book] = usePickBook('tennis');
+  const started = useStarted();
   const wanted = range === NEXT ? days.slice(0, 2) : [range];
   const qs = useQueries({ queries: wanted.map(d => boardQuery(d, book)) });
   const stamp = qs.map(q => q.dataUpdatedAt).join();
@@ -109,8 +111,9 @@ export function useUpcomingTennis() {
     return { tours, byTour, matches: byTour.filter(x => !matchId || x.m.id === matchId), noOdds };
   }, [stamp, range, tour, matchId, book]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const live = (x: { m: { id: string } }) => started.has(x.m.id);
   return {
-    ...r, days, range, tour, matchId, book,
+    ...r, byTour: r.byTour.filter(x => !live(x)), matches: r.matches.filter(x => !live(x)), days, range, tour, matchId, book,
     loading: qs.some(q => q.isLoading), error: qs.find(q => q.error)?.error,
     pickRange: (v: string) => { setRange(v); setMatchId(''); },
     pickTour: (t: 'all' | Circuit) => { setTour(t); setMatchId(''); },
@@ -457,13 +460,15 @@ export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtr
 // Del modelo de tenis con los datos de los Challenger (challengerBoardOf del servicio tennis); el ganador lo recomienda su motor aparte
 // (ChallengerBoard, ChallengerPicksPanel). days: los de la pantalla; id: sólo ese partido (su pestaña Recomendaciones)
 export function ChallengerMarkets({ days, until, id, onOpen }: { days: string[]; until?: number; id?: string; onOpen?: (x: TennisBoardMatch) => void }) {
+  const started = useStarted();
   const member = useMember(); // piden cuenta, como el resto de recomendaciones (la pestaña del partido la ve también quien no la tiene)
   const qs = useQueries({ queries: days.map(d => ({ enabled: member, queryKey: ['tennis', 'board', d, 'challenger'], queryFn: () => window.api.tennis.picksBoard(d, undefined, 'challenger'), staleTime: 60_000, refetchInterval: 3 * 60e3, retry: false })) });
   const stamp = qs.map(q => q.dataUpdatedAt).join();
   const matches = useMemo(() => qs.flatMap(q => q.data?.matches ?? []).filter(x => (!id || x.m.id === id) && (!until || +new Date(x.m.date) <= until)), [stamp, id, until]); // eslint-disable-line react-hooks/exhaustive-deps
   if (qs.some(q => q.isLoading)) return <Loading label="Calculando sets, juegos y hándicap…" />;
-  if (!matches.length) return null;
-  return <TennisPicksBoard matches={matches} circuit="challenger" onOpen={id ? undefined : onOpen} />;
+  const pending = matches.filter(x => !started.has(x.m.id));
+  if (!pending.length) return null;
+  return <TennisPicksBoard matches={pending} circuit="challenger" onOpen={id ? undefined : onOpen} />;
 }
 
 // ---------- Pantallas ----------
@@ -521,7 +526,8 @@ function TennisPicksPageInner({ onOpen, onOpenChallenger }: { onOpen: (x: Tennis
 function TennisDayPicksInner({ date, onOpen, onAll, onOpenChallenger }: { date: string; onOpen: (x: TennisBoardMatch) => void; onAll: () => void; onOpenChallenger: (id: string, day: string) => void }) {
   const q = useQuery({ ...boardQuery(date), enabled: date >= today() });
   const minOdds = useMemo(() => { const m = loadPrefs().minOdds; return MIN_ODDS.includes(m) ? m : DEFAULT_MIN_ODDS; }, []);
-  const matches = useMemo(() => q.data?.matches ?? [], [q.data]);
+  const started = useStarted();
+  const matches = useMemo(() => (q.data?.matches ?? []).filter(x => !started.has(x.m.id)), [q.data, started.key]); // eslint-disable-line react-hooks/exhaustive-deps
   useLogPicks(matches);
   const focus = useModelFocus();
   const best = useMemo(() => dayBest(matches, minOdds, 4, focus), [matches, minOdds, focus]);

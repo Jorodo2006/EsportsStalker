@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useApp, useCurrency } from '@/lib/app-context';
+import { useStarted } from '@/lib/use-started';
 import { ageMinutes, bestStakes } from '@/lib/surebets';
 import { jobFailed, jobStage, waitJob } from '@/lib/odds-read';
 import { cn, decEs, fmtTime, money, odd, pct, shortDay } from '@/lib/format';
@@ -44,8 +45,10 @@ export function Surebets() {
   });
   // Un aviso nuevo puede ser una surebet: se vuelve a mirar
   useEffect(() => window.api.onAlert(() => qc.invalidateQueries({ queryKey: ['surebets'] })), [qc]);
+  // Con el partido empezado, fuera: las cuotas son de antes
+  const started = useStarted();
   // Las del deporte elegido, de más a menos beneficio, y cuántas hay de cada uno para los filtros
-  const { items, counts } = filterSurebets(data?.list ?? [], sport);
+  const { items, counts } = filterSurebets((data?.list ?? []).filter(m => !started.match(m.match)), sport);
   const faces = useMatchFaces(items.map(({ m, a }) => ({ match: m.match, keys: [a.key] })));
 
   return (
@@ -108,7 +111,7 @@ function SurebetCard({ m, a, amount, cur, faces }: { m: SurebetMatch; a: Surebet
   const age = ageMinutes(m.read, [...new Set(a.legs.map(l => l.book))]);
   const event = `${m.match.a.name} - ${m.match.b.name}`;
   const note = (l: { label: string; price: number; book: string; stake: number }) => openBet({
-    sport: m.match.sport, league: m.match.league, event, market: a.market, selection: l.label, odds: l.price, bookmaker: l.book, ...(r ? { stake: l.stake } : {})
+    sport: m.match.sport, league: m.match.league, event, market: a.market, selection: l.label, odds: l.price, bookmaker: l.book, quote: { sport: m.match.sport, start: m.match.start, book: l.book }, ...(r ? { stake: l.stake } : {})
   });
 
   async function reread() {

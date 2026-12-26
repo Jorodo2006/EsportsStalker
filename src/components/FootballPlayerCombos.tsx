@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useCurrency } from '@/lib/app-context';
+import { useStarted } from '@/lib/use-started';
 import type { PickBook } from '@/lib/basket-picks';
 import { money, odd } from '@/lib/format';
 import { bookQuery } from '@/lib/pick-book';
@@ -37,9 +38,10 @@ export function FootballPlayerCombos({ date, book }: { date: string; book: PickB
   const [stake, setStake] = useState(10);
   const [prices, setPrices] = useState<Prices | null>(null);
   const q = useQuery({ queryKey: ['football', 'picks-combos', date, book], queryFn: () => window.api.football.picksCombos(date, bookQuery(book)), staleTime: 3 * 60e3, refetchInterval: 5 * 60e3, retry: false });
+  const started = useStarted();
   if (q.isLoading) return <Loading label="Mirando los últimos partidos de los jugadores de cada partido (la primera vez del día puede tardar un minuto)…" />;
   if (q.error) return <ErrorBox error={q.error} />;
-  const all = q.data ?? [];
+  const all = (q.data ?? []).filter(l => !started.has(l.match));
   if (!all.length) return <Empty>Ese día no hay partidos por jugar con datos suficientes de sus jugadores (el modelo de jugadores es de las ligas de hombres y la A-League).</Empty>;
   const priced = all.filter(l => l.odds);
   // Con cuotas de las casas si hay de 2 partidos o más (si no, no sale ninguna combinada entre partidos); si no, la cuota justa

@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '@/lib/app-context';
+import { useStarted } from '@/lib/use-started';
 import { ageText } from '@/lib/book-age';
 import { cn, decEs, fmtTime, odd, pct, shortDay } from '@/lib/format';
 import type { Bet365EdgeMatch } from '@/lib/types';
@@ -24,7 +25,8 @@ const signedPct = (v: number) => `${v > 0 ? '+' : '−'}${pct(Math.abs(v))}`;
 export function Bet365Edges() {
   const [sport, setSport] = useState<SportF>('all');
   const { data, isLoading, error } = useQuery({ queryKey: ['bet365-edges'], queryFn: () => window.api.odds.bet365(), staleTime: 2 * 60e3, refetchInterval: 5 * 60e3 });
-  const all = data?.list ?? [];
+  const started = useStarted();
+  const all = (data?.list ?? []).filter(m => !started.match(m.match));
   const list = sport === 'all' ? all : all.filter(m => m.match.sport === sport);
   const count = (s: SportF) => (s === 'all' ? all.length : all.filter(m => m.match.sport === s).length);
   const faces = useMatchFaces(list.map(m => ({ match: m.match, keys: m.edges.map(e => e.key) })));
@@ -99,7 +101,7 @@ function MatchEdges({ m, faces }: { m: Bet365EdgeMatch; faces: ReturnType<typeof
               <span className="block text-xs text-zinc-500 tnum">paga {signedPct(e.diff)} · prob. {pct(e.p)}</span>
             </div>
             <Button size="sm" variant="secondary" className="self-start sm:self-auto" title="Apuntar esta apuesta en Mis apuestas"
-              onClick={() => openBet({ sport: m.match.sport, league: m.match.league, event, market: e.market, selection: e.label, odds: e.price, bookmaker: 'Bet365' })}>
+              onClick={() => openBet({ sport: m.match.sport, league: m.match.league, event, market: e.market, selection: e.label, odds: e.price, bookmaker: 'Bet365', quote: { sport: m.match.sport, start: m.match.start, book: 'Bet365' } })}>
               Apuntar
             </Button>
           </li>

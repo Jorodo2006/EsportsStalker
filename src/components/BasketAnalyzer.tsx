@@ -183,7 +183,7 @@ export function BasketAnalyzer({ player, games = [], injuries = [], odds }: { pl
           <ValuePanel bank={bank}
             v={{ line: L!, pOver: R.pOver, pUnder: R.pUnder, pPush: R.pPush, fairOver: R.fairOver, fairUnder: R.fairUnder, margin: R.market.margin, exact: R.market.exact, sides: R.sides, rel: R.rel, verdict: R.verdict, gap: R.gap, cheap: R.cheap, minEv: MIN_PICK_EV }}
             side={side} onSide={setSide}
-            onSlip={s => addToSlip({ sport: 'basket', status: 'pending', ...betOf(s) })} />
+            onSlip={game && game.state !== 'pre' ? undefined : s => addToSlip({ sport: 'basket', status: 'pending', ...betOf(s) })} />
           <div className="flex flex-col gap-5">
             <Card title={`Proyección: ${fx(R.mu)} ${M.short}`} action={<span className="text-xs text-zinc-500">{fx(R.projMin)} min previstos</span>}>
               <div className="flex flex-wrap gap-1.5">

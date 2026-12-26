@@ -53,7 +53,7 @@ export function winnerText(f: MmaFight): string {
 // El combate para el lector, el comparador y el cupón. a es la esquina roja; event, el cartel, con el que el lector encuentra el
 // grupo del evento en Betway
 export const targetOfFight = (f: MmaFight): OddsTarget => ({
-  id: f.id, done: f.state === 'post' || !!f.cancelled, sport: 'mma', event: `${f.a.name} vs ${f.b.name}`, league: f.orgName,
+  id: f.id, done: f.state === 'post' || !!f.cancelled, started: f.state === 'in', sport: 'mma', event: `${f.a.name} vs ${f.b.name}`, league: f.orgName,
   match: { a: { name: f.a.name, code: '', alt: f.a.alt }, b: { name: f.b.name, code: '', alt: f.b.alt }, start: f.date, sport: 'mma', league: f.org, event: f.event }
 });
 
