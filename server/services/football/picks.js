@@ -12,6 +12,7 @@ const Sc = require('./scorers');
 const Season = require('./season');
 const T = require('./totals');
 const TS = require('./ticket-stats');
+const TL = require('./team-lines');
 const { lineupOf } = require('./props');
 const { FOCUS, bestValue, rules } = require('../../shared/focus');
 const Props = require('./props');
@@ -34,7 +35,7 @@ const MIN_PRICE = 1.15;
 const MAX_PRICE_HARD = 12;
 const REFIT_MS = 3 * 3600e3;
 
-const DEFAULT_W = { match: W_MODEL, player: 0.3, corners: 0.2, focus: 'balanced' };
+const DEFAULT_W = { match: W_MODEL, player: 0.3, corners: 0.2, teams: 0.2, focus: 'balanced' };
 let weightsCache = { t: 0, w: DEFAULT_W };
 const okW = v => (typeof v === 'number' && v >= 0 && v <= 0.5 ? v : null);
 // Los pesos de hoy (bets, tuning.js) y el foco de las recomendaciones (shared/focus.js), cada 10 min; si bets no responde, los
@@ -44,7 +45,7 @@ async function weightsNow() {
   try {
     const r = await client.call('bets', 'GET', '/internal/model-weights', undefined, 5000);
     const f = r?.football || {};
-    weightsCache = { t: Date.now(), w: { match: okW(f.match) ?? DEFAULT_W.match, player: okW(f.player) ?? DEFAULT_W.player, corners: okW(f.corners) ?? DEFAULT_W.corners, focus: FOCUS.includes(r?.focus) ? r.focus : 'balanced' } };
+    weightsCache = { t: Date.now(), w: { match: okW(f.match) ?? DEFAULT_W.match, player: okW(f.player) ?? DEFAULT_W.player, corners: okW(f.corners) ?? DEFAULT_W.corners, teams: okW(f.teams) ?? DEFAULT_W.teams, focus: FOCUS.includes(r?.focus) ? r.focus : 'balanced' } };
   } catch { weightsCache = { t: Date.now() - 480e3, w: weightsCache.w }; } // reintenta en 2 min
   return weightsCache.w;
 }
@@ -293,10 +294,19 @@ async function ticketPlayerPicks(m, espn, legs, { lineups } = {}) {
 
 // Lo demás de un ticket que no se recomienda (ticket-stats.js): remates, faltas, córneres y paradas de un equipo; tarjeta, gol y
 // asistencia de un jugador; paradas de un portero. Con su liga primero y, si es una copa, las demás
+const leaguesOf = espn => Promise.all([espn, ...(H.POOLS[H.poolOf(espn)] || []).filter(x => x !== espn)].map(lg => Season.history(lg).catch(() => [])));
+// Córners, tarjetas, remates y faltas de los dos equipos, con las cuotas leídas y los picks (team-lines.js): «Remates y faltas» de la ficha
+async function teamsFor(m, espn) {
+  const pool = H.poolOf(espn);
+  if (m.off || m.state !== 'pre') return { ready: false, reason: m.state === 'in' ? 'started' : 'finished', stats: [], picks: [] };
+  if (pool !== 'men' && pool !== 'aus') return { ready: false, reason: 'nomodel', stats: [], picks: [] };
+  const [leagues, odds, W] = await Promise.all([leaguesOf(espn), oddsOfMatch(m).catch(() => null), weightsNow()]);
+  return TL.teamBoard(m, leagues, odds, W.teams);
+}
 async function ticketStatPicks(m, espn, legs) {
   const mine = legs.filter(l => TS.readKey(l));
   if (!mine.length) return [];
-  const leagues = await Promise.all([espn, ...(H.POOLS[H.poolOf(espn)] || []).filter(x => x !== espn)].map(lg => Season.history(lg).catch(() => [])));
+  const leagues = await leaguesOf(espn);
   return TS.ticketStatPicks(m, leagues, mine, samePlayer);
 }
 
@@ -390,18 +400,18 @@ async function picksFor(match, espn, opts = {}) {
     }
   }
 
-  // Córneres del partido (totals.js), con las estadísticas de la temporada de esta competición. Las tarjetas no: en la comprobación,
+  // Córneres del partido (team-lines.js, el mismo cálculo que «Remates y faltas»), con las estadísticas de la temporada de esta competición. Las tarjetas no: en la comprobación,
   // saber los equipos no mejoraba nada a la media de la liga (las decide sobre todo el árbitro)
   const cornerLines = odds.markets.filter(l => /^corners\|0\|\|/.test(l.key) && l.line != null && Math.abs(l.line * 2 % 2) === 1);
   if (cornerLines.length && (pool === 'men' || pool === 'aus')) {
-    const ex = T.expected(T.ratesOf(await Season.history(espn).catch(() => []), 'corners'), m.home.id, m.away.id, T.PARAMS.corners);
-    if (ex && ex.games >= T.MIN_GAMES) {
+    const ex = TL.expected(await Season.history(espn).catch(() => []), 'corners', m.home.id, m.away.id, !!m.neutral);
+    if (ex) {
       for (const line of cornerLines) for (const o of line.outcomes) {
         if (o.id !== 'over' && o.id !== 'under') continue;
         const books = Object.entries(o.prices).filter(([, v]) => v > 1);
         const pMarket = marketProb(line, o);
         if (!books.length || pMarket == null) continue;
-        const pModel = T.overUnder(ex.mu, T.PARAMS.corners.r, line.line)[o.id];
+        const pModel = TL.probOf(ex, { stat: 'corners', side: null, line: line.line })[o.id];
         const p = blend(pModel, pMarket, W.corners);
         const [book, price] = books.sort((a, b) => b[1] - a[1])[0];
         const family = 'Córneres del partido';
@@ -451,4 +461,4 @@ async function picksFor(match, espn, opts = {}) {
 // fiabilidad de 40 o más, cuota de 1,15 o más y un EV de −12 % o más); la interfaz las filtra y las ordena
 const scannable = q => Math.abs(q.pModel - q.pMarket) <= MAX_DISAGREE && q.rel.score >= 40 && q.price >= MIN_PRICE && q.ev >= -0.12;
 
-module.exports = { listsOf, ticketStatPicks, ticketPlayerPicks, ticketCardPicks, weightsNow, picksFor, stateOf, scannable, samePlayer, oddsOfMatch, marketProb, COUNT_MARKETS };
+module.exports = { teamsFor, listsOf, ticketStatPicks, ticketPlayerPicks, ticketCardPicks, weightsNow, picksFor, stateOf, scannable, samePlayer, oddsOfMatch, marketProb, COUNT_MARKETS };

@@ -51,7 +51,7 @@ del partido y remates), más o menos de y la línea (las típicas de las casas),
 últimos 5. Para eso `season.js` guarda además lo de cada partido en orden (`log`). Es lo que pasó, no una probabilidad: la pantalla
 lo dice, y que con pocos partidos un 100 % puede ser casualidad.
 
-**Córneres del partido en las recomendaciones** (`server/services/football/totals.js`, comprobado con `backtest-totales.js prev`):
+**Córneres del partido en las recomendaciones** (`server/services/football/totals.js`, comprobado con `backtest-totales.js prev`; desde el 26-12-2026 lo esperado sale de `team-lines.js`, ver más abajo):
 lo que cada equipo saca y concede en la temporada, tirado hacia la media de la liga con K = 20 partidos; lo esperado de cada uno es
 lo suyo × lo que concede el rival / la media, y el total, una binomial negativa con R = 25. Ajustado con la 2025-26 entera de las
 ligas de hombres y la A-League (2.507 partidos) y probado con la 2026-27 (632): log-loss 0,6437 frente a 0,6486 con la media de la
@@ -277,7 +277,36 @@ Como el goleador, sólo en los partidos de hombres y de la A-League (con los rit
 circuito) los EV salen en torno a −36 %: es una cota conservadora, porque sin cuotas históricas no hay con qué fijar el margen real de esas listas. No se registran
 en `bets.predictions`.
 
-#### «Remates y faltas» de la ficha del partido (29-11-2026)
+#### Equipos y partido: córners, remates, faltas y tarjetas (`team-lines.js`, `backtest-equipos.js`, 26-12-2026)
+
+La pestaña de la ficha se llama *Córners, remates y faltas* y tiene dos partes: *Equipos y partido* (`FootballTeamLines.tsx`, lógica en
+`src/lib/football-teams.ts`, ruta `/api/football/picks/teams`, pide cuenta) y *Jugadores* (lo de abajo). De cada equipo y del partido:
+
+- **Lo esperado** (`expected`): lo que hace uno por lo que concede el otro, corregido por los rivales que ha tenido cada uno, el campo, el nivel
+  de los dos (diferencia de goles) y cómo vienen los últimos 60 partidos de la liga. La forma de cada equipo no aportaba y no entra.
+- **La comparación** (`profile`): lo que hace y le hacen, en casa o fuera, contra la mitad de sus rivales que más y que menos concede o hace,
+  y los partidos en que más y menos le hicieron.
+- **Las líneas** (`bookLines`): cada casa las titula a su manera; se juntan en las claves de `settle.js` (`team_shots|0|a|11.5`,
+  `fouls|0||24.5`). Nunca las de una mitad ni los «Tiros libres» de Betway. Títulos reales en `server/test/fixtures/futbol-equipos.json`.
+- **Los picks** (`picksOf`): una por estadística y equipo, cuota de 1,25 a 4, a 15 puntos como mucho de la casa y con el modelo por encima de
+  ella. Primero las que tienen valor (2 % y 55 de fiabilidad); si no hay ninguna, se dice. El modelo pesa 0,2 (`fb_teams` del reajuste).
+
+Log-loss con 511 partidos desde el 7-11-2026 que no se usaron para ajustar, frente a suponer la media de la liga:
+
+| | Equipo | Media | Partido | Media |
+|---|---|---|---|---|
+| Córners | 0,5746 | 0,6230 | 0,6416 | 0,6486 |
+| Remates | 0,4850 | 0,5728 | 0,4876 | 0,5018 |
+| A puerta | 0,5661 | 0,6148 | 0,5814 | 0,5967 |
+| Faltas | 0,5374 | 0,5749 | 0,5502 | 0,5840 |
+| Tarjetas | 0,4963 | 0,5042 | 0,5737 | 0,5813 |
+
+**No está medido contra las casas**: no guardamos las cuotas de partidos pasados. Desde esa fecha se registran las líneas en las que la casa
+tiene «más» y «menos», y sólo las que salen con valor llevan casa y cuenta en el beneficio. Las tarjetas mejoran muy poco a la media (ESPN sólo
+da el árbitro en LaLiga y la Champions): su fiabilidad no pasa de 50 y nunca salen con valor. Los córners del partido de las
+recomendaciones y los tickets usan este mismo cálculo.
+
+#### «Remates y faltas» de los jugadores (29-11-2026)
 
 `server/services/football/props.js`, `GET /api/football/picks/players?date=&id=` (pide cuenta, va bajo `/picks`), `src/lib/football-props.ts`
 (con pruebas) y `src/components/FootballProps.tsx`. Pestaña de la ficha antes de empezar, con o sin cuotas de las casas:

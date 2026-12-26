@@ -35,6 +35,7 @@ const GROUP_SQL = `CASE
   WHEN sport = 'football' AND key LIKE 'fprop|%' THEN 'fb_props'
   WHEN sport = 'football' AND key LIKE 'wmx|%' THEN 'fb_player'
   WHEN sport = 'football' AND key LIKE 'corners|%' THEN 'fb_corners'
+  WHEN sport = 'football' AND key ~ '^((team_)?(shots|sot|fouls|cards)|team_corners)[|]' THEN 'fb_teams'
   WHEN sport = 'football' THEN 'fb_match'
   WHEN sport = 'tennis' AND grp LIKE 'Challenger · Valor%' THEN 'ch_value'
   WHEN sport = 'tennis' AND grp LIKE 'Challenger · Más probables%' THEN 'ch_likely'
@@ -44,7 +45,7 @@ const GROUP_SQL = `CASE
 // 50 % frente a 50 %, con los «más» acertando el 46 % y los «menos» el 54 %)
 const GROUP_NAME = {
   basket_player: 'Baloncesto · líneas de jugador', basket_team: 'Baloncesto · totales y puntos de equipo',
-  fb_match: 'Fútbol · partido', fb_player: 'Fútbol · jugador (casas)', fb_corners: 'Fútbol · córneres', fb_props: 'Fútbol · remates y faltas',
+  fb_match: 'Fútbol · partido', fb_player: 'Fútbol · jugador (casas)', fb_corners: 'Fútbol · córneres', fb_teams: 'Fútbol · córners, tarjetas y remates de equipo', fb_props: 'Fútbol · remates y faltas',
   tennis: 'Tenis', ch_value: 'Challenger · valor', ch_likely: 'Challenger · más probables', ch_markets: 'Challenger · sets y juegos', mma: 'MMA', lol: 'LoL'
 };
 const SIDE_NAME = { over: 'más', under: 'menos' };

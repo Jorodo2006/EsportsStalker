@@ -5,6 +5,7 @@
 // Medido con 1.373 partidos de la 2026-27 (ajuste hasta el 2-11, prueba con los 560 siguientes; backtest-tickets.js, cifras en
 // docs/specs/11-futbol.md): todos mejoran la media de la liga y salen calibrados
 const T = require('./totals');
+const TL = require('./team-lines');
 
 // k: partidos de media de la liga que se suman a cada equipo; r y rt: dispersión de un equipo y del total; home: ventaja de jugar en casa
 const TEAM = {
@@ -31,6 +32,8 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 
 // Lo esperado de cada equipo en el partido: { a (local), b, games } o null. rows: los partidos de una liga
 function teamMu(rows, stat, homeId, awayId, neutral = false) {
+  // Remates, a puerta, faltas y córners: el mismo cálculo que la pestaña «Remates y faltas», para no dar dos números de lo mismo
+  if (TL.STATS[stat]) return TL.expected(rows, stat, homeId, awayId, neutral);
   const S = TEAM[stat], valid = rows.filter(m => m.t?.length === 2 && m.t[0][4] + m.t[1][4] > 0);
   if (valid.length < MIN_LEAGUE) return null;
   const ex = T.expected(T.ratesOf(valid, S.of), homeId, awayId, S);

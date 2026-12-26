@@ -645,9 +645,9 @@ function HealthLine({ h, what }: { h: TuningHealth; what?: string }) {
 // como mucho 0,05. En baloncesto, además, un peso por mercado cuando ese mercado tiene muestra propia (player:Puntos, team:total…)
 const KIND_NAME: Record<string, string> = {
   player: 'Líneas de jugador', team: 'Totales y puntos de equipo', 'team:total': 'Total del partido', 'team:team_total': 'Puntos de un equipo',
-  fb_match: 'Partido (1X2, goles, hándicap…)', fb_player: 'Jugador (remates, faltas, goleador)', fb_corners: 'Córneres'
+  fb_match: 'Partido (1X2, goles, hándicap…)', fb_player: 'Jugador (remates, faltas, goleador)', fb_corners: 'Córneres', fb_teams: 'Córners, tarjetas y remates de equipo'
 };
-const KIND_SHORT: Record<string, string> = { player: 'jugador', team: 'equipo', fb_match: 'partido', fb_player: 'jugador', fb_corners: 'córneres', 'team:total': 'total', 'team:team_total': 'puntos de equipo' };
+const KIND_SHORT: Record<string, string> = { player: 'jugador', team: 'equipo', fb_match: 'partido', fb_player: 'jugador', fb_corners: 'córneres', fb_teams: 'de equipo', 'team:total': 'total', 'team:team_total': 'puntos de equipo' };
 const kindName = (k: string) => KIND_NAME[k] ?? (k.startsWith('player:') ? k.slice(7) : k);
 const kindShort = (k: string) => KIND_SHORT[k] ?? (k.startsWith('player:') ? k.slice(7).toLowerCase() : k);
 const sportOfKind = (k: string): Sport => (k.startsWith('fb_') ? 'football' : 'basket');
@@ -671,7 +671,7 @@ function Tuning({ sport }: { sport: 'basket' | 'football' }) {
   const feed = (sport === 'basket' ? d.feed : d.feedFootball) ?? [];
   const cards: [string, number][] = sport === 'basket'
     ? [['player', d.player], ['team', d.team]]
-    : [['fb_match', d.football?.match ?? 0.25], ['fb_player', d.football?.player ?? 0.3], ['fb_corners', d.football?.corners ?? 0.2]];
+    : [['fb_match', d.football?.match ?? 0.25], ['fb_player', d.football?.player ?? 0.3], ['fb_corners', d.football?.corners ?? 0.2], ['fb_teams', d.football?.teams ?? 0.2]];
   // Los mercados de baloncesto con un peso propio aplicado (los demás siguen al general)
   const own: [string, number][] = sport === 'basket'
     ? [...Object.entries(d.markets ?? {}).map(([k, w]): [string, number] => [`player:${k}`, w]), ...Object.entries(d.teamKinds ?? {}).map(([k, w]): [string, number] => [`team:${k}`, w])]

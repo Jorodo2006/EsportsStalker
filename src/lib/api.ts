@@ -259,6 +259,7 @@ export const api: Api = {
     seasonStats: league => get(`/api/football/season-stats/${part(league)}`),
     picks: (date, id) => get('/api/football/picks', { date, id, all: '1' }), // all: todas las líneas, para registrarlas
     players: (date, id) => get('/api/football/picks/players', { date, id }),
+    teamLines: (date, id) => get('/api/football/picks/teams', { date, id }),
     // Las del día se registran para medir si el modelo acierta (las ve la lista de fútbol). book: sólo con las cuotas de esa casa
     // (filtro «Casa»); ésas no se registran, que el registro es con la mejor cuota de todas
     picksLines: (date, book, all) => get('/api/football/picks/lines', { date, book, all: all ? '1' : undefined }),

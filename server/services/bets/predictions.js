@@ -29,8 +29,8 @@ function clean(x) {
     // De escalera: la casa sólo tiene el «más» de esa línea (tuning.js le da su propio peso)
     oneSided: typeof x.oneSided === 'boolean' ? x.oneSided : null,
     // La línea en las casas, si la clave es otra (fprop|… → wmx|…): sólo para buscar la cuota de cierre (closing.js)
-    closeKey: /^wmx\|/.test(String(x.closeKey || '')) && /^[\w:.-]{1,20}$/.test(String(x.closeOut || '')) ? txt(x.closeKey, 200) : null,
-    closeOut: /^wmx\|/.test(String(x.closeKey || '')) && /^[\w:.-]{1,20}$/.test(String(x.closeOut || '')) ? String(x.closeOut) : null
+    closeKey: /^(wmx|betway)\|/.test(String(x.closeKey || '')) && /^[\w:.-]{1,20}$/.test(String(x.closeOut || '')) ? txt(x.closeKey, 200) : null,
+    closeOut: /^(wmx|betway)\|/.test(String(x.closeKey || '')) && /^[\w:.-]{1,20}$/.test(String(x.closeOut || '')) ? String(x.closeOut) : null
   };
 }
 

@@ -70,6 +70,21 @@ export interface FootballPropPlayer {
 }
 export interface FootballPropTeam { side: 'home' | 'away'; id: string; name: string; logo: string; n: number; confirmed: boolean; players: FootballPropPlayer[] }
 export interface FootballProps { ready: boolean; reason?: string; teams: FootballPropTeam[] }
+// Córners, remates, a puerta, faltas y tarjetas de los equipos y del partido (server/services/football/team-lines.js). f: lo que hace; c: lo
+// que le hacen. side null: del partido. price, pMarket, ev y rel null: la casa no tiene la línea leída. src: la clave de esa línea en la casa
+export type FootballTeamStat = 'corners' | 'shots' | 'sot' | 'fouls' | 'cards';
+export interface FootballTeamGame { date: string; name: string; logo: string; home: boolean; f: number; c: number }
+export interface FootballTeamProfile {
+  games: number; f: number | null; c: number | null; venue: { n: number; f: number | null; c: number | null };
+  split: Record<'f' | 'c', { high: number; low: number; n: number } | null>; last: FootballTeamGame[]; topC: FootballTeamGame[]; lowC: FootballTeamGame[];
+}
+export interface FootballTeamLine {
+  id: string; key: string; stat: FootballTeamStat; side: 'a' | 'b' | null; line: number; dir: 'over' | 'under'; title: string; market: string; selection: string; family: string;
+  book: string; price: number | null; prices: Record<string, number>; p: number; pModel: number; pMarket: number | null; twoWay: boolean; fair: number; ev: number | null; rel: Reliability | null;
+  why: string; src?: { key: string; out: string };
+}
+export interface FootballTeamStatBoard { stat: FootballTeamStat; name: string; what: string; avg: number; a: number; b: number; games: number; prof: { a: FootballTeamProfile; b: FootballTeamProfile }; lines: FootballTeamLine[] }
+export interface FootballTeamBoard { ready: boolean; reason?: string; oddsAge?: number | null; stats: FootballTeamStatBoard[]; picks: string[] }
 // Una línea de jugador para las combinadas de jugadores (comboLegs de server/services/football/props.js): la probabilidad del modelo de
 // hacer n o más de stat, las veces que lo hizo en sus últimos partidos y la cuota de la casa si la tiene
 export interface FootballComboLeg {
@@ -391,10 +406,10 @@ export interface ModelTuningRow {
 }
 // feed: las líneas de baloncesto guardadas por día de partido de las dos últimas semanas (de lo que aprende el reajuste)
 // kind: player y team (baloncesto, generales), player:<mercado> y team:total | team:team_total (baloncesto, de un mercado con muestra
-// propia), fb_match, fb_player y fb_corners (fútbol). markets y teamKinds: sólo los mercados con un peso propio aplicado
+// propia), fb_match, fb_player, fb_corners y fb_teams (fútbol). markets y teamKinds: sólo los mercados con un peso propio aplicado
 export interface ModelWeights {
   player: number; team: number; markets?: Record<string, number>; teamKinds?: Record<string, number>;
-  football?: { match: number; player: number; corners: number };
+  football?: { match: number; player: number; corners: number; teams?: number };
   updated: string | null; history: ModelTuningRow[];
   // El foco de las recomendaciones de esta semana (src/lib/focus.ts, server/shared/focus.js)
   focus?: 'balanced' | 'hit' | 'value';
@@ -947,6 +962,7 @@ export interface Api {
     picks(date: string, id: string): Promise<FootballPicks>;
     // «Jugadores: remates y faltas» del partido (server/services/football/props.js)
     players(date: string, id: string): Promise<FootballProps>;
+    teamLines(date: string, id: string): Promise<FootballTeamBoard>;
     picksDay(date: string, book?: string): Promise<FootballDayPick[]>;
     picksLines(date: string, book?: string, all?: boolean): Promise<FootballLineRow[]>; // all: también las que el escáner deja fuera
     picksPrice(legs: TicketLeg[]): Promise<FootballLineRow[]>; // las de esos partidos, con la cuota del ticket en lo que no está leído

@@ -15,7 +15,7 @@
 // errores (gainT), y en baloncesto sólo cuentan las líneas del modelo de ahora (MODEL_SINCE). Cada intento se guarda (bets.model_tuning), aplicado o no
 const { query } = require('../../shared/db');
 
-const DEFAULTS = { player: 0.3, team: 0.25, fb_match: 0.25, fb_player: 0.3, fb_corners: 0.2 };
+const DEFAULTS = { player: 0.3, team: 0.25, fb_match: 0.25, fb_player: 0.3, fb_corners: 0.2, fb_teams: 0.2 };
 const RULES = { fitDays: 45, testDays: 7, minFit: 3000, minTest: 500, minGain: 0.0002, minT: 1.5, step: 0.05, max: 0.5 };
 // Desde cuándo es el modelo de ahora: las líneas de una versión anterior no dicen cuánto debe pesar la actual. En baloncesto, el 28-11-2026
 // la proyección empezó a contar los minutos sin los compañeros de baja; con las líneas de antes el mejor peso era 0 y con las de después,
@@ -29,7 +29,8 @@ const SAMPLE = {
   'player:Escaleras': {},
   fb_match: { minFit: 1500, minTest: 200 },
   fb_player: { minFit: 1000, minTest: 150 },
-  fb_corners: { minFit: 400, minTest: 60 }
+  fb_corners: { minFit: 400, minTest: 60 },
+  fb_teams: { minFit: 1000, minTest: 150 }
 };
 const rulesOf = kind => ({ ...RULES, ...(SAMPLE[kind] || (kind.includes(':') ? SAMPLE.sub : {})) });
 const GRID = Array.from({ length: 21 }, (_, i) => Math.round(i * 0.05 * 100) / 100); // 0 a 1
@@ -138,7 +139,7 @@ async function weights() {
     if (k.startsWith('player:')) markets[k.slice(7)] = v;
     else if (k.startsWith('team:')) team[k.slice(5)] = v;
   }
-  return { player: w.player, team: w.team, markets, teamKinds: team, football: { match: w.fb_match, player: w.fb_player, corners: w.fb_corners }, updated: w.updated };
+  return { player: w.player, team: w.team, markets, teamKinds: team, football: { match: w.fb_match, player: w.fb_player, corners: w.fb_corners, teams: w.fb_teams }, updated: w.updated };
 }
 
 const madridDay = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
@@ -169,11 +170,13 @@ function kindsOfRow(sport, key, oneSided = false) {
     if (key.startsWith('fprop|')) return [];
     if (key.startsWith('wmx|')) return ['fb_player'];
     if (key.startsWith('corners|')) return ['fb_corners'];
+    // Córners y tarjetas de equipo, tarjetas del partido, remates y faltas (football/team-lines.js)
+    if (/^((team_)?(shots|sot|fouls|cards)|team_corners)\|/.test(key)) return ['fb_teams'];
     return ['fb_match'];
   }
   return [];
 }
-const MAIN = ['player', 'team', 'fb_match', 'fb_player', 'fb_corners'];
+const MAIN = ['player', 'team', 'fb_match', 'fb_player', 'fb_corners', 'fb_teams'];
 
 // Lo puro de un día: con las líneas resueltas ({ kinds, t, day, m, f, p, y }), el historial y los pesos de ahora, cada intento
 function plan(rows, hist, now = Date.now()) {

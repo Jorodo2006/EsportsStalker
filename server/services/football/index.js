@@ -9,7 +9,7 @@ const { migrate, query } = require('../../shared/db');
 const { cachedJSON, warmEvery } = require('../../shared/cached');
 const { bookParam } = require('../../shared/books');
 const { photoOf, photosOf } = require('./photos');
-const { picksFor, scannable, oddsOfMatch, COUNT_MARKETS, ticketPlayerPicks, ticketCardPicks, ticketStatPicks, samePlayer, weightsNow } = require('./picks');
+const { teamsFor, picksFor, scannable, oddsOfMatch, COUNT_MARKETS, ticketPlayerPicks, ticketCardPicks, ticketStatPicks, samePlayer, weightsNow } = require('./picks');
 const { rules } = require('../../shared/focus');
 const { MENU, menuText } = require('./menu');
 const { ticketLegs, byMatch } = require('../../shared/ticket-lines');
@@ -449,6 +449,13 @@ const routes = [
     if (m.state !== 'pre' || m.off) return { ready: false, reason: m.state === 'in' ? 'started' : 'finished', teams: [] };
     const [d, odds] = await Promise.all([detail(m.id).catch(() => null), oddsOfMatch(m).catch(() => null)]);
     return Props.propsFor(m, BY_ID[m.league].espn, { lineups: d?.lineups, odds, countMarkets: COUNT_MARKETS });
+  }],
+  // Córners, tarjetas, remates, a puerta y faltas de los dos equipos (team-lines.js): lo de cada uno, contra quién, lo que se espera, las
+  // líneas de las casas con su valor y los picks. Bajo /picks: pide cuenta
+  ['GET', '/api/football/picks/teams', async ({ query: q }) => {
+    const m = (await between(valid(q.date), valid(q.date))).find(x => x.id === q.id);
+    if (!m) throw fail('Partido no encontrado');
+    return teamsFor(m, BY_ID[m.league].espn);
   }],
   // Las líneas de jugador de todos los partidos del día para las combinadas de jugadores (props.js: propsFor y comboLegs), con o sin
   // cuota de las casas. Bajo /picks: pide cuenta. Cada partido mira hasta 20 partidos de cada equipo (ya en la caché): 5 min de caché

@@ -16,6 +16,7 @@ import { memberOnly } from './MemberOnly';
 import { madridDay } from './FootballPicks';
 import { PickAvatar, p0, signed } from './PickParts';
 import { useFootballPhotos } from './Faces';
+import { FootballTeamLines } from './FootballTeamLines';
 
 const PAGE = 12;
 const POS: Record<string, string> = { F: 'Delantero', M: 'Centrocampista', D: 'Defensa' };
@@ -84,7 +85,20 @@ function Row({ row, photo, stat, n, typed, setTyped, onBet }: { row: PropRow; ph
   );
 }
 
+// La pestaña: los equipos y el partido (FootballTeamLines) o los jugadores. Se recuerda lo elegido
+const KIND = 'football-props-kind';
 function FootballPropsInner({ m }: { m: FootballMatch }) {
+  const [kind, setKind] = useState<'teams' | 'players'>(() => { try { return localStorage.getItem(KIND) === 'players' ? 'players' : 'teams'; } catch { return 'teams'; } });
+  const pick = (v: 'teams' | 'players') => { setKind(v); try { localStorage.setItem(KIND, v); } catch { /* sin almacenamiento */ } };
+  return (
+    <div className="flex flex-col gap-3">
+      <Tabs value={kind} onChange={pick} items={[{ value: 'teams' as const, label: 'Equipos y partido' }, { value: 'players' as const, label: 'Jugadores' }]} />
+      {kind === 'teams' ? <FootballTeamLines m={m} /> : <PlayerProps m={m} />}
+    </div>
+  );
+}
+
+function PlayerProps({ m }: { m: FootballMatch }) {
   const { openBet } = useApp();
   const date = madridDay(m.date); // el día de la lista (hora de España), como las recomendaciones
   const prefs = useMemo(loadPrefs, []);
@@ -176,4 +190,4 @@ function FootballPropsInner({ m }: { m: FootballMatch }) {
   );
 }
 
-export const FootballProps = memberOnly(FootballPropsInner, 'los remates y faltas de los jugadores');
+export const FootballProps = memberOnly(FootballPropsInner, 'los córners, remates, faltas y tarjetas');

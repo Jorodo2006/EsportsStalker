@@ -207,7 +207,7 @@ function MatchDetail({ id, preview, initialTab, onClose }: { id: string; preview
       {back}
       <MatchHeader m={m} events={d?.timeline ?? m.incidents} attendance={d?.attendance ?? null}>
         <SheetTabs value={current} onChange={setTab} items={[
-          ['summary', 'Resumen'], ...(st === 'pre' && !m.off ? [['picks', 'Recomendaciones'], ['plan', 'Plan'], ['players', 'Remates y faltas']] as [Tab, string][] : []),
+          ['summary', 'Resumen'], ...(st === 'pre' && !m.off ? [['picks', 'Recomendaciones'], ['plan', 'Plan'], ['players', 'Córners, remates y faltas']] as [Tab, string][] : []),
           ...(st === 'post' || m.off ? [] : [['odds', 'Cuotas']] as [Tab, string][]),
           ['news', 'Noticias'],
           ['stats', 'Estadísticas'], ['lineups', 'Alineaciones'], ['form', 'Forma'], ['h2h', 'H2H'],
