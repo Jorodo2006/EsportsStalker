@@ -301,8 +301,9 @@ Log-loss con 511 partidos desde el 7-11-2026 que no se usaron para ajustar, fren
 | Faltas | 0,5374 | 0,5749 | 0,5502 | 0,5840 |
 | Tarjetas | 0,4963 | 0,5042 | 0,5737 | 0,5813 |
 
-**No está medido contra las casas**: no guardamos las cuotas de partidos pasados. Desde esa fecha se registran las líneas en las que la casa
-tiene «más» y «menos», y sólo las que salen con valor llevan casa y cuenta en el beneficio. Las tarjetas mejoran muy poco a la media (ESPN sólo
+**No está medido contra las casas**: no guardamos las cuotas de partidos pasados. Desde esa fecha el servicio guarda solo, cada 10 min
+y sin que nadie abra la app (`record.js`), las líneas de los partidos de las próximas 48 h en las que la casa tiene «más» y «menos»; sólo las que
+salen con valor llevan casa y cuentan en el beneficio. Las tarjetas mejoran muy poco a la media (ESPN sólo
 da el árbitro en LaLiga y la Champions): su fiabilidad no pasa de 50 y nunca salen con valor. Los córners del partido de las
 recomendaciones y los tickets usan este mismo cálculo.
 

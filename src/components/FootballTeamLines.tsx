@@ -1,16 +1,15 @@
 // «Remates y faltas → Equipos y partido»: córners, remates, a puerta, faltas y tarjetas de cada equipo y del partido. Arriba, los picks;
 // debajo, por estadística, lo que hace y lo que concede cada uno, contra quién más y contra quién menos, lo que se espera y todas las
 // líneas con su cuota (o la que escriba el usuario). Las cuentas son del servidor (server/services/football/team-lines.js)
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '@/lib/app-context';
 import { cn, odd } from '@/lib/format';
 import { parseOdds, valueOf } from '@/lib/football-props';
-import { TEAM_STATS, lineHasValue, linesOf, picksOf, teamPredictions } from '@/lib/football-teams';
+import { TEAM_STATS, lineHasValue, linesOf, picksOf } from '@/lib/football-teams';
 import { oddsMeta } from '@/lib/odds-live';
 import { targetOfFootball } from '@/lib/odds-targets';
 import { footballFace, modeloOf } from '@/lib/plan-sources';
-import { logPredictions } from '@/lib/predictions';
 import type { FootballMatch, FootballTeamGame, FootballTeamLine, FootballTeamProfile, FootballTeamStat, FootballTeamStatBoard, TennisPick } from '@/lib/types';
 import { Empty, ErrorBox, Input, Loading, Tabs } from './ui';
 import { Panel, TvTabs } from './viz';
@@ -131,7 +130,6 @@ export function FootballTeamLines({ m }: { m: FootballMatch }) {
   const [typed, setTyped] = useState<Record<string, string>>({});
   const target = targetOfFootball(m).match;
   const q = useQuery({ queryKey: ['football', 'teams', m.id], queryFn: () => window.api.football.teamLines(madridDay(m.date), m.id), staleTime: 60e3, meta: oddsMeta(target) });
-  useEffect(() => { if (q.data?.ready) logPredictions(teamPredictions(m, q.data), { alert: false }); }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
   if (q.isLoading) return <Loading label="Comparando a los dos equipos…" />;
   if (q.error) return <ErrorBox error={q.error} />;
   const d = q.data!;

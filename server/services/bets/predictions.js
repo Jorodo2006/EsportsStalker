@@ -43,7 +43,8 @@ async function record(list) {
       INSERT INTO bets.predictions (sport, match, key, out, start, grp, title, event, league, book, price, first_price, p, p_model, p_market, ev, rel, photo, close_key, close_out, selection, one_sided)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
       ON CONFLICT (match, key, out) DO UPDATE SET
-        book = EXCLUDED.book, price = EXCLUDED.price, p = EXCLUDED.p, p_model = EXCLUDED.p_model, p_market = EXCLUDED.p_market,
+        -- Los córners del partido los manda el servidor sin casa (sólo para medir): si alguien los vio recomendados, siguen contando
+        book = CASE WHEN EXCLUDED.key LIKE 'corners|0|%' AND coalesce(EXCLUDED.book, '') = '' THEN bets.predictions.book ELSE EXCLUDED.book END, price = EXCLUDED.price, p = EXCLUDED.p, p_model = EXCLUDED.p_model, p_market = EXCLUDED.p_market,
         ev = EXCLUDED.ev, rel = EXCLUDED.rel, title = EXCLUDED.title, photo = coalesce(EXCLUDED.photo, bets.predictions.photo),
         close_key = coalesce(EXCLUDED.close_key, bets.predictions.close_key), close_out = coalesce(EXCLUDED.close_out, bets.predictions.close_out), selection = coalesce(EXCLUDED.selection, bets.predictions.selection),
         one_sided = coalesce(EXCLUDED.one_sided, bets.predictions.one_sided), last_at = now()

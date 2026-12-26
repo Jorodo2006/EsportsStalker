@@ -72,3 +72,20 @@ test('las claves tienen su propio peso en el reajuste', () => {
   for (const k of ['team_corners|0|a|4.5', 'cards|0||4.5', 'team_shots|0|b|11.5', 'sot|0||8.5']) assert.deepEqual(kindsOfRow('football', k), ['fb_teams'], k);
   assert.deepEqual(kindsOfRow('football', 'corners|0||9.5'), ['fb_corners']);
 });
+
+test('las líneas se guardan solas: las de dos lados sin casa, las que tienen valor con ella, y sólo lo que cambia', async () => {
+  const { recorder } = require('../services/football/record');
+  const T0 = Date.UTC(2026, 11, 27, 10), l = x => ({ title: 't', book: 'Winamax', price: 2, p: 0.52, pModel: 0.6, pMarket: 0.5, ev: -0.02, rel: { score: 70 }, twoWay: true, side: 'a', dir: 'over', ...x, id: `${x.key}#over` });
+  const value = l({ key: 'team_shots|0|a|11.5', ev: 0.04, src: { key: 'wmx|Número de tiros por A|total=11.5', out: 'over' } });
+  const board = { ready: true, picks: [value.id], stats: [{ stat: 'shots', what: 'remates', lines: [value, l({ key: 'team_shots|0|a|12.5' }), l({ key: 'shots|0||27.5', twoWay: false }), l({ key: 'shots|0||30.5', price: null })] }] };
+  const all = [{ ...l({ key: 'corners|0||9.5' }), market: 'Total de córners' }, l({ key: 'total|0||2.5' })];
+  const games = [{ id: '1', state: 'pre', date: new Date(T0 + 3600e3).toISOString() }, { id: '2', state: 'pre', date: new Date(T0 + 60 * 3600e3).toISOString() }, { id: '3', state: 'in', date: new Date(T0 - 3600e3).toISOString() }, { id: 'mal', state: 'pre', date: new Date(T0 + 7200e3).toISOString() }]
+    .map(x => ({ ...x, home: { name: 'A' }, away: { name: 'B' }, leagueName: 'L' }));
+  const got = [], r = recorder({ matches: async () => games, teams: async x => { if (x.id === 'mal') throw new Error('prueba'); return board; }, picks: async () => ({ all }), send: async x => { got.push(...x); }, now: () => T0, wait: async () => {} });
+  const err = console.error; console.error = () => {};
+  try {
+    assert.deepEqual(await r.record(), { games: 2, saved: 3, failed: 1 });
+    assert.deepEqual(got.map(x => [x.match, x.key, x.book, x.closeKey]), [['1', 'team_shots|0|a|11.5', 'Winamax', 'wmx|Número de tiros por A|total=11.5'], ['1', 'team_shots|0|a|12.5', '', undefined], ['1', 'corners|0||9.5', '', undefined]]);
+    assert.equal((await r.record()).saved, 0, 'si no cambia nada, no se vuelve a mandar');
+  } finally { console.error = err; }
+});

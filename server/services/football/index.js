@@ -5,6 +5,8 @@
 // Caché en memoria y en football.cache (por si ESPN no responde).
 const path = require('path');
 const { start, fail } = require('../../shared/service');
+const { recorder } = require('./record');
+const client = require('../../shared/client');
 const { migrate, query } = require('../../shared/db');
 const { cachedJSON, warmEvery } = require('../../shared/cached');
 const { bookParam } = require('../../shared/books');
@@ -599,12 +601,18 @@ const players = playerIndex({ name: 'football', teams: async () => (await upcomi
 // Partidos de ayer a mañana y directos siempre preparados: el primero que entra no espera a ESPN (shared/cached.js)
 warmEvery('football', 4 * 60e3, () => { const t = madridDay(Date.now()); return Promise.all([between(addDays(t, -1), addDays(t, 1)), live()]); });
 
+// Las líneas de equipos y del partido se guardan solas para medir el modelo (record.js)
+const lines = recorder({
+  matches: (a, b) => between(madridDay(a), madridDay(b)), teams: m => teamsFor(m, BY_ID[m.league].espn),
+  picks: m => picksFor(m, BY_ID[m.league].espn, { all: true }), send: list => client.call('bets', 'POST', '/internal/predictions', { list })
+});
+
 migrate('football', path.join(__dirname, 'migrations'))
   // Las fotos de jugadores duran más: buscarlas cuesta (Wikipedia, de una en una) y casi no cambian
   // y los resultados de meses pasados (hist:, para el modelo) y las estadísticas de los partidos terminados (pst:, season.js)
   // no cambian: se quedan
   .then(() => query(`DELETE FROM football.cache WHERE key NOT LIKE 'hist:%' AND key NOT LIKE 'pst:%' AND t < now() - CASE WHEN key LIKE 'photo:%' THEN interval '60 days' ELSE interval '7 days' END`))
-  .then(() => { news.start(); players.start(); })
+  .then(() => { news.start(); players.start(); lines.start(); })
   // Estadísticas de la temporada: lo que falte, en segundo plano, al arrancar y cada 30 min
   .then(() => { const go = () => season.fill(LEAGUES).catch(e => console.warn('[football] temporada:', e.message)); setTimeout(go, 60e3); setInterval(go, 30 * 60e3); })
   .then(() => start({ name: 'football', port: Number(process.env.PORT) || 4006, routes, health: async () => (await query('SELECT 1'), true) }))
