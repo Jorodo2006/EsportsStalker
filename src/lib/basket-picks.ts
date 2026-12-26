@@ -10,7 +10,7 @@ import { gameCtx, teamGamesOf } from './basket-context';
 import { freshKeyOuts, matesOut } from './basket-mates';
 import { mateShift, shiftCtx } from './basket-mate-shift';
 import type { BasketGame, BasketInjury, BasketLeagueGames, BasketTeamLogs, MatchOdds } from './types';
-import { MIN_PICK_EV, SIDE_LABEL, booksApart, cheapLadder, fairOdds, tooFar, verdictOf, type Reliability, type Side } from './value';
+import { LEAN_REL, MIN_PICK_EV, SIDE_LABEL, booksApart, cheapLadder, fairOdds, farOver, tooFar, verdictOf, type Reliability, type Side } from './value';
 import { gameMinutes } from './basket-leagues';
 import { inPeriod } from './period-text';
 
@@ -170,9 +170,9 @@ export function teamPicks(game: BasketGame, d: BasketLeagueGames, odds: MatchOdd
 
 // El modelo muy por encima de la casa en esta línea (tooFar). Hasta diciembre de 2026 no salían nunca, por si era un error del modelo;
 // medidas en producción (12-11 a 2-12-2026, una por jugador y partido: −3 € por cada 100 €, ±5 €) no salieron peores que las de
-// «Apostar», pero tampoco ganan seguro. Salen en las listas con el aviso de mirar antes cómo viene (farNote), nunca como la mejor
-// opción, en «Las mejores de las próximas 24 h» ni en el plan. «Acierto del modelo» las mide aparte (Frente a la casa)
-export const farAbove = (x: BasketPick) => x.pMarket != null && x.pModel > x.pMarket && tooFar(x.pModel, x.pMarket);
+// «Apostar», pero tampoco ganan seguro. Desde el 27-12-2026, una sola regla en todas las pantallas: no cuenta como recomendada
+// (pickVerdict) y sale aparte, bajo FAR_LABEL, con su aviso (farNote). Se sigue midiendo aparte (Administración → Dudosas)
+export const farAbove = (x: Pick<BasketPick, 'pModel' | 'pMarket'>) => farOver(x.pModel, x.pMarket);
 export const farNote = (x: BasketPick) =>
   `El modelo ve mucho más que la casa (${Math.round(x.pModel * 100)} % frente a ${Math.round(x.pMarket! * 100)} %): ${x.kind === 'player' ? FAR_WARN.player : FAR_WARN.team}`;
 
@@ -187,7 +187,13 @@ export const saneLine = (x: BasketPick) => !barred(x) && x.price >= MIN_PRICE &&
 // Sólo se llama valor a lo que lo tiene y además tiene detrás un cálculo fiable (lo mismo que en tenis)
 export const hasValue = (x: BasketPick) => pickVerdict(x) === 'BET';
 // El mismo veredicto que el análisis del jugador (value.ts): Apostar, Valor ligero o No apostar
-export const pickVerdict = (x: BasketPick) => (barred(x) ? 'PASS' : verdictOf(x.ev, x.rel.score, MIN_PICK_EV));
+export const pickVerdict = (x: BasketPick) => (barred(x) || farAbove(x) ? 'PASS' : verdictOf(x.ev, x.rel.score, MIN_PICK_EV));
+// Dudosa: tendría valor y fiabilidad de sobra, pero el modelo se aleja demasiado de la casa
+export const isDoubtful = (x: BasketPick) => farAbove(x) && !barred(x) && x.ev >= MIN_PICK_EV && x.rel.score >= LEAN_REL;
+
+// Sale a cuenta: un 2 % de valor o más y fiabilidad de 45 o más (con 55, «Apostar»; con menos, «Valor ligero»). Es lo que cuentan el título,
+// «Con valor» y el filtro «Sólo con valor»: con dos listones distintos daban cifras distintas
+export const isGood = (x: BasketPick) => pickVerdict(x) !== 'PASS';
 
 export interface PickFilters { group: PickGroup | 'all'; side: Side | 'all'; line: number | null; minOdds: number; onlyValue: boolean }
 
@@ -197,9 +203,9 @@ const score = (x: BasketPick, focus: Focus = 'balanced') =>
   focus === 'hit' ? x.p + 0.3 * x.ev + 0.1 * (x.rel.score / 100) : focus === 'value' ? x.ev + 0.05 * (x.rel.score / 100) + 0.05 * x.p : x.ev + 0.1 * (x.rel.score / 100) + 0.1 * x.p;
 // Para destacar una: que salga rentable y sea de fiar. Robos y tapones son lo que peor calibra el modelo (docs/specs/08-baloncesto.md):
 // salen en las listas, pero no como la mejor opción salvo que se pidan
-// Lo que el análisis llamaría «No apostar» no se destaca nunca, ni las que se alejan mucho de la casa (farAbove)
+// Lo que el análisis llamaría «No apostar» no se destaca nunca
 // Con «Más acierto», sólo de la mitad para arriba; con «Más beneficio», sólo las de «Apostar»
-const worthTop = (x: BasketPick, group?: PickGroup | 'all', focus: Focus = 'balanced') => pickVerdict(x) !== 'PASS' && !farAbove(x) && x.p >= (focus === 'hit' ? 0.5 : 0.3)
+const worthTop = (x: BasketPick, group?: PickGroup | 'all', focus: Focus = 'balanced') => isGood(x) && x.p >= (focus === 'hit' ? 0.5 : 0.3)
   && (focus !== 'value' || hasValue(x)) && (x.group !== 'def' || group === 'def');
 const ownerOf = (x: BasketPick) => x.who?.id ?? `${x.game.id}:${x.period}:${x.pointKind}`;
 
@@ -223,18 +229,22 @@ export function moreValue(top: BasketPick, list: BasketPick[]): MoreValue | null
 }
 // Cuántas líneas con más valor que las de la banda se quedan fuera por alejarse mucho de la casa
 export const farLeftOut = (all: BasketPick[], minOdds: number, shown: BasketPick[]) =>
-  shown.length ? diversify(all.filter(x => x.price >= minOdds && farAbove(x) && x.ev > Math.min(...shown.map(s => s.ev)) && pickVerdict(x) !== 'PASS' && x.p >= HARD).sort((a, b) => b.ev - a.ev), 1).length : 0;
+  shown.length ? diversify(all.filter(x => x.price >= minOdds && isDoubtful(x) && x.ev > Math.min(...shown.map(s => s.ev)) && x.p >= HARD).sort((a, b) => b.ev - a.ev), 1).length : 0;
 
 const EASY = 0.58, MID = 0.42, HARD = 0.15;
-export function arrangePicks(all: BasketPick[], f: PickFilters, focus: Focus = 'balanced') {
-  const shown = all.filter(x => x.price >= f.minOdds && (f.group === 'all' || x.group === f.group) && (f.side === 'all' || x.side === f.side) && (f.line == null || x.line === f.line) && (!f.onlyValue || hasValue(x)));
+// apart: la mejor sale aparte, arriba; sin él se queda en su lista
+export function arrangePicks(all: BasketPick[], f: PickFilters, focus: Focus = 'balanced', apart = true) {
+  const base = all.filter(x => x.price >= f.minOdds && (f.group === 'all' || x.group === f.group) && (f.side === 'all' || x.side === f.side) && (f.line == null || x.line === f.line));
+  // far: las que se alejan demasiado de la casa, aparte de las tres listas y de todas las cuentas. Con «Sólo con valor» no salen
+  const far = f.onlyValue ? [] : diversify(base.filter(x => farAbove(x) && x.p >= HARD).sort((a, b) => b.ev - a.ev || b.p - a.p));
+  const shown = base.filter(x => !farAbove(x) && (!f.onlyValue || isGood(x)));
   // Si ninguna sale rentable se dice, en vez de presentar como buena la que menos pierde
-  const top = shown.filter(x => worthTop(x, f.group, focus)).sort((a, b) => score(b, focus) - score(a, focus))[0] ?? null;
+  const top = !apart ? null : shown.filter(x => worthTop(x, f.group, focus)).sort((a, b) => score(b, focus) - score(a, focus))[0] ?? null;
   const rest = shown.filter(x => x !== top).sort(focus === 'hit' ? (a, b) => b.p - a.p || b.ev - a.ev : (a, b) => b.ev - a.ev || b.p - a.p);
   const easy = diversify(rest.filter(x => x.p >= EASY)), mid = diversify(rest.filter(x => x.p >= MID && x.p < EASY)), hard = diversify(rest.filter(x => x.p >= HARD && x.p < MID));
   return {
-    top, easy, mid, hard, over: top && moreValue(top, [...easy, ...mid, ...hard]),
-    count: shown.length, withValue: shown.filter(hasValue).length, bestEv: shown.length ? Math.max(...shown.map(x => x.ev)) : null
+    top, easy, mid, hard, far, over: top && moreValue(top, [...easy, ...mid, ...hard, ...far.filter(isDoubtful)]),
+    count: shown.length, withValue: shown.filter(isGood).length, bestEv: shown.length ? Math.max(...shown.map(x => x.ev)) : null
   };
 }
 

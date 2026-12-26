@@ -100,6 +100,11 @@ export function blendWithMarket(p: number, fair: number, modelWeight: number) {
 const TOO_FAR = 0.85;
 export const tooFar = (pModel: number, fair: number) => Math.abs(logit(inBounds(pModel)) - logit(inBounds(fair))) >= TOO_FAR;
 
+// El modelo muy por encima de la casa. En baloncesto, desde el 27-12-2026 (decisión de Roberto), esa línea no cuenta como recomendada en
+// ninguna pantalla: sale aparte, bajo FAR_LABEL. Su copia en SQL: FAR_SQL de server/services/bets/predictions.js (con prueba)
+export const farOver = (pModel?: number | null, fair?: number | null) => pModel != null && fair != null && pModel > fair && tooFar(pModel, fair);
+export const FAR_LABEL = 'El modelo y la casa no coinciden';
+
 // p y push sobre el total (p + p del otro lado + push = 1); fair = probabilidad sin margen de la casa.
 // modelWeight: cuánto pesa el modelo frente a la casa (1 = sólo el modelo, sin mezclar)
 export function sideValue(side: Side, p: number, push: number, price: number, fair: number | null, book?: string, modelWeight = 1): SideValue {
@@ -150,7 +155,7 @@ export const relCommon = {
 
 // ---------- veredicto ----------
 export type VerdictCode = 'BET' | 'LEAN' | 'PASS' | 'NOODDS';
-// far: el aviso cuando el modelo se aleja mucho de la casa y aun así se da el veredicto (baloncesto, con farWarn)
+// far: el aviso cuando el modelo se aleja mucho de la casa (baloncesto, con farWarn)
 export interface Verdict { code: VerdictCode; title: string; text: string; best: SideValue | null; far?: string }
 
 export const VERDICT_LABEL: Record<VerdictCode, string> = { BET: 'Apostar', LEAN: 'Valor ligero', PASS: 'No apostar', NOODDS: 'Sin cuota' };
@@ -166,9 +171,8 @@ export const verdictOf = (ev: number, rel: number, minEv = LEAN_EV): 'BET' | 'LE
   ev >= Math.max(BET_EV, minEv) && rel >= BET_REL ? 'BET' : ev >= minEv && rel >= LEAN_REL ? 'LEAN' : 'PASS';
 
 // farWarn: qué hacer cuando el modelo se aleja tanto de la casa (tooFar). Sin él (LoL, tenis) no se apuesta: lo normal es que ella
-// sepa algo que él no. El baloncesto lo pasa: medido en producción (12-11 a 2-12-2026, docs/specs/08-baloncesto.md), esas líneas no
-// salieron peores que las de «Apostar», así que llevan su veredicto de siempre con el aviso de mirar antes cómo viene (far). Si el
-// modelo está muy por debajo de la casa en el lado con más valor, tampoco se apuesta
+// sepa algo que él no. El baloncesto lo pasa: tampoco se recomienda (farOver), pero dice las dos cifras y qué mirar (far). Si el modelo
+// está muy por debajo de la casa en el lado con más valor, tampoco se apuesta
 // gap: lo que se separan las casas (devigBooks); pasado BOOKS_APART no se recomienda nada. cheap: es una escalera barata (cheapLadder)
 export function verdict(sides: SideValue[], rel: number, line: number, lean: Side, farWarn?: string, { minEv = LEAN_EV, gap = null, cheap = false }: { minEv?: number; gap?: number | null; cheap?: boolean } = {}): Verdict {
   const best = sides.slice().sort((a, b) => b.ev - a.ev)[0] ?? null;
@@ -180,11 +184,12 @@ export function verdict(sides: SideValue[], rel: number, line: number, lean: Sid
   if (isFar && (!farWarn || best.gap! < 0))
     return { code: 'PASS', title: 'No apostar', best, text: 'El modelo se aleja demasiado de la casa: lo normal es que ella sepa algo que él no (una baja, un cambio de rol).' };
   const far = isFar ? `El modelo ve mucho más que la casa (${Math.round(best.pModel * 100)} % frente a ${Math.round((best.pModel - best.gap!) * 100)} %): ${farWarn}` : undefined;
+  if (far) return { code: 'PASS', title: 'No apostar', best, far, text: `${FAR_LABEL}: se sigue midiendo, pero no la recomendamos.` };
   const code = verdictOf(best.ev, rel, minEv);
-  if (code === 'BET') return { code, title: name(best.side), text: 'Hay valor y la muestra respalda el pronóstico.', best, far };
-  if (code === 'LEAN') return { code, title: `${name(best.side)} (valor ligero)`, text: best.ev < BET_EV ? 'Ventaja pequeña: stake bajo o espera a una cuota mejor.' : 'Hay valor, pero la fiabilidad del cálculo es justa: stake bajo.', best, far };
+  if (code === 'BET') return { code, title: name(best.side), text: 'Hay valor y la muestra respalda el pronóstico.', best };
+  if (code === 'LEAN') return { code, title: `${name(best.side)} (valor ligero)`, text: best.ev < BET_EV ? 'Ventaja pequeña: stake bajo o espera a una cuota mejor.' : 'Hay valor, pero la fiabilidad del cálculo es justa: stake bajo.', best };
   return {
-    code, title: 'No apostar', best, far,
+    code, title: 'No apostar', best,
     text: best.ev < minEv ? 'La cuota no paga lo suficiente para la probabilidad estimada.' : 'Hay algo de valor, pero la fiabilidad es baja.'
   };
 }

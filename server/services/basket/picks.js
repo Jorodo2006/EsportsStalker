@@ -79,7 +79,7 @@ function basketPicks({ teamLogs, leagueGames, injuries, gamesOf, dayOf, call, ne
   // el jugador duda o está lesionado le baja la fiabilidad, y si no juega, fuera
   async function bestFor(r) {
     const g = r.game;
-    if (g.state !== 'pre' || +new Date(g.date) <= now() || !r.lines.length) return { top: null, rest: [] };
+    if (g.state !== 'pre' || +new Date(g.date) <= now() || !r.lines.length) return { top: null, rest: [], doubt: [] };
     const keys = [`${g.league}:${g.away.id}`, `${g.league}:${g.home.id}`];
     const { v: news } = await soft(`noticias ${g.id}`, keep(`news:${g.id}`, 60e3, () => newsFor(keys)));
     const seen = new Map();
@@ -92,6 +92,7 @@ function basketPicks({ teamLogs, leagueGames, injuries, gamesOf, dayOf, call, ne
     });
     return lib.bestOf(lines);
   }
+  // Las dudosas (doubt) no se publican: se miden con lo que se guarda de todas las líneas en bets.predictions (record, FAR_SQL)
   // Se guardan al publicarlas, sólo las que salen a cuenta, y una vez cada línea: si después cambia su cuota, cuenta la de entonces
   const published = new Map(); // línea → cuándo empieza su partido
   async function publish(best) {
@@ -112,7 +113,7 @@ function basketPicks({ teamLogs, leagueGames, injuries, gamesOf, dayOf, call, ne
     for (const r of computed) {
       const b = await bestFor(r);
       await publish(b);
-      out.best[r.game.id] = { top: b.top && lib.slim(b.top), rest: b.rest.map(lib.slim) };
+      out.best[r.game.id] = { top: b.top && lib.slim(b.top), rest: b.rest.map(lib.slim), doubt: b.doubt.map(lib.slim) };
     }
     return out;
   }

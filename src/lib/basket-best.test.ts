@@ -1,4 +1,4 @@
-// Las mejores de un partido: como mucho cinco, sin repetir jugador ni equipo, y nunca en grande la que se aleja mucho de la casa
+// Las mejores de un partido: como mucho cinco, sin repetir jugador ni equipo, y aparte la que se aleja mucho de la casa
 import { describe, expect, it } from 'vitest';
 import { bestOf, canBeBig, isAgainst, isGood, isHigh, linkedPairs } from './basket-best';
 import type { BasketPick } from './basket-picks';
@@ -15,13 +15,19 @@ describe('bestOf', () => {
     expect(b.top?.id).toBe('t1');
     expect(ids(b.rest)).toEqual(['a2', 'h', 'b', 'c']);
   });
-  it('la que se aleja mucho de la casa va en tarjeta, nunca en grande', () => {
+  it('la que se aleja mucho de la casa no cuenta: sale aparte (doubt)', () => {
     const far = pick('lejos', 0.2, { pModel: 0.75, pMarket: 0.45 });
-    expect(bestOf([far, pick('cerca', 0.03)])).toMatchObject({ top: { id: 'cerca' }, rest: [{ id: 'lejos' }] });
-    // Si sólo hay ésa con valor, no hay grande: tampoco se pone una que no sale a cuenta
+    expect(bestOf([far, pick('cerca', 0.03)])).toMatchObject({ top: { id: 'cerca' }, rest: [], doubt: [{ id: 'lejos' }] });
+    expect([isGood(far), isGood(pick('cerca', 0.03))]).toEqual([false, true]);
     const only = bestOf([far, pick('casi', 0.01)]);
-    expect(only.top).toBeNull();
-    expect(ids(only.rest)).toEqual(['lejos', 'casi']);
+    expect([only.top?.id, ids(only.rest), ids(only.doubt)]).toEqual(['casi', [], ['lejos']]);
+    // Ni con una dudosa del mismo jugador se tapa la buena; y sin valor o poco fiable no es dudosa, no sale
+    const same = bestOf([{ ...far, who: { id: 'a', name: 'a' } } as BasketPick, pick('buena', 0.03, {}, 'a'), pick('f2', 0.01, { pModel: 0.75, pMarket: 0.45 }), pick('f3', 0.1, { pModel: 0.75, pMarket: 0.45, rel: { score: 40 } as BasketPick['rel'] })]);
+    expect([same.top?.id, ids(same.rest), ids(same.doubt)]).toEqual(['buena', [], ['lejos']]);
+  });
+  it('Pelicans-Nets del 26-12-2026: Bey (68 % frente a 52,5 %) no pasa el límite y cuenta; Fears (69,6 % frente a 46,7 %) sí', () => {
+    const b = bestOf([pick('bey', 0.031, { p: 0.573, pModel: 0.678, pMarket: 0.525, price: 1.8, rel: { score: 68 } as BasketPick['rel'] }), pick('fears', 0.06, { pModel: 0.696, pMarket: 0.467 })]);
+    expect([b.top?.id, ids(b.rest), ids(b.doubt)]).toEqual(['bey', [], ['fears']]);
   });
   it('ninguna llega al 2 %: las que más se acercan, y ninguna cuenta como buena', () => {
     const b = bestOf([pick('x', -0.03), pick('y', 0.019), pick('z', -0.01)]);

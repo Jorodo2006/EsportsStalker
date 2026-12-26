@@ -5,8 +5,8 @@ const fs = require('fs');
 const path = require('path');
 
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://nadie@localhost/nada'; // el pool no conecta hasta usarse
-const { sum, simulate, hitOf, tableOf, NEED, BEST, MIN_EV, MIN_REL } = require('../services/bets/published');
-const { SKIP_LADDER } = require('../services/bets/predictions');
+const { sum, simulate, chosen, hitOf, tableOf, NEED, BEST, MIN_EV, MIN_REL } = require('../services/bets/published');
+const { SKIP_LADDER, FAR_SQL } = require('../services/bets/predictions');
 const { modelo } = require('../shared/modelo');
 
 const row = (i, status, over = {}) => ({ match: `nba:${i}`, key: `player|Puntos|j${i}|10.5`, status, price: 2, p: 0.55, ev: 0.03, ...over });
@@ -43,6 +43,21 @@ test('la simulación usa las mismas reglas que lo que se publica', async () => {
   assert.deepEqual([MIN_EV, MIN_REL, BEST], [v.MIN_PICK_EV, v.LEAN_REL, b.MAX_BEST]);
   assert.deepEqual(SKIP_LADDER, v.SKIP_LADDER);
   assert.equal(NEED, 100);
+});
+
+test('la dudosa (el modelo muy por encima de la casa) no entra en la simulación: se mide aparte', async () => {
+  const row = (x, more = {}) => ({ match: 'nba:1', key: `player|Puntos|${x}|10.5`, out: 'over', ev: 0.05, price: 1.9, p: 0.55, p_model: 0.56, p_market: 0.52, rel: 70, ...more });
+  const good = row('a'), far = row('b', { p_model: 0.72, p_market: 0.45 }), s = await chosen([good, far]);
+  assert.deepEqual([s.picks, s.doubt], [[good], [far]]);
+});
+
+test('la misma regla en SQL (FAR_SQL) que en la interfaz (farOver)', async () => {
+  const { farOver } = await modelo('value');
+  // La expresión sólo lleva ln, least y greatest: se calcula aquí con las mismas cifras
+  const js = FAR_SQL.replace(/sport = 'basket'/, 'true').replace(/(\w+) IS NOT NULL/g, '$1 != null').replace(/ AND /g, ' && ').replace(/::float8/g, '').replace(/\bln\(/g, 'Math.log(').replace(/least\(/g, 'Math.min(').replace(/greatest\(/g, 'Math.max(');
+  const sql = new Function('p_model', 'p_market', `return ${js}`);
+  for (let a = 0; a <= 100; a++) for (let b = 0; b <= 100; b++) assert.equal(sql(a / 100, b / 100), farOver(a / 100, b / 100), `${a} ${b}`);
+  assert.equal(sql(null, 0.5), false);
 });
 
 test('la simulación elige lo mismo que la ficha', async () => {

@@ -123,8 +123,8 @@ vuelven a pedir.
   dos, *Modelo* y *Modelo + casas*. Hasta el 26-12-2026 el escáner enseñaba las del modelo solo y salía «justa 3,93, cuota 3,70, +47 %».
 - `tooFar`: 0,85 de diferencia en logit entre modelo y casa (50 % frente a 70 %, o 10 % frente a 21 %). En jugadores resta 10 de fiabilidad
   (25 hasta diciembre de 2026). Si el modelo está muy **por encima** de la casa en el lado que se apostaría (`farAbove` de
-  `basket-picks.ts`), la línea sale con su veredicto de siempre y el aviso de mirar antes cómo viene el jugador, su equipo y el rival
-  (`farNote`, `FAR_WARN` de `basket-model.ts`); muy **por debajo**, se descarta. Ver «El modelo muy por encima de la casa» más abajo.
+  `basket-picks.ts`, `farOver` de `value.ts`), la línea no se recomienda desde el 27-12-2026: sale aparte con el aviso de mirar cómo viene
+  el jugador, su equipo y el rival (`farNote`, `FAR_WARN` de `basket-model.ts`); muy **por debajo**, se descarta. Ver «El modelo muy por encima de la casa» más abajo.
 - `reliability`: suma los factores de cada deporte, reescala a 100 y resta las penalizaciones.
 - `verdict` / `verdictOf`: *Apostar* (EV ≥ 2 %, fiabilidad ≥ 55), *Valor ligero* (EV ≥ 1 %, fiabilidad ≥ 45) o *No apostar*. En baloncesto,
   desde el 26-12-2026, *Valor ligero* también pide un 2 % (`MIN_PICK_EV`): por debajo cuenta como que ninguna sale a cuenta.
@@ -133,8 +133,7 @@ vuelven a pedir.
   también tenis, LoL y Acierto del modelo. Hasta noviembre de 2026 cada pantalla tenía el suyo (la banda cogía cualquier EV positivo y
   el análisis pedía un 4 %), y la misma apuesta salía como de las mejores en una y como *No apostar* en otra.
   Si el modelo se aleja demasiado de la casa (`tooFar`), en LoL y en tenis el veredicto es *No apostar* aunque el valor salga alto. En
-  baloncesto (`verdict` con `farWarn`) es el de siempre con el aviso en `Verdict.far`, salvo que el modelo esté muy por debajo de la
-  casa en el lado con más valor.
+  baloncesto (`verdict` con `farWarn`) también, y además lleva el aviso en `Verdict.far` si el modelo está muy por encima.
 - Las cuotas cambian: al abrir el análisis desde una recomendación, si la cuota de ese lado ya no es la que se vio en la lista, se
   avisa arriba (la de antes y su valor, la de ahora y el suyo). El veredicto es siempre con la cuota de ahora.
 
@@ -286,14 +285,23 @@ con las que tenían valor (EV ≥ 2 %) y `tooFar` con el modelo por encima. Bene
 Las líneas del mismo jugador van juntas (si juega menos minutos, todos sus «menos» ganan a la vez). Con una por jugador y partido (la de
 más valor): 577 casos hasta el 28-11 (−3,9 €) y 83 desde el 29-11 (+2,3 €, ±15 €); en total 660, aciertan 49 % cuando la casa decía 45 %
 y la mezcla 52 %, −3,1 € (±5 €). No ganan seguro, pero tampoco salieron peores que las de *Apostar*, así que esconderlas era más duro con
-ellas que con lo que sí se recomendaba. Por eso:
+ellas que con lo que sí se recomendaba. Por eso salieron en las listas con un aviso hasta el 27-12-2026.
 
-- salen en las listas con su veredicto y el aviso en ámbar (`farNote`), y en el análisis del jugador o de los puntos (`Verdict.far`);
-- nunca como la mejor opción, en «Las mejores de las próximas 24 h» (`worthTop`) ni en el plan (`fromBasket`): con su valor alto
-  coparían el primer puesto, y la probabilidad sale inflada (52 % frente a 49 % de acierto);
+**Regla única desde el 27-12-2026 (decisión de Roberto).** Cada pantalla la aplicaba a su manera y el mismo partido decía «5 salen a cuenta» en una y
+otra cifra en otra. Ahora una línea que pasa el límite no cuenta como recomendada en ninguna:
+
+- `pickVerdict` da *No apostar*, y de ahí salen `isGood` y `hasValue`: títulos, «Con valor», «Sólo con valor», el verde de la barra, el botón
+  relleno, la banda de las próximas 24 h, las bajas y los avisos. El análisis (`verdict` con `farWarn`), el escáner y «Pon tú la cuota» dicen lo mismo;
+- salen aparte, bajo «El modelo y la casa no coinciden» (`FAR_LABEL`), con su aviso, el botón sólo con borde y sin verde: todas en «Ver todas» y en la
+  pantalla general (`far` de `arrangePicks`), y en «Las mejores» sólo las que tendrían valor (`doubt` de `bestOf`). Con «Sólo con valor» no salen;
+- no se publican, así que no entran en el acierto ni en las 100; las ya publicadas no se tocan y siguen contando. Se siguen guardando en
+  `bets.predictions` como todas, y que son dudosas se deduce de `p_model` y `p_market` (`FAR_SQL` de `predictions.js`, con una prueba que la compara
+  con `farOver`): no hizo falta migración. Se miden en *Administración* (panel y filtro *Dudosas*; en *Resumen semanal* dejan de contar como
+  recomendadas desde los partidos de ese día, `FAR_SINCE`);
+- no van en el plan (`fromBasket`), no dan avisos de valor y una combinada que lleve una nunca sale «Buena»;
 - la fiabilidad resta 10 en vez de 25 (con 25 casi ninguna llegaba a la mínima);
 - *Acierto del modelo* las mide aparte (desglose *Frente a la casa*). Si con más semanas y el modelo con bajas de compañeros ganan, se
-  pueden destacar; si pierden más que las de *Apostar*, se vuelve a esconderlas.
+  puede volver a hablar de recomendarlas.
 
 Por mercado (todo el periodo, por líneas y con pocos casos en cada uno): los puntos de equipo salieron mejor (más: +13 %, 159; menos: +49 %,
 50) y los «menos» de combinados de jugador, peor (Pts + Ast: −18 %, 232). Con los datos locales del 13 al 21-11 (242 líneas) salían −25 €:
@@ -317,7 +325,7 @@ baloncesto se podrá comparar el EV con lo que pasó.
 Debajo de las recomendaciones, `src/components/BasketAskOdds.tsx` con la lógica pura en `src/lib/basket-ask.ts` (pruebas en
 `basket-ask.test.ts`): las recomendaciones con «Apostar» en la última lectura (sin las de `farAbove`), con la cuota que ve el usuario
 ahora. Las cuotas se mueven: con la de ahora (`repricePick`) dice si sigue teniendo valor, más, menos o ya no (`changeOf`), y si no,
-desde qué cuota lo tendría (`minPrice`). Es el mismo cálculo que las recomendaciones (`sideValue` con el peso del modelo frente a la
+desde qué cuota lo tendría (`minPrice`). Si con esa cuota el modelo pasa a alejarse demasiado de la casa, lo dice y no la recomienda. Es el mismo cálculo que las recomendaciones (`sideValue` con el peso del modelo frente a la
 casa); la probabilidad de la casa se mueve con la cuota y con el mismo margen que tenía, así que con la misma cuota sale lo mismo.
 
 **Por qué no pregunta escaleras sin cuota leída.** Se probó (20+ puntos, 7+ rebotes… con los escalones de Bet365: puntos y combinadas
@@ -376,6 +384,20 @@ servidor (`best` de `/api/basket/picks`): una por jugador, una por equipo y una 
   tan pocos partidos sería ajustar al azar.
 - Sin cuenta, el aviso de crear cuenta con el mismo aspecto, y la ficha se abre en *Claves*.
 
+**Todas las recomendaciones** («Ver todas», `match/AllPicks.tsx`; lógica en `src/lib/basket-all.ts`, con pruebas):
+
+- El título cuenta las que salen a cuenta en la casa elegida (`headline`): valor del 2 % o más y fiabilidad de 45 o más (`isGood`), lo mismo que «Sólo con valor»
+  aquí y en la pantalla general. Debajo, el mejor valor y el mínimo.
+- Los tipos están a la vista; sentido, línea, casa, cuota mínima y «Sólo con valor», en un botón que dice lo que hay puesto (`filterText`). Se guardan con los de la
+  pantalla general. Tres listas (58 % o más, 42 a 58 %, menos del 42 %), 6 tarjetas y «Ver las N».
+  Se abre la que tiene la de más valor de las que salen a cuenta (`bestTier`) y, sin ninguna, la última elegida; cada botón dice cuántas salen a cuenta.
+- Puede contar más que «Las mejores»: allí sólo sale una por jugador y una de puntos hacia el mismo lado, y sin filtros. La página lo dice.
+- La tarjeta es la de «Las mejores» (`match/PickCard.tsx`). La barra de valor empieza en torno al −11 % y es verde desde la marca del +2 %, al 80 % del ancho (`valueAt`).
+  Entre 45 y 54 dice «Fiabilidad justa: 48», y por debajo «Fiabilidad baja (41)»; si además pasa del 2 %, «por eso no la recomendamos», en naranja y con la barra sin verde
+  (`canGreen`). Los minutos y el efecto de cada baja («Sin Johnson +9 %») están en Análisis.
+- Bajas (`match/Absences.tsx`): un botón por jugador que falta y 4 tarjetas de compañeros, con «Ver más». Con él, sin él y lo que espera Sharpex en la misma escala
+  (`scaleOf`), con la línea de la casa cruzándolas, y siempre cuántos partidos hay sin él. Sin cálculo no salen ni probabilidad ni valor.
+
 **Escaleras baratas** (`SKIP_LADDER`, `cheapLadder` de `src/lib/value.ts`): una línea que sólo tiene «más» y paga entre 1,20 y 1,50 no se recomienda en ningún
 sitio. Con `null` se quita la regla (también en `server/services/bets/predictions.js`).
 
@@ -412,7 +434,7 @@ mezcla el modelo con la frecuencia histórica, que pesa menos que en los jugador
 
 Si el modelo se aleja de la casa 12 puntos de probabilidad o más, resta 25 de fiabilidad, porque lo normal es que la casa sepa algo que el
 modelo no. Ese umbral **no está validado** (no hay líneas históricas), sólo hace más prudente el veredicto. Si el modelo está muy por encima
-de la casa (`tooFar`), la línea sale con el aviso de mirar las bajas y cómo vienen los dos equipos (ver «El modelo muy por encima de la casa»).
+de la casa (`tooFar`), la línea no se recomienda y lleva el aviso de mirar las bajas y cómo vienen los dos equipos (ver «El modelo muy por encima de la casa»).
 
 Ajustado con la NBA 24-25 (1 086 partidos). Las líneas de la comparación son las mismas para todas las variantes.
 

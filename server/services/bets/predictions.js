@@ -19,6 +19,11 @@ const APART_SQL = `coalesce(books_gap, 0) > ${BOOKS_APART}`;
 const SKIP_LADDER = { from: 1.2, to: 1.5 };
 const LADDER_SQL = SKIP_LADDER ? `(one_sided IS TRUE AND price >= ${SKIP_LADDER.from} AND price < ${SKIP_LADDER.to})` : 'false';
 // Lo que no es recomendación aunque tenga valor
+// El modelo muy por encima de la casa en baloncesto (farOver de src/lib/value.ts, con su prueba): dudosa, no es recomendación. Se deduce de
+// lo que ya se guarda, así que no necesita columna
+const TOO_FAR = 0.85;
+const logitSql = c => `ln(least(0.998, greatest(0.002, ${c}::float8)) / (1 - least(0.998, greatest(0.002, ${c}::float8))))`;
+const FAR_SQL = `(sport = 'basket' AND p_model IS NOT NULL AND p_market IS NOT NULL AND p_model > p_market AND ${logitSql('p_model')} - ${logitSql('p_market')} >= ${TOO_FAR})`;
 const BARRED_SQL = `(${APART_SQL} OR ${LADDER_SQL})`;
 
 // Lo que llega lo manda el navegador de cualquier usuario con sesión: se valida todo y lo que no cuadra se descarta
@@ -184,4 +189,4 @@ async function exportCsv(res, { sport, days }) {
   res.end();
 }
 
-module.exports = { record, settle, verdictOf, report, clean, exportCsv, cell, BOOKS_APART, APART_SQL, SKIP_LADDER, BARRED_SQL };
+module.exports = { record, settle, verdictOf, report, clean, exportCsv, cell, BOOKS_APART, APART_SQL, SKIP_LADDER, BARRED_SQL, FAR_SQL, TOO_FAR };

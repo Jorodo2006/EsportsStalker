@@ -6,6 +6,7 @@ const { fail } = require('../../shared/service');
 const { modelo } = require('../../shared/modelo');
 const { clean, BARRED_SQL } = require('./predictions');
 
+// Las dudosas (el modelo muy por encima de la casa) no se publican desde el 27-12-2026: se miden aparte, con lo guardado en bets.predictions
 const NEED = 100; // resueltas para enseñar cifras: con menos se mueven demasiado de un día a otro
 const BEST = 5, MIN_EV = 0.02, MIN_REL = 45, MIN_PRICE = 1.2, MAX_PRICE = 15; // como src/lib/basket-best.ts y basket-picks.ts
 
@@ -71,7 +72,8 @@ const SIM_SQL = `SELECT ${COLS}, out, p_model::float, p_market::float, rel FROM 
     AND price BETWEEN ${MIN_PRICE} AND ${MAX_PRICE} AND NOT ${BARRED_SQL}`;
 // Las que habrían salido, con la misma función que la ficha. La proyección no se guarda: se da por contraria si el modelo solo ve menos
 // del 50 %, que no es exactamente lo mismo
-async function simulate(rows) {
+const simulate = async rows => (await chosen(rows)).picks;
+async function chosen(rows) {
   const { bestOf } = await modelo('basket-best');
   const games = new Map();
   for (const r of rows) {
@@ -83,14 +85,16 @@ async function simulate(rows) {
     };
     games.set(r.match, [...(games.get(r.match) ?? []), x]);
   }
-  return [...games.values()].flatMap(l => { const b = bestOf(l); return [b.top, ...b.rest].filter(Boolean).map(x => x.row); });
+  const all = [...games.values()].map(bestOf);
+  return { picks: all.flatMap(b => [b.top, ...b.rest].filter(Boolean).map(x => x.row)), doubt: all.flatMap(b => b.doubt.map(x => x.row)) };
 }
 
 async function report() {
   const [real, sim, { rows: [c] }] = await Promise.all([realRows(), query(SIM_SQL, [SIM_SINCE]),
     query(`SELECT min(published_at) AS since, count(*) FILTER (WHERE status = 'pending')::int AS pending, count(*) FILTER (WHERE status = 'unknown')::int AS unknown FROM bets.published_picks`)]);
-  return { since: c.since, pending: c.pending, unknown: c.unknown, need: NEED, real: tableOf(real), simulation: { since: SIM_SINCE, ...tableOf(await simulate(sim.rows)) } };
+  const s = await chosen(sim.rows);
+  return { since: c.since, pending: c.pending, unknown: c.unknown, need: NEED, real: tableOf(real), simulation: { since: SIM_SINCE, ...tableOf(s.picks) }, doubtful: { since: SIM_SINCE, ...tableOf(s.doubt) } };
 }
 const hit = async () => hitOf(sum('Todas', await realRows()));
 
-module.exports = { publish, settle, report, hit, sum, tableOf, hitOf, simulate, NEED, BEST, MIN_EV, MIN_REL, MIN_PRICE, MAX_PRICE };
+module.exports = { publish, settle, report, hit, sum, tableOf, hitOf, simulate, chosen, NEED, BEST, MIN_EV, MIN_REL, MIN_PRICE, MAX_PRICE };

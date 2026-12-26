@@ -3,6 +3,7 @@
 // que puede no tener valor). No repite las que no han cambiado y las manda en tandas de 400. Las de baloncesto las guarda el servidor
 // aunque nadie mire (server/services/basket/picks.js); aquí sólo se avisa de las fuertes (notifyStrong).
 import { alert, firstTime } from './notify';
+import { farOver } from './value';
 import type { ChallengerMatchPicks, ChallengerPick, FootballPick, MmaPick, PredictionIn, TennisPick } from './types';
 
 const sent = new Map<string, string>();
@@ -15,7 +16,7 @@ const STRONG_EV = 0.08, STRONG_REL = 65;
 export function notifyStrong(list: PredictionIn[]) {
   const now = Date.now();
   // Un solo aviso aunque salgan varias a la vez (al abrir la app por la mañana pueden ser decenas): la mejor, y cuántas más
-  const strong = list.filter(x => x.start && +new Date(x.start) > now && x.ev >= STRONG_EV && (x.rel ?? 0) >= STRONG_REL && firstTime(`pick:${x.match}|${x.key}|${x.out}`));
+  const strong = list.filter(x => x.start && +new Date(x.start) > now && x.ev >= STRONG_EV && !(x.sport === 'basket' && farOver(x.pModel, x.pMarket)) && (x.rel ?? 0) >= STRONG_REL && firstTime(`pick:${x.match}|${x.key}|${x.out}`));
   if (!strong.length) return;
   const x = strong.sort((a, b) => b.ev - a.ev)[0];
   const what = `${x.title} (${x.event}) · cuota ${x.price.toFixed(2).replace('.', ',')}${x.book ? ` en ${x.book}` : ''} · probabilidad ${Math.round(x.p * 100)} %`;

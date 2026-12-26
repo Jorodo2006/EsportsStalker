@@ -10,7 +10,7 @@ import { gameCtx, teamGamesOf } from '@/lib/basket-context';
 import { freshKeyOuts, matesOut } from '@/lib/basket-mates';
 import { mateShift, shiftCtx } from '@/lib/basket-mate-shift';
 import { BASKET_MARKETS, fmtLine, gameExtras, missedByPlayer, parseLine, playerLines, playerOut, scanLine, type BasketMarket } from '@/lib/basket-model';
-import { APART_LABEL, MIN_PICK_EV, SIDE_LABEL, apartText, booksApart, type Side } from '@/lib/value';
+import { APART_LABEL, FAR_LABEL, MIN_PICK_EV, SIDE_LABEL, apartText, booksApart, farOver, type Side } from '@/lib/value';
 import type { BasketGame, BasketInjury, BasketSide, BasketTeamLogs } from '@/lib/types';
 import { type Picked } from './BasketAnalyzer';
 import { LEAGUE_NAME, badInjury, esTime } from '@/lib/basket-names';
@@ -30,6 +30,9 @@ import { lineForMarket, linesOfMarket } from '@/lib/basket-line-range';
 const PREFS = 'basket-scan';
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS) || '{}') || {}; } catch { return {}; } };
 const rateCls = (h: { won: number; n: number }) => (!h.n ? 'text-zinc-600' : h.won / h.n >= 0.6 ? 'text-emerald-400' : h.won / h.n <= 0.4 ? 'text-rose-400' : 'text-zinc-300');
+
+// El modelo muy por encima de la casa: no se pinta como valor (gap: modelo − casa)
+const isFar = (v: { pModel: number; gap: number | null }) => v.gap != null && farOver(v.pModel, v.pModel - v.gap);
 
 type SortKey = 'p' | 'ev' | 'rel' | 'mu';
 const SORTS: { value: SortKey; label: string }[] = [{ value: 'ev', label: 'Rentabilidad (EV)' }, { value: 'p', label: 'Probabilidad' }, { value: 'rel', label: 'Fiabilidad' }, { value: 'mu', label: 'Proyección' }];
@@ -233,8 +236,9 @@ export function BasketLineScanner({ games, injuries, onPick }: { games: BasketGa
                         <span className="whitespace-nowrap text-xs text-zinc-500" title={`Las casas tienen otra línea: ${fmtLine(r.near.line)} (Más ${odd(r.near.over)} · Menos ${odd(r.near.under)})`}>línea {fmtLine(r.near.line)}</span>
                       ) : <span className="text-zinc-700">–</span>}
                     </td>
-                    <td className={cn(tdc, 'text-right font-medium tnum', !r.value ? 'text-zinc-700' : r.value.ev >= MIN_PICK_EV && !booksApart(r.gap) && !r.cheap ? 'text-emerald-400' : r.value.ev < 0 ? 'text-rose-400' : 'text-zinc-300')}>{r.value ? `${r.value.ev > 0 ? '+' : ''}${pct(r.value.ev)}` : '–'}
-                      {r.value && booksApart(r.gap) && <span className="block whitespace-nowrap text-[11px] font-normal text-amber-300" title={apartText(r.gap!)}>{APART_LABEL}</span>}</td>
+                    <td className={cn(tdc, 'text-right font-medium tnum', !r.value ? 'text-zinc-700' : r.value.ev >= MIN_PICK_EV && !booksApart(r.gap) && !r.cheap && !isFar(r.value) ? 'text-emerald-400' : r.value.ev < 0 ? 'text-rose-400' : 'text-zinc-300')}>{r.value ? `${r.value.ev > 0 ? '+' : ''}${pct(r.value.ev)}` : '–'}
+                      {r.value && booksApart(r.gap) && <span className="block whitespace-nowrap text-[11px] font-normal text-amber-300" title={apartText(r.gap!)}>{APART_LABEL}</span>}
+                      {r.value && !booksApart(r.gap) && isFar(r.value) && <span className="block text-[11px] font-normal text-amber-300">{FAR_LABEL}</span>}</td>
                   </tr>
                 ))}
               </tbody>

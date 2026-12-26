@@ -22,16 +22,16 @@ interface RowProps { Face: Face; oneGame: boolean; onOpen: (p: BasketPick) => vo
 
 // Lo que dice la app con la cuota escrita. before: lo que decía con la última lectura (las que ya tenían valor)
 function Result({ pick, c, before, need }: { pick: BasketPick; c: PriceCheck; before?: { ev: number }; need: number | null }) {
-  const change = before ? changeOf(before, c) : null;
-  const tone = c.verdict === 'BET' ? 'text-emerald-400' : c.verdict === 'LEAN' ? 'text-amber-300' : 'text-rose-400';
-  const head = c.verdict === 'BET' ? `Tiene valor: ${signed(c.ev)}` : c.verdict === 'LEAN' ? `Valor ligero (${signed(c.ev)}): no llega para recomendarla` : `Sin valor (${signed(c.ev)})`;
+  const change = before && !c.far ? changeOf(before, c) : null;
+  const tone = c.verdict === 'BET' ? 'text-emerald-400' : c.verdict === 'LEAN' || c.far ? 'text-amber-300' : 'text-rose-400';
+  const head = c.far ? `El modelo y la casa no coinciden (${signed(c.ev)}): no la recomendamos` : c.verdict === 'BET' ? `Tiene valor: ${signed(c.ev)}` : c.verdict === 'LEAN' ? `Valor ligero (${signed(c.ev)}): no llega para recomendarla` : `Sin valor (${signed(c.ev)})`;
   const vs = change === 'more' ? `, más que con la última lectura (${signed(before!.ev)})` : change === 'less' ? `, menos que con la última lectura (${signed(before!.ev)})` : change === 'same' ? ', igual que con la última lectura' : '';
   return (
     <div className="flex flex-col gap-1">
       <p className={cn('text-fila font-medium', tone)}>
         {head}{vs}
-        {c.verdict !== 'BET' && need != null && <span className="text-zinc-400"> · para que lo tenga, {odd(need)} o más</span>}
-        {c.verdict !== 'BET' && need == null && <span className="text-zinc-400"> · con esta fiabilidad no se recomienda a ninguna cuota</span>}
+        {c.verdict !== 'BET' && !c.far && need != null && <span className="text-zinc-400"> · para que lo tenga, {odd(need)} o más</span>}
+        {c.verdict !== 'BET' && !c.far && need == null && <span className="text-zinc-400"> · con esta fiabilidad no se recomienda a ninguna cuota</span>}
       </p>
       <p className="text-nota text-zinc-400">Modelo + casas {pct(c.p)} (modelo {pct(pick.pModel)}, tu cuota sin margen {pct(c.pMarket)})</p>
       {c.far && <p className="flex items-start gap-1.5 text-nota text-amber-300"><AlertTriangle size={12} className="mt-px shrink-0" />{farNote({ ...pick, pMarket: c.pMarket })}</p>}

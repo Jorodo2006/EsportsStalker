@@ -22,6 +22,8 @@ export interface PlanPick {
   house?: boolean;
   // Las casas se separan demasiado en esta línea (baloncesto, BOOKS_APART de value.ts): sólo llega a Valorar una combinada, nunca como buena
   apart?: boolean;
+  // El modelo se aleja demasiado de la casa (farAbove de basket-picks.ts): igual, nunca como buena
+  doubtful?: boolean;
   // Escalera barata de baloncesto (cheapLadder de value.ts): igual, nunca como buena
   cheap?: boolean;
   // El equipo de la selección o de su jugador, como en las claves (a: local en fútbol, visitante en baloncesto): para saber cuánto va

@@ -1,6 +1,6 @@
 // Resumen semanal con objetivos (model-progress.ts): semanas seguidas, qué objetivo se cumple, la poca muestra y la racha
 import { describe, expect, it } from 'vitest';
-import { calibration, clvBySport, streak, weeklyProgress } from './model-progress';
+import { calibration, clvBySport, isDoubt, isPick, streak, weeklyProgress } from './model-progress';
 import type { PredictionRow } from './types';
 
 // Una recomendación de tenis (todas las de tenis con casa son recomendación) un día a mediodía
@@ -9,6 +9,14 @@ const row = (day: string, o: Partial<PredictionRow> = {}): PredictionRow => ({
   pMarket: 0.5, ev: 0, rel: 70, status: 'won', start: `${day}T12:00:00Z`, title: 'x', event: 'x', result: null, ...o
 });
 const many = (n: number, day: string, f: (i: number) => Partial<PredictionRow>) => Array.from({ length: n }, (_, i) => row(day, f(i)));
+
+it('baloncesto: las dudosas dejan de contar como recomendadas desde el 27-12-2026; las de antes siguen', () => {
+  const far = (day: string) => row(day, { sport: 'basket', ev: 0.05, rel: 70, pModel: 0.72, pMarket: 0.45 }), near = row('2026-12-27', { sport: 'basket', ev: 0.05, rel: 70, pModel: 0.55, pMarket: 0.5 });
+  expect([isPick(far('2026-12-26')), isDoubt(far('2026-12-26'))]).toEqual([true, true]);
+  expect([isPick(far('2026-12-27')), isDoubt(far('2026-12-27'))]).toEqual([false, true]);
+  expect([isPick(near), isDoubt(near)]).toEqual([true, false]);
+  expect(isPick({ ...far('2026-12-27'), sport: 'tennis' })).toBe(true);
+});
 
 describe('weeklyProgress', () => {
   it('da las semanas seguidas hasta la de hoy, también las vacías, y marca la de hoy', () => {

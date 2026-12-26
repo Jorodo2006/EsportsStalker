@@ -3,7 +3,7 @@
 // (bets.published_picks): lo que se ve y lo que se mide es lo mismo. Puro: pruebas en basket-best.test.ts. La simulación de
 // Administración (server/services/bets/published.js) usa esta misma función
 import type { BasketMarket } from './basket-model';
-import { farAbove, pickVerdict, saneLine, type BasketPick } from './basket-picks';
+import { farAbove, isDoubtful, isGood, saneLine, type BasketPick } from './basket-picks';
 import { LEAN_REL, MIN_PICK_EV } from './value';
 
 export const MAX_BEST = 5;
@@ -11,7 +11,7 @@ export const MAX_BEST = 5;
 export const BIG_ODDS = { from: 1.5, to: 3 };
 export const HIGH_TEXT = 'Cuota alta: falla más veces de las que acierta';
 
-export const isGood = (x: BasketPick) => pickVerdict(x) !== 'PASS';
+export { isGood };
 export const isHigh = (x: BasketPick) => x.price > BIG_ODDS.to;
 // La proyección va en contra de la apuesta: «Más de 224,5» con 215,5. Puede tener valor si la cuota paga de más, pero nunca en grande
 export const isAgainst = (x: BasketPick) => x.mu != null && (x.side === 'over' ? x.mu < x.line : x.mu > x.line);
@@ -23,9 +23,10 @@ export const canBeBig = (x: BasketPick) => !farAbove(x) && !isAgainst(x) && x.pr
 const keysOf = (x: BasketPick) => (x.who ? [`p:${x.who.id}`] : [`t:${x.pointKind}`, `pts:${x.side}`]);
 
 // top: la grande, la de más valor de las que pueden serlo (canBeBig). rest: primero las demás que salen a cuenta y luego, hasta cinco, las
-// que más se acercan, que la pantalla enseña aparte como que no salen a cuenta. Si ninguna puede ir en grande, sólo tarjetas
-export function bestOf(lines: BasketPick[]): { top: BasketPick | null; rest: BasketPick[] } {
-  const taken = new Set<string>();
+// que más se acercan, que la pantalla enseña aparte como que no salen a cuenta. Si ninguna puede ir en grande, sólo tarjetas.
+// doubt: las que tendrían valor pero se alejan demasiado de la casa. No son recomendaciones ni se publican
+export function bestOf(lines: BasketPick[]): { top: BasketPick | null; rest: BasketPick[]; doubt: BasketPick[] } {
+  let taken = new Set<string>();
   const byValue = (a: BasketPick, b: BasketPick) => b.ev - a.ev || b.rel.score - a.rel.score;
   const first = (x: BasketPick) => Number(!x.who && isGood(x) && canBeBig(x));
   const pickOne = (list: BasketPick[]) => list.sort((a, b) => first(b) - first(a) || byValue(a, b)).filter(x => {
@@ -37,9 +38,10 @@ export function bestOf(lines: BasketPick[]): { top: BasketPick | null; rest: Bas
   const sane = lines.filter(saneLine);
   const good = pickOne(sane.filter(isGood));
   // Con valor pero con un cálculo poco fiable no entra en ninguno de los dos grupos: está en «Ver todas»
-  const near = pickOne(sane.filter(x => x.ev < MIN_PICK_EV && x.rel.score >= LEAN_REL));
+  const near = pickOne(sane.filter(x => !farAbove(x) && x.ev < MIN_PICK_EV && x.rel.score >= LEAN_REL));
   const top = (good.length ? good : near).find(canBeBig) ?? null;
-  return { top, rest: [...good, ...near].filter(x => x !== top).slice(0, MAX_BEST - (top ? 1 : 0)) };
+  taken = new Set();
+  return { top, rest: [...good, ...near].filter(x => x !== top).slice(0, MAX_BEST - (top ? 1 : 0)), doubt: pickOne(sane.filter(isDoubtful)).slice(0, MAX_BEST) };
 }
 
 // Las estadísticas que suben y bajan con los puntos de su equipo (correlación medida de 0,1 o más: OWN de combo-corr.ts). Los rebotes,

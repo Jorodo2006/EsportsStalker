@@ -3,13 +3,18 @@
 //  · Recomendaciones (isPick): lo que la app enseña como apuesta; de ellas salen el beneficio a 1 unidad y la cuota de cierre (CLV)
 //  · Todas las líneas resueltas: si acierta lo que dice (calibración) y si acierta más que la casa sin margen (Brier, mismas líneas)
 // Puro y con pruebas (model-progress.test.ts)
-import { verdictOf } from './value';
+import { farOver, verdictOf } from './value';
 import type { PredictionRow, Sport } from './types';
 import { mondayOf } from './model-weeks';
 
 // De baloncesto se guardan todas las líneas calculadas: recomendadas son las de valor (hasValue en basket-picks.ts); en el resto
 // sólo se guardan las que se enseñan, salvo las de «Remates y faltas» sin cuota de la casa, que no son recomendación
-export const isPick = (r: PredictionRow) => (r.sport !== 'basket' || (verdictOf(r.ev, r.rel ?? 0) === 'BET' && !r.apart && !r.ladder)) && !!r.book;
+// Las de baloncesto en las que el modelo se aleja demasiado de la casa (dudosas) dejaron de recomendarse el 27-12-2026: las de partidos
+// anteriores sí lo fueron y siguen contando
+export const FAR_SINCE = Date.parse('2026-12-27T04:00:00Z');
+const wasValue = (r: PredictionRow) => verdictOf(r.ev, r.rel ?? 0) === 'BET' && !r.apart && !r.ladder && !!r.book;
+export const isDoubt = (r: PredictionRow) => r.sport === 'basket' && wasValue(r) && farOver(r.pModel, r.pMarket);
+export const isPick = (r: PredictionRow) => (r.sport !== 'basket' ? !!r.book : wasValue(r) && !(isDoubt(r) && Date.parse(r.start) >= FAR_SINCE));
 
 export type GoalId = 'roi' | 'calib' | 'market' | 'clv';
 export interface Goal {

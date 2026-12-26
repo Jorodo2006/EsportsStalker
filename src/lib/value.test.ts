@@ -1,7 +1,7 @@
 // Valor común a los deportes (value.ts): quitar el margen, mezclar con la casa y el veredicto. Lo que se rompa aquí cambia
 // lo que la app dice que hay que apostar en todas las pantallas
 import { describe, expect, it } from 'vitest';
-import { APART_LABEL, BOOKS_APART, MIN_PICK_EV, blendWithMarket, booksApart, devig, devigBooks, fairOdds, LADDER_POWER, lineProbs, sideValue, verdict, verdictOf } from './value';
+import { FAR_LABEL, APART_LABEL, BOOKS_APART, MIN_PICK_EV, blendWithMarket, booksApart, devig, devigBooks, fairOdds, LADDER_POWER, lineProbs, sideValue, verdict, verdictOf } from './value';
 
 describe('devig', () => {
   it('con las dos cuotas quita el margen exacto', () => {
@@ -77,12 +77,12 @@ describe('veredicto', () => {
     expect(s.ev).toBeGreaterThan(0.3);
     expect(verdict([s], 80, 37.5, 'under').code).toBe('PASS');
   });
-  it('en baloncesto (farWarn), muy por encima de la casa lleva su veredicto de siempre y el aviso; muy por debajo, no se apuesta', () => {
+  it('en baloncesto (farWarn), muy por encima de la casa tampoco se apuesta, y lleva el aviso; muy por debajo, no se apuesta', () => {
     const s = sideValue('under', 0.69, 0, 1.96, 0.31, 'Winamax', 1);
     const v = verdict([s], 80, 37.5, 'under', 'mira cómo viene.');
-    expect(v.code).toBe('BET');
+    expect(v.code).toBe('PASS');
+    expect(v.text).toContain(FAR_LABEL);
     expect(v.far).toBe('El modelo ve mucho más que la casa (69 % frente a 31 %): mira cómo viene.');
-    // Con poca fiabilidad, el veredicto que toque, también con el aviso
     expect(verdict([s], 40, 37.5, 'under', 'mira cómo viene.')).toMatchObject({ code: 'PASS', far: expect.stringContaining('mucho más') });
     // El modelo muy por debajo de la casa en el lado con más valor: no se apuesta aunque haya farWarn
     const low = sideValue('over', 0.1, 0, 12, 0.3, 'Winamax', 1);

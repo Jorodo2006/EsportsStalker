@@ -57,6 +57,12 @@ describe('repricePick', () => {
   });
 });
 
+it('si con la cuota escrita el modelo pasa a alejarse demasiado de la casa, no la recomienda y lo dice', () => {
+  const x = { ...playerPicks(game, 'home', data, odds, [])[0], side: 'over', price: 1.8, p: 0.57, pModel: 0.68, pMarket: 0.525, w: 0.3, push: 0, rel: { score: 80, factors: [], warnings: [] } } as unknown as Parameters<typeof repricePick>[0];
+  expect(repricePick(x, 1.85)).toMatchObject({ verdict: 'BET', far: false });
+  expect(repricePick(x, 2.3)).toMatchObject({ verdict: 'PASS', far: true });
+});
+
 describe('minPrice', () => {
   const x = playerPicks(game, 'home', data, odds, []).find(p => p.side === 'over')!;
   it('la cuota mínima es la primera con «Apostar»', () => {

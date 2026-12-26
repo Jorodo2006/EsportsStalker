@@ -9,14 +9,15 @@ import { useApp } from '@/lib/app-context';
 import { cn, odd } from '@/lib/format';
 import { injuryEs } from '@/lib/basket-labels';
 import { parseLine } from '@/lib/basket-model';
-import { PICK_BOOKS, PICK_GROUPS, arrangePicks, bestPicks, farAbove, farLeftOut, farNote, hasValue, pickVerdict, playerKeyOf, type BasketPick, type MoreValue, type PickBook, type PickFilters, type PickGroup } from '@/lib/basket-picks';
-import { VERDICT_LABEL } from '@/lib/value';
+import { PICK_BOOKS, PICK_GROUPS, arrangePicks, bestPicks, farAbove, farLeftOut, farNote, hasValue, isGood, pickVerdict, playerKeyOf, type BasketPick, type MoreValue, type PickBook, type PickFilters, type PickGroup } from '@/lib/basket-picks';
+import { FAR_LABEL, VERDICT_LABEL } from '@/lib/value';
 import type { BasketGame, BasketSide, SlipLeg } from '@/lib/types';
 import { sized } from '@/lib/img';
 import type { Side } from '@/lib/value';
 import { LEAGUE_NAME, esTime } from '@/lib/basket-names';
 import { matchOfGame } from './BasketOdds';
 import { RefreshOdds } from './RefreshOdds';
+import { relNote } from '@/lib/basket-all';
 import { restart } from './BasketPoints';
 import { ReliabilityMeter } from './ValuePanel';
 import { Toggle } from './sport';
@@ -31,7 +32,7 @@ import { basketFace } from '@/lib/plan-sources';
 
 // La noticia que puede cambiar una recomendación (la del jugador, si la nombra; lib/news.ts). La del equipo sale sólo bajo la
 // mejor opción; en las filas, sólo las que nombran a su jugador (si no, la misma se repetía en todas las de ese partido)
-type NewsOf = (p: BasketPick) => KeyNews | null;
+export type NewsOf = (p: BasketPick) => KeyNews | null;
 const newsKeys = (g: BasketGame) => [`${g.league}:${g.away.id}`, `${g.league}:${g.home.id}`];
 import { memberOnly } from './MemberOnly';
 import { SaveStar } from './SavedPicks';
@@ -40,12 +41,12 @@ import { PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, signed, type 
 import { BookTag } from './BookIcon';
 import { BasketAskOdds } from './BasketAskOdds';
 
-const PREFS = 'basket-picks';
+export const PREFS = 'basket-picks';
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS) || '{}') || {}; } catch { return {}; } };
-const MIN_ODDS = [1.3, 1.5, 1.7, 2, 2.5];
+export const MIN_ODDS = [1.3, 1.5, 1.7, 2, 2.5];
 const DEFAULT_MIN_ODDS = 1.5;
 const bookOf = (prefs: { book?: unknown }): PickBook => (PICK_BOOKS.some(b => b.value === prefs.book) ? prefs.book as PickBook : 'all');
-const PAGE = 8;
+const PAGE = 8, FAR_PAGE = 4;
 export const ago = (ms: number) => { const m = Math.round(ms / 60e3); return m < 1 ? 'hace un momento' : m < 60 ? `hace ${m} min` : `hace ${Math.round(m / 60)} h`; };
 const eventOf = (g: BasketGame) => `${g.away.abbr} @ ${g.home.abbr}`;
 // Sólo se enseña: lo que se apunta en la apuesta sigue siendo eventOf (el resolvedor y los avisos leen ese texto)
@@ -73,7 +74,7 @@ const tip = (p: BasketPick) => `${p.market}: ${p.selection}. Modelo ${p0(p.pMode
 // La cara de cada recomendación, para que se vea de quién es y que se puede pulsar: la foto del jugador con el escudo de su equipo
 // en la esquina (sin foto, sus iniciales) o, en las de puntos, el escudo del equipo (los dos en las del total del partido)
 const initials = (name: string) => { const w = name.split(/\s+/).filter(Boolean); return ((w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); };
-function PickFace({ pick, big }: { pick: BasketPick; big?: boolean }) {
+export function PickFace({ pick, big }: { pick: BasketPick; big?: boolean }) {
   const [broken, setBroken] = useState(false);
   const g = pick.game;
   const logo = (t: BasketSide, cls: string) => (t.logo ? <img src={sized(t.logo, 40)} alt="" loading="lazy" decoding="async" className={cn('shrink-0 object-contain', cls)} /> : null);
@@ -104,7 +105,7 @@ const OpenHint = ({ pick, big }: { pick: BasketPick; big?: boolean }) => (
 // Una fila de la lista: entera se pulsa para abrir su análisis (la flecha lo dice) y la cuota la lleva al cupón. En el móvil, las cifras
 // van debajo, alineadas con el texto
 function PickRow({ pick, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; oneGame: boolean; onOpen: (p: BasketPick) => void; onAdd: (p: BasketPick) => void; newsOf?: NewsOf }) {
-  const good = hasValue(pick);
+  const good = isGood(pick), rel = good ? relNote(pick) : null;
   const news = newsOf?.(pick)?.player ? newsOf(pick) : null;
   return (
     <div className="border-t border-white/10 px-3 py-2.5 transition first:border-0 hover:bg-white/[.04]">
@@ -116,7 +117,7 @@ function PickRow({ pick, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; o
             <span className="mt-0.5 block truncate text-nota leading-[14px] text-zinc-400">
               {!oneGame && <span className="text-zinc-300">{eventOf(pick.game)}{cupTag(pick.game)}, {esTime(pick.game.date)} · </span>}
               {pick.injury && <span className="text-amber-300">{injuryEs(pick.injury)} · </span>}
-              {pick.why}
+              {rel && <span className="text-zinc-300">{rel} · </span>}{pick.why}
             </span>
           </span>
           <ChevronRight size={16} className="hidden shrink-0 text-zinc-600 transition group-hover:text-amber-400 sm:block" />
@@ -124,7 +125,7 @@ function PickRow({ pick, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; o
         <div className="flex items-center justify-end gap-2.5 pl-[50px] sm:pl-0">
           <PickNums p={pick.p} ev={pick.ev} good={good} />
           <RefreshOdds match={matchOfGame(pick.game)} focus={playerKeyOf(pick)} />
-          <PickOdd price={pick.price} book={pick.book} fair={pick.fair} onAdd={() => onAdd(pick)} />
+          <PickOdd price={pick.price} book={pick.book} fair={pick.fair} onAdd={() => onAdd(pick)} quiet={farAbove(pick)} />
           <SaveStar pick={basketPlanPick(pick)} />
         </div>
       </div>
@@ -143,6 +144,21 @@ const TIERS: TierDef<Tier>[] = [
 ];
 function PickTabs({ lists, ...props }: { lists: Record<Tier, BasketPick[]>; oneGame: boolean; onOpen: (p: BasketPick) => void; onAdd: (p: BasketPick) => void; newsOf?: NewsOf }) {
   return <TierTabs tiers={TIERS} lists={lists} remember="basket-picks-tier" page={PAGE} keyOf={p => p.id} row={p => <PickRow pick={p} {...props} />} />;
+}
+
+// Las que se alejan demasiado de la casa: aparte de las listas y sin contar como recomendadas
+export const FAR_TEXT = 'El modelo ve mucho más que la casa, y eso muchas veces es un error del cálculo. No las recomendamos ni cuentan en el acierto: las medimos aparte.';
+function FarRows({ list, ...props }: { list: BasketPick[]; oneGame: boolean; onOpen: (p: BasketPick) => void; onAdd: (p: BasketPick) => void; newsOf?: NewsOf }) {
+  const [all, setAll] = useState(false);
+  if (!list.length) return null;
+  return (
+    <div className="border-t border-white/10">
+      <TvBand aside={list.length}>{FAR_LABEL}</TvBand>
+      <p className="px-3 py-2 text-nota text-zinc-400">{FAR_TEXT}</p>
+      {(all ? list : list.slice(0, FAR_PAGE)).map(p => <PickRow key={p.id} pick={p} {...props} />)}
+      {list.length > FAR_PAGE && <button onClick={() => setAll(!all)} className="w-full cursor-pointer border-t border-white/10 py-2 text-xs text-zinc-400 hover:text-zinc-100">{all ? `Ver sólo las ${FAR_PAGE} primeras` : `Ver las ${list.length}`}</button>}
+    </div>
+  );
 }
 
 function TopPick({ pick, over, oneGame, onOpen, onAdd, newsOf }: { pick: BasketPick; over: MoreValue | null; oneGame: boolean; onOpen: (p: BasketPick) => void; onAdd: (p: BasketPick) => void; newsOf?: NewsOf }) {
@@ -185,7 +201,7 @@ function TopPick({ pick, over, oneGame, onOpen, onAdd, newsOf }: { pick: BasketP
 
 // «Vuelven hoy»: arriba de todo, porque es donde la casa puede ir tarde. El modelo frente a la casa, sin esconder la diferencia, y
 // el riesgo de minutos (lo medido en basket-model.ts: en las vueltas largas juegan bastante menos de lo proyectado)
-function Returning({ list, oneGame, onOpen, onAdd }: { list: { pick: BasketPick; more: number }[]; oneGame: boolean; onOpen: (p: BasketPick) => void; onAdd: (p: BasketPick) => void }) {
+export function Returning({ list, oneGame, onOpen, onAdd }: { list: { pick: BasketPick; more: number }[]; oneGame: boolean; onOpen: (p: BasketPick) => void; onAdd: (p: BasketPick) => void }) {
   if (!list.length) return null;
   return (
     <div className="border-b border-white/10">
@@ -220,11 +236,10 @@ function Returning({ list, oneGame, onOpen, onAdd }: { list: { pick: BasketPick;
   );
 }
 
-const Note = ({ children }: { children: ReactNode }) => <div className="flex items-start gap-2 text-xs text-amber-300"><AlertTriangle size={12} className="mt-0.5 shrink-0" /><span>{children}</span></div>;
+export const Note = ({ children }: { children: ReactNode }) => <div className="flex items-start gap-2 text-xs text-amber-300"><AlertTriangle size={12} className="mt-0.5 shrink-0" /><span>{children}</span></div>;
 
-// games: un partido (pestaña de su ficha) o varios (pantalla de recomendaciones). onOdds: ir a las cuotas de ese partido
-function BasketPicksBoardInner({ games, onOpen, onOdds }: { games: BasketGame[]; onOpen: (p: BasketPick) => void; onOdds?: () => void }) {
-  const oneGame = games.length === 1;
+// Los filtros, los mismos en la pantalla general y en «Todas» de un partido (views/basket/match/AllPicks.tsx). Se recuerdan, menos la línea
+export function usePickFilters() {
   const prefs = useMemo(loadPrefs, []);
   const [group, setGroup] = useState<PickGroup | 'all'>(PICK_GROUPS.some(g => g.value === prefs.group) ? prefs.group : 'all');
   const [side, setSide] = useState<Side | 'all'>(prefs.side === 'over' || prefs.side === 'under' ? prefs.side : 'all');
@@ -233,29 +248,39 @@ function BasketPicksBoardInner({ games, onOpen, onOdds }: { games: BasketGame[];
   const [book, setBook] = useState<PickBook>(bookOf(prefs));
   const [lineText, setLineText] = useState('');
   useEffect(() => { try { localStorage.setItem(PREFS, JSON.stringify({ group, side, minOdds, onlyValue, book })); } catch { /* sin almacenamiento */ } }, [group, side, minOdds, onlyValue, book]);
-
-  const add = usePickAdd();
-  const q = useBasketPicks(games, book);
-  // Las noticias de los equipos: una de baja o duda que nombra al jugador le baja la fiabilidad antes de ordenar y filtrar
+  // "+2,5" es Más de 2,5 y "-2,5", Menos de 2,5
+  const onLine = (v: string) => { const s = v.trim()[0]; if (s === '+') setSide('over'); else if (s === '-') setSide('under'); setLineText(v); };
+  const line = lineText.trim() ? parseLine(lineText) : null;
+  const filters = useMemo<PickFilters>(() => ({ group, side, line, minOdds, onlyValue }), [group, side, line, minOdds, onlyValue]);
+  const clear = () => { setGroup('all'); setSide('all'); setLineText(''); setMinOdds(MIN_ODDS[0]); setOnlyValue(false); setBook('all'); };
+  return { filters, book, lineText, setGroup, setSide, setMinOdds, setOnlyValue, setBook, onLine, clear };
+}
+// Las noticias de los equipos: una de baja o duda que nombra al jugador le baja la fiabilidad antes de ordenar y filtrar
+export function useNewsPicks(list: BasketPick[], games: BasketGame[]) {
   const news = useTeamNews('basket', games.flatMap(newsKeys)).data;
-  const withN = useMemo(() => {
+  return useMemo(() => {
     const ks = new Map<string, KeyNews | null>();
-    const picks = q.picks.map(p => {
+    const picks = list.map(p => {
       const k = news ? keyNews(news, newsKeys(p.game), p.who?.name ?? '') : null;
       ks.set(p.id, k);
       return k ? { ...p, rel: withNews(p.rel, k) } : p;
     });
     return { picks, newsOf: ((p: BasketPick) => ks.get(p.id) ?? null) as NewsOf };
-  }, [q.picks, news]);
+  }, [list, news]);
+}
+
+// games: los partidos de la pantalla de recomendaciones. onOdds: ir a las cuotas de ese partido
+function BasketPicksBoardInner({ games, onOpen, onOdds }: { games: BasketGame[]; onOpen: (p: BasketPick) => void; onOdds?: () => void }) {
+  const oneGame = games.length === 1;
+  const { filters, book, lineText, setGroup, setSide, setMinOdds, setOnlyValue, setBook, onLine } = usePickFilters(), { group, side, line, minOdds, onlyValue } = filters;
+  const add = usePickAdd();
+  const q = useBasketPicks(games, book);
+  const withN = useNewsPicks(q.picks, games);
   // Los partidos de los dos equipos, sólo para la rotación de la NBA Cup en la ficha de un partido
   const cup = oneGame && !!games[0].cup;
   const logs = useQueries({ queries: (cup ? ['away', 'home'] as const : []).map(side => ({ queryKey: ['basket', 'teamLogs', games[0].league, games[0][side].id], queryFn: () => window.api.basket.teamLogs(games[0].league, games[0][side].id), staleTime: 15 * 60e3, retry: 1 })) });
-  const line = lineText.trim() ? parseLine(lineText) : null;
-  const filters: PickFilters = { group, side, line, minOdds, onlyValue };
   const focus = useModelFocus();
-  const A = useMemo(() => arrangePicks(withN.picks, filters, focus), [withN.picks, group, side, line, minOdds, onlyValue, focus]); // eslint-disable-line react-hooks/exhaustive-deps
-  // "+2,5" es Más de 2,5 y "-2,5", Menos de 2,5
-  const onLine = (v: string) => { const s = v.trim()[0]; if (s === '+') setSide('over'); else if (s === '-') setSide('under'); setLineText(v); };
+  const A = useMemo(() => arrangePicks(withN.picks, filters, focus), [withN.picks, filters, focus]);
 
   if (q.loading && !q.considered) return <Loading label="Calculando las recomendaciones…" />;
   if (q.failed && !q.considered) return restart(q.failed);
@@ -279,7 +304,7 @@ function BasketPicksBoardInner({ games, onOpen, onOdds }: { games: BasketGame[];
           <label className="flex items-center gap-2" title="Sólo esta línea exacta. +2,5 es Más de 2,5 y -2,5, Menos de 2,5">Línea<Input aria-label="Línea" inputMode="decimal" className="h-7 w-20 text-center font-semibold lg:h-7" placeholder="Todas" value={lineText} onChange={e => onLine(e.target.value)} /></label>
           <label className="flex items-center gap-2" title="Calcular sólo con las cuotas de una casa: la cuota, la probabilidad de la casa y el valor salen de ella, y se pueden comprobar en su web">Casa<Select className="h-7 w-36 text-xs lg:h-7 lg:w-28 lg:text-xs" value={book} onChange={e => setBook(e.target.value as PickBook)}>{PICK_BOOKS.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}</Select></label>
           <label className="flex items-center gap-2" title="Fuera lo que paga menos: una cuota de 1,11 arriesga mucho para ganar casi nada">Cuota mínima<Select className="h-7 w-24 text-xs lg:h-7 lg:text-xs" value={minOdds} onChange={e => setMinOdds(Number(e.target.value))}>{MIN_ODDS.map(m => <option key={m} value={m}>{odd(m).replace('.', ',')}</option>)}</Select></label>
-          <span title="Valor esperado de 2 % o más y fiabilidad de 55 o más"><Toggle on={onlyValue} onChange={setOnlyValue} label="Sólo con valor" /></span>
+          <span title="Valor esperado de 2 % o más y fiabilidad de 45 o más"><Toggle on={onlyValue} onChange={setOnlyValue} label="Sólo con valor" /></span>
         </div>
       </div>
       </FoldOnPhone>
@@ -289,7 +314,7 @@ function BasketPicksBoardInner({ games, onOpen, onOdds }: { games: BasketGame[];
           <p className="w-full text-xs text-zinc-400 sm:hidden">{A.count} opciones de {q.considered} líneas · {A.withValue} con valor</p>
           <div className="hidden sm:flex sm:flex-wrap sm:gap-x-3 sm:gap-y-1">
             <TvStat label="Opciones" value={A.count} sub={`de ${q.considered} líneas`} title="Las que pasan los filtros, de todas las líneas de las casas que el modelo sabe calcular" />
-            <TvStat label="Con valor" value={A.withValue} sub="para apostar" title="Las que el análisis del jugador llama «Apostar»: valor esperado de 2 % o más y fiabilidad de 55 o más" />
+            <TvStat label="Con valor" value={A.withValue} sub="para apostar" title="Valor esperado de 2 % o más y fiabilidad de 45 o más. Entre 45 y 54, la fila dice que la fiabilidad es justa" />
             {A.bestEv != null && <TvStat label="Mejor valor" value={signed(A.bestEv)} sub="por euro" />}
           </div>
         </TvHeader>
@@ -302,6 +327,7 @@ function BasketPicksBoardInner({ games, onOpen, onOdds }: { games: BasketGame[];
         )}
 
         <PickTabs lists={{ easy: A.easy, mid: A.mid, hard: A.hard }} {...props} />
+        <FarRows list={A.far} {...props} />
 
         <BasketWithout absents={q.absents} picks={withN.picks} onAdd={add} onOpen={onOpen} oneGame={oneGame} />
         {cup && <BasketCupRotation game={games[0]} logsOf={(_, side) => logs[side === 'away' ? 0 : 1]?.data} />}
@@ -317,7 +343,7 @@ function BasketPicksBoardInner({ games, onOpen, onOdds }: { games: BasketGame[];
           Las cuotas de Winamax y Betway se leen solas de sus webs y las de Bet365 llegan de OddsPapi unas pocas veces al día (mira de cuándo son en las cuotas del partido); alguna lectura puede equivocarse: compruébala en {book === 'all' ? 'la casa que sale en cada una' : book} antes de apostar.{book === 'all' ? ' Con «Todas», cada recomendación lleva la casa con la mejor cuota; elige una casa para ver sólo las suyas.' : ''} Es una estimación, no una garantía: la probabilidad que sale es la del modelo mezclada con las casas sin su margen, que pesan más, y con ella se calcula el valor. Si las casas no coinciden (más de 15 puntos), esa línea no sale. Sin cuotas históricas no se ha podido comprobar si a la larga da dinero. Las bajas de los compañeros cuentan por los minutos que gana cada uno sin ellos; si son nuevas, además bajan la fiabilidad de los «menos». En robos y tapones se desvía más. Ganador y hándicap no salen porque el modelo no los calcula.
         </p>
       </TvFrame>
-      <BasketAskOdds valuePicks={withN.picks.filter(p => hasValue(p) && !farAbove(p))} Face={PickFace} oneGame={oneGame} onOpen={onOpen} onAdd={add} />
+      <BasketAskOdds valuePicks={withN.picks.filter(hasValue)} Face={PickFace} oneGame={oneGame} onOpen={onOpen} onAdd={add} />
     </div>
   );
 }
@@ -346,7 +372,7 @@ function BasketDayPicksInner({ games, onOpen, onAll }: { games: BasketGame[]; on
           <span className="col-span-2 col-start-2"><OpenHint pick={p} /></span>
         </button>
       ))}
-      {left > 0 && <p className="border-b border-white/10 px-3 py-2 text-nota leading-[15px] text-zinc-400">{left === 1 ? 'Hay 1 con más valor que no sale' : `Hay ${left} con más valor que no salen`} aquí a propósito: el modelo se aleja mucho de la casa y puede ser un error del cálculo. {left === 1 ? 'Está' : 'Están'} en Recomendaciones, con su aviso.</p>}
+      {left > 0 && <p className="border-b border-white/10 px-3 py-2 text-nota leading-[15px] text-zinc-400">{left === 1 ? 'Hay 1 con más valor que no sale' : `Hay ${left} con más valor que no salen`} aquí a propósito: el modelo se aleja mucho de la casa y puede ser un error del cálculo. {left === 1 ? 'Está' : 'Están'} en Recomendaciones, bajo «{FAR_LABEL}», sin contar como recomendada{left === 1 ? '' : 's'}.</p>}
       <button onClick={onAll} className="w-full cursor-pointer py-1.5 text-xs text-zinc-400 hover:text-zinc-100">Ver todas las recomendaciones</button>
     </TvFrame>
   );

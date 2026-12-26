@@ -71,10 +71,11 @@ export function PickNums({ p, ev, good }: { p: number; ev: number; good: boolean
 }
 
 // La cuota como botón que la añade al cupón, con la casa debajo (entera: «W...» no dice nada)
-export function PickOdd({ price, book, fair, onAdd }: { price: number; book?: string | null; fair?: number; onAdd: () => void }) {
+// quiet: sólo con borde, para lo que no se recomienda
+export function PickOdd({ price, book, fair, onAdd, quiet }: { price: number; book?: string | null; fair?: number; onAdd: () => void; quiet?: boolean }) {
   return (
     <button onClick={onAdd} title={`Añadir al cupón${book ? `: ${book}` : ''}${fair ? `. Cuota justa ${odd(fair)}` : ''}`} aria-label={`Añadir al cupón: cuota ${odd(price)}${book ? ` en ${book}` : ''}`}
-      className="flex h-10 w-[76px] shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg bg-zinc-800 text-zinc-50 transition hover:bg-zinc-700 hover:text-[var(--tv-mark)]">
+      className={cn('flex h-10 w-[76px] shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg transition', quiet ? 'border border-zinc-700 text-zinc-300 hover:border-zinc-600 hover:text-zinc-50' : 'bg-zinc-800 text-zinc-50 hover:bg-zinc-700 hover:text-[var(--tv-mark)]')}>
       <span className="font-score text-base font-bold leading-none tnum">{odd(price)}</span>
       <span className="mt-0.5 flex max-w-full justify-center px-1 text-nota leading-tight text-zinc-300">{book ? <BookTag name={book} size={11} /> : 'cuota'}</span>
     </button>

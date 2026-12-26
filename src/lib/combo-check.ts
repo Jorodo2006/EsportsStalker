@@ -203,6 +203,10 @@ export function checkCombo(scan: TicketScan, pool: PlanPick[], now: number = Dat
     if (level === 'good') level = 'fair';
     notes.push('Las casas no coinciden en alguna selección: se ha contado con la probabilidad más baja y no se da por buena.');
   }
+  if (legs.some(l => l.pick!.doubtful)) {
+    if (level === 'good') level = 'fair';
+    notes.push('El modelo y la casa no coinciden en alguna selección: puede ser un error del cálculo y no se da por buena.');
+  }
   if (legs.some(l => l.pick!.cheap)) {
     if (level === 'good') level = 'fair';
     notes.push('Alguna selección es de las que la casa sólo da en «más» con cuota baja: ahí el cálculo se pasa de optimista y no se da por buena.');

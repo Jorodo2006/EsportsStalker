@@ -9,7 +9,7 @@ import { Download } from 'lucide-react';
 import { useDraw } from '@/lib/motion';
 import { cn, odd, pct, tone } from '@/lib/format';
 import { BOOKS_APART, tooFar } from '@/lib/value';
-import { isPick } from '@/lib/model-progress';
+import { isDoubt, isPick } from '@/lib/model-progress';
 import { MIN_GROUP, MIN_PRECISE, tuningHealth, weekly, type TuningHealth, type WeekGroup, type WeekSummary } from '@/lib/model-weeks';
 import type { GapBand, HitTable, ModelTuningRow, ModelWatch, PredictionQueue, PredictionReport, PredictionRow, Sport } from '@/lib/types';
 import { Button, chip, Empty, ErrorBox, Loading, Tabs, td, th } from '@/components/ui';
@@ -17,7 +17,7 @@ import { Panel, panel, TvTabs } from '@/components/viz';
 
 type SportF = 'all' | Sport;
 type RangeF = '30' | '90' | 'all';
-type ScopeF = 'picks' | 'lines';
+type ScopeF = 'picks' | 'doubt' | 'lines';
 type GroupF = 'league' | 'market' | 'price' | 'ev' | 'lead' | 'book' | 'gap' | 'sport';
 
 // Qué es una recomendación (isPick): src/lib/model-progress.ts, el mismo criterio que el Resumen semanal
@@ -65,8 +65,8 @@ const EV_BANDS: [number, number, string][] = [[-99, 0, 'Valor negativo'], [0, 0.
 // Antelación: cuántas horas antes del partido se recomendó por primera vez. Con el CLV dice si conviene apostar pronto (la
 // cuota de la primera vez bate al cierre) o esperar
 const LEAD_BANDS: [number, number, string][] = [[-1e9, 3, 'Menos de 3 h antes'], [3, 12, '3 a 12 h antes'], [12, 24, '12 a 24 h antes'], [24, 48, '24 a 48 h antes'], [48, 1e9, 'Más de 48 h antes']];
-// Lo lejos que estaba el modelo de la casa (tooFar, como en las recomendaciones): las de baloncesto «muy por encima» salen desde
-// diciembre de 2026 con un aviso y aquí se miden aparte, para saber si con más datos ganan (basket-picks.ts, farAbove)
+// Lo lejos que estaba el modelo de la casa (tooFar, como en las recomendaciones): las de baloncesto «muy por encima» no se
+// recomiendan desde el 27-12-2026 (dudosas) y aquí se miden aparte, para saber si con más datos ganan (farOver de value.ts)
 const gapOf = (r: PredictionRow) => r.pModel == null || r.pMarket == null ? 'Sin probabilidad de la casa'
   : !tooFar(r.pModel, r.pMarket) ? 'Cerca de la casa' : r.pModel > r.pMarket ? 'Muy por encima de la casa' : 'Muy por debajo de la casa';
 const leadOf = (r: PredictionRow) => (r.firstAt ? (+new Date(r.start) - +new Date(r.firstAt)) / 3600e3 : NaN);
@@ -96,11 +96,11 @@ export default function ModelTab() {
   const rows = useMemo(() => {
     const since = range === 'all' ? 0 : Date.now() - Number(range) * 864e5;
     return (q.data?.rows ?? []).filter(r => (sport === 'all' || r.sport === sport) && (league === 'all' || r.league === league)
-      && +new Date(r.start) >= since && (scope === 'lines' ? !r.extra : isPick(r)));
+      && +new Date(r.start) >= since && (scope === 'lines' ? !r.extra : scope === 'doubt' ? isDoubt(r) : isPick(r)));
   }, [q.data, sport, league, range, scope]);
   // El resumen semanal va siempre por semanas: no le afecta el periodo
   const weekRows = useMemo(() => (q.data?.rows ?? []).filter(r => (sport === 'all' || r.sport === sport) && (league === 'all' || r.league === league)
-    && (scope === 'lines' ? !r.extra : isPick(r))), [q.data, sport, league, scope]);
+    && (scope === 'lines' ? !r.extra : scope === 'doubt' ? isDoubt(r) : isPick(r))), [q.data, sport, league, scope]);
   // Sólo los deportes que ya tienen alguna resuelta, y las competiciones del elegido de la que más a la que menos
   const sports = useMemo(() => SPORT_ORDER.filter(s => (q.data?.rows ?? []).some(r => r.sport === s)), [q.data]);
   const leagues = useMemo(() => {
@@ -119,7 +119,7 @@ export default function ModelTab() {
       <div className="flex flex-wrap items-center gap-2">
         <Tabs value={sport} onChange={pickSport} items={[{ value: 'all' as SportF, label: 'Todo' }, ...sports.map(s => ({ value: s as SportF, label: SPORT_NAME[s] }))]} />
         <Tabs value={range} onChange={setRange} items={[{ value: '30', label: '30 días' }, { value: '90', label: '90 días' }, { value: 'all', label: 'Siempre' }]} />
-        <Tabs value={scope} onChange={setScope} items={[{ value: 'picks', label: 'Recomendadas' }, { value: 'lines', label: 'Todas las líneas' }]} />
+        <Tabs value={scope} onChange={setScope} items={[{ value: 'picks', label: 'Recomendadas' }, { value: 'doubt', label: 'Dudosas' }, { value: 'lines', label: 'Todas las líneas' }]} />
         {data.since && <span className="text-xs text-zinc-500 lg:ml-auto">Registro desde el {new Date(data.since).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}</span>}
       </div>
       {(data.sampled && scope === 'lines' || sport !== 'all') && (
@@ -350,6 +350,12 @@ function Published() {
         <div className="flex flex-col gap-3 p-4">
           <Lead>Lo que habría salido con las reglas de ahora en los partidos desde el {day(d.simulation.since)}, con las líneas guardadas y su última cuota antes de empezar. Nadie las vio así: sólo sirve para decidir, y no sale fuera de Administración.</Lead>
           <HitRows t={d.simulation} />
+        </div>
+      </Panel>
+      <Panel title="Dudosas: el modelo y la casa no coinciden" aside="Baloncesto">
+        <div className="flex flex-col gap-3 p-4">
+          <Lead>Tendrían valor, pero el modelo ve mucho más que la casa. Desde el 27 de diciembre de 2026 no se recomiendan ni cuentan para el acierto ni para las {d.need}. Se miden aquí, con las líneas guardadas desde el {day(d.doubtful.since)} y su última cuota antes de empezar. Las que se publicaron antes de esa regla siguen contando arriba.</Lead>
+          <HitRows t={d.doubtful} />
         </div>
       </Panel>
     </div>

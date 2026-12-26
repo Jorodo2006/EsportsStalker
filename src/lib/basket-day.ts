@@ -52,7 +52,7 @@ export function bookLine(odds: MatchOdds | undefined, name: string, label: strin
 }
 
 export interface AbsentRow extends WithoutRow { headshot?: string; line: { line: number; price: number; book: string } | null; pick: BasketPick | null }
-export interface Absent { game: BasketGame; side: 'away' | 'home'; name: string; injury: BasketInjury | null; rows: AbsentRow[] }
+export interface Absent { game: BasketGame; side: 'away' | 'home'; name: string; headshot?: string; injury: BasketInjury | null; rows: AbsentRow[] }
 
 // «Sin X» (BasketWithout.tsx): las bajas importantes del partido (antes de empezar) con sus compañeros que cambian, la línea de la casa
 // y lo que dice Sharpex de ella. De esa línea, primero el lado hacia el que cambia sin él (si sube, el «más»; si baja, el «menos») y, si
@@ -78,7 +78,7 @@ export function absentsOf(g: BasketGame, d: GameData, lines: BasketPick[]): Abse
         const on = (s: boolean) => { const l = mine.filter(x => (x.side === want) === s); return l.find(saneLine) ?? l[0]; };
         return { ...r, headshot: data.players.find(q => q.id === r.playerId)?.headshot, line: line && { line: line.line, price: line.price, book: line.book }, pick: on(true) ?? on(false) ?? null };
       });
-      if (rows.length) out.push({ game: g, side, name: p.name, injury: inj, rows });
+      if (rows.length) out.push({ game: g, side, name: p.name, headshot: p.headshot, injury: inj, rows });
     }
   }
   return out;
@@ -93,7 +93,7 @@ export interface BasketPicksReply {
   backs: { game: string; name: string; teamId: string; photo: string | null; missed: number; debut: boolean }[];
   absents: (Omit<Absent, 'game' | 'rows'> & { game: string; rows: (Omit<AbsentRow, 'pick'> & { pick: SlimPick | null })[] })[];
   // Las mejores de cada partido (basket-best.ts), que son las que se publican. Sólo con las cuotas de todas las casas
-  best?: Record<string, { top: SlimPick | null; rest: SlimPick[] }>;
+  best?: Record<string, { top: SlimPick | null; rest: SlimPick[]; doubt?: SlimPick[] }>;
   // De cada partido: cuándo se leyeron sus cuotas (0: nunca), si tiene alguna y si la tiene la casa elegida
   games: Record<string, { read: number; any: boolean; book: boolean }>;
 }

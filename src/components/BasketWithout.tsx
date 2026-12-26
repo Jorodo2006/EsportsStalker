@@ -5,8 +5,8 @@ import { useState } from 'react';
 import { ChevronDown, Newspaper, Plus } from 'lucide-react';
 import { cn, odd } from '@/lib/format';
 import { BASKET_MARKETS } from '@/lib/basket-model';
-import { hasValue, isApart, pickVerdict, type BasketPick } from '@/lib/basket-picks';
-import { APART_LABEL, VERDICT_LABEL } from '@/lib/value';
+import { farAbove, hasValue, isApart, pickVerdict, type BasketPick } from '@/lib/basket-picks';
+import { APART_LABEL, FAR_LABEL, VERDICT_LABEL } from '@/lib/value';
 import type { Absent } from '@/lib/basket-day';
 import { ageOf } from '@/lib/slip-live';
 import { Badge } from './ui';
@@ -76,7 +76,7 @@ export function BasketWithout({ absents, picks, onAdd, onOpen, oneGame }: {
                     </div>
                     <div className="col-span-2 min-w-0 pl-[50px] text-xs text-zinc-400 sm:col-span-1 sm:pl-0">
                       {pick ? <>
-                        <span className="block">Sharpex: <span className="text-zinc-200">{pick.side === 'over' ? 'más' : 'menos'} de {decLine(pick.line)}</span> · <span className="font-semibold text-zinc-100">{p0(pick.p)}</span> · <span className={cn('font-semibold', hasValue(pick) ? 'text-emerald-400' : pick.ev > 0 ? 'text-zinc-200' : 'text-rose-300')}>{signed(pick.ev)}</span>{verdict && <> · <span className={verdict === 'BET' ? 'text-emerald-400' : 'text-zinc-300'}>{VERDICT_LABEL[verdict]}</span></>}{isApart(pick) && <span className="block text-amber-300">{APART_LABEL}</span>}</span>
+                        <span className="block">Sharpex: <span className="text-zinc-200">{pick.side === 'over' ? 'más' : 'menos'} de {decLine(pick.line)}</span> · <span className="font-semibold text-zinc-100">{p0(pick.p)}</span> · <span className={cn('font-semibold', hasValue(pick) ? 'text-emerald-400' : pick.ev > 0 ? 'text-zinc-200' : 'text-rose-300')}>{signed(pick.ev)}</span>{verdict && <> · <span className={verdict === 'BET' ? 'text-emerald-400' : 'text-zinc-300'}>{VERDICT_LABEL[verdict]}</span></>}{isApart(pick) && <span className="block text-amber-300">{APART_LABEL}</span>}{farAbove(pick) && <span className="block text-amber-300">{FAR_LABEL}</span>}</span>
                         <span className="mt-0.5 block truncate text-[11px] text-zinc-500" title={pick.why}>{pick.why}</span>
                       </> : line ? <>Línea de la casa: más de <span className="text-zinc-200">{decLine(line.line)}</span></> : 'Las casas aún no tienen su línea'}
                     </div>

@@ -241,8 +241,8 @@ export function analyze(games: G[], market: BasketMarket, line: number, odds: Li
   if (ctx.cup === 'ko') penalties.push({ pts: 10, warning: 'Eliminatoria de la NBA Cup: hay muy pocos partidos así para saber cómo rinden (la temporada pasada, algo menos de lo proyectado, sin confirmar)' });
   const far = sides.find(s => s.gap != null && tooFar(s.pModel, s.pModel - s.gap));
   // 10 puntos, no 25: con 25 casi todas se quedaban por debajo de la fiabilidad mínima y, medidas en producción, no salieron peores que
-  // las de «Apostar» (docs/specs/08-baloncesto.md). El aviso de mirar cómo viene va en el veredicto y en la recomendación
-  if (far) penalties.push({ pts: 10, warning: `El modelo se aleja mucho de la casa (${Math.round(far.pModel * 100)} % frente a ${Math.round((far.pModel - far.gap!) * 100)} %): mira cómo viene antes de apostar` });
+  // las de «Apostar» (docs/specs/08-baloncesto.md). Desde el 27-12-2026 no se recomiendan (farOver de value.ts)
+  if (far) penalties.push({ pts: 10, warning: `El modelo se aleja mucho de la casa (${Math.round(far.pModel * 100)} % frente a ${Math.round((far.pModel - far.gap!) * 100)} %): por eso no se recomienda` });
   const relFactors = [
     { label: 'Muestra esta temporada', value01: cur.length / 10, max: 25, note: `${cur.length} partido${cur.length === 1 ? '' : 's'} de liga regular` },
     { label: 'Historial total', value01: pool.length / 40, max: 15, note: `${pool.length} partidos analizados` },
