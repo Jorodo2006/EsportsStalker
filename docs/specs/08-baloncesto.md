@@ -131,12 +131,21 @@ vuelven a pedir.
 
 ## Interfaz
 
-- *Partidos* (`BasketMatches`): igual que en LoL. Arriba se elige *Partidos* o [*Recomendaciones*](#recomendaciones). Tira de días con el
-  número de partidos, filtro En juego / Próximos / Terminados, interruptor de cuotas de ganador y partidos agrupados por competición (se
-  pueden plegar). En pantallas anchas, al lado, las mejores de las próximas 24 h (encima de la lista no: primero los partidos). Se entra
-  siempre en *Partidos*. Al pulsar un partido se abre su ficha a página completa (*Volver a partidos* para
-  salir): marcador grande, botón *Apuesta* y pestañas *Estadísticas*, *Recomendaciones* (la primera si no ha empezado), *Cuotas* (si no ha
-  terminado), *Puntos*, *Líneas*, *Equipos*, *Plantillas* y *Valor de jugador*.
+- *Partidos* (`BasketMatches`; la lista, en `src/views/basket/`). Arriba se elige *Partidos* o [*Recomendaciones*](#recomendaciones). Tira de días con el
+  número de partidos, filtro En juego / Próximos / Terminados, interruptor de cuotas de ganador y la lista (`GameList`,
+  reparto en `planList`): un partido destacado (el que está en juego o el siguiente), los demás en tarjetas o, con más de 8 partidos,
+  compactas agrupadas por liga (se pueden plegar), y los terminados en pequeño con sus puntos en barras de la misma escala. La barra de
+  probabilidad sale de las cuotas sin margen (`devig`) y sólo con las dos y antes de empezar. Los colores (`gameColors` de
+  `src/lib/basket-colors.ts`) cambian al alternativo si los dos equipos se parecen, y son grises si faltan; sin escudo, las siglas. La entrada
+  animada sale una vez por día y sesión. En pantallas anchas, debajo de los próximos, las mejores de las próximas 24 h. Se entra
+  siempre en *Partidos*. Al pulsar un partido se abre su ficha a página completa
+  (`GameDetail`, piezas en `views/basket/match/`): cabecera con media tarjeta de cada equipo, su puesto y la hora (el marcador desde que
+  empieza), y cinco pestañas con sus vistas dentro (`src/lib/basket-tabs.ts`):
+  *Resumen* (*Claves*: comparación, puntos esperados frente a las casas, temporada y bajas; *Recomendaciones* y *Plan*, antes de empezar),
+  *Cuotas* (*Cuotas*: quién gana, total con la línea que se mueve, hándicaps y todos los mercados; *Puntos*; *Líneas*, antes de empezar),
+  *Estadísticas* (*En directo* o *El partido*, *Equipos* y *H2H*), *Jugadores* (*Plantillas* y *Valor de jugador*) y *Noticias*.
+  Terminado, la segunda se llama *Puntos*, porque ya no hay cuotas. Se abre en *Claves* o, en juego y terminado, en las estadísticas del
+  partido; desde un aviso, una recomendación o «Tus apuestas», donde toca (`startView`).
 - *Estadísticas* (`GET /api/basket/boxscore/:id`, se refresca cada 20 s en juego): puntos por cuarto, comparación de
   equipo (tiros, rebotes, asistencias, robos, tapones, pérdidas), tabla de cada equipo con titulares y enfrentamientos de
   la temporada. Las columnas de la tabla se ordenan al pulsarlas (de más a menos, de menos a más, orden normal).

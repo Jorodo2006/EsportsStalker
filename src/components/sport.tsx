@@ -300,7 +300,7 @@ export interface RowTeam { name: string; short?: string; alt?: string; logo?: st
 
 // El nombre entero si cabe y, si no, el corto: «Knicks» se lee mejor que «New York Kn…». Mide el entero con una copia
 // invisible del mismo tamaño de letra cada vez que cambia el ancho de la tarjeta
-function FitName({ name, alt, className }: { name: string; alt?: string; className: string }) {
+export function FitName({ name, alt, className }: { name: string; alt?: string; className: string }) {
   const box = useRef<HTMLSpanElement>(null), probe = useRef<HTMLSpanElement>(null);
   const [fits, setFits] = useState(true);
   const useAlt = !!alt && alt !== name;

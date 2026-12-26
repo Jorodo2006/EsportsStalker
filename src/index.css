@@ -185,4 +185,20 @@ input[type=number]::-webkit-inner-spin-button { opacity: .4; }
 [data-play] .st-pop { animation: st-pop .3s ease-out both; }
 [data-play] .st-sweep { animation: st-sweep 1s cubic-bezier(.22, .61, .36, 1) both; }
 [data-play] .st-card { animation: st-card .45s cubic-bezier(.22, .61, .36, 1) both; }
+/* Lista de baloncesto (src/views/basket): las dos mitades entran como puertas, el escudo bota y las barras crecen. Igual, sólo con data-play */
+@keyframes bk-door-l { from { transform: translateX(-101%); } }
+@keyframes bk-door-r { from { transform: translateX(101%); } }
+@keyframes bk-sx { from { transform: scaleX(0); } }
+@keyframes bk-bote {
+  0% { transform: translateY(-300px); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  42% { transform: translateY(0); animation-timing-function: cubic-bezier(.1, .5, .4, 1); }
+  60% { transform: translateY(-44px); animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+  78%, 100% { transform: translateY(0); }
+}
+[data-play] .bk-door-l { animation: bk-door-l .6s cubic-bezier(.6, 0, .2, 1) both; }
+[data-play] .bk-door-r { animation: bk-door-r .6s cubic-bezier(.6, 0, .2, 1) both; }
+[data-play] .bk-sx { animation: bk-sx .8s cubic-bezier(.22, .61, .36, 1) both; }
+[data-play] .bk-bote { animation: bk-bote 1.2s linear both; }
+.bk-lift { transition: transform .2s ease-out; }
+@media (hover: hover) { .bk-lift:hover { transform: translateY(-3px); } }
 [data-wait] * { animation-play-state: paused !important; }

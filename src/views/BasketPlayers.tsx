@@ -2,16 +2,17 @@
 // la clasificación y los puntos de cada liga con la ficha de cada equipo, y el escáner que ordena a los jugadores para una línea
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Loader2, Search, User } from 'lucide-react';
-import { BasketAnalyzer, LEAGUE_NAME, esTime, type Picked } from '@/components/BasketAnalyzer';
+import { ChevronRight, Loader2, Search, User } from 'lucide-react';
+import { cn } from '@/lib/format';
+import { injuryEs, posEs } from '@/lib/basket-labels';
+import { BasketAnalyzer, LEAGUE_NAME, badInjury, esTime, type Picked } from '@/components/BasketAnalyzer';
 import { useUpcomingGames } from '@/components/BasketRange';
-import { Roster } from './BasketMatches';
 import { LeaguePoints } from '@/components/BasketPoints';
 import { BasketStandings, BasketTeamSheet } from '@/components/BasketTeamSheet';
 import BasketLines from './BasketLines';
-import type { BasketGame, BasketLeagueId } from '@/lib/types';
-import { Empty, Input, PageHeader, Tabs, chip } from '@/components/ui';
-import { sized } from '@/lib/img';
+import type { BasketGame, BasketInjury, BasketLeagueId, BasketRosterPlayer } from '@/lib/types';
+import { Badge, Empty, ErrorBox, Input, Loading, PageHeader, Tabs, chip } from '@/components/ui';
+import { fallbackTo, sized } from '@/lib/img';
 import { useBackLayer } from '@/lib/history';
 
 function useDebounced<T>(v: T, ms: number) {
@@ -107,6 +108,46 @@ function TodayPlayers({ onPick }: { onPick: (p: Picked) => void }) {
         <Roster game={game} side="away" injuries={u.injuries} onPick={pick(game)} />
         <Roster game={game} side="home" injuries={u.injuries} onPick={pick(game)} />
       </div>
+    </div>
+  );
+}
+
+// Plantilla de un equipo, para elegir jugador
+function Roster({ game, side, injuries, current, onPick }: {
+  game: BasketGame; side: 'home' | 'away'; injuries: BasketInjury[]; current?: string; onPick: (p: BasketRosterPlayer, teamId: string) => void;
+}) {
+  const team = game[side];
+  const r = useQuery({ queryKey: ['basket', 'roster', game.league, team.id], queryFn: () => window.api.basket.roster(game.league, team.id), staleTime: 30 * 60e3 });
+  const injuryOf = (p: BasketRosterPlayer) => (game.league === 'nba' ? injuries.find(i => i.playerId === p.id)?.status : null) || p.injury;
+  return (
+    <div className="overflow-hidden rounded-xl border border-zinc-800 bg-surface">
+      <div className="flex items-center gap-2.5 border-b border-zinc-800/60 px-4 py-2.5">
+        {team.logo && <img loading="lazy" decoding="async" src={sized(team.logo, 24)} onError={fallbackTo(team.logo)} alt="" className="h-6 w-6 object-contain" />}
+        <span className="font-semibold">{team.name}</span>
+        <span className="ml-auto text-xs text-zinc-500">{side === 'home' ? 'Local' : 'Visitante'}</span>
+      </div>
+      {r.isLoading ? <div className="px-4"><Loading /></div> : r.error ? <div className="p-3"><ErrorBox error={r.error} /></div> : (
+        <div className="divide-y divide-zinc-800/60">
+          {(r.data ?? []).map(p => {
+            const inj = injuryOf(p);
+            return (
+              <button key={p.id} onClick={() => onPick(p, team.id)}
+                className={cn('flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left transition hover:bg-zinc-800/40', current === p.id && 'bg-amber-500/10')}>
+                <span className="w-6 text-right font-score text-base text-zinc-500 tnum">{p.jersey}</span>
+                {p.headshot
+                  ? <img loading="lazy" decoding="async" src={sized(p.headshot, 32)} alt="" className="h-8 w-8 shrink-0 rounded-full bg-zinc-800 object-cover" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
+                  : <span className="h-8 w-8 shrink-0 rounded-full bg-zinc-800" />}
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium">{p.name}</div>
+                  <div className="text-xs text-zinc-500">{posEs(p.pos)}</div>
+                </div>
+                {inj && <Badge tone={badInjury(inj) ? 'danger' : 'warning'}>{injuryEs(inj)}</Badge>}
+                <ChevronRight size={15} className="shrink-0 text-zinc-600" aria-hidden />
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

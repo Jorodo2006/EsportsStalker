@@ -39,21 +39,22 @@ export function useTeamNews(sport: NewsSport, keys: string[], enabled = true) {
   });
 }
 
-function NewsRow({ n, teams }: { n: NewsItem; teams: NewsTeam[] }) {
+// card: cada noticia en su tarjeta, con el escudo grande (ficha de baloncesto)
+function NewsRow({ n, teams, card }: { n: NewsItem; teams: NewsTeam[]; card?: boolean }) {
   const mine = teams.filter(t => n.teams.includes(t.key));
   const fresh = Date.now() - +new Date(n.published) < 3 * 3600e3;
   return (
     <a href={n.url} target="_blank" rel="noopener noreferrer nofollow"
-      className="group flex gap-3 border-b border-zinc-800/70 px-4 py-3 last:border-0 hover:bg-zinc-900/60">
+      className={card ? 'bk-lift group flex items-center gap-3.5 rounded-[14px] bg-surface px-4 py-4 sm:gap-[18px] sm:px-[22px]' : 'group flex gap-3 border-b border-zinc-800/70 px-4 py-3 last:border-0 hover:bg-zinc-900/60'}>
       <div className="flex shrink-0 flex-col gap-1 pt-0.5">
-        {mine.map(t => <TeamLogo key={t.key} src={t.logo} name={t.name} size={20} />)}
+        {mine.map(t => <TeamLogo key={t.key} src={t.logo} name={t.name} size={card ? (mine.length > 1 ? 30 : 48) : 20} />)}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-1.5">
           {fresh && <Badge tone="live">Nueva</Badge>}
           {n.tags.map(t => NEWS_TAG[t] && <Badge key={t} tone={NEWS_TAG[t].tone}>{NEWS_TAG[t].label}</Badge>)}
         </div>
-        <div className="text-[14px] font-medium leading-snug text-zinc-100 group-hover:underline">{n.title}</div>
+        <div className={cn('leading-snug text-zinc-100 group-hover:underline', card ? 'text-base font-semibold sm:text-[18px]' : 'text-[14px] font-medium')}>{n.title}</div>
         {n.summary && <div className="line-clamp-2 text-[13px] text-zinc-400">{n.summary}</div>}
         {!!n.outs?.length && <div className="flex flex-wrap gap-1.5">{n.outs.map(o => <Badge key={o.name} tone={o.past ? 'neutral' : PLAYER_STATUS[o.status].tone}>{o.name}: {PLAYER_STATUS[o.status].label}{o.past ? ' (partido ya jugado)' : ''}</Badge>)}</div>}
         {!!n.players.length && !n.outs?.length && <div className="text-xs text-zinc-500">{n.players.join(', ')}</div>}
@@ -66,7 +67,7 @@ function NewsRow({ n, teams }: { n: NewsItem; teams: NewsTeam[] }) {
   );
 }
 
-export function MatchNews({ sport, teams }: { sport: NewsSport; teams: NewsTeam[] }) {
+export function MatchNews({ sport, teams, cards }: { sport: NewsSport; teams: NewsTeam[]; cards?: boolean }) {
   const [only, setOnly] = useState(false);
   const q = useTeamNews(sport, teams.map(t => t.key));
   if (q.isLoading) return <Loading label="Buscando noticias…" />;
@@ -74,6 +75,13 @@ export function MatchNews({ sport, teams }: { sport: NewsSport; teams: NewsTeam[
   const all = q.data ?? [];
   const key = all.filter(n => n.tags.some(t => KEY_TAGS.includes(t)));
   const list = only ? key : all;
+  if (cards && list.length) return (
+    <div className="flex flex-col gap-3">
+      <div className="flex"><button type="button" onClick={() => setOnly(!only)} className={cn(chip(only), 'text-xs')} aria-pressed={only}>Bajas y alineaciones{key.length ? ` (${key.length})` : ''}</button></div>
+      {list.map(n => <NewsRow key={n.id} n={n} teams={teams} card />)}
+      <p className="px-1 text-xs text-zinc-400">Las etiquetas salen de las palabras del titular: léela antes de apostar. Sharpex no escribe estas noticias; el enlace lleva a su fuente.</p>
+    </div>
+  );
   return (
     <Panel title={sport === 'mma' ? 'Noticias de los dos luchadores' : 'Noticias de los dos equipos'} aside={
       <button type="button" onClick={() => setOnly(!only)} className={cn(chip(only), 'text-xs')} aria-pressed={only}>

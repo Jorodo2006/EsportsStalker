@@ -36,6 +36,17 @@ export function useMatchOdds(t: OddsTarget) {
     meta: oddsMeta(t.match), refetchInterval: ODDS_FALLBACK, enabled: !t.done
   });
 }
+// Apuntar en el cupón una cuota de un partido, y saber si ya está
+export function useOddsSlip(target: OddsTarget): { pick: PickOdd; picked: IsPicked } {
+  const { addToSlip, slip } = useApp();
+  // Con su ref (partido, clave del mercado y selección): el servidor la resolverá sola cuando acabe el partido
+  const legOf = (market: string, sel: string, bk: string, price: number, key: string, out: string): SlipLeg => ({
+    sport: target.sport, league: target.league, event: target.event, market, selection: sel, bookmaker: bk, odds: price, status: 'pending',
+    ref: { sport: target.sport, match: target.id, key, out, ...(target.match.start ? { start: target.match.start } : {}) },
+    live: { match: target.match, key, out }
+  });
+  return { pick: (...x) => addToSlip(legOf(...x)), picked: (...x) => !!slip.length && inSlip(slip, legOf(...x)) };
+}
 export const useBasketOdds = (g: BasketGame) => useMatchOdds(targetOfGame(g));
 
 const SECTIONS: [string, (m: MarketLine) => boolean][] = [
@@ -51,7 +62,7 @@ const typeOf = (m: MarketLine) => m.key.split('|')[0];
 export const BasketOdds = ({ game }: { game: BasketGame }) => <SportOdds target={targetOfGame(game)} />;
 
 export function SportOdds({ target }: { target: OddsTarget }) {
-  const { addToSlip, slip, toast, settings } = useApp();
+  const { toast, settings } = useApp();
   const qc = useQueryClient();
   const { data, isLoading, error, dataUpdatedAt, isFetching } = useMatchOdds(target);
   const member = useMember();
@@ -67,14 +78,7 @@ export function SportOdds({ target }: { target: OddsTarget }) {
   const books = data?.books.length ? data.books : ['Winamax', 'Betway'];
   // Bet365 (OddsPapi) leída hace más de 3 h: sus cuotas salen apagadas y no cuentan como la mejor (lib/book-age.ts)
   const stale = books.filter(b => isStale(data, b));
-  // Con su ref (partido, clave del mercado y selección): el servidor la resolverá sola cuando acabe el partido
-  const legOf = (market: string, sel: string, bk: string, price: number, key: string, out: string): SlipLeg => ({
-    sport: target.sport, league: target.league, event: target.event, market, selection: sel, bookmaker: bk, odds: price, status: 'pending',
-    ref: { sport: target.sport, match: target.id, key, out, ...(target.match.start ? { start: target.match.start } : {}) },
-    live: { match: target.match, key, out }
-  });
-  const pick: PickOdd = (...x) => addToSlip(legOf(...x));
-  const picked: IsPicked = (...x) => !!slip.length && inSlip(slip, legOf(...x));
+  const { pick, picked } = useOddsSlip(target);
 
   const groups = useMemo(() => {
     const out = new Map<string, MarketLine[]>();

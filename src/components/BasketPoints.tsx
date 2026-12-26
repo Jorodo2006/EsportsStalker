@@ -260,21 +260,9 @@ function RowsTable({ rows, value, line }: { rows: TeamRow[]; value: (r: TeamRow)
 }
 
 // ---------- Un partido: total y puntos de cada equipo ----------
-// initial: con qué abrir (lo mandan las recomendaciones)
-export function GamePoints({ game, odds, initial }: { game: BasketGame; odds?: MatchOdds; initial?: { period: PointPeriod; kind: PointKind; line: number } }) {
-  useBasketWeights(); // el peso de hoy del modelo frente a la casa (reajuste diario)
-  const { addToSlip, settings } = useApp();
-  const { data: bets = [] } = useBets();
-  const bank = (settings?.initialBankroll || 0) + summarize(bets).profit;
-  const q = useLeagueGames(game.league);
-  const [period, setPeriod] = useState<PointPeriod>(initial?.period ?? 'game');
-  const [kind, setKind] = useState<PointKind>(initial?.kind ?? 'total');
-  const wanted = useRef(initial?.line ?? null);
-  const [line, setLine] = useState('');
-  const [over, setOver] = useState('');
-  const [under, setUnder] = useState('');
-  const [books, setBooks] = useState<{ over?: string; under?: string }>({});
-  const d = q.data;
+// La proyección de los puntos con las bajas ya contadas. La usan la vista Puntos y el Resumen de la ficha: la misma cifra en los dos
+export function useProjection(game: BasketGame, period: PointPeriod) {
+  const q = useLeagueGames(game.league), d = q.data;
   // Quién falta de cada equipo (basket-absences.ts): los registros de la plantilla y, en la NBA, el parte de ESPN. Sólo antes del
   // partido; las mismas claves que el resto de la app, así que suelen estar ya pedidos
   const upcoming = game.state === 'pre';
@@ -289,6 +277,24 @@ export function GamePoints({ game, odds, initial }: { game: BasketGame; odds?: M
     return { away: teamOuts(logsA.data, game.away.id, P0.a, game.date, statusOf), home: teamOuts(logsB.data, game.home.id, P0.b, game.date, statusOf) };
   }, [P0, upcoming, logsA.data, logsB.data, inj.data, game.league, game.away.id, game.home.id, game.date]);
   const P = useMemo(() => (P0 ? withOuts(P0, outs.away, outs.home) : null), [P0, outs]);
+  return { d, P, outs, isLoading: q.isLoading };
+}
+
+// initial: con qué abrir (lo mandan las recomendaciones)
+export function GamePoints({ game, odds, initial }: { game: BasketGame; odds?: MatchOdds; initial?: { period: PointPeriod; kind: PointKind; line: number } }) {
+  useBasketWeights(); // el peso de hoy del modelo frente a la casa (reajuste diario)
+  const { addToSlip, settings } = useApp();
+  const { data: bets = [] } = useBets();
+  const bank = (settings?.initialBankroll || 0) + summarize(bets).profit;
+  const q = useLeagueGames(game.league);
+  const [period, setPeriod] = useState<PointPeriod>(initial?.period ?? 'game');
+  const [kind, setKind] = useState<PointKind>(initial?.kind ?? 'total');
+  const wanted = useRef(initial?.line ?? null);
+  const [line, setLine] = useState('');
+  const [over, setOver] = useState('');
+  const [under, setUnder] = useState('');
+  const [books, setBooks] = useState<{ over?: string; under?: string }>({});
+  const { d, P, outs } = useProjection(game, period);
   const lines = useMemo(() => pointLines(odds, kind, period), [odds, kind, period]);
   const applyLine = (l: BookLine) => {
     setLine(fmtLine(l.line)); setOver(l.over ? fmtLine(l.over) : ''); setUnder(l.under ? fmtLine(l.under) : ''); setBooks({ over: l.overBook, under: l.underBook });

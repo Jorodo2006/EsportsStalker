@@ -1,22 +1,20 @@
 // Equipos de baloncesto: clasificación de cada liga, ficha de un equipo y los dos de un partido frente a frente.
 // NBA y WNBA salen de ESPN; Euroliga y EuroCup, de la API de la Euroliga (por eso algunos datos sólo están en unas ligas).
-import type { CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { cn, pct } from '@/lib/format';
 import { useTeamThemes } from '@/lib/team-colors';
-import type { BasketGame, BasketLeagueId, BasketTeamGame, BasketTeamInfo, BasketTeamPlayer } from '@/lib/types';
+import type { BasketLeagueId, BasketTeamGame, BasketTeamInfo, BasketTeamPlayer } from '@/lib/types';
 import { LEAGUE_NAME, badInjury } from './BasketAnalyzer';
 import { TeamPoints, dec, restart, signed } from './BasketPoints';
 import { Badge, Empty, Loading, TeamLogo, th } from './ui';
-import { FormChips, KpiStrip, Panel, TvBand, TvFrame, TvHeader, TvPortrait, TvRow, logoGlow, panel, tdc } from './viz';
+import { FormChips, KpiStrip, Panel, TvFrame, TvHeader, logoGlow, panel, tdc } from './viz';
 import { sized } from '@/lib/img';
 import { injuryEs, posEs } from '@/lib/basket-labels';
 
 const esDate = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
 const esWhen = (iso: string) => new Date(iso).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const money = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(1).replace('.', ',')} M$` : `${Math.round(v / 1e3)} mil $`);
-const toNum = (s: string | undefined) => { const n = parseFloat(String(s ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
 
 const streakCls = (s: string) => (s.startsWith('G') ? 'text-emerald-400' : s.startsWith('P') ? 'text-rose-400' : 'text-zinc-400');
 
@@ -60,7 +58,7 @@ export function BasketStandings({ league, onTeam }: { league: BasketLeagueId; on
   );
 }
 
-const useTeam = (league: BasketLeagueId, id: string) => useQuery({
+export const useTeam = (league: BasketLeagueId, id: string) => useQuery({
   queryKey: ['basket', 'team', league, id], queryFn: () => window.api.basket.team(league, id), staleTime: 15 * 60e3, retry: false
 });
 
@@ -227,75 +225,5 @@ function Roster({ team, onPlayer }: { team: BasketTeamInfo; onPlayer: (p: Basket
         </table>
       </div>
     </Panel>
-  );
-}
-
-// Los dos equipos de un partido, uno frente al otro
-export function TeamsCompare({ game, onTeam }: { game: BasketGame; onTeam: (id: string) => void }) {
-  const a = useTeam(game.league, game.away.id), b = useTeam(game.league, game.home.id);
-  const themeOf = useTeamThemes(game.league);
-  if (a.isLoading || b.isLoading) return <Loading label="Cargando los equipos…" />;
-  if (a.error || b.error || !a.data || !b.data) return restart(a.error ?? b.error ?? 'Sin datos de estos equipos');
-  const x = a.data, y = b.data;
-  const stat = (t: BasketTeamInfo, l: string) => t.stats.find(s => s.label === l)?.value;
-  const stand = (t: BasketTeamInfo, k: 'pct' | 'pf' | 'pa' | 'diff') => t.standing?.[k] ?? null;
-  // Cada fila con la diferencia que lleva la línea al tope: en una liga, 15 puntos o 8 rebotes por partido es muchísimo
-  const total = (t: BasketTeamInfo) => (t.standing?.pf != null && t.standing.pa != null ? t.standing.pf + t.standing.pa : null);
-  const bars: { label: string; a: number | null; b: number | null; aText: string; bText: string; better?: 'low'; spread: number }[] = [
-    { label: 'Victorias', a: stand(x, 'pct'), b: stand(y, 'pct'), aText: x.standing ? pct(x.standing.pct) : '–', bText: y.standing ? pct(y.standing.pct) : '–', spread: 0.4 },
-    { label: 'Puntos anotados', a: stand(x, 'pf'), b: stand(y, 'pf'), aText: dec(stand(x, 'pf')), bText: dec(stand(y, 'pf')), spread: 15 },
-    { label: 'Puntos encajados', a: stand(x, 'pa'), b: stand(y, 'pa'), aText: dec(stand(x, 'pa')), bText: dec(stand(y, 'pa')), better: 'low', spread: 15 },
-    { label: 'Total de sus partidos', a: total(x), b: total(y), aText: dec(total(x)), bText: dec(total(y)), spread: 20 },
-    ...([['Posesiones', 6], ['Rating ofensivo', 10], ['Rating defensivo', 10, 'low'], ['Rebotes', 8], ['Rebotes ofensivos', 5], ['Asistencias', 8], ['Pérdidas', 5, 'low'], ['Tiros de campo %', 8], ['Triples anotados', 5], ['Triples %', 8], ['Tiros libres %', 12]] as [string, number, 'low'?][]).map(([l, spread, better]) => ({
-      label: l, a: toNum(stat(x, l)), b: toNum(stat(y, l)), aText: stat(x, l)?.replace('.', ',') ?? '–', bText: stat(y, l)?.replace('.', ',') ?? '–', better, spread
-    }))
-  ];
-  const text = (t: BasketTeamInfo, k: 'home' | 'road' | 'last' | 'streak') => t.standing?.[k] || '–';
-  const name = (t: BasketTeamInfo) => (
-    <button onClick={() => onTeam(t.id)} title="Ver la ficha del equipo" className="grid h-[22px] w-full cursor-pointer grid-cols-[1.25rem_minmax(0,11rem)_3.75rem] items-center gap-2 font-score hover:opacity-80">
-      <span className={themeOf(t.id)?.plate ? 'rounded-sm bg-white/90' : logoGlow}><TeamLogo src={t.logo} name={t.abbr} size={18} /></span>
-      <span className="truncate text-left text-[17px] font-bold">{t.name}</span>
-      <span className="whitespace-nowrap text-right text-[17px] font-bold tnum">{t.standing ? `${t.standing.w}-${t.standing.l}` : ''}</span>
-    </button>
-  );
-  const out = (t: BasketTeamInfo) => t.roster.filter(p => p.injury);
-  const hero = (t: BasketTeamInfo) => (t.standing ? `${t.standing.pos}.º` : '–');
-  const px = x.standing?.pct ?? null, py = y.standing?.pct ?? null;
-  const tx = themeOf(x.id), ty = themeOf(y.id);
-  // La cabecera va de un equipo al otro. Las bandas del centro, neutras: no son de ninguno de los dos
-  const header = tx && ty ? { '--tv-band': tx.band, '--tv-band-2': ty.band, '--tv-mark': 'rgb(255 255 255 / .35)' } as CSSProperties : undefined;
-  const neutral = tx && ty ? { '--tv-band': '#2b3346', '--tv-band-2': '#1a2030' } as CSSProperties : undefined;
-  const marks = { aMark: tx?.mark, bMark: ty?.mark };
-  return (
-    <div className="flex flex-col gap-2.5">
-      <TvFrame>
-        <div style={header}><TvHeader title="Frente a frente" sub={LEAGUE_NAME[game.league]}><div className="flex min-w-64 flex-col">{name(x)}{name(y)}</div></TvHeader></div>
-        <div className="grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)_200px] lg:grid-cols-[230px_minmax(0,1fr)_230px]">
-          <div className="contents" style={tx?.vars}><TvPortrait name={x.name} photo={x.logo} logo side="left" heroLabel="Puesto" hero={hero(x)} lead={px != null && py != null && px > py} /></div>
-          <div className="min-w-0 pb-2" style={neutral}>
-            <TvBand>Temporada</TvBand>
-            <div className="pb-1.5">{bars.slice(0, 4).map(r => <TvRow key={r.label} {...r} {...marks} />)}</div>
-            <TvBand>Por partido</TvBand>
-            <div className="pb-1.5">{bars.slice(4).map(r => <TvRow key={r.label} {...r} {...marks} />)}</div>
-            <TvBand>Forma</TvBand>
-            {([['En casa', 'home'], ['Fuera', 'road'], ['Últimos 10', 'last'], ['Racha', 'streak']] as const).map(([l, k]) => <TvRow key={k} label={l} a={null} b={null} aText={text(x, k)} bText={text(y, k)} />)}
-          </div>
-          <div className="contents" style={ty?.vars}><TvPortrait name={y.name} photo={y.logo} logo side="right" heroLabel="Puesto" hero={hero(y)} lead={px != null && py != null && py > px} /></div>
-        </div>
-      </TvFrame>
-      {!!(out(x).length + out(y).length) && (
-        <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-          {[x, y].map(t => (
-            <div key={t.id} style={themeOf(t.id)?.vars}><Panel title={`Bajas y dudas: ${t.abbr}`}>
-              {!out(t).length ? <p className="px-3.5 py-2 text-[13px] text-zinc-500">Ninguna conocida.</p> : (
-                <div className="flex flex-wrap gap-x-4 gap-y-1.5 px-3.5 py-2 text-[13px]">
-                  {out(t).map(p => <span key={p.id} className="flex items-center gap-1.5"><Badge tone={badInjury(p.injury!) ? 'danger' : 'warning'}>{injuryEs(p.injury)}</Badge>{p.name}</span>)}
-                </div>
-              )}
-            </Panel></div>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }

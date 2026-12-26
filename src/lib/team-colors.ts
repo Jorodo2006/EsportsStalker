@@ -2,7 +2,7 @@
 // (server/services/basket/colors.js). No se usan tal cual: sobre ellos van letras blancas y cifras sobre fondo oscuro, y hay que poder
 // leerlos con cualquier equipo. Sin colores, los rótulos se quedan con los de la app.
 import type { CSSProperties } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import type { BasketLeagueId, BasketTeamColor } from './types';
 
 type RGB = [number, number, number];
@@ -47,7 +47,13 @@ export function teamTheme(c?: BasketTeamColor | null): TeamTheme | null {
 }
 
 // Casi nunca cambian: una vez por día es de sobra
+const colorsQuery = (league: BasketLeagueId) => ({ queryKey: ['basket', 'colors', league], queryFn: () => window.api.basket.colors(league), staleTime: 24 * 3600e3, retry: false });
+// Los colores tal cual, de las ligas de una lista
+export function useBasketColors(leagues: BasketLeagueId[]) {
+  const qs = useQueries({ queries: leagues.map(colorsQuery) });
+  return { ready: qs.every(q => !q.isLoading), of: (league: BasketLeagueId, teamId: string) => qs[leagues.indexOf(league)]?.data?.[teamId] ?? null };
+}
 export function useTeamThemes(league: BasketLeagueId) {
-  const q = useQuery({ queryKey: ['basket', 'colors', league], queryFn: () => window.api.basket.colors(league), staleTime: 24 * 3600e3, retry: false });
+  const q = useQuery(colorsQuery(league));
   return (teamId?: string | null) => (teamId ? teamTheme(q.data?.[teamId]) : null);
 }
