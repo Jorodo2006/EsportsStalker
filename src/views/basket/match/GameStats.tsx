@@ -28,7 +28,7 @@ export const useBox = (game: BasketGame, enabled = true) => useQuery({
 const STAT_COLS: [keyof BoxTeam['totals'], string][] = [['min', 'MIN'], ['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST'], ['stl', 'ROB'], ['blk', 'TAP'], ['tov', 'PÉR'], ['fg', 'TC'], ['fg3', 'T3'], ['ft', 'TL'], ['pm', '+/-']];
 
 export function GameStats({ game, colors, live, onPick, focus }: { game: BasketGame; colors: { a: GameColor; b: GameColor }; live: LiveGame; onPick: (p: { id: string; name: string }, teamId: string) => void; focus?: string | null }) {
-  const box = useBox(game);
+  const box = useBox(game), [sel, setSel] = useState<{ team: BoxTeam; player: BoxTeam['players'][number] } | null>(null);
   if (box.isLoading) return <Loading label="Cargando estadísticas…" />;
   if (box.error && !box.data) return <ErrorBox error={box.error} />;
   const teams = ['away', 'home'].map(s => box.data!.teams.find(t => t.side === s)).filter(Boolean) as BoxTeam[];
@@ -37,10 +37,11 @@ export function GameStats({ game, colors, live, onPick, focus }: { game: BasketG
     <div className="flex flex-col gap-5">
       {(played || live.quarters.length > 0) && <LiveFlow game={game} colors={colors} live={live} />}
       {!played && <Empty>Todavía no hay estadísticas de los jugadores: salen en cuanto la liga las publica.</Empty>}
-      {teams.length === 2 && played && <LiveBlocks game={game} teams={teams as [BoxTeam, BoxTeam]} colors={colors} late={late} />}
+      {teams.length === 2 && played && <LiveBlocks game={game} teams={teams as [BoxTeam, BoxTeam]} colors={colors} late={late} onPlayer={(team, player) => setSel({ team, player })} />}
       {late != null && <div className="-mb-3 px-1"><Late at={late} /></div>}
       {teams.filter(t => t.players.length).map(t => <BoxTable key={t.side} team={t} game={game} onPick={p => onPick(p, t.id)} focus={focus} />)}
       {!!box.data!.series.length && <Series series={box.data!.series} />}
+      {sel && <BasketPlayerGameDialog game={game} team={sel.team} player={sel.player} onClose={() => setSel(null)} onLines={() => { const s = sel; setSel(null); onPick(s.player, s.team.id); }} />}
     </div>
   );
 }

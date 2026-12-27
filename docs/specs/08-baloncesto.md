@@ -197,7 +197,10 @@ vuelven a pedir.
   - El resumen de ESPN de un partido en juego no se sirve caducado (`live` de `remember`, `cache.js`): con 15 s de caché y una ficha que pregunta cada 20, cada respuesta era la de la vuelta anterior. Aun así, la tabla de jugadores de ESPN va a ratos unos segundos por detrás de su propio marcador: eso no se puede evitar, y por eso está el aviso.
   - «De dónde salen los puntos» enseña los puntos y aparte las canastas («15 pts», «5 triples»; `madeOf`): «15 triples» se leía como 15 metidos.
   - Los puntos de dos son (TC − T3) × 2; si con triples y libres no suman los puntos del boxscore, ese bloque no sale. En pérdidas gana el
-    que tiene menos. Con más de 60 tiros, círculos pequeños.
+    que tiene menos; con empate, los dos en blanco, y con 0-0 la barra va gris.
+  - Los bloques del boxscore (`LiveBlocks.tsx`, `blocks.css`): cuatro tarjetas (los dos que más anotan de cada equipo, sus dos mejores datos y su parte
+    de los puntos del equipo; al pulsarlas se abre su partido), los tiros en una línea por equipo, cinco tarjetas con la barra repartida entre
+    los dos y de dónde salen los puntos. Las barras crecen una vez al abrir y luego van de un valor a otro (`transition`), sin empezar de cero.
 - *Cómo va el partido* (`LiveFlow`): la ventaja en cada momento (visitante arriba, local abajo), con todos los cuartos y prórrogas igual de
   anchos y sus puntos debajo; mayor ventaja, mayor parcial de cada uno, cambios de líder y empates. *Repetir el partido* y la barra usan
   los puntos ya guardados y mueven también el marcador de arriba; el directo sigue por detrás, y al llegar al final o salir de la vista se

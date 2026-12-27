@@ -1,0 +1,66 @@
+/* Los bloques del boxscore (LiveBlocks.tsx): medidas y movimiento de docs/referencias/referencia-bloques.html, según el ancho de su caja.
+   Las barras crecen una vez al llegar a ellas (bk-sx, index.css) y después van de un valor a otro sin volver a empezar */
+.bl { container-type: inline-size; display: flex; flex-direction: column; gap: 28px; font-variant-numeric: tabular-nums; }
+.bl h2 { font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; color: #fff; }
+.bl h3 { font-size: 15px; line-height: 1.4; font-weight: 600; color: #c9c9d2; }
+.bl-pn { border-radius: 14px; background: var(--color-surface); box-shadow: inset 0 0 0 1px #ffffff17; }
+.bl-tit { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin-bottom: 12px; }
+.bl-br { display: block; height: 6px; border-radius: 4px; overflow: hidden; background: #ffffff1c; }
+.bl-br.gd { height: 9px; border-radius: 5px; }
+.bl-br i, .bl-db i, .bl-pb i { display: block; height: 100%; border-radius: 4px; transform-origin: left; }
+.bl-br i { transition: width .7s cubic-bezier(.22, .61, .36, 1); }
+
+.bl-jgs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.bl-jg { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; align-content: space-between; gap: 10px; padding: 12px; text-align: left; cursor: pointer; transition: box-shadow .15s; }
+.bl-jg:hover { box-shadow: inset 0 0 0 1px #ffffff3d; }
+.bl-ft { position: relative; width: 44px; height: 44px; }
+.bl-ci { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: #26272e; font-weight: 600; color: #c9c9d2; }
+.bl-ci img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.bl-mi { position: absolute; right: -6px; bottom: -4px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #ececf1; box-shadow: 0 0 0 2px var(--color-surface); color: #121215; font-size: 8px; }
+.bl-mi > * { width: 76%; height: 76%; }
+.bl-jn { overflow: hidden; font-size: 14px; line-height: 1.2; font-weight: 600; color: #ececf0; }
+.bl-jn.largo { font-size: 12px; } /* «Wembanyama», «Antetokounmpo»: enteros en media pantalla de móvil */
+.bl-js { grid-column: 1 / 3; display: grid; grid-template-columns: 1.3fr 1fr 1fr; align-items: end; gap: 6px; }
+.bl-js span { display: block; text-align: center; font-size: 12px; line-height: 1.4; color: #a9a9b4; }
+.bl-js span:first-child { text-align: left; }
+.bl-js b { display: block; font-size: 21px; line-height: 1.1; font-weight: 700; letter-spacing: -.03em; color: #ececf0; }
+.bl-js span:first-child b { font-size: 27px; line-height: 1; color: #fff; }
+.bl-jb { grid-column: 1 / 3; font-size: 13px; line-height: 1.4; color: #b0b0ba; } .bl-jb .bl-br { margin-bottom: 6px; }
+
+.bl-tcs { display: grid; padding: 4px 0; }
+.bl-tc { display: flex; flex-direction: column; gap: 12px; padding: 16px; } .bl-tc + .bl-tc { box-shadow: inset 0 1px 0 #ffffff14; }
+.bl-tr { display: grid; grid-template-columns: 26px 66px minmax(0, 1fr) 66px; align-items: center; gap: 8px; }
+.bl-tr b { font-size: 21px; line-height: 1.4; font-weight: 700; letter-spacing: -.03em; white-space: nowrap; }
+.bl-tr > span:last-child { font-size: 13px; text-align: right; white-space: nowrap; color: #b0b0ba; }
+
+.bl-dus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.bl-du { padding: 14px 16px 16px; } .bl-du:last-child { grid-column: 1 / 3; }
+.bl-dn { display: flex; justify-content: space-between; margin: 8px 0 10px; } .bl-dn b { font-size: 32px; line-height: 1; font-weight: 700; letter-spacing: -.04em; }
+.bl-db { display: flex; height: 6px; border-radius: 4px; background: transparent; transition: background .4s; }
+.bl-db.cero { background: #ffffff1c; }
+.bl-db i { flex-basis: 0; min-width: 0; transition: flex-grow .7s cubic-bezier(.22, .61, .36, 1), opacity .4s; }
+.bl-db i:last-child { transform-origin: right; }
+
+.bl-pts { display: flex; flex-direction: column; gap: 20px; padding: 20px 16px; }
+.bl-pr { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 10px; }
+.bl-pb { display: flex; gap: 5px; }
+/* 74 px: lo que ocupa «12 triples». Con menos puntos el tramo no encoge más y el texto no se corta */
+.bl-pb > div { min-width: 74px; flex-basis: 0; container-type: inline-size; transition: flex-grow .7s cubic-bezier(.22, .61, .36, 1); }
+.bl-pb i { height: 9px; margin-bottom: 8px; }
+.bl-pb b { display: block; font-size: 19px; line-height: 1.3; font-weight: 700; letter-spacing: -.03em; white-space: nowrap; color: #ececf0; }
+.bl-pb span { font-size: 13px; line-height: 1.4; white-space: nowrap; color: #b0b0ba; }
+@container (min-width: 124px) { .bl-pb b { display: inline; margin-right: 7px; } }
+
+@container (min-width: 640px) {
+  .bl-dus { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; } .bl-du:last-child { grid-column: auto; }
+  .bl-pts { padding: 20px 22px; } .bl-pr { gap: 14px; }
+  .bl-jg { grid-template-columns: 62px minmax(0, 1fr); gap: 4px 12px; padding: 14px 14px 12px; }
+  .bl-ft { grid-row: 1 / 3; width: 62px; height: 62px; } .bl-mi { width: 26px; height: 26px; }
+  .bl-jn, .bl-jn.largo { font-size: 15px; } .bl-js { grid-column: auto; } .bl-jb { margin-top: 8px; }
+}
+@container (min-width: 780px) {
+  .bl-tcs { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); padding: 18px 0; }
+  .bl-tc { padding: 0 22px; } .bl-tc + .bl-tc { box-shadow: inset 1px 0 0 #ffffff14; }
+}
+@container (min-width: 900px) { .bl-jgs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; } }
+@media (prefers-reduced-motion: reduce) { .bl * { animation: none !important; transition: none !important; } }

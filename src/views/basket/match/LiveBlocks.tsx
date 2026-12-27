@@ -1,128 +1,109 @@
-// Lo que cuenta el boxscore de un partido en juego o terminado: quién tira del partido, cómo tiran, los cinco duelos y de dónde salen los
-// puntos. Si la liga no da un dato, su bloque no sale
-import { useRef } from 'react';
-import { cn } from '@/lib/format';
+// Lo que cuenta el boxscore de un partido en juego o terminado: quién tira del partido, cómo tiran, el partido en números y de dónde salen
+// los puntos. Si la liga no da un dato, su bloque no sale. Medidas y movimiento, en blocks.css
+import { useState, type ReactNode } from 'react';
 import { teamLabel } from '@/lib/basket-list';
 import { alsoOf, duelsOf, leadersOf, shotsOf, madeOf, sourcesOf } from '@/lib/basket-live';
+import { cn } from '@/lib/format';
+import { sized } from '@/lib/img';
+import { reducedMotion } from '@/lib/score-fx';
 import { useBasketPhotos } from '@/components/Faces';
-import { PickAvatar } from '@/components/PickParts';
+import { initialsOf } from '@/components/PickParts';
 import type { BasketGame, BoxTeam } from '@/lib/types';
-import { Card, Late, LogoTile, type Colors } from './parts';
+import { Reveal } from '../shared';
+import { Late, Logo, LogoTile, type Colors } from './parts';
+import './blocks.css';
 
 const K = ['a', 'b'] as const;
-const grow = 'width .7s cubic-bezier(.22,.61,.36,1)';
+type Player = BoxTeam['players'][number];
+type Props = { game: BasketGame; teams: [BoxTeam, BoxTeam]; colors: Colors; block: (title: string, children: ReactNode) => ReactNode };
+const BEST = '#ffffff', REST = '#a9a9b4';
+const at = (s: number) => ({ animationDelay: `${s.toFixed(2)}s` });
 
-export function LiveBlocks({ game, teams, colors, late }: { game: BasketGame; teams: [BoxTeam, BoxTeam]; colors: Colors; late: number | null }) {
-  const note = <Late at={late} />;
-  return <><Leaders game={game} teams={teams} colors={colors} note={note} /><Shooting game={game} teams={teams} colors={colors} note={note} /><FiveDuels game={game} teams={teams} colors={colors} note={note} /><Points game={game} teams={teams} colors={colors} note={note} /></>;
+export function LiveBlocks({ onPlayer, late, ...p }: Omit<Props, 'block'> & { late: number | null; onPlayer: (team: BoxTeam, p: Player) => void }) {
+  const [play] = useState(() => !reducedMotion());
+  const block: Props['block'] = (title, children) => <Reveal play={play} aria-label={title}><div className="bl-tit"><h2>{title}</h2><Late at={late} /></div>{children}</Reveal>;
+  return <div className="bl my-2"><Leaders {...p} block={block} onPlayer={onPlayer} /><Shooting {...p} block={block} /><Numbers {...p} block={block} /><Points {...p} block={block} /></div>;
 }
-type Props = { game: BasketGame; teams: [BoxTeam, BoxTeam]; colors: Colors; note: React.ReactNode };
 
-function Leaders({ game, teams, colors, note }: Props) {
-  const photoOf = useBasketPhotos(teams.map(t => ({ league: game.league, id: t.id }))), lists = teams.map(t => leadersOf(t)), top = Math.max(0, ...lists.flat().map(p => p.pts));
-  if (!top) return null;
-  return (
-    <Card play={false} title={game.state === 'post' ? 'Los que tiraron del partido' : 'Los que tiran del partido'} aside={note}>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-x-12 gap-y-[22px] pt-1">
-        {lists.map((l, i) => (
-          <div key={K[i]} className="flex flex-col gap-5">{l.map(p => (
-            <div key={p.id || p.name} className="grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3.5 md:grid-cols-[64px_minmax(0,1fr)_auto]">
-              <PickAvatar big photo={photoOf(game.league, p)?.photo} name={p.name} badge={teams[i].logo || undefined} />
-              <div className="min-w-0">
-                <div className="truncate text-[15px] font-semibold text-zinc-50" title={p.name}>{p.name}</div>
-                <div aria-hidden className="mt-[7px] h-3 rounded bg-zinc-800"><div className="h-full rounded" style={{ width: `${(p.pts / top) * 100}%`, background: colors[K[i]].bar, transition: grow }} /></div>
+function Leaders({ game, teams, colors, block, onPlayer }: Props & { onPlayer: (team: BoxTeam, p: Player) => void }) {
+  const photoOf = useBasketPhotos(teams.map(t => ({ league: game.league, id: t.id })));
+  const list = teams.flatMap((t, i) => leadersOf(t).map(p => ({ p, t, side: i ? game.home : game.away, color: colors[K[i]].bar, part: t.totals.pts ? Math.round((p.pts / t.totals.pts) * 100) : null })));
+  if (!list.length) return null;
+  return block(game.state === 'post' ? 'Los que tiraron del partido' : 'Los que tiran del partido', (
+    <div className="bl-jgs">{list.map(({ p, t, side, color, part }, i) => (
+      <button key={`${t.side}${p.id || p.name}`} type="button" onClick={() => onPlayer(t, p)} aria-label={`${p.name}, ${p.pts} puntos${part == null ? '' : `, ${part} % de los de su equipo`}. Ver su partido`}
+        className="bl-pn bl-jg" style={{ background: `linear-gradient(120deg, ${color}1f, transparent 55%), var(--color-surface)` }}>
+        <span className="bl-ft"><Face src={photoOf(game.league, p)?.photo} name={p.name} /><span className="bl-mi"><Logo team={side} px={26} /></span></span>
+        <span className={cn('bl-jn', p.name.split(/[\s-]/).some(w => w.length > 9) && 'largo')} title={p.name}>{p.name}</span>
+        <span className="bl-js"><span><b>{p.pts}</b>PTS</span>{alsoOf(p).map(x => <span key={x.label}><b>{x.value}</b>{x.label}</span>)}</span>
+        {part != null && <span className="bl-jb"><span className="bl-br"><i className="bk-sx" style={{ width: `${part}%`, background: color, ...at(0.1 + i * 0.08) }} /></span>{part} % del equipo</span>}
+      </button>
+    ))}</div>
+  ));
+}
+function Face({ src, name }: { src?: string | null; name: string }) {
+  const [broken, setBroken] = useState(false);
+  return <span className="bl-ci">{src && !broken ? <img src={sized(src, 96)} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} /> : initialsOf(name)}</span>;
+}
+
+function Shooting({ game, teams, colors, block }: Props) {
+  const groups = ([['Tiros de campo', 'fg'], ['Triples', 'fg3'], ['Tiros libres', 'ft']] as const).map(([label, k]) => ({ label, rows: teams.map(t => shotsOf(t.totals[k])) })).filter(g => g.rows.every(r => r));
+  // Recién empezado, los tres con «0 de 0»: si no, el panel cambiaba de forma con el primer triple
+  if (!groups.some(g => g.rows.some(r => r!.att > 0))) return null;
+  return block(game.state === 'post' ? 'Cómo tiraron' : 'Cómo están tirando', (
+    <div className="bl-pn bl-tcs">{groups.map((g, n) => {
+      const pct = g.rows.map(r => (r!.att ? Math.round((r!.made / r!.att) * 100) : null)), best = Math.max(...pct.map(p => p ?? -1));
+      return (
+        <div key={g.label} className="bl-tc">
+          <h3>{g.label}</h3>
+          {g.rows.map((r, i) => {
+            const team = i ? game.home : game.away, p = pct[i];
+            return (
+              <div key={K[i]} role="img" aria-label={`${teamLabel(game, team)}: ${r!.made} de ${r!.att}${p == null ? '' : `, ${p} %`}`} className="bl-tr">
+                <LogoTile team={team} className="h-[26px] w-[26px] rounded-[7px]" />
+                <b style={{ color: p != null && p === best ? BEST : REST }}>{p == null ? '–' : `${p} %`}</b>
+                <span className="bl-br gd"><i className="bk-sx" style={{ width: `${p ?? 0}%`, background: colors[K[i]].bar, ...at(0.1 + n * 0.1 + i * 0.08) }} /></span>
+                <span>{r!.made} de {r!.att}</span>
               </div>
-              <div className="text-right"><div className="text-[34px] font-extrabold leading-none tracking-tight text-zinc-50 tnum">{p.pts}<span className="sr-only"> puntos</span></div><div className="mt-0.5 whitespace-nowrap text-sm text-zinc-400 tnum">{alsoOf(p)}</div></div>
-            </div>
-          ))}</div>
-        ))}
-      </div>
-    </Card>
-  );
+            );
+          })}
+        </div>
+      );
+    })}</div>
+  ));
 }
 
-function Shooting({ game, teams, colors, note }: Props) {
-  const groups = ([['Tiros de campo', 'fg'], ['Triples', 'fg3'], ['Tiros libres', 'ft']] as const).map(([label, k]) => ({ label, rows: teams.map(t => shotsOf(t.totals[k])) })).filter(g => g.rows.every(r => r) && g.rows.some(r => r!.att > 0));
-  if (!groups.length) return null;
-  return (
-    <Card play={false} title={game.state === 'post' ? 'Cómo tiraron' : 'Cómo están tirando'} aside={note}>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,270px),1fr))] gap-x-10 gap-y-[30px] pt-1">
-        {groups.map(g => {
-          const small = Math.max(...g.rows.map(r => r!.att)) > 60;
-          return (
-            <div key={g.label} className="min-w-0">
-              <h3 className="mb-3.5 text-[15px] font-semibold text-zinc-100">{g.label}</h3>
-              <div className="flex flex-col gap-[18px]">{g.rows.map((r, i) => (
-                <div key={K[i]} className="grid grid-cols-[86px_minmax(0,1fr)] items-center gap-3.5">
-                  <div><div className="whitespace-nowrap text-[32px] font-extrabold leading-none tracking-tight text-zinc-50 tnum">{r!.att ? `${Math.round((r!.made / r!.att) * 100)} %` : '–'}</div><div className="mt-0.5 text-sm text-zinc-400 tnum">{r!.made} de {r!.att}</div></div>
-                  <Dots made={r!.made} att={r!.att} small={small} color={colors[K[i]].bar} label={`${teamLabel(game, i ? game.home : game.away)}: ${r!.made} de ${r!.att}`} />
-                </div>
-              ))}</div>
-            </div>
-          );
-        })}
+// Cada barra se reparte entre los dos; el que pierde, apagado
+function Numbers({ game, teams, colors, block }: Props) {
+  return block('El partido en números', (
+    <div className="bl-dus">{duelsOf(teams[0], teams[1]).map((r, n) => (
+      <div key={r.label} role="img" aria-label={`${r.label}: ${teamLabel(game, game.away)} ${r.a}, ${teamLabel(game, game.home)} ${r.b}`} className="bl-pn bl-du">
+        <h3>{r.label}</h3>
+        <div className="bl-dn">{K.map(k => <b key={k} style={{ color: !r.win || r.win === k ? BEST : REST }}>{r[k]}</b>)}</div>
+        <div className={cn('bl-db', !(r.a + r.b) && 'cero')} style={{ gap: r.a && r.b ? 4 : 0 }}>
+          {K.map(k => <i key={k} className="bk-sx" style={{ flexGrow: r[k], background: colors[k].bar, opacity: !r.win || r.win === k ? 1 : 0.5, ...at(0.1 + n * 0.06) }} />)}
+        </div>
       </div>
-    </Card>
-  );
-}
-// Un círculo por tiro: llenos los que entran. Los que llegan con el partido abierto aparecen creciendo; los de al abrir, ya puestos
-function Dots({ made, att, small, color, label }: { made: number; att: number; small: boolean; color: string; label: string }) {
-  const first = useRef(att);
-  return (
-    <div role="img" aria-label={label} className={cn('flex flex-wrap', small ? 'gap-1' : 'gap-[5px]')}>
-      {Array.from({ length: att }, (_, i) => <span key={i} className={cn('box-border rounded-full transition-colors duration-500', small ? 'h-[9px] w-[9px]' : 'h-[15px] w-[15px]', i >= first.current && 'bk-nace', i >= made && (small ? 'border-[1.5px] border-zinc-600' : 'border-2 border-zinc-600'))} style={i < made ? { background: color } : undefined} />)}
-    </div>
-  );
+    ))}</div>
+  ));
 }
 
-function FiveDuels({ game, teams, colors, note }: Props) {
-  const rows = duelsOf(teams[0], teams[1]);
-  return (
-    <section aria-label="Los cinco duelos" className="flex min-w-0 flex-col gap-2 empty:hidden">
-      {note}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]">
-        {rows.map(r => {
-          const num = (k: 'a' | 'b') => <span className={cn('absolute bottom-3 text-[44px] font-extrabold leading-[.86] tracking-[-.05em] tnum sm:text-[52px]', k === 'a' ? 'left-3.5' : 'right-3.5', r.win && r.win !== k && 'text-[#d4d4dc]')}>{r[k]}</span>;
-          return (
-            <div key={r.label} role="img" aria-label={`${r.label}: ${teamLabel(game, game.away)} ${r.a}, ${teamLabel(game, game.home)} ${r.b}`} className="relative h-[118px] overflow-hidden rounded-xl text-white last:col-span-2 sm:h-[138px] sm:last:col-span-1" style={{ background: colors.b.bg }}>
-              <span className="absolute inset-y-0 left-0" style={{ width: `${r.share}%`, background: colors.a.bg, transition: grow }} />
-              {num('a')}{num('b')}
-              <span className="absolute left-1/2 top-3 -translate-x-1/2 rounded-[7px] bg-zinc-950 px-[11px] py-1 text-sm font-semibold text-zinc-50 sm:text-[15px]">{r.label}</span>
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-const TONE = [100, 72, 46];
-function Points({ game, teams, colors, note }: Props) {
+const TONE = [1, 0.72, 0.48];
+function Points({ game, teams, colors, block }: Props) {
   const rows = teams.map(sourcesOf);
   // Si no cuadran con el marcador del boxscore, el bloque no sale
   if (rows.some(r => !r)) return null;
-  return (
-    <Card play={false} title="De dónde salen los puntos" aside={note}>
-      <div className="flex flex-col gap-3.5 pt-1">
-        {rows.map((r, i) => {
-          const parts = (['two', 'three', 'free'] as const).map(k => ({ k, v: r![k], ...madeOf(k, r![k]) })), all = r!.two + r!.three + r!.free, t = i ? game.home : game.away;
-          return (
-            <div key={K[i]} className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-3.5">
-              <LogoTile team={t} className="h-11 w-11" />
-              <div role="img" aria-label={`${teamLabel(game, t)}: ${parts.filter(p => p.v > 0).map(p => p.say).join(', ')}`} className="flex h-[58px] gap-[3px] text-[#101014] tnum">
-                {parts.map(({ k, v, pts, made, say }, j) => v > 0 && (
-                  <span key={k} title={say} className="@container grid min-w-[62px] place-items-center whitespace-nowrap rounded-[5px]" style={{ flex: `${v} 1 0`, background: `color-mix(in srgb, ${colors[K[i]].bar} ${TONE[j]}%, #ffffff)`, transition: 'flex-grow .7s cubic-bezier(.22,.61,.36,1)' }} data-share={Math.round((v / all) * 100)}>
-                    <span className="flex flex-col items-center gap-1 leading-none @[150px]:flex-row @[150px]:items-baseline @[150px]:gap-2">
-                      <span className="text-[17px] font-extrabold leading-none @[150px]:text-2xl">{pts}</span>
-                      <span className="text-xs font-semibold leading-none @[150px]:text-[15px]">{made}</span>
-                    </span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </Card>
-  );
+  return block('De dónde salen los puntos', (
+    <div className="bl-pn bl-pts">{rows.map((r, i) => {
+      const parts = (['two', 'three', 'free'] as const).map((k, j) => ({ k, j, v: r![k], ...madeOf(k, r![k]) })).filter(p => p.v > 0), t = i ? game.home : game.away;
+      return (
+        <div key={K[i]} className="bl-pr">
+          <LogoTile team={t} className="h-9 w-9 rounded-[9px]" />
+          <div role="img" aria-label={`${teamLabel(game, t)}: ${parts.map(p => p.say).join(', ')}`} className="bl-pb">
+            {parts.map(({ k, j, v, pts, made }) => <div key={k} style={{ flexGrow: v }}><i className="bk-sx" style={{ background: colors[K[i]].bar, opacity: TONE[j], ...at(0.1 + i * 0.1 + j * 0.08) }} /><b>{pts}</b><span>{made}</span></div>)}
+          </div>
+        </div>
+      );
+    })}</div>
+  ));
 }

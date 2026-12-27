@@ -14,7 +14,7 @@ import { BookTag } from './BookIcon';
 // La cara de una recomendación, como la del baloncesto (PickFace de BasketPicks.tsx), para el tenis, el fútbol y la MMA: la foto del
 // jugador o luchador con su bandera o su escudo en la esquina (sin foto, sus iniciales); logo: un escudo solo (el equipo de la
 // apuesta); pair: los dos escudos o banderas, en las apuestas del partido. sm: la pequeña de las listas (marcador, alineaciones, rankings)
-const initialsOf = (name: string) => { const w = name.split(/\s+/).filter(Boolean); return ((w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); };
+export const initialsOf = (name: string) => { const w = name.split(/\s+/).filter(Boolean); return ((w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); };
 export function PickAvatar({ photo, name, badge, logo, pair, big, sm }: { photo?: string | null; name?: string; badge?: string | null; logo?: string | null; pair?: (string | null | undefined)[]; big?: boolean; sm?: boolean }) {
   const [broken, setBroken] = useState(false);
   const circle = cn('relative grid shrink-0 place-items-center rounded-full bg-zinc-800 ring-1 ring-inset ring-white/10', big ? 'h-14 w-14 md:h-16 md:w-16' : sm ? 'h-7 w-7' : 'h-10 w-10');

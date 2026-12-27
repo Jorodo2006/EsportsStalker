@@ -214,11 +214,10 @@ describe('los bloques del boxscore', () => {
   it('en pérdidas gana el que tiene menos', () => {
     const d = duelsOf(team('away', [], { reb: 26, tov: 8, blk: 0 }), team('home', [], { reb: 15, tov: 5, blk: 0 }));
     expect(d.map(x => x.win)).toEqual(['a', null, null, null, 'b']);
-    expect(d[0].share).toBe(63); expect(d[3].share).toBe(50);
   });
   it('los dos que más anotan y lo mejor del resto', () => {
     const t = team('away', [], {}, [{ pts: 8, reb: 7, ast: 1 }, { pts: 13, reb: 4, ast: 3 }, { pts: 8 }, { pts: 0, reb: 9 }]);
     expect(leadersOf(t).map(p => p.name)).toEqual(['J1', 'J0']);
-    expect(leadersOf(t).map(alsoOf)).toEqual(['4 reb, 3 ast', '7 reb, 1 ast']);
+    expect(leadersOf(t).map(alsoOf)).toEqual([[{ value: 4, label: 'REB' }, { value: 3, label: 'AST' }], [{ value: 7, label: 'REB' }, { value: 1, label: 'AST' }]]);
   });
 });

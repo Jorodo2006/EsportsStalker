@@ -245,16 +245,16 @@ type Player = BoxTeam['players'][number];
 // Los dos que más anotan de un equipo (a igualdad, el que más hace de lo demás) y lo que mejor cuenta el resto de su partido
 export const leadersOf = (t: BoxTeam, n = 2): Player[] => [...t.players].filter(p => p.pts > 0).sort((x, y) => y.pts - x.pts || rest(y) - rest(x)).slice(0, n);
 const rest = (p: Player) => p.reb + p.ast * 1.3 + p.stl * 2 + p.blk * 2;
-export function alsoOf(p: Player): string {
-  const all: [number, string, number][] = [[p.reb, 'reb', 1], [p.ast, 'ast', 1.3], [p.stl, 'rob', 2], [p.blk, 'tap', 2]];
-  return all.filter(x => x[0] > 0).sort((x, y) => y[0] * y[2] - x[0] * x[2]).slice(0, 2).map(([v, l]) => `${v} ${l}`).join(', ');
+export function alsoOf(p: Player): { value: number; label: string }[] {
+  const all: [number, string, number][] = [[p.reb, 'REB', 1], [p.ast, 'AST', 1.3], [p.stl, 'ROB', 2], [p.blk, 'TAP', 2]];
+  return all.filter(x => x[0] > 0).sort((x, y) => y[0] * y[2] - x[0] * x[2]).slice(0, 2).map(([value, label]) => ({ value, label }));
 }
 
-export interface LiveDuel { label: string; a: number; b: number; win: 'a' | 'b' | null; share: number }
-// share: lo que ocupa el visitante, entre 37 y 63 para que quepan las dos cifras. En pérdidas gana el que tiene menos
+export interface LiveDuel { label: string; a: number; b: number; win: 'a' | 'b' | null }
+// En pérdidas gana el que tiene menos
 export function duelsOf(a: BoxTeam, b: BoxTeam): LiveDuel[] {
   return ([['Rebotes', 'reb'], ['Asistencias', 'ast'], ['Robos', 'stl'], ['Tapones', 'blk'], ['Pérdidas', 'tov']] as const).map(([label, k]) => {
     const x = a.totals[k], y = b.totals[k], low = k === 'tov';
-    return { label, a: x, b: y, win: x === y ? null : (low ? x < y : x > y) ? 'a' : 'b', share: x + y ? Math.max(37, Math.min(63, (x / (x + y)) * 100)) : 50 };
+    return { label, a: x, b: y, win: x === y ? null : (low ? x < y : x > y) ? 'a' : 'b' };
   });
 }

@@ -128,7 +128,7 @@ Más detalle en [`docs/specs/01-arquitectura.md`](docs/specs/01-arquitectura.md)
   `Select`, `Badge`, `Tabs`, `Empty`, `Loading`, `th`/`td`…). Úsalos en vez de crear otros.
 - Estilo sobrio, que no parezca hecho con una IA: fondo oscuro neutro, paneles `panelCls` (superficie `bg-surface`, borde
   fino, esquinas de 10 px; controles a 6 px) y sin degradados, neones, brillos, sombras de color ni puntos que laten (única excepción, decidida por Roberto el 27-12-2026: el marcador de baloncesto,
-  `LiveBoard.tsx` y `board.css`, en la cabecera de la ficha y la tarjeta en juego; no la extiendas a nada más). Nada de
+  `LiveBoard.tsx` y `board.css`, en la cabecera de la ficha y la tarjeta en juego, y el tinte del color del equipo de las cuatro tarjetas de jugador de `LiveBlocks.tsx`; no la extiendas a nada más). Nada de
   barritas de color delante de los títulos, cajas con borde discontinuo e icono en un círculo, ni todo en píldoras. Cada tipo
   de control tiene su forma, con los estilos de `ui.tsx`: acción principal rellena del acento (`Button`), secundaria gris,
   pestañas en selector segmentado con la elegida en gris claro (`segWrap` + `seg`, `Tabs`), las de la ficha del partido
