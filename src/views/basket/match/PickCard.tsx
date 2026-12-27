@@ -15,7 +15,7 @@ import { inPeriod } from '@/lib/period-text';
 import type { BasketGame, BasketSide } from '@/lib/types';
 import { APART_LABEL, SIDE_LABEL } from '@/lib/value';
 import { Rise } from '@/views/football/stats/shared';
-import { Logo, Reveal, needsPlate } from '../shared';
+import { Crest as TeamCrest, Logo, Reveal } from '../shared';
 import type { Colors } from './parts';
 
 const pct = (v: number) => `${decimal(v * 100, 1)} %`;
@@ -34,7 +34,7 @@ export function wordsOf(p: BasketPick) {
 }
 
 export const Crest = ({ game, team, className }: { game: BasketGame; team: BasketSide; className?: string }) => (
-  <span className={cn('grid shrink-0 place-items-center', needsPlate(game, team) && 'rounded-2xl bg-[#e8eef6] text-[#121215]', className)}><Logo team={team} px={150} className={needsPlate(game, team) ? 'h-[80%] w-[80%]' : 'h-full w-full'} /></span>
+  <span className={cn('grid shrink-0 place-items-center', className)}><TeamCrest game={game} team={team} px={150} /></span>
 );
 // La foto del jugador, apoyada abajo; sin ella, o en las de puntos, el escudo (los dos en el total)
 function Figure({ p, big }: { p: BasketPick; big?: boolean }) {

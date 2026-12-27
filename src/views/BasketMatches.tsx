@@ -110,7 +110,7 @@ export default function BasketMatches() {
   const toggle = (id: string) => { const s = new Set(closed); if (s.has(id)) s.delete(id); else s.add(id); setClosed(s); saveSet('basket-closed', s); };
   const openPick = (p: BasketPick) => { setFromPick(p); openGame(p.game.id, madridDay(p.game.date)); };
 
-  if (open) return <Suspense fallback={<MatchSkeleton app="basket" live={open.state !== 'pre'}><SheetScroll /></MatchSkeleton>}><GameDetail key={open.id} game={open} at={readAt(open)} injuries={injuries.data ?? []} from={fromPick?.game.id === open.id ? fromPick : null} onClose={closeMatch} /></Suspense>;
+  if (open) return <Suspense fallback={<MatchSkeleton app="basket"><SheetScroll /></MatchSkeleton>}><GameDetail key={open.id} game={open} at={readAt(open)} injuries={injuries.data ?? []} from={fromPick?.game.id === open.id ? fromPick : null} onClose={closeMatch} /></Suspense>;
   if (openId && loading) return <MatchSkeleton app="basket" />;
 
   const modes = <ModeSwitch value={mode} onChange={pickMode} news sub={longDay(date)} />;

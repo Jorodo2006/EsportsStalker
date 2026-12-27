@@ -1,28 +1,31 @@
-// El marcador de un partido en juego o terminado: los puntos en grande, el reloj con lo que va de cuarto y la línea del centro, que se abre
-// hacia quien gana sin llegar nunca a las cifras (--hueco es lo que queda entre el centro y el número). Es la cabecera de la ficha y la tarjeta de la lista: se adapta a su caja (container queries, de ancho y de alto, así que
-// className le tiene que dar altura). Al anotar, «+3»
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+// El marcador de un partido: la cabecera de la ficha antes, durante y después, y (compact) la tarjeta en juego de la lista. Los colores de los dos
+// se funden en el centro, con la mezcla un poco hacia quien gana. Al anotar, una vez: la luz del equipo, la cifra que entra y «+3». Los
+// estilos, en board.css
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '@/lib/format';
 import { teamLabel, teamName } from '@/lib/basket-list';
-import { shareOf, type Clock, type Run } from '@/lib/basket-live';
+import { LEAGUE_NAME } from '@/lib/basket-names';
+import { capOf, leanOf, type Clock, type Run } from '@/lib/basket-live';
 import { reducedMotion, useScoreFx } from '@/lib/score-fx';
 import type { BasketGame } from '@/lib/types';
 import type { Colors } from './match/parts';
-import { Logo, needsPlate } from './shared';
+import { Crest, Logo } from './shared';
+import './board.css';
 
-// Las medidas y los movimientos son los de docs/referencias (cada uno una vez, sólo al anotar)
 const FX: Record<string, [Keyframe[], number]> = {
-  num: [[{ transform: 'scale(1)' }, { transform: 'scale(1.16)', offset: 0.3 }, { transform: 'scale(1)' }], 450],
-  plus: [[{ transform: 'translateY(24px)', opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.6 }, { transform: 'translateY(-46px)', opacity: 0 }], 1000],
-  logo: [[{ transform: 'none' }, { transform: 'translateY(-22px)', offset: 0.35 }, { transform: 'none', offset: 0.7 }, { transform: 'translateY(-6px)', offset: 0.84 }, { transform: 'none' }], 600],
-  light: [[{ opacity: 0 }, { opacity: 0.34, offset: 0.25 }, { opacity: 0 }], 700]
+  fogo: [[{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0 }], 1100],
+  num: [[{ transform: 'translateY(46%)', opacity: 0 }, { transform: 'translateY(-5%)', opacity: 1, offset: 0.55 }, { transform: 'none' }], 550],
+  mas: [[{ transform: 'translateY(20px)', opacity: 0 }, { opacity: 1, offset: 0.22 }, { opacity: 1, offset: 0.7 }, { transform: 'translateY(-26px)', opacity: 0 }], 1300]
 };
+const LOGOS: Partial<Record<BasketGame['league'], string>> = { nba: '/ligas/nba.png', wnba: '/ligas/wnba.png', nbl: '/ligas/nbl.png' };
+const solid = (c: string) => c.slice(0, 7);
 
-export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, info, corner, className }: {
-  game: BasketGame; colors: Colors; a: number | null; b: number | null; clock: Clock; at: number; mode?: string; run?: Run | null;
-  info?: { a: string; b: string }; corner?: (side: 'a' | 'b') => ReactNode; className?: string;
+// info: balance y puesto; pos: el puesto, que antes de empezar va en el sitio de los puntos
+export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, phase, info, pos, corner, compact, className }: {
+  game: BasketGame; colors: Colors; a: number | null; b: number | null; clock: Clock; at: number; mode?: string; run?: Run | null; phase?: string;
+  info?: { a: string; b: string }; pos?: { a?: number | null; b?: number | null }; corner?: (side: 'a' | 'b') => ReactNode; compact?: boolean; className?: string;
 }) {
-  const fx = useScoreFx(a, b, at, mode), root = useRef<HTMLSpanElement>(null), lean = (shareOf(a, b) - 50) / 14;
+  const fx = useScoreFx(a, b, at, mode), root = useRef<HTMLSpanElement>(null), pre = g.state === 'pre', cap = capOf(clock, g.state, g.date);
   useLayoutEffect(() => {
     if (!fx.n || !root.current || reducedMotion()) return;
     for (const [side, d] of [['a', fx.da], ['b', fx.db]] as const) {
@@ -30,49 +33,61 @@ export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, info, c
       for (const [k, [frames, duration]] of Object.entries(FX)) root.current.querySelector(`[data-fx="${side}-${k}"]`)?.animate(frames, { duration, easing: 'ease-out' });
     }
   }, [fx.n]); // eslint-disable-line react-hooks/exhaustive-deps
-  const smooth = fx.smooth ? 'width .7s cubic-bezier(.22,.61,.36,1)' : 'none';
 
-  const field = (k: 'a' | 'b') => {
-    const t = k === 'a' ? g.away : g.home;
+  const { a: A, b: B } = colors;
+  const team = (k: 'a' | 'b') => {
+    const t = k === 'a' ? g.away : g.home, name = teamLabel(g, t);
     return (
-      <span aria-hidden className={cn('absolute inset-y-0 overflow-hidden [--hueco:calc(5.75cqw+20px)] @[900px]:[--hueco:84px]', k === 'a' ? 'left-0' : 'right-0')} style={{ width: `calc(50% + ${k === 'a' ? lean : -lean} * var(--hueco))`, background: colors[k].bg, transition: smooth }}>
-        {t.logo && !needsPlate(g, t) && <span className={cn('absolute top-1/2 h-80 w-80 -translate-y-1/2 opacity-[.17] @[900px]:h-[620px] @[900px]:w-[620px]', k === 'a' ? '-left-24 @[900px]:-left-[190px]' : '-right-24 @[900px]:-right-[190px]')}><Logo team={t} px={310} ghost className="h-full w-full" /></span>}
-        <span data-fx={`${k}-light`} className="absolute inset-0 bg-white opacity-0" />
+      <span className={cn('mk-q', k === 'a' ? 'l' : 'r')}>
+        <span className="mk-esc"><Crest game={g} team={t} px={112} /></span>
+        <span className={cn('mk-nom', name.length > 10 && 'largo')} title={name}>{name}</span>
+        {!compact && <span className="mk-inf tnum">{info?.[k] || ' '}</span>}
       </span>
     );
   };
-  const side = (k: 'a' | 'b') => {
-    const t = k === 'a' ? g.away : g.home, mine = k === 'a' ? a : b, other = k === 'a' ? b : a, left = k === 'a', plate = needsPlate(g, t);
+  const num = (k: 'a' | 'b') => {
+    const mine = k === 'a' ? a : b, other = k === 'a' ? b : a, text = pre ? pos?.[k] ?? '' : `${mine ?? '–'}`;
+    // El tamaño lo manda el más largo de los dos: 124-99 con cifras de dos tamaños parecía un fallo
+    const long = pre || (a ?? 0) > 99 || (b ?? 0) > 99;
     return (
-      <span className={cn('relative flex min-w-0 flex-1 flex-col items-center justify-center gap-2 @[900px]:justify-between @[900px]:gap-3',
-        left ? 'pl-1 pr-[calc(5.75cqw+20px)] @[900px]:flex-row @[900px]:pl-6 @[900px]:pr-[92px]' : 'pl-[calc(5.75cqw+20px)] pr-1 @[900px]:flex-row-reverse @[900px]:pl-[92px] @[900px]:pr-6')}>
-        <span className="flex w-full min-w-0 flex-col items-center text-center @[900px]:w-[124px] @[900px]:shrink-0">
-          <span data-fx={`${k}-logo`} className={cn('grid h-[clamp(44px,min(20cqw,32cqh),96px)] w-[clamp(44px,min(20cqw,32cqh),96px)] place-items-center @[900px]:h-[104px] @[900px]:w-[104px]', plate && 'rounded-2xl bg-[#e8eef6] text-[#121215]')}>
-            <Logo team={t} px={104} className={plate ? 'h-[80%] w-[80%]' : 'h-full w-full'} />
-          </span>
-          <span className="mt-1 line-clamp-1 max-w-full text-[13px] font-bold leading-[1.2] [overflow-wrap:anywhere] @[480px]:text-[15px] @[900px]:mt-2 @[900px]:line-clamp-2 @[900px]:text-base">{teamLabel(g, t)}</span>
-          {info?.[k] && <span className="hidden text-[13px] leading-5 text-white/85 tnum @[900px]:block">{info[k]}</span>}
-        </span>
-        <span className="relative">
-          <span data-fx={`${k}-num`} className={cn('block text-[clamp(34px,min(25cqw-26px,36cqh),104px)] font-extrabold leading-[.84] tracking-[-.05em] tnum @[900px]:text-[clamp(110px,calc(27cqw-128px),168px)]', mine != null && other != null && mine < other && 'text-[#d4d4dc]')}>{mine ?? '–'}</span>
-          <span aria-hidden data-fx={`${k}-plus`} className={cn('absolute -top-6 whitespace-nowrap text-2xl font-extrabold leading-none tnum opacity-0 @[900px]:-top-8 @[900px]:text-[38px]', left ? '-left-1' : '-right-1')}>+{k === 'a' ? fx.da : fx.db}</span>
-        </span>
+      <span className={cn('mk-num', k === 'a' ? 'l' : 'r', long && 'tr', g.state === 'post' && mode !== 'repite' && !mode?.startsWith('parado') && mine != null && other != null && mine < other && 'pierde')}>
+        <b data-fx={`${k}-num`}>{text}{pre && text !== '' && <small>.º</small>}</b>
+        <span data-fx={`${k}-mas`} className="mk-mas">+{k === 'a' ? fx.da : fx.db}</span>
       </span>
     );
   };
-  const word = !/^\d/.test(clock.big);
+  const said = pre ? `${teamName(g.league, g.away)} contra ${teamName(g.league, g.home)}, a las ${cap.big}`
+    : `${teamName(g.league, g.away)} ${a ?? 'sin marcador'}, ${teamName(g.league, g.home)} ${b ?? 'sin marcador'}. ${cap.big} ${cap.sub}`;
   return (
-    <span ref={root} className={cn('@container relative block w-full [container-type:size] overflow-hidden rounded-[14px] bg-surface text-white', className)}>
-      <span className="sr-only">{`${teamName(g.league, g.away)} ${a ?? 'sin marcador'}, ${teamName(g.league, g.home)} ${b ?? 'sin marcador'}. ${clock.big} ${clock.sub}`}</span>
-      {field('a')}{field('b')}
-      <span aria-hidden className="absolute inset-0 flex">{side('a')}{side('b')}</span>
-      <span aria-hidden className="absolute left-1/2 top-1/2 flex w-[clamp(72px,11.5cqw+36px,146px)] -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-[14px] bg-zinc-950 px-1.5 py-2.5 text-center text-zinc-50 @[900px]:py-4">
-        <span className={cn('font-bold leading-none tracking-[-.02em] tnum', word ? 'text-[13px] @[480px]:text-base @[900px]:text-2xl' : 'text-[22px] @[480px]:text-[32px] @[900px]:text-[46px]')}>{clock.big}</span>
-        {clock.sub && <span className="mt-1 text-xs leading-tight text-zinc-300 @[480px]:text-[15px]">{clock.sub}</span>}
-        {clock.progress != null && <span className="mt-2 block h-1.5 w-[calc(100%-16px)] overflow-hidden rounded-[3px] bg-zinc-700"><span className="block h-full bg-directo" style={{ width: `${clock.progress * 100}%`, transition: fx.n && mode !== 'parado' ? 'width .5s linear' : 'none' }} /></span>}
+    <span ref={root} className={cn('mk', compact ? 'mk-comp' : 'mk-cristal mk-entra', fx.smooth && 'mk-suave', className)}>
+      <span className="sr-only">{said}</span>
+      <span className="mk-caja" style={{ background: B.bg }}>
+        <span aria-hidden>
+          <span className="mk-lado" style={{ background: A.bg, '--va': pre ? 0 : leanOf(a, b) } as CSSProperties}>
+            <span className="mk-capa" style={{ background: `radial-gradient(42.5% 90% at 7.6% 112%, ${A.lights[0]}, transparent 70%), radial-gradient(31.4% 70% at 81.5% -10%, ${A.lights[1]}, transparent 72%)` }} />
+          </span>
+          <span className="mk-luz" style={{ background: `radial-gradient(30% 90% at 100% 110%, ${B.lights[0]}, transparent 70%), radial-gradient(26% 60% at 62% -14%, ${B.lights[1]}, transparent 72%)` }} />
+          {(['a', 'b'] as const).map(k => <span key={k} className={cn('mk-gig', k === 'a' ? 'l' : 'r')}><Logo team={k === 'a' ? g.away : g.home} px={160} ghost /></span>)}
+          {(['a', 'b'] as const).map(k => <span key={k} data-fx={`${k}-fogo`} className="mk-fogo" style={{ background: `radial-gradient(60% 120% at ${k === 'a' ? 22 : 78}% 50%, ${solid(colors[k].lights[1])}80, transparent 70%)` }} />)}
+          {(['a', 'b'] as const).map(k => <span key={k} className={cn('mk-fj', k === 'a' ? 'l' : 'r')}>{colors[k].strip.map((c, i) => <i key={i} style={{ background: c }} />)}</span>)}
+        </span>
+        <span aria-hidden className="mk-red">
+          {team('a')}{num('a')}
+          <span className="mk-mz">
+            {!compact && (LOGOS[g.league] ? <img className="mk-lg" src={LOGOS[g.league]} alt="" /> : <span className="mk-lgn">{LEAGUE_NAME[g.league]}</span>)}
+            {!compact && <span className="mk-tp">{phase}</span>}
+            <span className="mk-cap">
+              {cap.live && <i className="mk-roja" />}
+              <span className={cn('mk-cl', cap.word ? 'tx' : 'nu')}>{cap.big}</span>
+              {cap.sub && <span className="mk-sub">{cap.sub}</span>}
+              {cap.progress != null && <span className="mk-pg"><i style={{ width: `${cap.progress * 100}%` }} /></span>}
+            </span>
+          </span>
+          {num('b')}{team('b')}
+        </span>
+        {run && <span aria-hidden className="mk-parcial tnum">Parcial {run.pts}-0</span>}
+        {corner && <>{corner('a')}{corner('b')}</>}
       </span>
-      {run && <span className="absolute left-1/2 top-2.5 -translate-x-1/2 whitespace-nowrap rounded-[9px] px-2.5 py-1 text-[13px] font-extrabold leading-tight text-[#101014] tnum @[900px]:bottom-3.5 @[900px]:top-auto @[900px]:px-3.5 @[900px]:text-xl" style={{ background: colors[run.side].bar }}>Parcial {run.pts}-0</span>}
-      {corner && <>{corner('a')}{corner('b')}</>}
     </span>
   );
 }

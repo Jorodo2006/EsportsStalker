@@ -100,6 +100,8 @@ function parseGamelog(json, season) {
   return out;
 }
 
+const PHASE = { 1: 'pre', 2: 'reg', 3: 'post', 5: 'playin' }; // ev.season.type
+
 // Partidos de unos días de EE. UU. (AAAAMMDD). ESPN no acepta rangos en la NBA: un día por petición
 // 20 s, como el tenis: es el marcador de la lista y de «Tus apuestas» (antes 60 s, y con lo que se sirve caducado mientras se
 // renueva, un canasto tardaba hasta 2 min en verse)
@@ -123,6 +125,7 @@ async function games(lg, days) {
       id: `${lg}:${ev.id}`, league: lg, date: ev.date, state: st === 'in' ? 'in' : st === 'post' ? 'post' : 'pre',
       status: statusEs(ev.status?.type?.shortDetail), clock: st === 'in' ? statusEs(ev.status?.type?.shortDetail) : '',
       home: side('home'), away: side('away'),
+      ...(PHASE[ev.season?.type] ? { phase: PHASE[ev.season.type] } : {}),
       ...(round ? { round } : {}), ...(cup ? { cup } : {}), ...(comp.neutralSite ? { neutral: true } : {})
     };
   });

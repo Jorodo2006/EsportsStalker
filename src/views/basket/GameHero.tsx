@@ -20,7 +20,7 @@ export function GameHero({ game: g, colors, odds, note, inSlip, onOpen, onOdd, a
       </div>}
       <button type="button" data-partido onClick={onOpen} aria-label={`${teamName(g.league, g.away)} contra ${teamName(g.league, g.home)}, ${live ? `en juego, ${sa ?? 'sin marcador'} a ${sb ?? 'sin marcador'}, ${g.status}` : time}`}
         className={cn('bk-lift relative flex w-full cursor-pointer overflow-hidden rounded-[14px]', big ? (live ? 'h-[220px] sm:h-[300px]' : 'h-[210px] sm:h-[300px]') : 'h-[180px]')}>
-        {live ? <LiveBoard game={g} colors={colors} a={sa} b={sb} clock={clockOf(g.status, 'in', regLen(g.league))} at={readAt} className="h-full" /> : <>
+        {live ? <LiveBoard game={g} colors={colors} a={sa} b={sb} clock={clockOf(g.status, 'in', regLen(g.league))} at={readAt} compact /> : <>
           <Half game={g} side="away" color={colors.a} label={a} big={big} delay={at} />
           <Half game={g} side="home" color={colors.b} label={b} big={big} delay={at + 0.12} />
           <span className={cn('absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-xl bg-zinc-950 font-bold leading-none tnum text-zinc-50', big ? 'px-2.5 py-2.5 text-[28px] sm:px-[22px] sm:py-3.5 sm:text-[56px]' : 'px-2.5 py-2 text-[28px]')}>{time}</span>

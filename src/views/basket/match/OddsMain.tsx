@@ -9,8 +9,8 @@ import type { BasketGame, MatchOdds } from '@/lib/types';
 import { BasketOdds, InPlayNote, targetOfGame, useOddsSlip, useUsable } from '@/components/BasketOdds';
 import { BookIcon } from '@/components/BookIcon';
 import { Rise } from '@/views/football/stats/shared';
-import { needsPlate } from '../shared';
-import { Card, Logo, twoCols, type Colors } from './parts';
+import { Crest } from '../shared';
+import { Card, twoCols, type Colors } from './parts';
 
 type Slip = ReturnType<typeof useOddsSlip> & { usable: (book: string) => boolean };
 const pc = (p: number) => `${decimal(p * 100, 1)} %`;
@@ -58,10 +58,10 @@ export function OddsMain({ game, colors, odds }: { game: BasketGame; colors: Col
         <Card play={play} title="Quién gana" sub={live ? undefined : `Probabilidad según las cuotas de ${winner.book}, sin su margen. En blanco, la que más paga`}>
           <div className={twoCols}>
             {(['away', 'home'] as const).map((s, i) => {
-              const t = game[s], side = winner.sides[i], c = i ? colors.b : colors.a, plate = needsPlate(game, t);
+              const t = game[s], side = winner.sides[i], c = i ? colors.b : colors.a;
               return (
                 <div key={s} className="flex min-w-0 items-center gap-3 rounded-xl px-3.5 py-4 text-white sm:gap-[18px] sm:px-5" style={{ background: c.bg }}>
-                  <span className={cn('grid h-14 w-14 shrink-0 place-items-center sm:h-[72px] sm:w-[72px]', plate && 'rounded-xl bg-[#e8eef6] text-[#121215]')}><Logo team={t} px={72} className={plate ? 'h-[82%] w-[82%]' : 'h-full w-full'} /></span>
+                  <span className="grid h-14 w-14 shrink-0 place-items-center sm:h-[72px] sm:w-[72px]"><Crest game={game} team={t} px={72} /></span>
                   <div className="min-w-0 flex-1">
                     <div title={t.name} className="line-clamp-2 text-[15px] font-semibold leading-tight [overflow-wrap:anywhere]">{teamLabel(game, t)}</div>
                     {!live && <div className="mt-1 whitespace-nowrap text-[26px] font-extrabold leading-none tnum sm:text-4xl"><Rise value={(i ? 1 - winner.prob : winner.prob) * 100} digits={1} suffix=" %" delay={0.2} /></div>}

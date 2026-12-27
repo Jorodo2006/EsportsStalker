@@ -7,6 +7,7 @@ import { sized } from '@/lib/img';
 import { devig } from '@/lib/value';
 import { IntroCtx, useReveal } from '@/lib/stats-intro';
 import type { GameColor } from '@/lib/basket-colors';
+import './board.css';
 import type { BasketGame, BasketSide } from '@/lib/types';
 
 export type CardOdds = { a: number; b: number } | null;
@@ -37,10 +38,14 @@ export const LogoTile = ({ team, className }: { team: BasketSide; className?: st
 );
 
 // Escudos de un solo color, el mismo que el de su equipo: sobre su mitad no se verían (medido con todos los de la NBA, la WNBA y la NBL:
-// Utah, New Zealand, Sydney y Toronto)
-const SAME_TONE = ['nba:26', 'nbl:6', 'nbl:9', 'wnba:131935'];
+// Utah, New Zealand, Sydney y Toronto Tempo). El de los 76ers es azul y rojo, como sus dos fondos: el 6 no se lee en ninguno
+const SAME_TONE = ['nba:20', 'nba:26', 'nbl:6', 'nbl:9', 'wnba:131935'];
 // Escudos que van en placa clara: ésos y los europeos
 export const needsPlate = (game: Pick<BasketGame, 'league'>, team: BasketSide) => !!team.logo && (game.league === 'euroleague' || game.league === 'eurocup' || SAME_TONE.includes(`${game.league}:${team.id}`));
+// El escudo sobre el color de su equipo, con su placa redonda si hace falta. El mismo en la lista y en la cabecera
+export function Crest({ game, team, px }: { game: Pick<BasketGame, 'league'>; team: BasketSide; px: number }) {
+  return needsPlate(game, team) ? <span className="mk-placa"><Logo team={team} px={px} className="h-[74%] w-[74%]" /></span> : <Logo team={team} px={px} className="h-full w-full" />;
+}
 // La mitad de un equipo. Esos y los europeos, que llevan letras negras, van en una placa clara
 export function Half({ game, side, color, label, big, delay }: { game: BasketGame; side: 'away' | 'home'; color: GameColor; label: string; big?: boolean; delay: number }) {
   const team = game[side], left = side === 'away', plate = needsPlate(game, team);
@@ -48,8 +53,8 @@ export function Half({ game, side, color, label, big, delay }: { game: BasketGam
     <span className={cn('relative flex min-w-0 flex-1 items-center justify-center overflow-hidden text-white', left ? 'bk-door-l' : 'bk-door-r')} style={{ background: color.bg }}>
       {team.logo && !plate && <span aria-hidden className={cn('absolute top-1/2 -translate-y-1/2 opacity-20', big ? 'h-[560px] w-[560px]' : 'h-80 w-80', left ? (big ? '-left-[140px]' : '-left-20') : (big ? '-right-[140px]' : '-right-20'))}><Logo team={team} px={big ? 280 : 160} ghost className="h-full w-full" /></span>}
       <span className={cn('relative flex w-full min-w-0 flex-col items-center gap-2 text-center', left ? (big ? 'pl-1 pr-14 sm:px-24' : 'pl-2 pr-14') : (big ? 'pl-14 pr-1 sm:px-24' : 'pl-14 pr-2'))}>
-        <span className={cn('bk-bote grid shrink-0 place-items-center', big ? 'h-[92px] w-[92px] sm:h-44 sm:w-44' : 'h-[88px] w-[88px]', plate && 'rounded-2xl bg-[#e8eef6] text-[#121215]')} style={{ animationDelay: `${delay}s` }}>
-          <Logo team={team} px={big ? 176 : 96} className={plate ? 'h-[80%] w-[80%]' : 'h-full w-full'} />
+        <span className={cn('bk-bote grid shrink-0 place-items-center', big ? 'h-[92px] w-[92px] sm:h-44 sm:w-44' : 'h-[88px] w-[88px]')} style={{ animationDelay: `${delay}s` }}>
+          <Crest game={game} team={team} px={big ? 176 : 96} />
         </span>
         <span title={teamName(game.league, team)} className={cn('line-clamp-2 max-w-full font-bold leading-[1.1] [overflow-wrap:anywhere]', big ? 'text-[17px] sm:text-[28px]' : 'text-[17px]')}>{label}</span>
       </span>
@@ -61,7 +66,7 @@ export function Half({ game, side, color, label, big, delay }: { game: BasketGam
 export function ProbBar({ odds, colors, labels, delay = 0.7 }: { odds: { a: number; b: number }; colors: { a: GameColor; b: GameColor }; labels: [string, string]; delay?: number }) {
   if (!(odds.a > 1 && odds.b > 1)) return null;
   const pa = devig(odds.a, odds.b).over! * 100, txt = (p: number) => `${decimal(p, 1)} %`;
-  const cell = 'bk-sx flex min-w-[64px] items-center text-[17px] font-bold tnum text-[#101014]', at: CSSProperties = { animationDelay: `${delay}s` };
+  const cell = 'bk-sx flex min-w-[78px] items-center whitespace-nowrap text-[17px] font-bold tnum text-[#101014]', at: CSSProperties = { animationDelay: `${delay}s` };
   return (
     <div role="img" aria-label={`Probabilidad según las cuotas: ${labels[0]} ${txt(pa)}, ${labels[1]} ${txt(100 - pa)}`} title="Probabilidad según las cuotas, sin el margen de las casas" className="flex h-[34px] gap-[3px]">
       <div className={cn(cell, 'origin-left rounded-l-md pl-3')} style={{ ...at, width: `${pa}%`, background: colors.a.bar }}>{txt(pa)}</div>

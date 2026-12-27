@@ -707,11 +707,15 @@ export interface TennisStats { source: string; updated: string | null; minSurfac
 export type BasketLeagueId = 'nba' | 'wnba' | 'euroleague' | 'eurocup' | 'nbl';
 export interface BasketLeague { id: BasketLeagueId; name: string; country: string; logo: string }
 export interface BasketSide { id: string; abbr: string; name: string; logo: string; score: string | null; record: string; alt?: string[] }
+// Los colores de un equipo ya elegidos (lib/nba-colors.ts)
+export interface TeamKit { base: string; lights: [string, string]; strip: [string, string, string]; second: string; alt: string }
 export interface BasketGame {
   id: string; league: BasketLeagueId; date: string; state: 'pre' | 'in' | 'post'; status: string; clock: string; round?: string;
   home: BasketSide; away: BasketSide;
   // NBA: partido de la NBA Cup (fase de grupos o eliminatoria) y pista neutral (sin ventaja de campo: Las Vegas, otros países)
   cup?: 'group' | 'ko'; neutral?: boolean;
+  // Fase de la temporada (ESPN): temporada regular, playoffs, pretemporada o play-in
+  phase?: 'reg' | 'post' | 'pre' | 'playin';
 }
 export interface BasketRosterPlayer { id: string; name: string; pos: string; jersey: string; headshot: string; injury: string | null }
 // Clasificación y ficha de equipo
@@ -732,7 +736,7 @@ export interface BasketTeamInfo {
   leaders: { label: string; players: { id: string; name: string; value: string }[] }[]; results: BasketTeamGame[]; upcoming: BasketTeamGame[]; roster: BasketTeamPlayer[];
 }
 // Colores de un equipo ("#552583"); alt puede faltar
-export interface BasketTeamColor { color: string; alt: string | null }
+export interface BasketTeamColor { color: string; alt: string | null; kit?: TeamKit }
 // news: la noticia en la que se basa una baja que todavía no da ESPN (/api/basket/injuries la añade si la prensa dice que no juega)
 export interface BasketInjury { playerId: string | null; name: string; teamId: string; team: string; status: string; detail: string; returnDate: string | null; news?: NewsBasis }
 export interface BasketPlayerHit { id: string; league: BasketLeagueId; name: string; team: string; teamId?: string; pos: string; headshot: string }

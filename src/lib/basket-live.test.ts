@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BoxTeam, FlowPoint } from './types';
-import { LATE, STALL, alsoOf, chartOf, clockAt, clockNow, clockOf, duelsOf, factsOf, lateAt, leadersOf, madeOf, periodIn, quartersAt, quartersOf, shareOf, sourcesOf, step, withNow, type LiveState, type Reading, type SourceId } from './basket-live';
+import { LATE, STALL, alsoOf, capOf, chartOf, clockAt, clockNow, clockOf, duelsOf, factsOf, lateAt, leadersOf, leanOf, madeOf, periodIn, phaseOf, quartersAt, quartersOf, sourcesOf, step, withNow, type LiveState, type Reading, type SourceId } from './basket-live';
 
 const read = (id: SourceId, a: number, b: number, at: number, per: number | null = 3): Reading => ({ id, a, b, at, status: '', per });
 const score = (s: LiveState) => `${s.pick!.a}-${s.pick!.b}`;
@@ -179,7 +179,20 @@ describe('cómo va', () => {
   });
   it('una corrección corta el parcial', () => expect(factsOf([...pts, { t: 15, a: 4, b: 9, per: 2 }]).run).toBeNull());
   it('los cuartos al repetir', () => expect(quartersAt(pts, 6)).toEqual([{ per: 1, a: 4, b: 7 }, { per: 2, a: 0, b: 2 }]));
-  it('la línea del centro: 50 en empate y 64 como mucho', () => expect([shareOf(80, 80), shareOf(114, 74), shareOf(70, 114), shareOf(null, 3)]).toEqual([50, 64, 36, 50]));
+  it('la mezcla de colores: en medio con empate y nunca más de un 6 %', () => expect([leanOf(80, 80), leanOf(84, 80), leanOf(114, 74), leanOf(70, 114), leanOf(null, 3)]).toEqual([0, 2, 6, -6, 0]));
+  it('la cápsula del marcador: hora, reloj, pausas, prórroga y final', () => {
+    const cap = (status: string, state: 'pre' | 'in' | 'post' = 'in') => { const c = capOf(clockOf(status, state, 12), state, '2026-12-27T20:30:00'); return [c.big, c.sub, c.live]; };
+    expect(cap('', 'pre')).toEqual(['20:30', '', false]);
+    expect(cap('3.er cuarto · 4:12')).toEqual(['4:12', '3.er cuarto', true]);
+    expect(cap('Descanso')).toEqual(['DESCANSO', 'Vuelve el 3.º', false]);
+    expect(cap('Fin del 1.er cuarto')).toEqual(['Fin del 1.º', '', false]);
+    expect(cap('Prórroga · 2:00')).toEqual(['2:00', 'Prórroga 1', true]);
+    expect(cap('Final (prórroga)', 'post')).toEqual(['FINAL', 'Tras una prórroga', false]);
+  });
+  it('la fase: la ronda si la hay y, si no, la de la temporada', () => {
+    expect(phaseOf({ round: undefined, phase: 'reg', date: '2026-12-27T20:30:00' })).toBe('Temporada regular · 27\u00a0dic');
+    expect(phaseOf({ round: 'Jornada 18', date: '2026-12-27T20:30:00' })).toBe('Jornada 18 · 27\u00a0dic');
+  });
   it('el marcador de ahora se añade al final sólo si va por delante de las jugadas', () => {
     const clock = clockOf('2.º cuarto · 9:00', 'in', 12);
     expect(withNow(pts, { a: 6, b: 10, clock }, 12).at(-1)).toEqual({ t: 15, a: 6, b: 10, per: 2 });

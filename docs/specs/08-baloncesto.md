@@ -154,11 +154,10 @@ vuelven a pedir.
   los cuenta por día de España) y *Horario* (todas las ligas juntas). Hay un partido destacado (el que está en juego o el siguiente; por bloques, el primero del primer bloque, dentro
   de su bloque), los demás en tarjetas o, con más de 8 partidos, compactas, y los terminados en pequeño con sus puntos en barras de la misma escala. La barra de
   probabilidad sale de las cuotas sin margen (`devig`) y sólo con las dos, de la misma casa, y antes de empezar: Winamax y, si no las tiene, Betway o Bet365 (`FIRST` de `src/lib/basket-match.ts` en la ficha; `first: 'winamax'` de `/api/odds/board`, `oneBook`, en la lista). Las demás casas salen al lado, para comparar, con la que más paga en blanco. Los colores (`gameColors` de
-  `src/lib/basket-colors.ts`) cambian al alternativo si los dos equipos se parecen, y son grises si faltan; sin escudo, las siglas. Los nombres se enseñan con `teamName` (el largo) y `teamLabel` (el de las tarjetas): la Euroliga manda «Real» o «Hapoel», y ahí salen con su ciudad; `name` no se cambia, que es la clave de las cuotas. La entrada
+  `src/lib/basket-colors.ts`) son los de la tabla de la NBA (`src/lib/nba-colors.ts`) o salen de los dos de su equipo; si los dos se parecen (menos de 0,09 en OKLab) el visitante pasa a su alternativo y el local conserva el suyo, y son grises si faltan; sin escudo, las siglas. Los nombres se enseñan con `teamName` (el largo) y `teamLabel` (el de las tarjetas): la Euroliga manda «Real» o «Hapoel», y ahí salen con su ciudad; `name` no se cambia, que es la clave de las cuotas. La entrada
   animada sale una vez por día y sesión. En pantallas anchas, debajo de los próximos, las mejores de las próximas 24 h. Se entra
   siempre en *Partidos*. Al pulsar un partido se abre su ficha a página completa
-  (`GameDetail`, piezas en `views/basket/match/`): cabecera con media tarjeta de cada equipo, su puesto y la hora (el marcador desde que
-  empieza), y cinco pestañas con sus vistas dentro (`src/lib/basket-tabs.ts`):
+  (`GameDetail`, piezas en `views/basket/match/`): cabecera (`LiveBoard`, `board.css`) y cinco pestañas con sus vistas dentro (`src/lib/basket-tabs.ts`):
   *Resumen* (*Claves*: comparación, puntos esperados frente a las casas, temporada y bajas; *Recomendaciones* y *Plan*, antes de empezar),
   *Cuotas* (*Cuotas*: quién gana, total con la línea que se mueve, hándicaps y todos los mercados; *Puntos*; *Líneas*, antes de empezar),
   *Estadísticas* (*En directo* o *El partido*, *Equipos* y *H2H*), *Jugadores* (*Plantillas* y *Valor de jugador*) y *Noticias*.
@@ -178,6 +177,14 @@ vuelven a pedir.
   jugada a jugada y su ficha sale sin pista ni cuartos.
 - **El marcador del directo** (`src/lib/basket-live.ts`, `use-live-game.ts`): el marcador llega de la lista (`list`) y, en la misma
   respuesta del boxscore, de la cabecera de ESPN (`head`), de los totales (`box`) y de las jugadas (`plays`), que no siempre van a la vez.
+  - **La cabecera** es una sola pieza en todos los estados. Antes: la hora en la cápsula y el puesto en el sitio de los puntos. En juego:
+    reloj, cuarto, progreso y luz roja. Pausas: «DESCANSO, Vuelve el 3.º» o «Fin del 1.º», sin luz. Final: «FINAL», con el que pierde en gris.
+    La mezcla de los dos colores se corre medio punto por punto de ventaja, 6 % como mucho (`leanOf`). El tamaño depende del ancho de su
+    caja (`@container`, 720 px), no de la pantalla, y el de las cifras, de las tres cifras. El logo de la liga está en `public/ligas/` (NBA, WNBA
+    y NBL); sin él, su nombre. La fase es la ronda o `phase` (el tipo de temporada de ESPN, en la misma respuesta). El cristal (desenfoque)
+    sólo va en la cabecera: en Chrome con la CPU frenada 4 y 6 veces siguió a 60 fotogramas; si en un móvil baja de 50, quita `mk-cristal`.
+    Seis parejas no se separan del todo ni con el alternativo y se distinguen por las luces y la franja: Celtics en San Antonio, y Hawks, Bulls,
+    Rockets, Heat y Raptors en Portland (`basket-colors.test.ts`). La placa clara de un escudo es redonda (`Crest`); la de los 76ers va con sus dos fondos, azul y rojo: el 6 no se lee en ninguno.
   - Manda la fuente con la suma más alta, con los puntos de los dos equipos: mezclar uno de cada una daría un marcador que no existió. A
     igualdad, la que ha cambiado la última. El reloj, el más adelantado de las que dan ese marcador.
   - Una corrección baja el marcador en cuanto la da una fuente (`fixes` de `step`): las que aún llevan esos puntos de más no cuentan hasta

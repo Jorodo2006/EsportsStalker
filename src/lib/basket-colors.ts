@@ -1,12 +1,14 @@
-// Colores de los dos equipos de un partido de baloncesto: el fondo de su mitad (oscuro, con letras blancas encima) y el de sus barras (claro,
-// con letras negras). Si los dos se parecen, uno pasa a su color alternativo; sin color, gris. Puro: pruebas en basket-colors.test.ts.
-// Los rótulos de las fichas de equipo son otra cosa (team-colors.ts) y las barras de fútbol también (match-colors.ts)
+// Colores de los dos equipos de un partido de baloncesto: el fondo de su mitad (oscuro, con letras blancas encima), el de sus barras (claro, con
+// letras negras) y las luces y la franja del marcador. Son los mismos en la lista, la cabecera, los gráficos y los duelos. Si los dos se parecen
+// cambia el visitante. Puro: pruebas en basket-colors.test.ts. Los rótulos de las fichas de equipo son otra cosa (team-colors.ts) y las barras
+// de fútbol también (match-colors.ts)
 import type { BasketTeamColor } from './types';
 
 type Rgb = [number, number, number];
-export interface GameColor { bg: string; bar: string }
+// lights: las dos luces de la cabecera, ya con su transparencia; strip: la franja del borde; alt: lleva su color alternativo
+export interface GameColor { bg: string; bar: string; lights: [string, string]; strip: [string, string, string]; alt: boolean }
 
-export const NO_COLOR: GameColor = { bg: '#3a3a42', bar: '#a6a6b0' };
+export const NO_COLOR: GameColor = { bg: '#3a3a42', bar: '#a6a6b0', lights: ['#a6a6b033', '#a6a6b033'], strip: ['#a6a6b0', '#ffffff', '#a6a6b0'], alt: false };
 const parse = (s?: string | null): Rgb | null => {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(s ?? '').trim());
   return m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)) as Rgb : null;
@@ -38,7 +40,7 @@ function lighter(c: Rgb): Rgb {
   for (let i = 0; i < 40 && lum(x) > BAR_TOP; i++) x = mix(x, BLACK, 0.03);
   return lum(c) >= BAR_LUM ? c : x;
 }
-function paint(c: Rgb): GameColor {
+function paint(c: Rgb): { bg: string; bar: string } {
   let bg = c;
   for (let i = 0; i < 60 && lum(bg) > BG_LUM; i++) bg = mix(bg, BLACK, 0.05);
   // Un equipo negro no se separaría del fondo de la página
@@ -46,23 +48,47 @@ function paint(c: Rgb): GameColor {
   return { bg: hex(bg), bar: hex(lighter(c)) };
 }
 
+// Lo que se ve de un color encima de otro, y la luz que se puede poner sin que el blanco deje de leerse encima
+const LIGHT_MAX = 0.47, LIGHT_CONTRAST = 4.6;
+function light(c: Rgb, base: Rgb): string {
+  let t = LIGHT_MAX;
+  while (t > 0.05 && 1.05 / (lum(mix(base, c, t)) + 0.05) < LIGHT_CONTRAST) t -= 0.02;
+  return `${hex(c)}${Math.round(t * 255).toString(16).padStart(2, '0')}`;
+}
 const APART_BG = 0.09, APART_BAR = 0.13;
-export const apart = (x: GameColor, y: GameColor) => distance(x.bg, y.bg) >= APART_BG && distance(x.bar, y.bar) >= APART_BAR;
+export const apart = (x: Pick<GameColor, 'bg' | 'bar'>, y: Pick<GameColor, 'bg' | 'bar'>) => distance(x.bg, y.bg) >= APART_BG && distance(x.bar, y.bar) >= APART_BAR;
 
-export function gameColors(a?: BasketTeamColor | null, b?: BasketTeamColor | null): { a: GameColor; b: GameColor } {
-  const own = (t?: BasketTeamColor | null) => {
-    const l = [t?.color, t?.alt].map(parse).filter((c): c is Rgb => !!c);
-    // Amarillo de fondo se queda en marrón: si el otro color es oscuro y no es negro, va él
-    if (l.length === 2 && lum(l[0]) > 0.35 && lum(l[1]) < lum(l[0]) * 0.6 && lum(l[1]) > 0.008) l.reverse();
-    return l.length ? l.map(c => ({ ...paint(c), pale: lum(c) > 0.35 })) : [{ ...NO_COLOR, pale: false }];
-  };
-  const A = own(a), B = own(b);
-  const clean = ({ bg, bar }: GameColor): GameColor => ({ bg, bar });
-  // Primero los dos suyos; si se parecen, el alternativo del segundo o, si no, el del primero. Uno claro (amarillo, blanco) va el último:
-  // de fondo se queda en marrón o en gris
-  const pairs = ([[0, 0], [0, 1], [1, 0], [1, 1]] as const).filter(([i, j]) => A[i] && B[j] && apart(A[i], B[j]));
-  const best = pairs.find(([i, j]) => !(i && A[i].pale) && !(j && B[j].pale)) ?? pairs[0];
-  if (best) return { a: clean(A[best[0]]), b: clean(B[best[1]]) };
-  return { a: clean(A[0]), b: apart(A[0], NO_COLOR) ? NO_COLOR : { bg: '#74747f', bar: '#ececf0' } };
+// Los colores de un equipo: el suyo, el alternativo si tiene y los que valen para sus barras. Los de la NBA vienen elegidos (nba-colors.ts);
+// los demás salen de los dos de su liga
+interface Own { main: GameColor; alt: GameColor | null; bars: string[] }
+function own(t?: BasketTeamColor | null): Own {
+  const build = (bg: string, bar: string, lights: Rgb[], strip: GameColor['strip'], alt: boolean): GameColor => ({ bg, bar, lights: lights.map(l => light(l, parse(bg)!)) as [string, string], strip, alt });
+  const k = t?.kit;
+  if (k) {
+    const ls = k.lights.map(x => parse(x)!), c = parse(t!.color) ?? parse(k.strip[0])!, bar = hex(lighter(c)), bar2 = hex(lighter(parse(k.second)!));
+    return { main: build(k.base, bar, ls, k.strip, false), alt: build(k.alt, bar2, ls, k.strip, true), bars: [bar2, ...ls.map(l => hex(lighter(l))), '#ececf0'] };
+  }
+  const l = [t?.color, t?.alt].map(parse).filter((c): c is Rgb => !!c);
+  // Amarillo de fondo se queda en marrón: si el otro color es oscuro y no es negro, va él
+  if (l.length === 2 && lum(l[0]) > 0.35 && lum(l[1]) < lum(l[0]) * 0.6 && lum(l[1]) > 0.008) l.reverse();
+  if (!l.length) return { main: NO_COLOR, alt: null, bars: ['#ececf0'] };
+  const [c, d] = l, ls = [lighter(c), d && lum(d) > 0.02 ? d : lighter(c)], strip: GameColor['strip'] = [hex(c), '#ffffff', hex(d && lum(d) < 0.8 ? d : c)];
+  const of = (x: Rgb, alt: boolean) => { const p = paint(x); return build(p.bg, p.bar, ls, strip, alt); };
+  // Un blanco oscurecido es un gris que no dice nada del equipo
+  return { main: of(c, false), alt: d && lum(d) < 0.8 ? of(d, true) : null, bars: [...(d ? [hex(lighter(d))] : []), '#ececf0', NO_COLOR.bar] };
 }
 
+// a, el visitante; b, el local. Si se parecen cambia siempre el visitante, a su alternativo, y el local conserva el suyo. Si aun así se parecen
+// quedan las luces y la franja; sólo sin alternativo se va a un gris
+export function gameColors(a?: BasketTeamColor | null, b?: BasketTeamColor | null): { a: GameColor; b: GameColor } {
+  const A = own(a), B = own(b).main, near = (x: GameColor) => distance(x.bg, B.bg) < APART_BG;
+  let x = A.main;
+  if (near(x)) {
+    const l = [...(A.alt ? [A.alt] : []), ...(a?.kit ? [] : [{ ...x, bg: NO_COLOR.bg, alt: true }, { ...x, bg: '#74747f', alt: true }])];
+    x = l.find(y => !near(y)) ?? A.alt ?? x;
+  }
+  // Las barras de los gráficos van aparte: dos rojos distintos de fondo pueden dar casi la misma barra
+  const far = (bar: string) => distance(bar, B.bar) >= APART_BAR;
+  if (!far(x.bar)) x = { ...x, bar: A.bars.find(far) ?? '#ececf0' };
+  return { a: x, b: B };
+}

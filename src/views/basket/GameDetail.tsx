@@ -1,5 +1,6 @@
 // La ficha de un partido de baloncesto: la cabecera con los dos equipos y cinco pestañas (lib/basket-tabs.ts). Cada una lleva sus vistas dentro
-import { teamName } from '@/lib/basket-list';
+import { teamLabel, teamName } from '@/lib/basket-list';
+import { phaseOf } from '@/lib/basket-live';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Plus } from 'lucide-react';
@@ -29,9 +30,9 @@ import { useLiveGame } from '@/lib/use-live-game';
 import { useMember } from '@/components/AuthGate';
 import { Button, Tabs } from '@/components/ui';
 import { LiveBoard } from './LiveBoard';
+import { ProbBar } from './shared';
 import { GameStats, useBox } from './match/GameStats';
 import { HeadToHead } from './match/HeadToHead';
-import { MatchHero } from './match/MatchHero';
 import { OddsMain } from './match/OddsMain';
 import { Rosters, type OnPlayer } from './match/Rosters';
 import { Summary } from './match/Summary';
@@ -93,24 +94,22 @@ export function GameDetail({ game, at, injuries, from, onClose }: { game: Basket
   if (sheet) return <BasketTeamSheet key={sheet} league={game.league} teamId={sheet} backLabel="Volver al partido" onBack={() => setSheet(null)}
     onPlayer={(p, teamId) => { setSheet(null); pick(p, teamId); }} />;
 
-  const when = new Date(game.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
-  const record = (t: BasketSide, x: typeof ta) => [t.record || (x.data?.standing ? `${x.data.standing.w}-${x.data.standing.l}` : ''), x.data?.standing?.pos ? `${x.data.standing.pos}.º` : ''].filter(Boolean).join(', ');
-  // La misma altura en todas las pestañas y antes de tener los colores
-  const tall = 'h-[236px] md:h-[280px] xl:h-[320px]';
+  const record = (t: BasketSide, x: typeof ta) => [t.record || (x.data?.standing ? `${x.data.standing.w}-${x.data.standing.l}` : ''), st !== 'pre' && x.data?.standing?.pos ? `${x.data.standing.pos}.º` : ''].filter(Boolean).join(' · ');
+  const winner = winnerOf(odds.data);
   const rosters = <Rosters game={game} colors={colors} injuries={injuries} current={player?.id} onPick={pick} />;
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <SheetScroll />
       <div className="flex items-center gap-3">
         <button type="button" onClick={onClose} className="flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap text-[15px] font-semibold text-zinc-300 transition hover:text-zinc-50"><ArrowLeft size={17} />Volver<span className="max-sm:sr-only"> a partidos</span></button>
-        <span className="ml-auto min-w-0 truncate text-right text-sm text-zinc-400">{[LEAGUE_NAME[game.league], game.round, when].filter(Boolean).join(', ')}</span>
-        <Button size="sm" onClick={() => openBet({ sport: 'basket', league: LEAGUE_NAME[game.league], event: `${game.away.abbr} @ ${game.home.abbr}` })}><Plus size={14} /><span className="max-sm:sr-only">Apuesta</span></Button>
+        <Button size="sm" className="ml-auto" onClick={() => openBet({ sport: 'basket', league: LEAGUE_NAME[game.league], event: `${game.away.abbr} @ ${game.home.abbr}` })}><Plus size={14} /><span className="max-sm:sr-only">Apuesta</span></Button>
       </div>
-      {st !== 'pre' && <h1 className="sr-only">{teamName(game.league, game.away)} contra {teamName(game.league, game.home)}</h1>}
-      {!palette.ready ? <div className={cn('rounded-[14px] bg-surface', st === 'pre' ? 'h-[176px] lg:h-[270px]' : tall)} />
-        : st !== 'pre' ? <LiveBoard game={game} colors={colors} a={live.a} b={live.b} clock={live.clock} at={live.at} mode={live.mode} run={live.run} info={{ a: record(game.away, ta), b: record(game.home, th) }}
-          corner={k => { const t = k === 'a' ? game.away : game.home; return <FavStar name={t.name} logo={t.logo} className={cn('absolute top-1.5', k === 'a' ? 'left-1.5' : 'right-1.5')} />; }} className={cn('vt-partido', tall)} />
-        : <MatchHero game={game} colors={colors} winner={winnerOf(odds.data)} stands={{ away: ta.data?.standing, home: th.data?.standing }} />}
+      <h1 className="sr-only">{teamName(game.league, game.away)} contra {teamName(game.league, game.home)}</h1>
+      {!palette.ready ? <div className="mk"><div className="mk-caja bg-surface" /></div>
+        : <LiveBoard game={game} colors={colors} a={live.a} b={live.b} clock={live.clock} at={live.at} mode={live.mode} run={live.run} phase={phaseOf(game)}
+          info={{ a: record(game.away, ta), b: record(game.home, th) }} pos={{ a: ta.data?.standing?.pos, b: th.data?.standing?.pos }} className="vt-partido"
+          corner={k => { const t = k === 'a' ? game.away : game.home; return <FavStar name={t.name} logo={t.logo} className={cn('absolute top-1.5 text-white/60 hover:bg-white/10 hover:text-white', k === 'a' ? 'left-1.5' : 'right-1.5')} />; }} />}
+      {st === 'pre' && winner && <ProbBar odds={{ a: winner.sides[0].prices[0].price, b: winner.sides[1].prices[0].price }} colors={colors} labels={[teamLabel(game, game.away), teamLabel(game, game.home)]} />}
       <div role="tablist" aria-label="Secciones del partido" className="no-scrollbar flex overflow-x-auto rounded-xl bg-surface p-[5px] sm:gap-1.5">
         {tabs.map(t => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => openTab(t.id)}

@@ -111,6 +111,25 @@ export function clockOf(status: string, state: BasketGame['state'], len: number)
   if (per && /^fin /i.test(status)) return { per, left: 0, big: 'Fin', sub: perName(per), progress: 1 };
   return { per, left: null, big: status || 'En juego', sub: '', progress: null };
 }
+// Lo que pone la cápsula del marcador en cada momento. word: letras y no un reloj; live: la luz roja, sólo con el cuarto en marcha
+export interface Cap { big: string; sub: string; word: boolean; live: boolean; progress: number | null }
+const capPer = (p: number) => (p > 4 ? `Prórroga ${p - 4}` : `${p}.${p === 1 || p === 3 ? 'er' : 'º'} cuarto`);
+export function capOf(c: Clock, state: BasketGame['state'], date: string): Cap {
+  if (state === 'pre') return { big: new Date(date).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }), sub: '', word: false, live: false, progress: null };
+  if (/^\d/.test(c.big)) return { big: c.big, sub: c.per ? capPer(c.per) : c.sub, word: false, live: state === 'in', progress: c.progress };
+  if (c.big === 'Final') return { big: 'FINAL', sub: c.sub, word: true, live: false, progress: null };
+  if (c.big === 'Descanso') return { big: 'DESCANSO', sub: 'Vuelve el 3.º', word: true, live: false, progress: null };
+  if (c.big === 'Fin' && c.per) return { big: c.per > 4 ? 'Fin' : `Fin del ${c.per}.º`, sub: c.per > 4 ? capPer(c.per) : '', word: true, live: false, progress: null };
+  return { big: c.big, sub: c.sub, word: true, live: state === 'in', progress: c.progress };
+}
+// Cuánto se corre la mezcla de los dos colores: medio punto por punto de ventaja del visitante, y nunca más del 6 % del ancho
+export const LEAN_MAX = 6;
+export const leanOf = (a: number | null, b: number | null) => (a == null || b == null ? 0 : Math.max(-LEAN_MAX, Math.min(LEAN_MAX, (a - b) / 2)));
+// La fase y el día, encima de la cápsula: la ronda si la hay (NBA Cup, jornada) y, si no, la fase de la temporada
+const PHASE: Record<NonNullable<BasketGame['phase']>, string> = { reg: 'Temporada regular', post: 'Playoffs', pre: 'Pretemporada', playin: 'Play-in' };
+export const phaseOf = (g: Pick<BasketGame, 'round' | 'phase' | 'date'>) =>
+  [g.round || (g.phase ? PHASE[g.phase] : ''), new Date(g.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace(/ /g, '\u00a0')].filter(Boolean).join(' · ');
+
 // El reloj de un punto guardado, al repetir el partido
 export function clockAt(p: FlowPoint, len: number): Clock {
   const total = lenOf(p.per, len), left = Math.min(total, Math.max(0, startOf(p.per, len) + total - p.t));
@@ -183,8 +202,6 @@ export function factsOf(points: FlowPoint[]): FlowFacts {
   return f;
 }
 export const RUN_MIN = 6;
-// La línea del centro del marcador: 50 en empate y entre 36 y 64. El ancho del visitante, en %
-export const shareOf = (a: number | null, b: number | null) => (a == null || b == null ? 50 : Math.max(36, Math.min(64, 50 + (a - b) * 0.95)));
 
 // Las jugadas con el marcador de ahora al final, si va por delante de ellas y se sabe en qué minuto
 export function withNow(points: FlowPoint[], now: { a: number; b: number; clock: Clock } | null, len: number): FlowPoint[] {

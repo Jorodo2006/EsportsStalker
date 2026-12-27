@@ -4,6 +4,7 @@
 import type { CSSProperties } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import type { BasketLeagueId, BasketTeamColor } from './types';
+import { NBA_KITS } from './nba-colors';
 
 type RGB = [number, number, number];
 const parse = (s?: string | null): RGB | null => { const m = /^#?([0-9a-f]{6})$/i.exec(s || ''); return m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)) as RGB : null; };
@@ -51,7 +52,10 @@ const colorsQuery = (league: BasketLeagueId) => ({ queryKey: ['basket', 'colors'
 // Los colores tal cual, de las ligas de una lista
 export function useBasketColors(leagues: BasketLeagueId[]) {
   const qs = useQueries({ queries: leagues.map(colorsQuery) });
-  return { ready: qs.every(q => !q.isLoading), of: (league: BasketLeagueId, teamId: string) => qs[leagues.indexOf(league)]?.data?.[teamId] ?? null };
+  return { ready: qs.every(q => !q.isLoading), of: (league: BasketLeagueId, teamId: string): BasketTeamColor | null => {
+    const c = qs[leagues.indexOf(league)]?.data?.[teamId] ?? null, kit = league === 'nba' ? NBA_KITS[teamId] : undefined;
+    return kit ? { color: c?.color ?? kit.strip[0], alt: c?.alt ?? kit.second, kit } : c;
+  } };
 }
 export function useTeamThemes(league: BasketLeagueId) {
   const q = useQuery(colorsQuery(league));
