@@ -11,9 +11,12 @@ import { withAndWithout, type MateOut } from '@/lib/basket-mates';
 import type { BasketAbsence, BasketGame, BasketInjury, BasketLogGame, BasketRest, BasketTeamLogs } from '@/lib/types';
 import { Card } from './ui';
 import { espnLeague } from '@/lib/basket-leagues';
+import { teamTint } from '@/lib/basket-colors';
+import { sized } from '@/lib/img';
 
 type Tone = 'bad' | 'good' | 'info';
-type Fact = { label: string; text: string; tone: Tone; note?: string };
+// face: la foto del compañero que falta (en «Sin X»)
+type Fact = { label: string; text: string; tone: Tone; note?: string; face?: string };
 
 // Fecha del partido en Nueva York (la de la NBA) como número de día, para contar noches entre partidos
 const nyDay = (iso: string) => {
@@ -47,9 +50,10 @@ function teamRun(games: BasketLogGame[], missed: BasketAbsence[], season: number
   return [...played, ...out].sort((a, b) => b.t - a.t);
 }
 
-export function BasketContext({ games, missed = [], season, game, teamId, playerId, injuries, market, line, mates, mateLogs }: {
+// bar: el color de su equipo, para el fondo de cada dato
+export function BasketContext({ games, missed = [], season, game, teamId, playerId, injuries, market, line, mates, mateLogs, bar }: {
   games: BasketLogGame[]; missed?: BasketAbsence[]; season: number; game: BasketGame | null; teamId?: string; playerId: string;
-  injuries: BasketInjury[]; market: BasketMarket; line: number | null; mates?: MateOut[]; mateLogs?: BasketTeamLogs;
+  injuries: BasketInjury[]; market: BasketMarket; line: number | null; mates?: MateOut[]; mateLogs?: BasketTeamLogs; bar?: string;
 }) {
   const rest = useRest(game);
   const M = BASKET_MARKETS[market];
@@ -149,11 +153,12 @@ export function BasketContext({ games, missed = [], season, game, teamId, player
       const s = teamId ? withAndWithout(games, mateLogs, m.id, teamId, market, line) : null;
       if (!s) continue;
       const first = m.name.split(' ').slice(1).join(' ') || m.name;
-      if (!s.n) { facts.push({ label: `Sin ${first}`, text: 'No ha jugado sin él ni esta temporada ni la anterior', tone: 'info', note: 'No hay con qué comparar' }); continue; }
+      const face = mateLogs.players.find(x => x.id === m.id)?.headshot || undefined;
+      if (!s.n) { facts.push({ label: `Sin ${first}`, text: 'No ha jugado sin él ni esta temporada ni la anterior', tone: 'info', note: 'No hay con qué comparar', face }); continue; }
       const up = s.avg != null && s.avgWith != null && s.avgWith > 0 && s.avg > s.avgWith * 1.08;
       const down = s.avg != null && s.avgWith != null && s.avgWith > 0 && s.avg < s.avgWith * 0.92;
       facts.push({
-        label: `Sin ${first}`, tone: s.n >= 3 && up ? 'good' : s.n >= 3 && down ? 'bad' : 'info',
+        label: `Sin ${first}`, tone: s.n >= 3 && up ? 'good' : s.n >= 3 && down ? 'bad' : 'info', face,
         text: `${f1(s.avg)} ${M.short} en ${plural(s.n, 'partido')} sin él frente a ${f1(s.avgWith)} con él (${s.nWith})`,
         note: [
           `${f1(s.min)} min frente a ${f1(s.minWith)}`,
@@ -170,13 +175,14 @@ export function BasketContext({ games, missed = [], season, game, teamId, player
   if (!facts.length) return null;
   return (
     <Card title="Contexto" action={<span className="text-[11px] text-zinc-500">B2B y vuelta de baja cuentan en la proyección; las bajas de compañeros, no</span>}>
-      <div className="-my-1 divide-y divide-zinc-800/60">
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
         {facts.map(f => (
-          <div key={f.label} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 py-2 text-[13px] sm:grid-cols-[9rem_minmax(0,1fr)]">
-            <span className="text-zinc-500">{f.label}</span>
+          <div key={f.label} className="flex min-w-0 items-start gap-3 rounded-xl bg-white/[.03] px-3.5 py-3" style={bar ? teamTint(bar, '75%') : undefined}>
+            {f.face && <img src={sized(f.face, 96)} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-full bg-zinc-800 object-cover object-top" />}
             <div className="min-w-0">
-              <div className={cn('font-medium', f.tone === 'bad' ? 'text-rose-300' : f.tone === 'good' ? 'text-emerald-300' : 'text-zinc-200')}>{f.text}</div>
-              {f.note && <div className="text-xs text-zinc-500">{f.note}</div>}
+              <div className="text-xs font-semibold text-zinc-400">{f.label}</div>
+              <div className={cn('mt-0.5 text-[15px] font-semibold leading-snug', f.tone === 'bad' ? 'text-rose-300' : f.tone === 'good' ? 'text-emerald-300' : 'text-zinc-100')}>{f.text}</div>
+              {f.note && <div className="mt-1 text-xs text-zinc-500">{f.note}</div>}
             </div>
           </div>
         ))}

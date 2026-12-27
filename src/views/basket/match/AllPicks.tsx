@@ -19,7 +19,7 @@ import { useModelFocus } from '@/lib/use-model-focus';
 import { BasketAskOdds } from '@/components/BasketAskOdds';
 import { BasketCupRotation } from '@/components/BasketCupRotation';
 import { matchOfGame } from '@/components/BasketOdds';
-import { FAR_TEXT, MIN_ODDS, PickFace, Returning, ago, legOf, useNewsPicks, usePickAdd, usePickFilters } from '@/components/BasketPicks';
+import { FAR_TEXT, MIN_ODDS, PickFace, Returning, ago, legOf, tintOf, useNewsPicks, usePickAdd, usePickFilters } from '@/components/BasketPicks';
 import { restart } from '@/components/BasketPoints';
 import { NewsHint } from '@/components/MatchNews';
 import { RefreshOdds } from '@/components/RefreshOdds';
@@ -117,10 +117,11 @@ export function AllPicks({ game, colors, onOpen, onOdds }: { game: BasketGame; c
           {now.far.length > FAR_PAGE && <button type="button" onClick={() => { setTouched(true); setMoreFar(!moreFar); }} className="min-h-12 cursor-pointer rounded-[10px] bg-surface font-semibold text-zinc-200 transition hover:bg-zinc-800 hover:text-zinc-50">{moreFar ? `Ver sólo ${FAR_PAGE}` : `Ver las ${now.far.length}`}</button>}
         </section>
       )}
-      <Absences absents={q.absents} picks={picks} colors={colors} play={play} item={item} />
-      {!!q.returning.length && <TvFrame><Returning list={q.returning} oneGame onOpen={onOpen} onAdd={add} /></TvFrame>}
+      <Absences absents={q.absents} picks={picks} colorsOf={() => colors} play={play} item={item} />
+      {!!q.returning.length && <TvFrame><Returning list={q.returning} oneGame onOpen={onOpen} onAdd={add} tint={p => tintOf(p, colors)} /></TvFrame>}
       {!!game.cup && <TvFrame><BasketCupRotation game={game} logsOf={(_, side) => logs[side === 'away' ? 0 : 1]?.data} /></TvFrame>}
-      <BasketAskOdds valuePicks={picks.filter(hasValue)} Face={PickFace} oneGame onOpen={onOpen} onAdd={add} />
+      <BasketAskOdds valuePicks={picks.filter(hasValue)} Face={PickFace} oneGame onOpen={onOpen} onAdd={add} tint={p => tintOf(p, colors)}
+        card={(p, s) => { const it = item(p); return <PickCard {...it} small nums={s.nums} odd={s.odd} note={<>{it.note}{s.note}</>} />; }} />
       {!!q.stale.length && <p className="text-sm text-amber-300">Las cuotas tienen más de 6 h: actualízalas antes de apostar.</p>}
       <p className="text-[13px] leading-[19px] text-zinc-400">
         La probabilidad es la del modelo mezclada con la de las casas sin su margen, y con ella se calcula el valor. Es una estimación: puede fallar, y más en robos y tapones. Las cuotas de Winamax y Betway se leen de sus webs y las de Bet365

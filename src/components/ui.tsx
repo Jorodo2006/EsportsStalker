@@ -14,14 +14,14 @@ import { useBackLayer } from '@/lib/history';
 
 // ---------- estilos compartidos ----------
 // Un solo panel en toda la app (Card, Panel y TvFrame de viz.tsx): 8 px de radio, borde fino y la superficie
-export const panelCls = 'rounded-xl border border-zinc-800 bg-surface';
-export const chip = (on: boolean) => cn('inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition disabled:cursor-default disabled:opacity-35 sm:h-8',
-  on ? 'border-amber-500/40 bg-amber-500/10 text-amber-300' : 'border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-100');
-export const segWrap = 'inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-zinc-900 p-0.5 ring-1 ring-inset ring-zinc-800 no-scrollbar';
-export const seg = (on: boolean) => cn('shrink-0 cursor-pointer whitespace-nowrap rounded-md px-3 py-2 text-fila sm:py-1.5 font-medium transition disabled:cursor-default disabled:opacity-35',
-  on ? 'bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:text-zinc-100');
+export const panelCls = 'ui-panel rounded-xl border border-zinc-800 bg-surface';
+export const chip = (on: boolean) => cn('ui-chip inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition disabled:cursor-default disabled:opacity-35 sm:h-8',
+  on ? 'is-on border-amber-500/40 bg-amber-500/10 text-amber-300' : 'border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-100');
+export const segWrap = 'ui-seg-wrap inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-zinc-900 p-0.5 ring-1 ring-inset ring-zinc-800 no-scrollbar';
+export const seg = (on: boolean) => cn('ui-seg shrink-0 cursor-pointer whitespace-nowrap rounded-md px-3 py-2 text-fila sm:py-1.5 font-medium transition disabled:cursor-default disabled:opacity-35',
+  on ? 'is-on bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:text-zinc-100');
 // inSlip: ya está en el cupón, rellena del acento (lleva además aria-pressed donde se usa)
-export const oddBtn = (best?: boolean, inSlip?: boolean) => cn('cursor-pointer rounded-md font-mono font-semibold tnum transition disabled:cursor-default',
+export const oddBtn = (best?: boolean, inSlip?: boolean) => cn('ui-odd cursor-pointer rounded-md font-mono font-semibold tnum transition disabled:cursor-default',
   inSlip ? 'bg-amber-500 text-zinc-950 hover:bg-amber-400' : best ? 'bg-amber-500/10 text-amber-300 ring-1 ring-inset ring-amber-500/35 hover:bg-amber-500/20' : 'bg-zinc-800 text-zinc-100 hover:bg-zinc-700');
 
 // success, danger e info son los de ganada, perdida y nula (el color de su etiqueta en Mis apuestas)
@@ -54,8 +54,8 @@ export function Card({ className, children, title, action }: { className?: strin
   return (
     <div className={cn(panelCls, className)}>
       {(title || action) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/70 px-5 py-3">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-50">{title}</h3>
+        <div className="ui-card-h flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/70 px-5 py-3">
+          <h3 className="ui-card-t flex items-center gap-2 text-sm font-semibold text-zinc-50">{title}</h3>
           {action}
         </div>
       )}
@@ -77,7 +77,7 @@ export function Badge({ tone = 'neutral', children, className }: { tone?: keyof 
 }
 
 // 16 px en el móvil: con menos, el iPhone amplía la página al tocar el campo
-export const inputCls = 'h-10 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 lg:h-9 lg:text-sm placeholder:text-zinc-500 outline-none transition focus:border-zinc-500';
+export const inputCls = 'ui-input h-10 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 lg:h-9 lg:text-sm placeholder:text-zinc-500 outline-none transition focus:border-zinc-500';
 
 export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...p} className={cn(inputCls, className)} />;
@@ -187,8 +187,8 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>}
+        <h1 className="ui-h1 text-2xl font-semibold tracking-tight">{title}</h1>
+        {subtitle && <p className="ui-h1-sub mt-1 text-sm text-zinc-400">{subtitle}</p>}
       </div>
       <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{children}</div>
     </div>

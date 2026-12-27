@@ -112,18 +112,18 @@ export function ModeSwitch<T extends 'games' | 'picks' | 'news'>({ value, onChan
   const box = useRef<HTMLDivElement>(null);
   useSlide(box, value);
   // Con tres botones, en el móvil el icono va encima del texto y Recomendaciones lleva más ancho: en fila, a 375 px se cortaba
-  const base = cn('flex min-w-0 cursor-pointer items-center justify-center rounded-md font-medium transition',
+  const base = cn('ui-modo flex min-w-0 cursor-pointer items-center justify-center rounded-md font-medium transition',
     news ? 'h-12 flex-col gap-0.5 whitespace-nowrap px-1 text-xs leading-4 sm:h-9 sm:flex-row sm:gap-2 sm:px-4 sm:text-sm' : 'h-10 gap-2 px-4 text-sm sm:h-9');
-  const tab = (on: boolean) => (on ? 'bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100');
+  const tab = (on: boolean) => (on ? 'is-on bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100');
   const picks = value === 'picks';
   const title = app === 'lol' ? 'Esports' : cap(SPORT_NAME[app]);
   return (
-    <div ref={box} className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
+    <div ref={box} className="ui-modos flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-1 truncate text-sm text-zinc-400 first-letter:uppercase">{picks ? PICKS_SUB : sub}</p>
+        <h1 className="ui-h1 text-2xl font-semibold tracking-tight">{title}</h1>
+        <p className="ui-h1-sub mt-1 truncate text-sm text-zinc-400 first-letter:uppercase">{picks ? PICKS_SUB : sub}</p>
       </div>
-      <div role="tablist" aria-label="Sección" className={cn('grid w-full shrink-0 gap-0.5 rounded-lg bg-zinc-900 p-0.5 ring-1 ring-inset ring-zinc-800 sm:inline-grid sm:w-auto', news ? 'grid-cols-[1fr_1.35fr_1fr] sm:grid-cols-[auto_auto_auto]' : 'grid-cols-2 sm:grid-cols-[auto_auto]')}>
+      <div role="tablist" aria-label="Sección" className={cn('ui-modos-pista grid w-full shrink-0 gap-0.5 rounded-lg bg-zinc-900 p-0.5 ring-1 ring-inset ring-zinc-800 sm:inline-grid sm:w-auto', news ? 'grid-cols-[1fr_1.35fr_1fr] sm:grid-cols-[auto_auto_auto]' : 'grid-cols-2 sm:grid-cols-[auto_auto]')}>
         <button type="button" role="tab" aria-selected={value === 'games'} onClick={() => go('games' as T)} className={cn(base, tab(value === 'games'))}>
           <CalendarDays size={16} />{app === 'mma' ? 'Combates' : 'Partidos'}
         </button>
@@ -182,7 +182,7 @@ export function DayStrip({ value, onChange: change, counts, span = 7 }: {
   const onChange = (d: string) => { askSlide(d > value ? 1 : d < value ? -1 : 0); change(d); };
   useSlide(box, value);
   useEffect(() => { selRef.current?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [value]);
-  const arrow = 'grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-md text-zinc-400 ring-1 ring-inset ring-zinc-800 transition hover:bg-zinc-900 hover:text-zinc-100';
+  const arrow = 'ui-flecha grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-md text-zinc-400 ring-1 ring-inset ring-zinc-800 transition hover:bg-zinc-900 hover:text-zinc-100';
   return (
     <div ref={box} className="flex items-center gap-2">
       <button className={arrow} onClick={() => onChange(addDays(value, -span))} aria-label="Semana anterior"><ChevronLeft size={16} /></button>
@@ -192,8 +192,8 @@ export function DayStrip({ value, onChange: change, counts, span = 7 }: {
           const sel = d === value;
           return (
             <button key={d} ref={sel ? selRef : undefined} onClick={() => onChange(d)} aria-pressed={sel}
-              className={cn('relative flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md px-3.5 text-sm font-medium transition',
-                sel ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100')}>
+              className={cn('ui-dia relative flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md px-3.5 text-sm font-medium transition',
+                sel ? 'is-on bg-zinc-800 text-zinc-50' : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100')}>
               <span className="first-letter:uppercase">{dayName(d)}</span>
               {!!c?.total && <span className={cn('text-xs tnum', sel ? 'text-zinc-400' : 'text-zinc-600')}>{c.total}</span>}
               {!!c?.live && <LiveDot className="absolute right-1.5 top-1.5" />}
@@ -243,7 +243,7 @@ export function StateFilterBar({ value, onChange, counts, above, children }: {
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button role="switch" aria-checked={on} onClick={() => onChange(!on)}
-      className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-1.5 text-xs font-medium text-zinc-300 transition hover:text-zinc-50">
+      className="ui-toggle flex h-8 cursor-pointer items-center gap-2 rounded-md px-1.5 text-xs font-medium text-zinc-300 transition hover:text-zinc-50">
       <span className={cn('relative h-5 w-9 rounded-full transition', on ? 'bg-amber-500' : 'bg-zinc-700')}>
         <span className={cn('absolute top-0.5 h-4 w-4 rounded-full transition-all', on ? 'left-[18px] bg-zinc-950' : 'left-0.5 bg-zinc-300')} />
       </span>
@@ -263,10 +263,10 @@ export function CompetitionBlock({ id, name, sub, logo, count, live, open, onTog
   const [broken, setBroken] = useState(false);
   return (
     <section id={id} className="scroll-mt-4">
-      <button onClick={onToggle} aria-expanded={open} className="mb-2.5 flex w-full cursor-pointer items-center gap-2.5 rounded-md px-1 py-1 text-left transition hover:bg-zinc-900/60">
+      <button onClick={onToggle} aria-expanded={open} className="ui-comp mb-2.5 flex w-full cursor-pointer items-center gap-2.5 rounded-md px-1 py-1 text-left transition hover:bg-zinc-900/60">
         {logo && !broken ? <img src={sized(logo, 20)} onError={e => { if (e.currentTarget.src !== logo) fallbackTo(logo)(e); else setBroken(true); }} alt="" loading="lazy" decoding="async" className="h-5 w-5 object-contain" /> : <span className="grid h-5 w-5 place-items-center rounded bg-zinc-800 text-nota font-semibold text-zinc-400">{name.slice(0, 2).toUpperCase()}</span>}
         <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-2">
-          <span className="truncate text-nombre font-semibold text-zinc-50">{name}</span>
+          <span className="ui-comp-t truncate text-nombre font-semibold text-zinc-50">{name}</span>
           {sub && <span className="label-data truncate text-zinc-500">{sub}</span>}
         </div>
         {!!live && <span className="text-xs font-medium text-directo">{live} en juego</span>}

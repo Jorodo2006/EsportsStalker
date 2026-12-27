@@ -82,6 +82,8 @@ export default function App() {
   // pedía la lista de cuentas (el servidor responde 403) antes de que app-context le devolviera a los partidos
   const isAdmin = !!useUser().data?.isAdmin;
   const wide = useMedia('(min-width: 1400px)');
+  // El aspecto de prueba del apartado de baloncesto (views/basket/moderno.css): Partidos, Recomendaciones, Noticias, la ficha y Jugadores
+  const skin = app === 'basket' && (view === 'matches' || view === 'players') ? ' bk-moderno' : '';
   // El cupón flotante (móvil y pantallas medianas) tapa el final de la pantalla: el pie deja hueco para que se lea entero
   const [searching, setSearching] = useState(false);
   const openSearch = useCallback(() => setSearching(true), []);
@@ -196,7 +198,7 @@ export default function App() {
         </header>
 
           <div className="mx-auto flex w-full max-w-[1680px] flex-1 items-start gap-5 px-3 py-4 lg:px-5 lg:py-5">
-            <div className="min-w-0 flex-1 has-[[role=status]]:min-h-dvh">
+            <div className={`min-w-0 flex-1 has-[[role=status]]:min-h-dvh${skin}`}>
               <BackendBanner />
               <ScreenGuard key={`${app}:${view}`}><Suspense fallback={page}>
               {starting && page}

@@ -1,14 +1,12 @@
 // Estadísticas del partido en juego o terminado: cómo va (LiveFlow), los bloques del boxscore (LiveBlocks) y la tabla de cada equipo. Pulsar un
 // jugador abre su partido
-import { teamName } from '@/lib/basket-list';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/format';
-import { sized, fallbackTo } from '@/lib/img';
 import { findPlayer } from '@/lib/bet-track';
 import type { LiveGame } from '@/lib/use-live-game';
-import type { GameColor } from '@/lib/basket-colors';
+import { teamTint, type GameColor } from '@/lib/basket-colors';
 import type { BasketGame, BoxTeam } from '@/lib/types';
 import { BasketPlayerGameDialog } from '@/components/BasketPlayerGame';
 import { useBasketPhotos } from '@/components/Faces';
@@ -17,6 +15,7 @@ import { Empty, ErrorBox, Loading, td, th } from '@/components/ui';
 import { LiveBlocks } from './LiveBlocks';
 import { LiveFlow } from './LiveFlow';
 import { Late } from './parts';
+import { TeamHead } from '../NewsHead';
 
 // enabled: sin él se lee lo que ya haya, sin pedirlo (las demás pestañas de la ficha)
 export const useBox = (game: BasketGame, enabled = true) => useQuery({
@@ -39,7 +38,7 @@ export function GameStats({ game, colors, live, onPick, focus }: { game: BasketG
       {!played && <Empty>Todavía no hay estadísticas de los jugadores: salen en cuanto la liga las publica.</Empty>}
       {teams.length === 2 && played && <LiveBlocks game={game} teams={teams as [BoxTeam, BoxTeam]} colors={colors} late={late} onPlayer={(team, player) => setSel({ team, player })} />}
       {late != null && <div className="-mb-3 px-1"><Late at={late} /></div>}
-      {teams.filter(t => t.players.length).map(t => <BoxTable key={t.side} team={t} game={game} onPick={p => onPick(p, t.id)} focus={focus} />)}
+      {teams.filter(t => t.players.length).map(t => <BoxTable key={t.side} team={t} game={game} color={colors[t.side === 'away' ? 'a' : 'b']} onPick={p => onPick(p, t.id)} focus={focus} />)}
       {!!box.data!.series.length && <Series series={box.data!.series} />}
       {sel && <BasketPlayerGameDialog game={game} team={sel.team} player={sel.player} onClose={() => setSel(null)} onLines={() => { const s = sel; setSel(null); onPick(s.player, s.team.id); }} />}
     </div>
@@ -59,8 +58,8 @@ const sortValue = (p: BoxTeam['players'][number], k: StatKey) => {
 
 // Tabla de anotadores de un equipo: titulares primero; pulsar un jugador abre su partido (tiros y estadísticas, como en
 // fútbol), y desde ahí el valor de sus líneas. Pulsar una columna ordena por ella de más a menos; otra vez, de menos a más;
-// y otra, vuelta al orden de titulares
-function BoxTable({ team, game, onPick, focus }: { team: BoxTeam; game: BasketGame; onPick: (p: { id: string; name: string }) => void; focus?: string | null }) {
+// y otra, vuelta al orden de titulares. Arriba, la cabecera con el color del equipo (TeamHead), y cada fila con su tinte
+function BoxTable({ team, game, color, onPick, focus }: { team: BoxTeam; game: BasketGame; color: GameColor; onPick: (p: { id: string; name: string }) => void; focus?: string | null }) {
   const [sort, setSort] = useState<{ k: StatKey; dir: 'desc' | 'asc' } | null>(null);
   // El jugador de la apuesta con la que se abrió el partido, si es de este equipo: su partido abierto
   const [sel, setSel] = useState<BoxTeam['players'][number] | null>(() => (focus ? findPlayer(team.players, focus) : null));
@@ -74,18 +73,14 @@ function BoxTable({ team, game, onPick, focus }: { team: BoxTeam; game: BasketGa
   // Las fotos, de la plantilla del equipo (la misma consulta que su ficha)
   const photoOf = useBasketPhotos([{ league: game.league, id: team.id }]);
   return (
-    <div className="overflow-hidden rounded-xl border border-zinc-800 bg-surface">
-      <div className="flex items-center gap-2.5 border-b border-zinc-800/60 px-4 py-2.5">
-        {team.logo && <img loading="lazy" decoding="async" src={sized(team.logo, 24)} onError={fallbackTo(team.logo)} alt="" className="h-6 w-6 object-contain" />}
-        <span className="font-semibold">{teamName(game.league, team)}</span>
-        <span className="ml-auto hidden text-xs text-zinc-500 sm:inline">Pulsa un jugador para ver su partido</span>
-      </div>
+    <div className="ui-panel overflow-hidden rounded-xl border border-zinc-800 bg-surface">
+      <TeamHead game={game} team={game[team.side]} color={color} aside={<span className="hidden sm:inline">Pulsa un jugador para ver su partido</span>} />
       {/* En el móvil, una fila por jugador con minutos, puntos, rebotes y asistencias (lo que más se mira); al pulsarla, su partido
           entero con el resto. La tabla de 720 px obligaba a moverse de lado */}
       <ul className="divide-y divide-zinc-800/60 sm:hidden">
         {byDefault.map(p => (
           <li key={p.id || p.name}>
-            <button type="button" onClick={() => setSel(p)} className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition active:bg-zinc-800/40">
+            <button type="button" onClick={() => setSel(p)} style={teamTint(color.bar)} className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition active:bg-zinc-800/40">
               <PickAvatar sm photo={photoOf(game.league, p)?.photo} name={p.name} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-fila font-medium text-zinc-100">{p.name}{p.starter && <span className="ml-1.5 text-nota text-zinc-500" title="Titular">T</span>}</span>
@@ -124,7 +119,7 @@ function BoxTable({ team, game, onPick, focus }: { team: BoxTeam; game: BasketGa
           </tr></thead>
           <tbody className="divide-y divide-zinc-800/60">
             {list.map(p => (
-              <tr key={p.id || p.name} onClick={() => setSel(p)} className="cursor-pointer hover:bg-zinc-800/30" title="Su partido: tiros y estadísticas">
+              <tr key={p.id || p.name} onClick={() => setSel(p)} style={teamTint(color.bar, '30%')} className="cursor-pointer hover:bg-zinc-800/30" title="Su partido: tiros y estadísticas">
                 <td className={td}><span className="flex items-center gap-2"><PickAvatar sm photo={photoOf(game.league, p)?.photo} name={p.name} />{p.name}{p.starter && <span className="text-nota text-zinc-500" title="Titular">T</span>}</span></td>
                 {STAT_COLS.map(([k]) => (
                   <td key={k} className={cn(td, 'text-right tnum', k === 'pts' ? cn('font-semibold', p.pts === top && top > 0 ? 'text-amber-300' : 'text-zinc-100') : 'text-zinc-300')}>

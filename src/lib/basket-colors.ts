@@ -12,6 +12,8 @@ export interface GameColor { bg: string; bar: string; lights: [string, string]; 
 // visitante va en un gris claro azulado
 export const PALE = '#e4e4ea', PALE_BLUE = '#9ab8e6';
 
+// El tinte de lo que es de un equipo (filas de jugadores, bajas, plantillas, su cifra): su barra, suave, de la izquierda hacia el centro
+export const teamTint = (bar: string, to = '45%') => ({ backgroundImage: `linear-gradient(90deg, ${bar}1f, transparent ${to})` });
 export const NO_COLOR: GameColor = { bg: '#3a3a42', bar: PALE, lights: ['#a6a6b000', '#a6a6b000'], strip: ['#a6a6b0', '#ffffff', '#a6a6b0'], alt: false, neutral: true };
 const parse = (s?: string | null): Rgb | null => {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(s ?? '').trim());
@@ -103,3 +105,6 @@ export function gameColors(a?: BasketTeamColor | null, b?: BasketTeamColor | nul
   const c = parse(x.bar)!, tints = [0, 0.35, 0.5, 0.65, 0.8].map(t => hex(mix(c, WHITE, t))), far = (bar: string) => distance(bar, B.bar);
   return { a: { ...x, bar: tints.find(t => far(t) >= APART_BAR) ?? tints[tints.length - 1] }, b: B };
 }
+
+// Los de un equipo solo, sin rival con el que no confundirse: su ficha, el análisis de uno de sus jugadores y su fila en una tabla
+export const teamColor = (t?: BasketTeamColor | null): GameColor => own(t).main;

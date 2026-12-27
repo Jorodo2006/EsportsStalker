@@ -1,0 +1,50 @@
+/* «La mejor opción» de Recomendaciones de baloncesto (TopPick de BasketPicks.tsx), con el estilo del marcador (views/basket/board.css): el color
+   del equipo, su escudo gigante y entero de fondo y la foto grande del jugador. Es parte de la misma excepción a «sin degradados ni brillos» de
+   AGENTS.md. Se adapta a su caja, no a la pantalla: estrecha, la foto a la derecha y la probabilidad y la cuota en una base debajo */
+.ph { container-type: inline-size; display: block; }
+.ph-caja { position: relative; overflow: hidden; isolation: isolate; display: grid; border-radius: 12px; color: #fff; }
+.ph-caja::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px #ffffff24; pointer-events: none; }
+.ph-fondo, .ph-lado, .ph-luz { position: absolute; inset: 0; }
+.ph-fondo { z-index: -1; }
+/* El total del partido: el visitante encima del local, fundidos en el centro como en la cabecera */
+.ph-lado { -webkit-mask-image: linear-gradient(90deg, #000 42%, transparent 58%); mask-image: linear-gradient(90deg, #000 42%, transparent 58%); }
+/* --r: ancho entre alto del dibujo del escudo (crest-box.ts) */
+.ph-gig { position: absolute; top: 50%; width: min(62cqw, 300px * var(--r)); transform: translate(-50%, -50%); }
+.ph-gig.r { left: 84%; } .ph-gig.l { left: 14%; } .ph-par .ph-gig { width: min(46cqw, 240px * var(--r)); } .ph-par .ph-gig.r { left: 88%; }
+.ph-gig.claro { mix-blend-mode: screen; }
+.ph-gig > span { position: absolute; inset: 0; } .ph-gig img { position: absolute; height: auto; max-width: none; }
+
+.ph-abre { display: grid; grid-template-columns: minmax(0, 1fr) min(42%, 190px); min-height: 172px; text-align: left; cursor: pointer; }
+.ph-cara { position: relative; grid-column: 2; grid-row: 1; align-self: end; display: grid; place-items: end center; height: 164px; }
+/* A todo el alto, centrada en su columna: si es más ancha, se sale por los lados (las de ESPN tienen los bordes transparentes) */
+.ph-cara img.foto { position: absolute; bottom: 0; left: 50%; height: 100%; width: auto; max-width: none; transform: translateX(-50%); }
+.ph-cara .ini { align-self: center; font-size: 46px; font-weight: 700; color: #ffffffb3; }
+.ph-cara .esc { align-self: center; display: flex; gap: 6px; height: 88px; } .ph-cara .esc > span { width: 88px; height: 88px; display: grid; }
+.ph-par .ph-cara .esc > span { width: 68px; height: 68px; }
+.ph-txt { position: relative; z-index: 1; grid-column: 1; grid-row: 1; align-self: center; min-width: 0; padding: 16px 4px 14px 16px; }
+.ph-tit { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: 22px; line-height: 25px; font-weight: 700; text-shadow: 0 1px 14px #0007; }
+.ph-sub { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; margin-top: 6px; font-size: 13px; line-height: 17px; color: #e4e4ea; text-shadow: 0 0 6px #0009; }
+.ph-ver { display: flex; align-items: center; gap: 2px; margin-top: 6px; font-size: 12px; font-weight: 600; color: #ffffffd9; }
+.ph-abre:hover .ph-ver { text-decoration: underline; }
+/* La probabilidad y la cuota: en estrecho, una base más oscura sobre la que se apoya la foto */
+.ph-base { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px 9px 16px; background: #0000004d; }
+.ph-prob { display: flex; align-items: baseline; gap: 7px; }
+.ph-prob b { font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ph-prob small { font-size: 12px; color: #d6d6de; }
+/* La cápsula del marcador, aquí es el botón que lleva la cuota al cupón */
+.ph-cap { display: flex; flex-direction: column; align-items: center; min-width: 96px; padding: 6px 16px 7px; border-radius: 40px; cursor: pointer; color: #fff; background: linear-gradient(#ffffff2e, #ffffff12), #0e0e1240; box-shadow: inset 0 0 0 1px #ffffff47, 0 8px 24px #0006; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); transition: background .15s; }
+.ph-cap:hover { background: linear-gradient(#ffffff42, #ffffff1f), #0e0e1240; }
+.ph-cuota { display: flex; align-items: center; gap: 3px; font-size: 22px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ph-casa { font-size: 11px; color: #e4e4ea; }
+.ph-fav { position: absolute; top: 4px; right: 4px; color: #ffffffb3; } .ph-fav:hover { background: #0000004d; color: #fff; }
+
+@container (min-width: 620px) {
+  .ph-caja { grid-template-columns: minmax(0, 1fr) auto; min-height: 196px; }
+  .ph-abre { grid-template-columns: min(220px, 26cqw) minmax(0, 1fr); min-height: 0; height: 100%; }
+  .ph-cara { grid-column: 1; height: 100%; } .ph-txt { grid-column: 2; padding: 16px 8px 16px 6px; }
+  .ph-cara .esc { height: 110px; } .ph-cara .esc > span { width: 110px; height: 110px; } .ph-par .ph-cara .esc > span { width: 84px; height: 84px; }
+  .ph-tit { font-size: 28px; line-height: 31px; }
+  .ph-base { flex-direction: row; gap: 22px; padding: 0 28px 0 8px; background: none; }
+  .ph-prob { flex-direction: column; align-items: center; gap: 4px; } .ph-prob b { font-size: 50px; }
+  .ph-cap { min-width: 118px; padding: 8px 20px 9px; } .ph-cuota { font-size: 26px; }
+}

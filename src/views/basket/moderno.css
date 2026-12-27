@@ -1,0 +1,183 @@
+/* Aspecto de prueba del apartado de baloncesto (27-12-2026, a petición de Hugo): el de las referencias de Roberto (docs/referencias/) y el
+   marcador, llevado a toda la sección. Sólo vale dentro de .bk-moderno (App.tsx: Partidos, Recomendaciones, Noticias, la ficha y Jugadores
+   de baloncesto) y cambia las piezas comunes por sus marcas (ui-panel, ui-chip, ui-seg…, de ui.tsx, viz.tsx y sport.tsx): los otros deportes
+   siguen igual. Va fuera de las capas de Tailwind, así que manda sobre sus clases sin !important */
+.bk-moderno { --bk-pista: #1a1a1f; --bk-claro: #ececf0; --bk-claro-tx: #121215; --bk-sel: #2f2f37; --bk-linea: #ffffff14; }
+
+/* El título de la sección, grande */
+.bk-moderno .ui-h1 { font-size: 34px; line-height: 1; font-weight: 800; letter-spacing: -.035em; }
+.bk-moderno .ui-h1-sub { margin-top: 8px; font-size: 15px; color: #c4c4cd; }
+
+/* Partidos / Recomendaciones / Noticias: pista oscura, botones altos y el elegido en claro (la navegación principal, como las pestañas de la ficha) */
+.bk-moderno .ui-modos-pista { gap: 4px; padding: 5px; border-radius: 12px; background: var(--bk-pista); box-shadow: none; }
+.bk-moderno .ui-modo { min-height: 46px; border-radius: 9px; font-weight: 600; }
+.bk-moderno .ui-modo.is-on { background: var(--bk-claro); color: var(--bk-claro-tx); }
+.bk-moderno .ui-modo.is-on svg { color: currentColor; }
+.bk-moderno .ui-modo:not(.is-on):hover { background: #ffffff0d; }
+
+/* La tira de días: igual, el día elegido en claro */
+.bk-moderno .ui-dia { height: 44px; padding: 0 14px; border-radius: 9px; font-size: 15px; font-weight: 600; }
+.bk-moderno .ui-dia.is-on { background: var(--bk-claro); color: var(--bk-claro-tx); }
+.bk-moderno .ui-dia.is-on .tnum { color: #60606c; }
+.bk-moderno .ui-flecha { width: 44px; height: 44px; border-radius: 9px; background: var(--bk-pista); box-shadow: none; }
+
+/* Filtros: sin contorno, el elegido sobre gris (lo secundario no va en claro) */
+.bk-moderno .ui-chip { height: 40px; padding: 0 15px; border: 0; border-radius: 9px; font-size: 14px; font-weight: 600; background: transparent; }
+.bk-moderno .ui-chip:not(.is-on):not(:disabled):hover { background: #ffffff0d; }
+.bk-moderno .ui-chip.is-on { background: var(--bk-sel); color: #fff; }
+.bk-moderno .ui-chip.is-on .text-amber-300 { color: #c4c4cd; }
+.bk-moderno .ui-seg-wrap { gap: 3px; padding: 4px; border-radius: 12px; background: var(--bk-pista); box-shadow: none; }
+.bk-moderno .ui-seg { padding: 9px 14px; border-radius: 9px; font-size: 14px; font-weight: 600; }
+.bk-moderno .ui-seg.is-on { background: var(--bk-sel); color: #fff; }
+.bk-moderno .ui-nav .ui-seg.is-on { background: var(--bk-claro); color: var(--bk-claro-tx); }
+.bk-moderno .ui-toggle { height: 40px; font-size: 14px; font-weight: 600; }
+.bk-moderno .ui-input { border-color: transparent; border-radius: 9px; background: #232329; }
+.bk-moderno .ui-odd { border-radius: 9px; }
+
+/* Mercados del análisis de un jugador: en su pista, y el elegido con la barra de su equipo (--eq, de BasketAnalyzer) */
+.bk-moderno .ui-mercados { width: fit-content; max-width: 100%; gap: 3px; padding: 4px; border-radius: 12px; background: var(--bk-pista); }
+.bk-moderno .ui-mercado { padding: 8px 12px; border-radius: 9px; font-size: 13px; background: transparent; }
+.bk-moderno .ui-mercado:not(.is-on):hover { background: #ffffff0d; }
+.bk-moderno .ui-mercado.is-on { background: var(--eq, var(--bk-claro)); color: #101014; }
+/* Los jugadores que encuentra el buscador, con el color de su equipo */
+.bk-moderno .ui-hit { padding: 8px 18px 8px 8px; border-radius: 12px; background-color: var(--bk-pista); }
+.bk-moderno .ui-hit:hover { background-color: #232329; }
+
+/* Paneles: planos, sin borde y con las esquinas del marcador */
+.bk-moderno .ui-panel { border-color: transparent; border-radius: 14px; background: var(--bk-pista); }
+.bk-moderno .ui-band { padding: 14px 18px; border-bottom-color: var(--bk-linea); }
+.bk-moderno .ui-band > span:first-child { font-size: 16px; font-weight: 700; }
+/* Los plegables de las recomendaciones («Bajas: quién gana minutos»): el título como el de las bandas */
+.bk-moderno .ui-fold { padding-top: 14px; padding-bottom: 14px; }
+.bk-moderno .ui-fold-t { font-size: 16px; font-weight: 700; }
+.bk-moderno .ui-head { padding: 18px; background: transparent; border-bottom-color: var(--bk-linea); }
+.bk-moderno .ui-head-t { font-size: 28px; font-weight: 800; letter-spacing: -.03em; }
+
+/* El análisis de una línea (ValuePanel: Puntos y Valor de jugador): sin contornos, como los paneles; la que sale a cuenta, con un filo verde */
+.bk-moderno .ui-veredicto { border-color: transparent; border-radius: 14px; }
+.bk-moderno .ui-lado, .bk-moderno .ui-tarjeta { border-color: transparent; border-radius: 14px; background-color: var(--bk-pista); }
+.bk-moderno .ui-lado[role=button]:hover { background-color: #232329; }
+.bk-moderno .ui-lado.is-good { outline: 1px solid #34d39966; outline-offset: -1px; }
+/* …y en grande, con el color de su equipo (--eq: BasketAnalyzer; sin él, gris): el veredicto (verde si hay que apostar, del acento si es valor
+   ligero), los dos lados con la cabecera teñida y cifras grandes, el botón a todo el ancho, y la fiabilidad */
+.bk-moderno .ui-veredicto { gap: 16px; padding: 18px 20px; background: linear-gradient(100deg, color-mix(in srgb, var(--eq, #8a8a96) 24%, transparent), transparent 75%), var(--bk-pista); }
+.bk-moderno .ui-veredicto[data-code=BET] { background: linear-gradient(100deg, #34d39942, #34d3990a 75%), var(--bk-pista); }
+.bk-moderno .ui-veredicto[data-code=LEAN] { background: linear-gradient(100deg, color-mix(in srgb, var(--acc-400) 26%, transparent), transparent 75%), var(--bk-pista); }
+.bk-moderno .ui-ver-k { font-size: 13px; }
+.bk-moderno .ui-ver-t { margin-top: 2px; font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; }
+.bk-moderno .ui-ver-x { margin-top: 4px; font-size: 14px; color: #c4c4cd; }
+.bk-moderno .ui-stake-n { font-family: inherit; font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+.bk-moderno .ui-lado { padding: 0; overflow: hidden; }
+.bk-moderno .ui-lado[aria-pressed=true] { --tw-ring-color: #ececf0a6; }
+.bk-moderno .ui-lado-cab { padding: 14px 16px 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--eq, #8a8a96) 28%, transparent), transparent 92%); }
+.bk-moderno .ui-lado-cab > :first-child { flex-direction: column; align-items: flex-start; gap: 6px; }
+.bk-moderno .ui-lado-t { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+.bk-moderno .ui-lado-p { font-family: inherit; font-size: 32px; font-weight: 800; line-height: 1; letter-spacing: -.03em; }
+.bk-moderno .ui-lado-justa { margin-top: 6px; font-family: inherit; font-size: 13px; color: #ffffffa6; }
+.bk-moderno .ui-lado-cuerpo { padding: 2px 16px 16px; }
+.bk-moderno .ui-lado-dl { margin-top: 10px; padding-top: 0; border-top: 0; font-size: 12px; }
+/* Cuota, valor y ventaja en filas, el nombre a la izquierda y la cifra a la derecha: en tres columnas no cabían en los lados estrechos */
+.bk-moderno .ui-lado-nums { grid-template-columns: minmax(0, 1fr); gap: 3px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--bk-linea); font-family: inherit; font-size: 12px; }
+.bk-moderno .ui-lado-nums > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.bk-moderno .ui-lado-nums > div > div:first-child { min-width: 0; overflow: hidden; white-space: nowrap; }
+.bk-moderno .ui-lado-nums > div > div:last-child { flex: none; font-size: 16px; font-weight: 800; }
+.bk-moderno .ui-lado .ui-add { width: 100%; height: 44px; padding: 0 8px; border-radius: 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.bk-moderno .ui-tarjeta { padding: 18px 20px; }
+.bk-moderno .ui-rel-t { font-size: 15px; font-weight: 700; color: #ececf0; }
+.bk-moderno .ui-rel-n { font-family: inherit; font-size: 30px; font-weight: 800; letter-spacing: -.03em; }
+.bk-moderno .ui-rel-fila { font-size: 13px; }
+.bk-moderno .ui-rel-barra { height: 8px; background: #ffffff12; }
+/* Los títulos de los paneles (Card): como los de las bandas */
+.bk-moderno .ui-card-h { padding: 14px 20px; border-bottom-color: var(--bk-linea); }
+.bk-moderno .ui-card-t { font-size: 16px; font-weight: 700; }
+
+/* Cabeceras de la lista: la competición y las tandas (en juego, próximos, terminados) */
+.bk-moderno .ui-comp { margin-bottom: 14px; }
+.bk-moderno .ui-comp-t { font-size: 22px; line-height: 28px; font-weight: 800; letter-spacing: -.02em; }
+.bk-moderno .ui-comp img { width: 28px; height: 28px; }
+.bk-moderno .ui-tanda { margin-bottom: 12px; font-size: 16px; font-weight: 700; color: var(--bk-claro); }
+
+/* Quién vuelve y las bajas de Noticias: fichas planas, sin contorno */
+.bk-moderno .ui-persona { padding: 6px 14px 6px 6px; border-radius: 12px; background: var(--bk-pista); box-shadow: none; }
+.bk-moderno a.ui-persona:hover { background: #232329; }
+.bk-moderno .ui-persona-t { font-size: 13px; font-weight: 700; }
+
+/* En el móvil, los filtros un poco más pequeños y las filas de pestañas (periodo, riesgo) en una sola línea, que se desliza de lado si no
+   cabe: con los botones grandes «martes» y «Complicadas» bajaban solos a otra fila */
+@media (max-width: 639px) {
+  .bk-moderno .ui-ver-t { font-size: 22px; }
+  .bk-moderno .ui-veredicto > :nth-child(2) { flex-basis: 100%; text-align: left; }
+  .bk-moderno .ui-lado-cab { padding: 12px 14px 10px; }
+  .bk-moderno .ui-lado-cuerpo { padding: 2px 14px 14px; }
+  .bk-moderno .ui-lado-p { font-size: 28px; }
+  .bk-moderno .ui-chip { height: 38px; padding: 0 12px; font-size: 13px; }
+  .bk-moderno .ui-seg { padding: 9px 12px; font-size: 13px; }
+  .bk-moderno .ui-tvtabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .bk-moderno .ui-tvtabs::-webkit-scrollbar { display: none; }
+}
+
+@media (min-width: 640px) {
+  .bk-moderno .ui-h1 { font-size: 44px; }
+  .bk-moderno .ui-modo { font-size: 15px; padding: 0 18px; }
+}
+
+/* Noticias: la cabecera de cada partido, el marcador en pequeño (NewsHead.tsx): los dos colores fundidos, sus escudos y la hora */
+.bk-nh { position: relative; overflow: hidden; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; height: 76px; padding: 0 14px; border-radius: 14px; color: #fff; }
+.bk-nh::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px #ffffff24; pointer-events: none; }
+.bk-nh-fondo, .bk-nh-lado { position: absolute; inset: 0; } .bk-nh-fondo { z-index: -1; }
+.bk-nh-lado { -webkit-mask-image: linear-gradient(90deg, #000 42%, transparent 58%); mask-image: linear-gradient(90deg, #000 42%, transparent 58%); }
+.bk-nh-gig { position: absolute; top: 50%; width: min(34cqw, 200px); aspect-ratio: 1; transform: translate(-50%, -50%); }
+.bk-nh-gig.l { left: 10%; } .bk-nh-gig.r { left: 90%; } .bk-nh-gig.claro { mix-blend-mode: screen; }
+.bk-nh-gig > span { position: absolute; inset: 0; } .bk-nh-gig img { position: absolute; height: auto; max-width: none; }
+.bk-nh-eq { display: flex; align-items: center; gap: 10px; min-width: 0; } .bk-nh-eq.r { flex-direction: row-reverse; text-align: right; }
+.bk-nh-esc { display: grid; flex: none; width: 42px; height: 42px; }
+.bk-nh-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; text-shadow: 0 1px 10px #0007; }
+.bk-nh-hora { padding: 6px 14px; border-radius: 40px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; background: linear-gradient(#ffffff2e, #ffffff12), #0e0e1240; box-shadow: inset 0 0 0 1px #ffffff47; }
+.bk-nh-caja { container-type: inline-size; }
+@container (max-width: 420px) { .bk-nh { height: 64px; padding: 0 10px; } .bk-nh-esc { width: 32px; height: 32px; } .bk-nh-nom { font-size: 13px; } .bk-nh-hora { padding: 4px 10px; font-size: 14px; } }
+
+/* Jugadores: la cabecera de la plantilla de cada equipo (TeamHead), con su color y su escudo de fondo */
+.bk-th { position: relative; overflow: hidden; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 10px 16px; color: #fff; }
+.bk-th .bk-nh-gig.r { left: 84%; }
+.bk-th-lado { flex: none; font-size: 12px; font-weight: 600; color: #ffffffc7; text-shadow: 0 1px 8px #0009; }
+.bk-th-txt { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.bk-th-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; color: #ffffffd6; text-shadow: 0 1px 8px #0009; }
+.bk-th-sub svg { display: inline; margin-right: 3px; vertical-align: -2px; }
+@container (max-width: 420px) { .bk-th-sub { white-space: normal; } }
+
+/* La de la ficha de un equipo y la del análisis de un jugador (HeroHead): más alta, con la foto del jugador apoyada en la franja de sus cifras */
+.bk-hero { position: relative; overflow: hidden; isolation: isolate; border-radius: 14px; color: #fff; }
+.bk-hero::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px #ffffff1f; pointer-events: none; }
+.bk-hero .bk-nh-gig { width: min(46cqw, 300px); }
+.bk-hero .bk-nh-gig.r { left: 86%; }
+.bk-hero-top { display: flex; align-items: center; gap: 16px; min-height: 112px; padding: 16px 20px; }
+.bk-hero-top.con-cara { align-items: flex-end; padding-bottom: 0; }
+.bk-hero-top.con-cara .bk-hero-txt, .bk-hero-top.con-cara .bk-hero-lado { align-self: center; padding-bottom: 8px; }
+.bk-hero-cara { flex: none; width: auto; height: 104px; filter: drop-shadow(0 4px 14px #0008); }
+.bk-hero-esc { display: grid; flex: none; width: 64px; height: 64px; }
+.bk-hero-txt { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4px; }
+.bk-hero-nom { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 26px; font-weight: 800; line-height: 1.1; letter-spacing: .01em; text-transform: uppercase; text-shadow: 0 1px 12px #0007; }
+.bk-hero-nom > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-hero-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; color: #ffffffd6; text-shadow: 0 1px 8px #0009; }
+.bk-hero-lado { flex: none; }
+.bk-hero-pie { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); border-top: 1px solid #ffffff1f; background: #0000004d; }
+.bk-hero-dato { min-width: 0; padding: 8px 10px 9px; text-align: center; box-shadow: -1px 0 0 #ffffff17, 0 -1px 0 #ffffff17; }
+.bk-hero-dato small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 500; color: #ffffffad; }
+.bk-hero-dato b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.bk-hero .ui-forma { gap: 3px; }
+.bk-hero .ui-forma > span { width: 22px; height: 22px; border-radius: 6px; font-size: 11px; color: #fda4af; background: #00000059; }
+.bk-hero .ui-forma > span[data-win] { color: #6ee7b7; }
+@container (max-width: 560px) {
+  .bk-hero-top { flex-wrap: wrap; gap: 10px 12px; min-height: 0; padding: 14px; }
+  .bk-hero-top.con-cara { flex-wrap: nowrap; }
+  .bk-hero-cara { height: 84px; }
+  .bk-hero-esc { width: 48px; height: 48px; }
+  .bk-hero-nom { font-size: 20px; }
+  .bk-hero-sub { display: -webkit-box; white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .bk-hero-lado { flex-basis: 100%; }
+  .bk-hero .ui-forma > span { width: 20px; height: 20px; }
+  .bk-hero-pie { grid-template-columns: repeat(var(--n-sm), minmax(0, 1fr)); }
+  .bk-hero-dato { padding: 7px 3px 8px; }
+  .bk-hero-dato small { font-size: 10.5px; }
+  .bk-hero-dato b { font-size: 17px; }
+}

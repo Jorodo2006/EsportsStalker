@@ -176,7 +176,7 @@ export const verdictOf = (ev: number, rel: number, minEv = LEAN_EV): 'BET' | 'LE
 // gap: lo que se separan las casas (devigBooks); pasado BOOKS_APART no se recomienda nada. cheap: es una escalera barata (cheapLadder)
 export function verdict(sides: SideValue[], rel: number, line: number, lean: Side, farWarn?: string, { minEv = LEAN_EV, gap = null, cheap = false }: { minEv?: number; gap?: number | null; cheap?: boolean } = {}): Verdict {
   const best = sides.slice().sort((a, b) => b.ev - a.ev)[0] ?? null;
-  const name = (s: Side) => `${SIDE_LABEL[s]} de ${line}`;
+  const name = (s: Side) => `${SIDE_LABEL[s]} de ${String(line).replace('.', ',')}`; // coma decimal, como en toda la app
   if (!best) return { code: 'NOODDS', title: `Tendencia: ${name(lean)}`, text: 'Pon la cuota de la casa para calcular si hay valor.', best };
   if (booksApart(gap)) return { code: 'PASS', title: 'No apostar', best, text: apartText(gap!) };
   if (cheap) return { code: 'PASS', title: 'No apostar', best, text: LADDER_TEXT };

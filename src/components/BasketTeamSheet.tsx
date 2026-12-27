@@ -4,12 +4,14 @@ import { teamName } from '@/lib/basket-list';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { cn, pct } from '@/lib/format';
-import { useTeamThemes } from '@/lib/team-colors';
-import type { BasketLeagueId, BasketTeamGame, BasketTeamInfo, BasketTeamPlayer } from '@/lib/types';
+import { useBasketColors, useTeamThemes } from '@/lib/team-colors';
+import { teamColor, teamTint } from '@/lib/basket-colors';
+import { HeroHead } from '@/views/basket/NewsHead';
+import type { BasketLeagueId, BasketSide, BasketTeamGame, BasketTeamInfo, BasketTeamPlayer } from '@/lib/types';
 import { LEAGUE_NAME, badInjury } from '@/lib/basket-names';
 import { TeamPoints, dec, restart, signed } from './BasketPoints';
 import { Badge, Empty, Loading, TeamLogo, th } from './ui';
-import { FormChips, KpiStrip, Panel, TvFrame, TvHeader, logoGlow, panel, tdc } from './viz';
+import { FormChips, Panel, panel, tdc } from './viz';
 import { sized } from '@/lib/img';
 import { injuryEs, posEs } from '@/lib/basket-labels';
 
@@ -21,6 +23,7 @@ const streakCls = (s: string) => (s.startsWith('G') ? 'text-emerald-400' : s.sta
 
 export function BasketStandings({ league, onTeam }: { league: BasketLeagueId; onTeam: (id: string) => void }) {
   const q = useQuery({ queryKey: ['basket', 'standings', league], queryFn: () => window.api.basket.standings(league), staleTime: 15 * 60e3, retry: false });
+  const palette = useBasketColors([league]);
   if (q.isLoading) return <Loading label="Cargando la clasificación…" />;
   if (q.error) return restart(q.error);
   const groups = (q.data ?? []).filter(g => g.teams.length);
@@ -38,18 +41,18 @@ export function BasketStandings({ league, onTeam }: { league: BasketLeagueId; on
                 <th className={th + ' text-right'} title="Diferencia de puntos por partido">Dif.</th>
               </tr></thead>
               <tbody className="divide-y divide-zinc-800/50">
-                {g.teams.map(t => (
-                  <tr key={t.id} onClick={() => onTeam(t.id)} className="cursor-pointer hover:bg-zinc-800/30">
+                {g.teams.map(t => { const bar = teamColor(palette.of(league, t.id)).bar; return (
+                  <tr key={t.id} onClick={() => onTeam(t.id)} className="cursor-pointer hover:bg-zinc-800/30" style={teamTint(bar, '35%')}>
                     <td className={tdc + ' text-right text-zinc-500 tnum'}>{t.pos}</td>
                     <td className={tdc}><span className="flex items-center gap-2 whitespace-nowrap"><TeamLogo src={t.logo} name={t.abbr} size={18} /><span className="font-medium">{teamName(league, t)}</span></span></td>
                     <td className={tdc + ' whitespace-nowrap text-right font-medium tnum'}>{t.w}-{t.l}</td>
-                    <td className={tdc} title={pct(t.pct)}><span className="flex items-center gap-2"><span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><span className="block h-full rounded-full bg-amber-500" style={{ width: `${t.pct * 100}%` }} /></span><span className="w-7 text-right text-[11px] text-zinc-500 tnum">{Math.round(t.pct * 100)}</span></span></td>
+                    <td className={tdc} title={pct(t.pct)}><span className="flex items-center gap-2"><span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><span className="block h-full rounded-full" style={{ width: `${t.pct * 100}%`, background: bar }} /></span><span className="w-7 text-right text-[11px] text-zinc-500 tnum">{Math.round(t.pct * 100)}</span></span></td>
                     <td className={tdc + ' text-right text-zinc-400 tnum'}>{t.home}</td><td className={tdc + ' text-right text-zinc-400 tnum'}>{t.road}</td><td className={tdc + ' text-right text-zinc-400 tnum'}>{t.last}</td>
                     <td className={cn(tdc, 'text-right font-medium tnum', streakCls(t.streak))}>{t.streak || '–'}</td>
                     <td className={tdc + ' text-right tnum'}>{dec(t.pf)}</td><td className={tdc + ' text-right tnum'}>{dec(t.pa)}</td>
                     <td className={cn(tdc, 'text-right tnum', (t.diff ?? 0) > 0 ? 'text-emerald-400' : (t.diff ?? 0) < 0 ? 'text-rose-400' : 'text-zinc-400')}>{signed(t.diff)}</td>
                   </tr>
-                ))}
+                ); })}
               </tbody>
             </table>
           </div>
@@ -69,6 +72,7 @@ export function BasketTeamSheet({ league, teamId, onBack, onPlayer, backLabel = 
 }) {
   const { data: t, error, isLoading } = useTeam(league, teamId);
   const themeOf = useTeamThemes(league);
+  const palette = useBasketColors([league]);
   const back = <button onClick={onBack} className="flex w-fit cursor-pointer items-center gap-1.5 text-[13px] text-zinc-400 transition hover:text-zinc-100"><ArrowLeft size={15} />{backLabel}</button>;
   if (isLoading) return <div className="flex flex-col gap-3">{back}<Loading label="Cargando el equipo…" /></div>;
   if (error || !t) return <div className="flex flex-col gap-3">{back}{restart(error ?? 'Sin datos de este equipo')}</div>;
@@ -77,25 +81,23 @@ export function BasketTeamSheet({ league, teamId, onBack, onPlayer, backLabel = 
   const out = t.roster.filter(p => p.injury);
   const form = t.results.slice(0, 10);
   const statKpis = t.stats.filter(x => ['Posesiones', 'Rating ofensivo', 'Rating defensivo', 'Tiros de campo %', 'Triples %', 'Tiros libres %', 'Rebotes', 'Asistencias'].includes(x.label));
-  const theme = themeOf(t.id);
+  const theme = themeOf(t.id), color = teamColor(palette.of(league, t.id));
+  const side: BasketSide = { id: t.id, abbr: t.abbr, name: t.name, logo: t.logo, score: null, record: '' };
   // Toda la ficha con los colores del equipo: las piezas de viz.tsx los leen de estas variables
   return (
     <div className="flex flex-col gap-2.5" style={theme?.vars}>
       {back}
-      <TvFrame>
-        <TvHeader media={<span className={theme?.plate ? 'rounded-md bg-white/90 p-0.5' : logoGlow}><TeamLogo src={t.logo} name={t.abbr} size={44} /></span>} title={teamName(league, t)} sub={<span title={meta.join(' · ')}>{meta.join(' · ')}</span>}>
-          {!!form.length && <div className="shrink-0" title="Últimos partidos, del más reciente al más antiguo"><FormChips list={form.map(g => ({ win: g.us.winner, title: `${g.home ? 'vs' : '@'} ${g.them.name}: ${g.us.score}-${g.them.score}` }))} /></div>}
-        </TvHeader>
-        {s && <KpiStrip items={[
+      <HeroHead league={league} team={side} color={color} title={teamName(league, t)} sub={<span title={meta.join(' · ')}>{meta.join(' · ')}</span>}
+        aside={!!form.length && <div title="Últimos partidos, del más reciente al más antiguo"><FormChips list={form.map(g => ({ win: g.us.winner, title: `${g.home ? 'vs' : '@'} ${g.them.name}: ${g.us.score}-${g.them.score}` }))} /></div>}
+        stats={s ? [
           { label: 'Balance', value: `${s.w}-${s.l}`, sub: pct(s.pct) }, { label: 'Puesto', value: `${s.pos}.º`, sub: t.group || LEAGUE_NAME[league] },
           { label: 'En casa', value: s.home || '–' }, { label: 'Fuera', value: s.road || '–' }, { label: 'Últimos 10', value: s.last || '–' },
           { label: 'Racha', value: <span className={streakCls(s.streak)}>{s.streak || '–'}</span> },
           { label: 'Anotados', value: dec(s.pf), sub: 'por partido' }, { label: 'Encajados', value: dec(s.pa), sub: 'por partido' }, { label: 'Diferencia', value: signed(s.diff), sub: 'por partido' }
-        ]} />}
-      </TvFrame>
+        ] : undefined} />
 
       {!!statKpis.length && (
-        <div className={cn(panel, 'grid grid-cols-4 gap-x-4 gap-y-1 px-3.5 py-2 md:grid-cols-8')}>
+        <div className={cn(panel, 'grid grid-cols-4 gap-x-4 gap-y-1 px-3.5 py-2 md:grid-cols-8')} style={teamTint(color.bar, '60%')}>
           {statKpis.map(x => <div key={x.label} className="min-w-0"><div className="truncate font-mono text-xs font-medium text-zinc-400">{x.label.replace('Tiros de campo %', 'T. campo %').replace('Tiros libres %', 'T. libres %')}</div><div className="font-score text-[18px] font-bold leading-tight text-white tnum">{x.value.replace('.', ',')}</div></div>)}
         </div>
       )}
@@ -105,7 +107,7 @@ export function BasketTeamSheet({ league, teamId, onBack, onPlayer, backLabel = 
           <Panel title="Líderes">
             <div className="py-1">
               {t.leaders.map(l => (
-                <div key={l.label} className="flex h-7 items-center gap-2 px-3.5 text-[13px]" title={l.players.map(p => `${p.name} ${p.value}`).join(', ')}>
+                <div key={l.label} className="flex h-7 items-center gap-2 px-3.5 text-[13px]" style={teamTint(color.bar, '60%')} title={l.players.map(p => `${p.name} ${p.value}`).join(', ')}>
                   <span className="w-20 shrink-0 text-xs text-zinc-500">{l.label}</span>
                   <span className="min-w-0 flex-1 truncate font-medium">{l.players[0]?.name}</span>
                   <span className="font-semibold tnum">{l.players[0]?.value.replace('.', ',')}</span>
@@ -118,7 +120,7 @@ export function BasketTeamSheet({ league, teamId, onBack, onPlayer, backLabel = 
         <GameList title="Próximos" list={t.upcoming} empty="Sin partidos programados." />
       </div>
 
-      <TeamPoints league={league} teamId={t.id} />
+      <TeamPoints league={league} teamId={t.id} color={color.bar} />
       <TeamStats team={t} />
 
       {!!out.length && (
@@ -134,7 +136,7 @@ export function BasketTeamSheet({ league, teamId, onBack, onPlayer, backLabel = 
         </Panel>
       )}
 
-      <Roster team={t} onPlayer={p => onPlayer(p, t.id)} />
+      <Roster team={t} bar={color.bar} onPlayer={p => onPlayer(p, t.id)} />
     </div>
   );
 }
@@ -184,7 +186,7 @@ function GameList({ title, list, empty }: { title: string; list: BasketTeamGame[
   );
 }
 
-function Roster({ team, onPlayer }: { team: BasketTeamInfo; onPlayer: (p: BasketTeamPlayer) => void }) {
+function Roster({ team, bar, onPlayer }: { team: BasketTeamInfo; bar: string; onPlayer: (p: BasketTeamPlayer) => void }) {
   const list = [...team.roster].sort((a, b) => (b.avg?.pts ?? -1) - (a.avg?.pts ?? -1));
   const hasAvg = list.some(p => p.avg), hasMoney = list.some(p => p.salary);
   const top = Math.max(1, ...list.map(p => p.avg?.pts ?? 0));
@@ -199,7 +201,7 @@ function Roster({ team, onPlayer }: { team: BasketTeamInfo; onPlayer: (p: Basket
           </tr></thead>
           <tbody className="divide-y divide-zinc-800/50">
             {list.map(p => (
-              <tr key={p.id} onClick={() => onPlayer(p)} className="cursor-pointer hover:bg-zinc-800/30">
+              <tr key={p.id} onClick={() => onPlayer(p)} className="cursor-pointer hover:bg-zinc-800/30" style={teamTint(bar, '30%')}>
                 <td className={tdc + ' text-right text-zinc-500 tnum'}>{p.jersey}</td>
                 <td className={tdc}>
                   <span className="flex items-center gap-2 whitespace-nowrap">
@@ -214,7 +216,7 @@ function Roster({ team, onPlayer }: { team: BasketTeamInfo; onPlayer: (p: Basket
                 <td className={tdc + ' whitespace-nowrap text-right text-zinc-400 tnum'}>{p.weight || '–'}</td>
                 <td className={tdc + ' max-w-32 truncate text-zinc-500'} title={p.from}>{p.from || '–'}</td>
                 {hasAvg && <>
-                  <td className={tdc}><span className="flex items-center gap-2"><span className="w-7 font-semibold tnum">{dec(p.avg?.pts)}</span><span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><span className="block h-full rounded-full bg-amber-500" style={{ width: `${((p.avg?.pts ?? 0) / top) * 100}%` }} /></span></span></td>
+                  <td className={tdc}><span className="flex items-center gap-2"><span className="w-7 font-semibold tnum">{dec(p.avg?.pts)}</span><span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><span className="block h-full rounded-full" style={{ width: `${((p.avg?.pts ?? 0) / top) * 100}%`, background: bar }} /></span></span></td>
                   <td className={tdc + ' text-right tnum'}>{dec(p.avg?.reb)}</td>
                   <td className={tdc + ' text-right tnum'}>{dec(p.avg?.ast)}</td>
                   <td className={tdc + ' text-right text-zinc-400 tnum'}>{dec(p.avg?.min)}</td>

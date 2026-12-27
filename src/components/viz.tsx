@@ -5,13 +5,13 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '@/lib/format';
 import { chip } from './ui';
 
-export const panel = 'rounded-xl border border-zinc-800 bg-[var(--tv-bg)]';
+export const panel = 'ui-panel rounded-xl border border-zinc-800 bg-[var(--tv-bg)]';
 export const tdc = 'px-3 py-1.5 text-fila';
 
 // Cabecera de sección: título y, a la derecha, un dato de contexto
 export function TvBand({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <div className="flex items-center gap-2 border-b border-zinc-800/70 px-4 py-2.5">
+    <div className="ui-band flex items-center gap-2 border-b border-zinc-800/70 px-4 py-2.5">
       <span className="min-w-0 flex-1 truncate text-fila font-semibold text-zinc-50">{children}</span>
       {aside && <span className="label-data hidden shrink-0 text-zinc-500 sm:block">{aside}</span>}
     </div>
@@ -34,10 +34,10 @@ export function TvFrame({ children, className }: { children: ReactNode; classNam
 // Cabecera de la ficha: título grande a la izquierda y lo que toque a la derecha
 export function TvHeader({ title, sub, media, children }: { title: ReactNode; sub?: ReactNode; media?: ReactNode; children?: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-zinc-800 bg-zinc-900/60 px-4 py-3.5">
+    <header className="ui-head flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-zinc-800 bg-zinc-900/60 px-4 py-3.5">
       {media}
       <div className="min-w-0 flex-1 basis-56">
-        <div className="truncate text-2xl font-bold leading-tight tracking-tight text-zinc-50">{title}</div>
+        <div className="ui-head-t truncate text-2xl font-bold leading-tight tracking-tight text-zinc-50">{title}</div>
         {sub && <div className="label-data mt-1 truncate text-zinc-400">{sub}</div>}
       </div>
       {children}
@@ -75,7 +75,7 @@ export function KpiStrip({ items, className }: { items: Kpi[]; className?: strin
 // tabs: son pestañas que cambian de pantalla (Partidos / Recomendaciones) y no filtros: se anuncian como tales
 export function TvTabs<T extends string>({ value, onChange, items, tabs }: { value: T; onChange: (v: T) => void; items: { value: T; label: ReactNode; disabled?: boolean; title?: string }[]; tabs?: boolean }) {
   return (
-    <div className="flex flex-wrap gap-1.5" role={tabs ? 'tablist' : undefined}>
+    <div className="ui-tvtabs flex flex-wrap gap-1.5" role={tabs ? 'tablist' : undefined}>
       {items.map(it => (
         <button key={it.value} type="button" onClick={() => onChange(it.value)} disabled={it.disabled} title={it.title}
           {...(tabs ? { role: 'tab', 'aria-selected': value === it.value } : { 'aria-pressed': value === it.value })}
@@ -169,8 +169,8 @@ export function TvPortrait({ name, photo, logo, side, heroLabel, hero, lead, her
 // Últimos resultados en cuadritos: el texto G o P evita depender sólo del color
 export function FormChips({ list }: { list: { win: boolean; title?: string }[] }) {
   return (
-    <span className="flex gap-0.5">
-      {list.map((m, i) => <span key={i} title={m.title} className={cn('grid h-[18px] w-[18px] place-items-center rounded font-mono text-insignia font-semibold', m.win ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300')}>{m.win ? 'G' : 'P'}</span>)}
+    <span className="ui-forma flex gap-0.5">
+      {list.map((m, i) => <span key={i} title={m.title} data-win={m.win || undefined} className={cn('grid h-[18px] w-[18px] place-items-center rounded font-mono text-insignia font-semibold', m.win ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300')}>{m.win ? 'G' : 'P'}</span>)}
     </span>
   );
 }

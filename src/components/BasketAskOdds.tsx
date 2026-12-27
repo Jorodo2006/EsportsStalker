@@ -1,6 +1,6 @@
 // «Pon tú la cuota» (baloncesto): las recomendaciones con valor en la última lectura, con la cuota que ve el usuario ahora (las cuotas se
 // mueven: ¿sigue teniéndolo, más o menos?). El cálculo está en lib/basket-ask.ts
-import { useMemo, useState, type ComponentType, type ReactNode } from 'react';
+import { useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { AlertTriangle, ChevronRight, Plus } from 'lucide-react';
 import { cn, odd } from '@/lib/format';
 import { changeOf, minPrice, parsePrice, repricePick, withPrice, type PriceCheck } from '@/lib/basket-ask';
@@ -11,6 +11,7 @@ import { esTime } from '@/lib/basket-names';
 import { Input } from './ui';
 import { TvBand, TvFrame } from './viz';
 import { BookTag } from './BookIcon';
+import { SMALL_LIST } from '@/views/basket/match/PickCard';
 
 const MAX_VALUE = 8;
 const pct = (v: number) => `${Math.round(v * 100)} %`;
@@ -18,7 +19,19 @@ const signed = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v * 
 const eventOf = (g: BasketGame) => `${g.away.abbr} @ ${g.home.abbr}`;
 
 type Face = ComponentType<{ pick: BasketPick }>;
-interface RowProps { Face: Face; oneGame: boolean; onOpen: (p: BasketPick) => void; onAdd: (p: BasketPick) => void }
+// card: cada una en la tarjeta pequeña de las otras listas de recomendaciones (PickCard de BasketPicks.tsx y AllPicks.tsx), con la casilla en vez
+// del botón de la cuota y lo que dice la app debajo; sin ella, en filas. tint: el fondo de la fila con el color de su equipo
+export type AskSlots = { nums: ReactNode; odd: ReactNode; note: ReactNode };
+export type AskCard = (p: BasketPick, s: AskSlots) => ReactNode;
+interface RowProps { Face: Face; oneGame: boolean; onOpen: (p: BasketPick) => void; onAdd: (p: BasketPick) => void; tint?: (p: BasketPick) => CSSProperties; card?: AskCard }
+
+// La cuota que escribe el usuario y lo que dice la app con ella
+function useAsk(check: (price: number) => PriceCheck) {
+  const [text, setText] = useState('');
+  const price = parsePrice(text);
+  const c = useMemo(() => (price ? check(price) : null), [price, check]);
+  return { text, setText, price, c };
+}
 
 // Lo que dice la app con la cuota escrita. before: lo que decía con la última lectura (las que ya tenían valor)
 function Result({ pick, c, before, need }: { pick: BasketPick; c: PriceCheck; before?: { ev: number }; need: number | null }) {
@@ -40,20 +53,18 @@ function Result({ pick, c, before, need }: { pick: BasketPick; c: PriceCheck; be
 }
 
 // Una fila: quién y qué, lo que dice la app sin tu cuota y la casilla para escribirla
-function AskRow({ pick, check, before, need, Face, oneGame, onOpen, onAdd, extra, aside }: RowProps & {
+function AskRow({ pick, check, before, need, Face, oneGame, onOpen, onAdd, tint, extra, aside }: RowProps & {
   pick: BasketPick; check: (price: number) => PriceCheck; before?: { ev: number }; need: number | null; extra?: string; aside: ReactNode
 }) {
-  const [text, setText] = useState('');
-  const price = parsePrice(text);
-  const c = useMemo(() => (price ? check(price) : null), [price, check]);
+  const { text, setText, price, c } = useAsk(check);
   return (
-    <div className="border-t border-white/10 px-3 py-2.5 first:border-0">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+    <div className="border-t border-white/10 px-3 py-2.5 first:border-0" style={tint?.(pick)}>
+      <div className="flex items-center gap-2 sm:gap-3">
         <button onClick={() => onOpen(pick)} aria-label={`${pick.title}: ver su análisis`} className="group flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left">
           <Face pick={pick} />
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 font-score text-nombre font-semibold leading-[18px] text-white transition group-hover:text-amber-300">{pick.title}</span>
-            <span className="mt-0.5 block text-nota leading-[14px] text-zinc-400">
+            <span className="line-clamp-3 font-score text-nombre font-semibold leading-[18px] text-white transition group-hover:text-amber-300 sm:line-clamp-2">{pick.title}</span>
+            <span className="mt-0.5 line-clamp-1 text-nota leading-[14px] text-zinc-400 sm:line-clamp-none">
               {!oneGame && <span className="text-zinc-300">{eventOf(pick.game)}, {esTime(pick.game.date)} · </span>}
               {pick.injury && <span className="text-amber-300">{injuryEs(pick.injury)} · </span>}
               {pick.why}{extra ? ` · ${extra}` : ''}
@@ -61,10 +72,10 @@ function AskRow({ pick, check, before, need, Face, oneGame, onOpen, onAdd, extra
           </span>
           <ChevronRight size={16} className="hidden shrink-0 text-zinc-600 transition group-hover:text-amber-400 sm:block" />
         </button>
-        <div className="flex items-center justify-end gap-2.5 pl-[50px] sm:pl-0">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
           {aside}
           <Input aria-label={`Tu cuota para ${pick.title}`} inputMode="decimal" placeholder="Cuota" value={text} onChange={e => setText(e.target.value)}
-            className="h-10 w-[76px] shrink-0 text-center font-score font-semibold lg:h-10" />
+            className="h-10 w-[60px] shrink-0 px-1 text-center font-score font-semibold sm:w-[76px] lg:h-10" />
         </div>
       </div>
       {c && (
@@ -82,13 +93,41 @@ function AskRow({ pick, check, before, need, Face, oneGame, onOpen, onAdd, extra
   );
 }
 
+// La tarjeta: la cuota leída y su valor, la casilla y, al escribir, lo que dice la app y «Al cupón»
+function AskTile({ pick, check, before, need, onAdd, card }: { pick: BasketPick; check: (price: number) => PriceCheck; before: { ev: number }; need: number | null; onAdd: (p: BasketPick) => void; card: AskCard }) {
+  const { text, setText, price, c } = useAsk(check);
+  return card(pick, {
+    nums: <>
+      <span title="La cuota que leímos de la casa"><span className="block text-[15px] font-bold leading-5 text-zinc-50">{odd(pick.price)}</span><span className="block max-w-[84px] truncate text-[11px] leading-3 text-zinc-500">{pick.book || 'leída'}</span></span>
+      <span title="El valor con la cuota que leímos"><span className="block text-[15px] font-semibold leading-5 text-emerald-400">{signed(pick.ev)}</span><span className="block text-[11px] leading-3 text-zinc-500">valor leído</span></span>
+    </>,
+    odd: <Input aria-label={`Tu cuota para ${pick.title}`} inputMode="decimal" placeholder="Tu cuota" value={text} onChange={e => setText(e.target.value)}
+      className="h-10 w-[92px] shrink-0 px-1 text-center font-score font-semibold lg:h-10" />,
+    note: c ? (
+      <div className="mt-1 flex items-start gap-2 border-t border-white/10 pt-2">
+        <div className="min-w-0 flex-1"><Result pick={pick} c={c} before={before} need={need} /></div>
+        {c.verdict === 'BET' && (
+          <button onClick={() => onAdd(withPrice(pick, c))} className="flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md bg-zinc-800 px-2.5 text-fila text-zinc-100 hover:bg-zinc-700">
+            <Plus size={14} />Al cupón
+          </button>
+        )}
+      </div>
+    ) : text.trim() && !price ? <p className="text-zinc-400">Escribe la cuota en decimal, por ejemplo 1,85.</p> : null
+  });
+}
+
 // Las que tenían valor con la última lectura: con la cuota de ahora, ¿sigue?
 function ValueRows({ picks, ...props }: RowProps & { picks: BasketPick[] }) {
   if (!picks.length) return null;
+  const { card } = props;
   return (
     <>
       <TvBand aside="cuotas leídas">Tenían valor: ¿qué cuota ves ahora?</TvBand>
-      {picks.map(p => (
+      {card ? (
+        <div className={SMALL_LIST.list}>
+          {picks.map(p => <div key={p.id} className={SMALL_LIST.item}><AskTile pick={p} check={c => repricePick(p, c)} before={{ ev: p.ev }} need={minPrice(c => repricePick(p, c))} onAdd={props.onAdd} card={card} /></div>)}
+        </div>
+      ) : picks.map(p => (
         <AskRow key={p.id} pick={p} check={c => repricePick(p, c)} before={{ ev: p.ev }} need={minPrice(c => repricePick(p, c))} {...props}
           aside={(
             <span className="shrink-0 text-right">

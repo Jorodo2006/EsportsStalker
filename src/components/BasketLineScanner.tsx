@@ -26,6 +26,8 @@ import { ODDS_FALLBACK, oddsMeta } from '@/lib/odds-live';
 import { PickAvatar } from './PickParts';
 import { useBasketWeights } from '@/lib/basket-weights';
 import { lineForMarket, linesOfMarket } from '@/lib/basket-line-range';
+import { gameColors, teamTint } from '@/lib/basket-colors';
+import { useBasketColors } from '@/lib/team-colors';
 
 const PREFS = 'basket-scan';
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS) || '{}') || {}; } catch { return {}; } };
@@ -61,6 +63,9 @@ export function BasketLineScanner({ games, injuries, onPick }: { games: BasketGa
   useEffect(() => { try { localStorage.setItem(PREFS, JSON.stringify({ market, side, line, minMin, minOdds, sort })); } catch { /* sin almacenamiento */ } }, [market, side, line, minMin, minOdds, sort]);
 
   const teams = useMemo(() => games.flatMap(g => [{ game: g, team: g.away, home: false, opp: g.home }, { game: g, team: g.home, home: true, opp: g.away }]), [games]);
+  // Cada fila con el tinte de su equipo, el color del marcador de su partido
+  const palette = useBasketColors([...new Set(games.map(g => g.league))]);
+  const tintOf = (g: BasketGame, home: boolean) => teamTint(gameColors(palette.of(g.league, g.away.id), palette.of(g.league, g.home.id))[home ? 'b' : 'a'].bar, '35%');
   const logs = useQueries({
     queries: teams.map(t => ({
       queryKey: ['basket', 'teamLogs', t.game.league, t.team.id], queryFn: () => window.api.basket.teamLogs(t.game.league, t.team.id), staleTime: 15 * 60e3, retry: 1
@@ -203,7 +208,7 @@ export function BasketLineScanner({ games, injuries, onPick }: { games: BasketGa
               </tr></thead>
               <tbody className="divide-y divide-zinc-800/50">
                 {list.map((r, i) => (
-                  <tr key={r.key} onClick={() => onPick({ id: r.player.id, name: r.player.name, league: r.game.league, headshot: r.player.headshot, teamId: r.team.id, game: r.game, market, line: L })} className="cursor-pointer hover:bg-zinc-800/30">
+                  <tr key={r.key} style={tintOf(r.game, r.home)} onClick={() => onPick({ id: r.player.id, name: r.player.name, league: r.game.league, headshot: r.player.headshot, teamId: r.team.id, game: r.game, market, line: L })} className="cursor-pointer hover:bg-zinc-800/30">
                     <td className={tdc + ' text-right text-zinc-500 tnum'}>{i + 1}</td>
                     <td className={tdc}>
                       <span className="flex items-center gap-2 whitespace-nowrap">

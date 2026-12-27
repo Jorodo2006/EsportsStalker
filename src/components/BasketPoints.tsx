@@ -18,6 +18,8 @@ import { ValuePanel } from './ValuePanel';
 import { Empty, ErrorBox, Input, Loading, TeamLogo, chip, th } from './ui';
 import { Panel, TvBand, TvFrame, TvHeader, TvTabs, panel, tdc } from './viz';
 import { useBasketWeights } from '@/lib/basket-weights';
+import { gameColors, teamColor, teamTint } from '@/lib/basket-colors';
+import { useBasketColors } from '@/lib/team-colors';
 
 export const dec = (v: number | null | undefined, d = 1) => (v == null ? '–' : v.toFixed(d).replace('.', ','));
 export const signed = (v: number | null | undefined) => (v == null ? '–' : `${v > 0 ? '+' : ''}${dec(v)}`);
@@ -50,6 +52,7 @@ type SortKey = 'n' | 'us' | 'them' | 'total' | 'diff' | 'maxTotal' | 'minTotal' 
 
 export function LeaguePoints({ league, onTeam }: { league: BasketLeagueId; onTeam: (id: string) => void }) {
   const q = useLeagueGames(league);
+  const palette = useBasketColors([league]);
   const [win, setWin] = useState<TableWindow>('season');
   const [period, setPeriod] = useState<PointPeriod>('game');
   const [lineTotal, setLineTotal] = useState('');
@@ -94,7 +97,7 @@ export function LeaguePoints({ league, onTeam }: { league: BasketLeagueId; onTea
             </tr></thead>
             <tbody className="divide-y divide-zinc-800/50">
               {rows.map((t, i) => (
-                <tr key={t.id} onClick={() => onTeam(t.id)} className="cursor-pointer hover:bg-zinc-800/30">
+                <tr key={t.id} onClick={() => onTeam(t.id)} className="cursor-pointer hover:bg-zinc-800/30" style={teamTint(teamColor(palette.of(league, t.id)).bar, '35%')}>
                   <td className={tdc + ' text-right text-zinc-500 tnum'}>{i + 1}</td>
                   <td className={tdc}><span className="flex items-center gap-2 whitespace-nowrap"><TeamLogo src={t.logo} name={t.abbr} size={18} /><span className="font-medium">{teamName(league, t)}</span></span></td>
                   <td className={tdc + ' text-right text-zinc-400 tnum'}>{t.n}</td>
@@ -184,7 +187,8 @@ function LineChart({ title, rows, value, line }: { title: string; rows: TeamRow[
 }
 
 // ---------- Ficha de un equipo ----------
-export function TeamPoints({ league, teamId }: { league: BasketLeagueId; teamId: string }) {
+// color: la barra del equipo, para teñir sus tablas como el resto de su ficha
+export function TeamPoints({ league, teamId, color }: { league: BasketLeagueId; teamId: string; color?: string }) {
   const q = useLeagueGames(league);
   const [period, setPeriod] = useState<PointPeriod>('game');
   const [mode, setMode] = useState<'total' | 'us'>('total');
@@ -212,8 +216,8 @@ export function TeamPoints({ league, teamId }: { league: BasketLeagueId; teamId:
           <Input aria-label="Línea" title="Línea" inputMode="decimal" className="h-7 w-20" value={line} onChange={e => setLine(e.target.value)} />
         </span>
       </div>
-      <SplitsTable splits={splits} value={value} line={L} />
-      <div className="grid grid-cols-1 border-t border-white/10 lg:grid-cols-2 lg:divide-x lg:divide-white/10">
+      <div style={color ? teamTint(color, '50%') : undefined}><SplitsTable splits={splits} value={value} line={L} /></div>
+      <div className="grid grid-cols-1 border-t border-white/10 lg:grid-cols-2 lg:divide-x lg:divide-white/10" style={color ? teamTint(color, '35%') : undefined}>
         {L != null ? <LineChart title={`${mode === 'total' ? 'Total de los dos' : 'Puntos del equipo'}: últimos ${Math.min(20, rows.length)}`} rows={rows} value={value} line={L} /> : <p className="px-3.5 py-3 text-[13px] text-zinc-500">Escribe una línea para compararla con los últimos partidos.</p>}
         <div>
           <TvBand>Por cuartos y mitades</TvBand>
@@ -288,6 +292,9 @@ export function GamePoints({ game, odds, initial }: { game: BasketGame; odds?: M
   const { data: bets = [] } = useBets();
   const bank = (settings?.initialBankroll || 0) + summarize(bets).profit;
   const q = useLeagueGames(game.league);
+  // Los colores de los dos equipos (los del marcador): la cifra de cada uno lleva el tinte del suyo, y la del total, los dos
+  const palette = useBasketColors([game.league]);
+  const tone = gameColors(palette.of(game.league, game.away.id), palette.of(game.league, game.home.id));
   const [period, setPeriod] = useState<PointPeriod>(initial?.period ?? 'game');
   const [kind, setKind] = useState<PointKind>(initial?.kind ?? 'total');
   const wanted = useRef(initial?.line ?? null);
@@ -347,7 +354,7 @@ export function GamePoints({ game, odds, initial }: { game: BasketGame; odds?: M
           {cards.map(c => {
             const x = P[c.id], main = mainLine(pointLines(odds, c.id, period));
             return (
-              <button key={c.id} onClick={() => setKind(c.id)} aria-pressed={kind === c.id} className={cn('flex cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition', kind === c.id ? 'bg-amber-500/10 shadow-[inset_0_-2px_0_var(--acc-500)]' : 'hover:bg-zinc-900')}>
+              <button key={c.id} onClick={() => setKind(c.id)} aria-pressed={kind === c.id} style={c.id === 'total' ? { backgroundImage: `linear-gradient(90deg, ${tone.a.bar}1a, transparent 50%, ${tone.b.bar}1a)` } : teamTint(tone[c.id === 'away' ? 'a' : 'b'].bar, '70%')} className={cn('flex cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition', kind === c.id ? 'bg-amber-500/10 shadow-[inset_0_-2px_0_var(--acc-500)]' : 'hover:bg-zinc-900')}>
                 {c.abbr && <TeamLogo src={c.logo} name={c.abbr} size={30} />}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-mono text-xs font-medium text-zinc-400">{c.title}</span>
@@ -388,14 +395,14 @@ export function GamePoints({ game, odds, initial }: { game: BasketGame; odds?: M
           <div className="flex flex-col gap-2.5">
             <Panel title={market} aside={`Modelo ${pct(A.modelOver)} · histórico ${pct(A.histOver)} de Más`}>
               <div className="divide-y divide-white/10">
-                <LineChart title={chartA} rows={P.rowsAway} value={f.a} line={L} />
-                <LineChart title={chartB} rows={P.rowsHome} value={f.b} line={L} />
+                <div style={teamTint(tone.a.bar, '35%')}><LineChart title={chartA} rows={P.rowsAway} value={f.a} line={L} /></div>
+                <div style={teamTint(tone.b.bar, '35%')}><LineChart title={chartB} rows={P.rowsHome} value={f.b} line={L} /></div>
               </div>
             </Panel>
             <Panel title={`Frecuencia frente a ${fmtLine(L)}`}>
               <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x sm:divide-white/10">
-                <LineHits title={chartA} rows={P.rowsAway} value={f.a} line={L} season={season} home={false} />
-                <LineHits title={chartB} rows={P.rowsHome} value={f.b} line={L} season={season} home />
+                <div className="min-w-0" style={teamTint(tone.a.bar, '60%')}><LineHits title={chartA} rows={P.rowsAway} value={f.a} line={L} season={season} home={false} /></div>
+                <div className="min-w-0" style={teamTint(tone.b.bar, '60%')}><LineHits title={chartB} rows={P.rowsHome} value={f.b} line={L} season={season} home /></div>
               </div>
             </Panel>
           </div>
@@ -403,8 +410,8 @@ export function GamePoints({ game, odds, initial }: { game: BasketGame; odds?: M
       )}
 
       <div className="grid grid-cols-1 items-start gap-2.5 2xl:grid-cols-2">
-        <Panel title={`${teamName(game.league, away)}: ${label.toLowerCase()}`}><SplitsTable splits={pointSplits(P.rowsAway, season)} value={f.a} line={L} /></Panel>
-        <Panel title={`${teamName(game.league, home)}: ${label.toLowerCase()}`}><SplitsTable splits={pointSplits(P.rowsHome, season)} value={f.b} line={L} /></Panel>
+        <Panel title={`${teamName(game.league, away)}: ${label.toLowerCase()}`}><div style={teamTint(tone.a.bar, '50%')}><SplitsTable splits={pointSplits(P.rowsAway, season)} value={f.a} line={L} /></div></Panel>
+        <Panel title={`${teamName(game.league, home)}: ${label.toLowerCase()}`}><div style={teamTint(tone.b.bar, '50%')}><SplitsTable splits={pointSplits(P.rowsHome, season)} value={f.b} line={L} /></div></Panel>
       </div>
       {!!h2h.length && <Panel title={`${home.abbr} contra ${away.abbr}: ${label.toLowerCase()}`}><RowsTable rows={h2h} value={r => r.total} line={kind === 'total' ? L : null} /></Panel>}
       <p className="px-1 text-xs text-zinc-500">Parte de la media de la liga y suma lo que el equipo anota y su rival encaja por encima de ella, con el factor campo. No tiene en cuenta las bajas ni el cansancio: míralas en la pestaña Equipos. En la NBA falla el total por unos 15 puntos de media, y a principio de temporada, cuando sale muy lejos de la media de la liga, se pasa unos 7. Es una referencia, no una predicción.</p>

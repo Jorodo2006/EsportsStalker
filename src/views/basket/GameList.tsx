@@ -34,7 +34,7 @@ export function GameList({ games, by, order, colorOf, leagues, closed, onToggle,
   // El título de una tanda sale una vez; «Próximos» y «Terminados», sólo si hay más de una
   const list = (l: BasketGame[]) => runsOf(l, hour).map((r, i, all) => (
     <section key={r.games[0].id} aria-label={RUN[r.state]} className={cn('min-w-0', i > 0 && 'mt-7')}>
-      {(r.state === 'in' || all.length > 1) && <h3 className={cn('mb-2.5 flex items-center gap-1.5 px-0.5 text-sm font-semibold', r.state === 'in' ? 'text-directo' : 'text-zinc-300')}>{r.state === 'in' && <LiveDot />}{RUN[r.state]}</h3>}
+      {(r.state === 'in' || all.length > 1) && <h3 className={cn('ui-tanda mb-2.5 flex items-center gap-1.5 px-0.5 text-sm font-semibold', r.state === 'in' ? 'text-directo' : 'text-zinc-300')}>{r.state === 'in' && <LiveDot />}{RUN[r.state]}</h3>}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,340px),1fr))] gap-x-5 gap-y-6">
         {r.games.map(g => (
           <GameCard key={g.id} game={g} id={anchors.get(g.id)} colors={gameColors(colorOf(g.league, g.away.id), colorOf(g.league, g.home.id))} odds={oddsOf(g)} note={noteOf(g)} inSlip={slipOf(g.id)}

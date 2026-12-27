@@ -1,7 +1,7 @@
 // Noticias de los dos equipos en la ficha del partido (fútbol y baloncesto; server/shared/news.js), lo más nuevo primero. Las
 // que hablan de bajas, dudas o sanciones salen marcadas y se pueden dejar solas: son las que pueden mover el partido antes de
 // que lo haga la cuota. useTeamNews es la misma consulta que usan las recomendaciones (NewsHint)
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { ExternalLink, Newspaper, UserCheck } from 'lucide-react';
 import { cn } from '@/lib/format';
@@ -132,11 +132,12 @@ function BackChip({ b }: { b: DayBack }) {
     <PickAvatar photo={b.photo ?? null} name={b.name} />
     <span className="min-w-0"><span className="block text-[13px] font-medium text-zinc-100">{b.name}</span><span className="line-clamp-2 text-[11px] text-emerald-400">{b.why}{b.team ? ` · ${b.team}` : ''}</span></span>
   </>;
-  const cls = 'flex max-w-full items-center gap-2 rounded-lg bg-zinc-900 py-1 pl-1 pr-2.5 ring-1 ring-inset ring-emerald-500/30';
+  const cls = 'ui-persona flex max-w-full items-center gap-2 rounded-lg bg-zinc-900 py-1 pl-1 pr-2.5 ring-1 ring-inset ring-emerald-500/30';
   return b.url ? <a href={b.url} target="_blank" rel="noopener noreferrer nofollow" className={cn(cls, 'hover:bg-zinc-800')}>{body}</a> : <span className={cls}>{body}</span>;
 }
 
-export function NewsDay({ sport, games, backsLoading }: { sport: NewsSport; games: NewsDayGame[]; backsLoading?: boolean }) {
+// head: la cabecera de cada partido, si el deporte tiene la suya (la de baloncesto, con los colores de los equipos); cards: cada noticia en su tarjeta
+export function NewsDay({ sport, games, backsLoading, head, cards }: { sport: NewsSport; games: NewsDayGame[]; backsLoading?: boolean; head?: (id: string) => ReactNode; cards?: boolean }) {
   const news = useTeamNews(sport, games.flatMap(g => g.teams.map(t => t.key)), games.length > 0);
   const [now] = useState(() => Date.now());
   if (!games.length) return <p className="text-[13px] text-zinc-400">No hay {sport === 'mma' ? 'combates' : 'partidos'} este día.</p>;
@@ -183,19 +184,19 @@ export function NewsDay({ sport, games, backsLoading }: { sport: NewsSport; game
       </Panel>
       {day.map(({ g, backs, outs }) => (
         <section key={g.id} id={`noticias-${g.id}`} className="flex scroll-mt-24 flex-col gap-2">
-          <div className="flex items-baseline justify-between gap-3"><h3 className="text-[15px] font-semibold text-zinc-50">{g.title}</h3><span className="shrink-0 text-xs text-zinc-500">{g.when}</span></div>
+          {head ? head(g.id) : <div className="flex items-baseline justify-between gap-3"><h3 className="text-[15px] font-semibold text-zinc-50">{g.title}</h3><span className="shrink-0 text-xs text-zinc-500">{g.when}</span></div>}
           {!!backs.length && (
             <div className="flex flex-col gap-1.5">
-              <div className="text-[11px] font-medium text-emerald-400">Vuelven</div>
+              <div className="ui-persona-t text-[11px] font-medium text-emerald-400">Vuelven</div>
               <div className="flex flex-wrap gap-2">{backs.map(b => <BackChip key={b.name} b={b} />)}</div>
             </div>
           )}
           {!!outs.length && (
             <div className="flex flex-col gap-1.5">
-              <div className="text-[11px] font-medium text-rose-300">Bajas</div>
+              <div className="ui-persona-t text-[11px] font-medium text-rose-300">Bajas</div>
               <div className="flex flex-wrap gap-2">
                 {outs.map(o => (
-                  <span key={o.name} title={o.detail} className="flex items-center gap-2 rounded-lg bg-zinc-900 py-1 pl-1 pr-2.5 ring-1 ring-inset ring-zinc-800">
+                  <span key={o.name} title={o.detail} className="ui-persona flex items-center gap-2 rounded-lg bg-zinc-900 py-1 pl-1 pr-2.5 ring-1 ring-inset ring-zinc-800">
                     <PickAvatar photo={o.photo} name={o.name} />
                     <span className="min-w-0"><span className="block text-[13px] font-medium text-zinc-100">{o.name}</span><span className="block text-[11px] text-rose-300">{o.status}{o.team ? ` · ${o.team}` : ''}</span></span>
                   </span>
@@ -203,7 +204,7 @@ export function NewsDay({ sport, games, backsLoading }: { sport: NewsSport; game
               </div>
             </div>
           )}
-          <MatchNews sport={sport} teams={g.teams} />
+          <MatchNews sport={sport} teams={g.teams} cards={cards} />
         </section>
       ))}
     </div>

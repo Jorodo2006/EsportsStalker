@@ -29,6 +29,10 @@ import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
 import { SavedPicksPanel } from '@/components/SavedPicks';
 import { cardNote } from '@/lib/odds-window';
+import { gameColors } from '@/lib/basket-colors';
+import type { BasketTeamColor } from '@/lib/types';
+import { NewsHead } from './basket/NewsHead';
+import './basket/moderno.css';
 
 const ORDER: BasketLeagueId[] = ['nba', 'euroleague', 'eurocup', 'nbl', 'wnba'];
 const stateOf = (g: BasketGame): MatchState => (g.state === 'in' ? 'live' : g.state);
@@ -121,7 +125,7 @@ export default function BasketMatches() {
     return (
       <div className="flex min-w-0 flex-col gap-5">{modes}
         <DayStrip value={date} onChange={setDate} />
-        <BasketNewsDay games={all} outsOf={outsOf} />
+        <BasketNewsDay games={all} outsOf={outsOf} colorOf={colors.of} />
       </div>
     );
   }
@@ -183,7 +187,7 @@ const addWeekStart = (d: string) => addDays(d, -3);
 
 // Noticias y bajas del día con quién vuelve según sus partidos: el mismo cálculo que las recomendaciones (gameCtx, en el servidor),
 // con todas las líneas que tienen las casas y no sólo las de valor. Que las casas le pongan líneas dice que se le espera
-function BasketNewsDay({ games, outsOf }: { games: BasketGame[]; outsOf: (teamId: string) => NonNullable<NewsDayGame['outs']> }) {
+function BasketNewsDay({ games, outsOf, colorOf }: { games: BasketGame[]; outsOf: (teamId: string) => NonNullable<NewsDayGame['outs']>; colorOf: (league: BasketGame['league'], teamId: string) => BasketTeamColor | null }) {
   const pre = useMemo(() => games.filter(g => g.state === 'pre'), [games]);
   const q = useBasketBacks(pre);
   const backsOf = (g: BasketGame) => (q.data ?? []).filter(b => b.game === g.id).map(b => ({
@@ -191,7 +195,10 @@ function BasketNewsDay({ games, outsOf }: { games: BasketGame[]; outsOf: (teamId
     why: `vuelve tras ${b.missed} partidos${b.debut ? ', su primero esta temporada' : ''}`
   }));
   return (
-    <NewsDay sport="basket" backsLoading={q.isLoading} games={games.map(g => ({
+    <NewsDay sport="basket" cards backsLoading={q.isLoading} head={id => {
+      const g = games.find(x => x.id === id);
+      return g ? <NewsHead game={g} colors={gameColors(colorOf(g.league, g.away.id), colorOf(g.league, g.home.id))} /> : null;
+    }} games={games.map(g => ({
       id: g.id, title: `${teamName(g.league, g.away)} @ ${teamName(g.league, g.home)}`, when: new Date(g.date).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
       teams: [g.away, g.home].map(t => ({ key: `${g.league}:${t.id}`, name: teamName(g.league, t), logo: t.logo })),
       outs: g.league === 'nba' ? [...outsOf(g.away.id), ...outsOf(g.home.id)] : [],

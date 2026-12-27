@@ -13,6 +13,7 @@ import { restText, useRest } from '@/components/BasketContext';
 import { PickAvatar } from '@/components/PickParts';
 import { Loading } from '@/components/ui';
 import { Rise } from '@/views/football/stats/shared';
+import { teamTint } from '@/lib/basket-colors';
 import { Card, Duels, LogoTile, Versus, twoCols, type Colors } from './parts';
 
 export interface Teams { away?: BasketTeamInfo; home?: BasketTeamInfo; loading: boolean }
@@ -30,13 +31,13 @@ export function Summary({ game, colors, teams, odds, injuries }: { game: BasketG
         {pre && <Expected game={game} colors={colors} odds={odds} play={play} />}
         {(teams.loading || !!away?.standing || !!home?.standing) && (
           <Card play={play} title="Temporada">
-            {teams.loading ? <Loading /> : <div className="flex flex-col gap-6">
+            {teams.loading ? <Loading /> : <div className="flex flex-col gap-3">
               <Season game={game} side="away" stand={away?.standing} color={colors.a.bar} />
               <Season game={game} side="home" stand={home?.standing} color={colors.b.bar} />
             </div>}
           </Card>
         )}
-        {game.state !== 'post' && <Absences game={game} teams={teams} injuries={injuries} play={play} />}
+        {game.state !== 'post' && <Absences game={game} colors={colors} teams={teams} injuries={injuries} play={play} />}
       </div>
     </div>
   );
@@ -94,7 +95,7 @@ function Expected({ game, colors, odds, play }: { game: BasketGame; colors: Colo
 function Season({ game, side, stand: s, color }: { game: BasketGame; side: 'away' | 'home'; stand?: BasketStanding | null; color: string }) {
   const n = s ? s.w + s.l : 0;
   return (
-    <div className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-3.5 sm:grid-cols-[72px_minmax(0,1fr)] sm:gap-[18px]">
+    <div className="-mx-3 grid grid-cols-[56px_minmax(0,1fr)] items-center gap-3.5 rounded-xl p-3 sm:grid-cols-[72px_minmax(0,1fr)] sm:gap-[18px]" style={teamTint(color, '60%')}>
       <LogoTile team={game[side]} className="h-14 w-14 rounded-xl sm:h-[72px] sm:w-[72px]" />
       {!s ? <Nothing>Sin clasificación de {teamLabel(game, game[side])}.</Nothing> : (
         <div className="min-w-0">
@@ -110,7 +111,7 @@ function Season({ game, side, stand: s, color }: { game: BasketGame; side: 'away
   );
 }
 
-function Absences({ game, teams, injuries, play }: { game: BasketGame; teams: Teams; injuries: BasketInjury[]; play: boolean }) {
+function Absences({ game, colors, teams, injuries, play }: { game: BasketGame; colors: Colors; teams: Teams; injuries: BasketInjury[]; play: boolean }) {
   const outsOf = (side: 'away' | 'home') => {
     const roster = teams[side]?.roster ?? [], photo = (id: string | null, name: string) => roster.find(p => p.id === id || p.name === name)?.headshot;
     // En la NBA manda el parte de ESPN (con lo que dice la prensa); en las demás, el de la plantilla
@@ -124,9 +125,9 @@ function Absences({ game, teams, injuries, play }: { game: BasketGame; teams: Te
   );
   return (
     <Card play={play} title="Bajas y dudas">
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3">
         {list.map(({ side, outs }) => (
-          <div key={side} className="flex items-start gap-3.5">
+          <div key={side} className="-mx-3 flex items-start gap-3.5 rounded-xl p-3" style={teamTint(colors[side === 'away' ? 'a' : 'b'].bar, '60%')}>
             <LogoTile team={game[side]} className="h-10 w-10" />
             <div className="flex min-w-0 flex-1 flex-wrap gap-2">
               {!outs.length && <span className="py-2 text-sm text-zinc-400">Ninguna conocida</span>}

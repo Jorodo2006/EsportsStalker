@@ -1,5 +1,6 @@
-// Las tarjetas de una recomendación de baloncesto: la grande y la normal. Las usan «Las mejores» (TopPicks.tsx) y «Todas» (AllPicks.tsx), y sus
-// piezas, las de compañeros de una baja (Absences.tsx)
+// Las tarjetas de una recomendación de baloncesto: la grande, la normal y la pequeña. Las usan «Las mejores» (TopPicks.tsx) y «Todas» (AllPicks.tsx),
+// la pequeña las listas de Recomendaciones (BasketPicks.tsx) y «Pon tú la cuota» (BasketAskOdds.tsx), y sus piezas, las de compañeros de una
+// baja (Absences.tsx)
 import { useState, type ReactNode } from 'react';
 import { Check, Plus } from 'lucide-react';
 import { VALUE_MARK, canGreen, isShaky, relNote, valueAt } from '@/lib/basket-all';
@@ -17,6 +18,7 @@ import { APART_LABEL, SIDE_LABEL } from '@/lib/value';
 import { Rise } from '@/views/football/stats/shared';
 import { Crest as TeamCrest, Logo, Reveal } from '../shared';
 import type { Colors } from './parts';
+import { oddBtn } from '@/components/ui';
 
 const pct = (v: number) => `${decimal(v * 100, 1)} %`;
 const dark = (c: string) => `color-mix(in srgb, ${c} 62%, #000)`;
@@ -37,11 +39,12 @@ export const Crest = ({ game, team, className }: { game: BasketGame; team: Baske
   <span className={cn('grid shrink-0 place-items-center', className)}><TeamCrest game={game} team={team} px={150} /></span>
 );
 // La foto del jugador, apoyada abajo; sin ella, o en las de puntos, el escudo (los dos en el total)
-function Figure({ p, big }: { p: BasketPick; big?: boolean }) {
-  const [broken, setBroken] = useState(false), g = p.game, { side } = wordsOf(p), box = big ? 'h-[104px] w-[104px] sm:h-[150px] sm:w-[150px]' : 'h-[92px] w-[92px]';
-  if (p.who?.headshot && !broken) return <img src={sized(p.who.headshot, big ? 380 : 220)} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className={cn('bk-bote w-auto max-w-none object-contain object-bottom', big ? 'h-[150px] sm:h-[230px]' : 'h-[122px]')} />;
+function Figure({ p, big, small }: { p: BasketPick; big?: boolean; small?: boolean }) {
+  const [broken, setBroken] = useState(false), g = p.game, { side } = wordsOf(p), box = big ? 'h-[104px] w-[104px] sm:h-[150px] sm:w-[150px]' : small ? 'h-14 w-14' : 'h-[92px] w-[92px]';
+  const two = big ? 'h-16 w-16 sm:h-28 sm:w-28' : small ? 'h-10 w-10' : 'h-[52px] w-[52px]';
+  if (p.who?.headshot && !broken) return <img src={sized(p.who.headshot, big ? 380 : small ? 160 : 220)} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className={cn('bk-bote w-auto max-w-none object-contain object-bottom', big ? 'h-[150px] sm:h-[230px]' : small ? 'h-[78px]' : 'h-[122px]')} />;
   if (side) return <span className="bk-bote block"><Crest game={g} team={g[side]} className={box} /></span>;
-  return <span className="bk-bote flex items-center gap-2"><Crest game={g} team={g.away} className={big ? 'h-16 w-16 sm:h-28 sm:w-28' : 'h-[52px] w-[52px]'} /><Crest game={g} team={g.home} className={big ? 'h-16 w-16 sm:h-28 sm:w-28' : 'h-[52px] w-[52px]'} /></span>;
+  return <span className="bk-bote flex items-center gap-1.5"><Crest game={g} team={g.away} className={two} /><Crest game={g} team={g.home} className={two} /></span>;
 }
 export const Ghost = ({ team, right }: { team: BasketSide; right?: boolean }) => (
   <span aria-hidden className={cn('absolute top-1/2 h-[440px] w-[440px] -translate-y-1/2 opacity-[.16]', right ? '-right-[130px]' : '-left-[130px]')}><Logo team={team} px={260} ghost className="h-full w-full" /></span>
@@ -177,7 +180,61 @@ export function BigPick({ p, colors, play, on, onAdd, onOpen }: ItemProps) {
   );
 }
 
-export function PickCard({ p, colors, play, on, onAdd, onOpen, tools, note }: ItemProps) {
+// La cuota que lleva al cupón en las tarjetas pequeñas (estas y las de las bajas): rellena del acento si ya está en el cupón y marcada si sale a
+// cuenta; las que se alejan demasiado de la casa, sólo con borde
+export function OddAdd({ p, on, onAdd, className }: { p: BasketPick; on: boolean; onAdd: () => void; className?: string }) {
+  return (
+    <button type="button" onClick={onAdd} aria-pressed={on} aria-label={`${on ? 'Quitar del' : 'Añadir al'} cupón: ${p.title} a ${odd(p.price)}`} title={on ? 'Quitar del cupón' : `Añadir al cupón. Cuota justa ${odd(p.fair)}`}
+      className={cn(oddBtn(isGood(p), on), 'flex h-10 min-w-0 shrink-0 items-center justify-center gap-1.5 px-2.5', !on && farAbove(p) && 'bg-transparent text-zinc-300 ring-1 ring-inset ring-zinc-700 hover:bg-transparent hover:text-zinc-50 hover:ring-zinc-600', className)}>
+      {on ? <Check size={13} className="shrink-0" /> : <Plus size={13} className="shrink-0" />}<span className="flex min-w-0 flex-col items-start leading-none"><span className="text-[15px]">{odd(p.price)}</span><span className="mt-0.5 max-w-full truncate text-[10px] font-medium opacity-75">{p.book}</span></span>
+    </button>
+  );
+}
+
+// small: la misma tarjeta en pequeño, para las listas de la pantalla de recomendaciones (BasketPicks.tsx), donde hay decenas: la cabecera de
+// dos filas de alto, que abre su análisis, y debajo la probabilidad, el valor y la cuota. context: el partido y la hora (hay varios);
+// kicker: lo que va encima del nombre (quién vuelve); nums: otras cifras en vez de la probabilidad y el valor; odd: otra cosa en vez de
+// la cuota y sus botones (la casilla de «Pon tú la cuota»)
+interface SmallProps { small?: boolean; context?: ReactNode; kicker?: ReactNode; nums?: ReactNode; odd?: ReactNode }
+// Las listas de tarjetas pequeñas: en el móvil se deslizan de lado, para no bajar tanto, y desde sm van en rejilla
+export const SMALL_LIST = { list: 'no-scrollbar flex snap-x snap-mandatory scroll-px-3 gap-2.5 overflow-x-auto border-t border-white/10 p-3 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(280px,1fr))] sm:overflow-visible', item: 'w-[86%] shrink-0 snap-start sm:w-auto' };
+function SmallPick({ p, colors, play, on, onAdd, onOpen, tools, note, context, kicker, nums, odd: own }: ItemProps & SmallProps) {
+  const w = wordsOf(p), c = paint(p, colors), good = isGood(p), rel = good ? relNote(p) : null;
+  return (
+    <Reveal play={play} aria-label={p.title} className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl bg-surface">
+      <button type="button" onClick={onOpen} title="Ver su análisis" aria-label={`${p.title}: ver su análisis`} className="group relative flex min-h-[84px] w-full shrink-0 cursor-pointer overflow-hidden text-left text-white" style={{ background: c.left }}>
+        {!c.team && <span className="absolute inset-y-0 right-0 w-1/2" style={{ background: c.right }} />}
+        {c.team && <span aria-hidden className="absolute -right-12 top-1/2 h-[190px] w-[190px] -translate-y-1/2 opacity-[.16]"><Logo team={c.team} px={200} ghost className="h-full w-full" /></span>}
+        <span className={cn('absolute flex items-end', p.who?.headshot ? 'bottom-0 right-1' : 'bottom-3 right-3')}><Figure p={p} small /></span>
+        <span className="relative flex max-w-[68%] flex-col justify-between gap-1 px-3 py-2">
+          <span className="block min-w-0">
+            {kicker && <span className="block truncate text-[11px] font-semibold leading-tight text-emerald-300">{kicker}</span>}
+            <span className="block truncate text-sm font-semibold leading-tight group-hover:underline">{w.name}</span>
+            <span className="block truncate text-xs leading-tight text-white/80">{context ?? w.team}</span>
+          </span>
+          <span className="line-clamp-2 leading-[1.05]"><span className="whitespace-nowrap text-lg font-extrabold tracking-tight tnum">{w.line} {fmtLine(p.line)}</span> <span className="whitespace-nowrap text-[13px] font-semibold">{w.what}{w.when ? ` ${w.when}` : ''}</span></span>
+        </span>
+      </button>
+      <div className="flex items-center gap-1.5 px-3 pt-2">
+        <span className="flex flex-1 items-center gap-2.5 whitespace-nowrap tnum">
+          {nums ?? <>
+            <span title="Probabilidad: lo a menudo que debería salir, según el modelo mezclado con la casa"><span className="block text-[15px] font-bold leading-5 text-zinc-50">{Math.round(p.p * 100)} %</span><span className="block text-[11px] leading-3 text-zinc-500">prob.</span></span>
+            <span title="Valor esperado por cada euro apostado con esta probabilidad y esta cuota"><span className={cn('block whitespace-nowrap text-[15px] font-semibold leading-5', good ? 'text-emerald-400' : p.ev > 0 ? 'text-zinc-200' : 'text-zinc-500')}>{signed(p.ev)}</span><span className="block text-[11px] leading-3 text-zinc-500">valor</span></span>
+          </>}
+        </span>
+        {own ?? <><OddAdd p={p} on={on} onAdd={onAdd} className="max-w-[116px]" />{tools}</>}
+      </div>
+      <div className="flex flex-col gap-1 px-3 pb-2.5 pt-1.5 text-xs leading-4">
+        <p className="flex min-w-0 items-center gap-1.5 text-zinc-400"><Doubt p={p} /><span className="truncate" title={p.why}>{rel && <span className="text-zinc-300">{rel} · </span>}{p.why}</span></p>
+        {farAbove(p) && <p className="line-clamp-2 text-amber-300" title={farNote(p)}>{farNote(p)}</p>}
+        {note}
+      </div>
+    </Reveal>
+  );
+}
+
+export function PickCard({ p, colors, play, on, onAdd, onOpen, tools, note, small, ...more }: ItemProps & SmallProps) {
+  if (small) return <SmallPick p={p} colors={colors} play={play} on={on} onAdd={onAdd} onOpen={onOpen} tools={tools} note={note} {...more} />;
   const w = wordsOf(p), c = paint(p, colors);
   return (
     <Reveal play={play} aria-label={p.title} className="flex min-w-0 flex-col gap-2.5">

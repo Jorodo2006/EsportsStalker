@@ -126,8 +126,9 @@ export const PicksTitle = ({ children = 'Recomendaciones' }: { children?: string
 // Las mismas en los cuatro deportes: una columna ancha con pestañas se lee mejor que dos o tres listas estrechas apiladas (en el móvil
 // había que bajar tres pantallas para llegar a las complicadas). La pestaña elegida se recuerda (remember) y cada una dice su cuenta
 export interface TierDef<T extends string> { value: T; label: string; short?: string; hint?: string }
-export function TierTabs<T extends string, P>({ tiers, lists, row, keyOf, remember, page = 8, empty = 'Ninguna con estos filtros.' }: {
-  tiers: TierDef<T>[]; lists: Record<T, P[]>; row: (p: P) => ReactNode; keyOf: (p: P) => string; remember: string; page?: number; empty?: string;
+// cards: en tarjetas en vez de filas (baloncesto): list, la clase de la rejilla; item, la de cada una
+export function TierTabs<T extends string, P>({ tiers, lists, row, keyOf, remember, page = 8, empty = 'Ninguna con estos filtros.', cards }: {
+  tiers: TierDef<T>[]; lists: Record<T, P[]>; row: (p: P) => ReactNode; keyOf: (p: P) => string; remember: string; page?: number; empty?: string; cards?: { list: string; item: string };
 }) {
   const load = (): T => { try { const v = localStorage.getItem(remember); return tiers.some(t => t.value === v) ? v as T : tiers[0].value; } catch { return tiers[0].value; } };
   const [tier, setTier] = useState<T>(load);
@@ -142,7 +143,7 @@ export function TierTabs<T extends string, P>({ tiers, lists, row, keyOf, rememb
         {hint && <p className="text-nota text-zinc-500">{hint}</p>}
       </div>
       {!list.length ? <p className="border-t border-white/10 px-3 py-3 text-fila text-zinc-400">{empty}</p>
-        : <div className="divide-y divide-white/10 border-t border-white/10">{(all ? list : list.slice(0, page)).map(p => <div key={keyOf(p)}>{row(p)}</div>)}</div>}
+        : <div className={cards ? cards.list : 'divide-y divide-white/10 border-t border-white/10'}>{(all ? list : list.slice(0, page)).map(p => <div key={keyOf(p)} className={cards?.item}>{row(p)}</div>)}</div>}
       {list.length > page && <button onClick={() => setAll(!all)} className="w-full cursor-pointer border-t border-white/10 py-2 text-xs text-zinc-400 hover:text-zinc-100">{all ? `Ver sólo las ${page} primeras` : `Ver las ${list.length}`}</button>}
     </div>
   );
