@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Sharpex: bloques del partido</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;background:#121215}
+a{color:#b0b0ba;text-decoration:none}a:hover{color:#ffffff}
+a:focus-visible,button:focus-visible{outline:2px solid #e08a4e;outline-offset:2px}
+@keyframes inL{from{transform:translateX(-160px);opacity:0}}
+@keyframes inR{from{transform:translateX(160px);opacity:0}}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+@keyframes up{from{transform:scaleY(0)}}
+@keyframes sx{from{transform:scaleX(0)}}
+@keyframes sweep{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes travelB{from{transform:translateX(228%)}}
+@keyframes travelF{from{transform:translateX(-195%)}}
+@keyframes flashB{0%{background:#1e1e25}25%{background:#3f8cff}}
+@keyframes flashF{0%{background:#1e1e25}25%{background:#d8d8d4}}
+@keyframes land{from{background:#1e1e25;color:#9a9aa8;transform:scale(.8)}60%{transform:scale(1.14)}}
+@keyframes doorL{from{transform:translateX(-101%)}}
+@keyframes doorR{from{transform:translateX(101%)}}
+@keyframes card{from{transform:translateY(-26px) rotate(-35deg);opacity:0}}
+@keyframes bote{0%{transform:translateY(-300px);animation-timing-function:cubic-bezier(.5,0,.9,.6)}42%{transform:translateY(0);animation-timing-function:cubic-bezier(.1,.5,.4,1)}60%{transform:translateY(-44px);animation-timing-function:cubic-bezier(.6,0,.9,.5)}78%,100%{transform:translateY(0)}}
+.bn{height:300px}.cut{clip-path:polygon(0 0,53.5% 0,46.5% 100%,0 100%)}
+.fila{padding:0 34px;box-sizing:border-box}.eq{display:flex;align-items:center;gap:30px}.eq.r{flex-direction:row-reverse}.esc{width:176px;display:flex;flex-direction:column;align-items:center;gap:10px}.esc img{height:150px !important}
+.ck.nu{font-size:38px}.ck.tx{font-size:24px;line-height:1.3}.tira,.fb,.bn{white-space:nowrap}.qb{white-space:nowrap}.dg{font-size:150px}.bc .dg{font-size:138px}.rl{position:relative;z-index:1}
+.fb{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:30px 28px}.eb{display:flex;align-items:center;gap:16px;width:236px}.eb.r{flex-direction:row-reverse}.tl{width:92px;height:92px;flex:none;border-radius:16px;display:grid;place-items:center}.db{font-size:124px}.rb{min-width:120px}
+.ft{position:absolute;bottom:0;width:236px;height:auto}.fl{left:4px}.fr{right:4px}
+.mini{position:absolute;top:16px;width:58px;height:48px;object-fit:contain}.ml{left:20px}.mr{right:20px}
+.fc{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:22px}.es{position:absolute;bottom:18px}.es.l{left:24px}.es.r{right:24px;text-align:right}
+.es.l{text-shadow:0 0 12px #0d3269}
+@media (max-width:820px){.bn{height:220px}.cut{clip-path:polygon(0 0,54% 0,46% 100%,0 100%)}.ck.nu{font-size:26px}.ck.tx{font-size:16px}.rl{padding:9px 10px !important;min-width:70px !important}.rl div+div{font-size:13px !important}
+.fila{padding:16px 10px;align-items:stretch !important}.eq,.eq.r{flex-direction:column;justify-content:space-between;gap:8px;width:36%}.esc{width:100%;gap:4px}.esc img{height:68px !important}.dg{font-size:72px}.fila .rl{align-self:center}
+.fb{padding:16px 12px;gap:4px}.eb,.eb.r{flex-direction:column;width:62px;gap:6px}.eb .nm{text-align:center !important}.eb .nm div{font-size:14px !important}.eb .nm div+div{display:none}.tl{width:52px;height:52px;border-radius:11px}.db{font-size:50px}.rb{min-width:66px}.rb .ck.tx{font-size:14px}.qb{font-size:13px !important}.qb>span{padding-left:7px !important}.rb div+div{font-size:12px !important}
+.bc{height:270px}.bc .dg{font-size:66px;flex:1 1 0;text-align:center}.ft{width:142px}.fl{left:-4px}.fr{right:-4px}.fc{align-items:flex-start;padding:48px 8px 0;gap:4px;box-sizing:border-box}.mini{top:10px;width:40px;height:32px}.ml{left:12px}.mr{right:12px}.es.l{left:12px}.es.r{right:12px}.es{bottom:10px}
+.tira{flex-direction:column;align-items:flex-start !important;padding:12px 14px !important}.cs{margin-left:0 !important;gap:6px 16px !important;font-size:15px}}
+@keyframes gx1{0%{opacity:0}18%{opacity:1}100%{opacity:0}}@keyframes gx2{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
+@keyframes nx1{0%{transform:translateY(46%);opacity:0;filter:blur(6px)}55%{transform:translateY(-5%);opacity:1;filter:blur(0)}100%{transform:none}}@keyframes nx2{0%{transform:translateY(46%);opacity:0;filter:blur(6px)}55%{transform:translateY(-5%);opacity:1;filter:blur(0)}100%{transform:none}}
+@keyframes mx1{0%{transform:translateY(20px);opacity:0}22%{opacity:1}70%{opacity:1}100%{transform:translateY(-26px);opacity:0}}@keyframes mx2{0%{transform:translateY(20px);opacity:0}22%{opacity:1}70%{opacity:1}100%{transform:translateY(-26px);opacity:0}}
+@keyframes entraL{from{transform:translateX(-60px);opacity:0}}@keyframes entraR{from{transform:translateX(60px);opacity:0}}
+.gx{position:relative;overflow:hidden;isolation:isolate;height:244px;border-radius:14px;color:#fff;box-shadow:inset 0 0 0 1px #ffffff24;white-space:nowrap}
+.lado{position:absolute;inset:0 -20% 0 -20%;transition:transform .9s cubic-bezier(.22,.61,.36,1);-webkit-mask-image:linear-gradient(90deg,#000 45%,transparent 52%);mask-image:linear-gradient(90deg,#000 45%,transparent 52%)}.capa{position:absolute;inset:0 0 0 14.3%;width:48%}
+.luz,.fogo{position:absolute;inset:0}.fogo{opacity:0;mix-blend-mode:screen}
+.fo{position:absolute;object-fit:contain;top:50%;opacity:.32}
+.fl2{left:9%;width:43%;height:300px;margin:-148px 0 0 -21.5%;animation:entraL .9s cubic-bezier(.22,.61,.36,1) both}
+.fr2{right:7%;width:46%;height:456px;margin:-232px -23% 0 0;animation:entraR .9s cubic-bezier(.22,.61,.36,1) both}
+.fr2.bkn{opacity:.17;mix-blend-mode:screen}.fl2.cha{height:400px;margin-top:-200px;opacity:.24}.fr2.atl{opacity:.22}
+.fj{position:absolute;top:50%;width:5px;height:86px;margin-top:-43px;display:flex;flex-direction:column;overflow:hidden}.fj i{flex:1}.fj.l{left:0;border-radius:0 5px 5px 0}.fj.r{right:0;border-radius:5px 0 0 5px}
+.chp{position:absolute;right:12px;top:10px;z-index:2;display:flex;align-items:center;gap:7px;height:26px;padding:0 10px;border-radius:6px;background:#0c0c0e99;font-size:12px;color:#c4c4cd}.chp img{height:16px;width:auto}
+.gf{position:absolute;inset:0}.gf>*{position:absolute}
+.q{top:26%;width:150px;margin-left:-75px;text-align:center}.q.l{left:8%}.q.r{left:92%}.q img{display:block;width:78px;height:76px;object-fit:contain;margin:0 auto 9px}.qn{font-size:16px;line-height:1.2;font-weight:700;letter-spacing:.05em}.qr{margin-top:1px;font-size:13px;color:#b4b4be}
+.nu2{top:50%;width:300px;margin:-62px 0 0 -150px;font-family:Inter,sans-serif;font-variant-numeric:tabular-nums;font-size:124px;line-height:124px;font-weight:600;letter-spacing:-.03em;text-align:center}.nu2.l{left:33.5%}.nu2.r{left:66.5%}.nx{display:inline-block}
+.mz{left:50%;top:50%;transform:translate(-50%,-50%)}
+.cap{position:relative;min-width:126px;box-sizing:border-box;padding:8px 20px 9px;border-radius:40px;text-align:center;background:linear-gradient(#ffffff24,#ffffff0f);box-shadow:inset 0 0 0 1px #ffffff40,0 8px 24px #0006;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.rj{position:absolute;left:50%;top:-2px;width:26px;height:4px;margin-left:-13px;border-radius:3px;background:#ff7a66;box-shadow:0 0 12px #ff5f55}.cl{font-weight:600;line-height:1.2}.cl.tx{font-size:18px;letter-spacing:.02em}.cl.nu{font-size:24px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}.cs2{font-size:12px;color:#b9b9c3}
+.mas{position:absolute;top:16px;width:120px;margin-left:-60px;text-align:center;font-size:30px;font-weight:800;opacity:0}.mas.l{left:33.5%}.mas.r{left:66.5%}
+.tr .nu2{font-size:106px}.tr .nu2.l{left:32%}.tr .nu2.r{left:68%}
+@media (max-width:820px){.gx{height:220px}.fl2{left:20%;width:78%;height:190px;margin:-128px 0 0 -39%}.fl2.cha{height:240px;margin-top:-160px}.fr2{right:17%;width:78%;height:280px;margin:-176px -39% 0 0}
+.chp{right:50%;transform:translateX(50%);top:8px;background:none;padding:0;font-size:11px;flex-direction:column;height:auto;gap:4px;width:104px;white-space:normal;text-align:center;line-height:1.25}.chp img{height:26px}
+.q{top:16px;width:120px;margin-left:-60px}.q.l{left:20%}.q.r{left:80%}.q img{width:66px;height:54px;margin-bottom:5px}.qn{font-size:14px;letter-spacing:.03em}.nu2{top:auto;bottom:14px;margin:0 0 0 -80px;width:160px;font-size:70px;line-height:70px}.nu2.l{left:20%}.nu2.r{left:80%}.tr .nu2{font-size:58px}.tr .nu2.l{left:20%}.tr .nu2.r{left:80%}.mz{top:60%}.cap{min-width:96px;padding:7px 12px 8px}.cl.tx{font-size:14px}.cl.nu{font-size:21px}.mas{top:92px;font-size:22px}.mas.l{left:20%}.mas.r{left:80%}}
+@keyframes crece{from{transform:scaleX(0)}}
+.pn{background:#17181d;border-radius:14px;box-shadow:inset 0 0 0 1px #ffffff17}.bl h2{margin:0 0 12px;font-size:20px;line-height:1.2;font-weight:700;letter-spacing:-.02em}.bl h3{margin:0;font-size:15px;font-weight:600;color:#c9c9d2}
+.br{height:6px;border-radius:4px;background:#ffffff1c;overflow:hidden}.br i,.db2 i,.pb2 i{display:block;height:100%;border-radius:4px;transform-origin:left;animation:crece .8s cubic-bezier(.22,.61,.36,1) both}.br.gd{height:9px;border-radius:5px}
+.jgs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.jg{padding:14px 14px 12px;display:grid;grid-template-columns:62px minmax(0,1fr);gap:4px 12px;align-items:center}.ft2{position:relative;grid-row:1/3;width:62px;height:62px}.ci{width:62px;height:62px;border-radius:50%;overflow:hidden;background:#26272e}.mi{position:absolute;right:-6px;bottom:-4px;width:26px;height:26px;border-radius:50%;background:#ececf1;box-shadow:0 0 0 2px #17181d;display:grid;place-items:center}.mi img{width:20px;height:20px;object-fit:contain}
+.jn{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.js{display:flex;justify-content:space-between;gap:6px}.sv{text-align:center}.sv.m{text-align:left}.sv b{display:block;font-size:21px;line-height:1.1;font-weight:700;letter-spacing:-.03em}.sv.m b{font-size:27px;line-height:.86}.sv span{font-size:12px;color:#a9a9b4}
+.jb{grid-column:1/3;margin-top:8px}.jb span{display:block;margin-top:6px;font-size:13px;color:#b0b0ba}
+.tcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:18px 0}.tc{padding:0 22px;display:flex;flex-direction:column;gap:12px}.tc+.tc{box-shadow:inset 1px 0 0 #ffffff14}.tr{display:grid;grid-template-columns:26px 56px minmax(0,1fr) 62px;gap:8px;align-items:center}.tr img{width:26px;height:26px;box-sizing:border-box;padding:3px;border-radius:7px;background:#ececf1;object-fit:contain}.tr b{font-size:21px;font-weight:700;letter-spacing:-.03em;white-space:nowrap}.tr span{font-size:13px;color:#b0b0ba;text-align:right;white-space:nowrap}
+.dus{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.du{padding:14px 16px 16px}.dn{display:flex;justify-content:space-between;margin:8px 0 10px}.dn b{font-size:32px;line-height:1;font-weight:700;letter-spacing:-.04em}.db2{display:flex;gap:4px;height:6px}
+.pr2{display:grid;grid-template-columns:36px minmax(0,1fr);gap:14px;align-items:center}.pr2 img{width:36px;height:36px;box-sizing:border-box;padding:4px;border-radius:9px;background:#ececf1;object-fit:contain}.pb2{display:flex;gap:5px}.pb2>div{min-width:74px}.pb2 i{height:9px;margin-bottom:8px}.pb2 b{font-size:19px;letter-spacing:-.03em;margin-right:7px;white-space:nowrap}.pb2 span{font-size:13px;color:#b0b0ba;white-space:nowrap}
+.gx .pg{display:none}
+@media (max-width:820px){.jgs{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.jg{grid-template-columns:44px minmax(0,1fr);padding:12px;gap:10px}.ft2{grid-row:auto}.ft2,.ci{width:44px;height:44px}.mi{width:22px;height:22px}.mi img{width:17px;height:17px}.jn{white-space:normal;font-size:14px;line-height:1.2}.js{grid-column:1/3}.jb{margin-top:0}
+.tcs{grid-template-columns:1fr;padding:4px 0}.tc{padding:16px}.tc+.tc{box-shadow:inset 0 1px 0 #ffffff14}.dus{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.du:last-child{grid-column:1/3}.pb2 span{display:block}.pr2{gap:10px}}
+.nb{display:none}.nb a{padding:0 9px !important;white-space:nowrap;font-size:14px}nav,.sx{scrollbar-width:none}.lift{transition:transform .2s ease-out}.lift:hover{transform:translateY(-3px)}
+@media (max-width:820px){.nt{display:none !important}.nb{display:flex !important}.big{height:150px !important}}
+.cr{transition:transform .18s ease-out}.rw:hover .cr{transform:scale(1.22)}
+[data-wait] *{animation-play-state:paused !important}
+@media (max-width:820px){.side{display:none !important}}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div ref="{{ root }}" style="min-height: 1100px; display: flex; background: #121215; color: #ececf0; font-family: Inter, 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.4; font-variant-numeric: tabular-nums">
+
+<main style="flex: 1 1 0; min-width: 0; box-sizing: border-box; padding: 32px max(12px, calc((100% - 1000px) / 2)) 40px; display: flex; flex-direction: column; gap: 20px">
+<section data-sec class="gx" aria-label="Pelicans contra Nets" style="background: #161618">
+<div class="lado" aria-hidden="true" style="transform: translateX(0)"><div class="capa" style="background: radial-gradient(46% 90% at 0% 112%, #c8102e66, transparent 70%), radial-gradient(34% 70% at 72% -10%, #c8a25a78, transparent 72%), #0b2347"></div></div>
+<div class="luz" aria-hidden="true" style="background: radial-gradient(30% 90% at 100% 110%, #16161826, transparent 70%), radial-gradient(26% 60% at 62% -14%, #16161830, transparent 72%)"></div>
+<img class="fo fl2 no" src="/_blob/8ab7f07ef415fd78ac14bae1a77e042f" alt="" aria-hidden="true"><img class="fo fr2 bkn" src="/_blob/c51c6d2c3ddc51c27b1f746c20159ed5" alt="" aria-hidden="true">
+
+<div class="fj l" aria-hidden="true"><i style="background: #0b2347"></i><i style="background: #c8a25a"></i><i style="background: #d3203a"></i></div><div class="fj r" aria-hidden="true"><i style="background: #050506"></i><i style="background: #ffffff"></i><i style="background: #050506"></i></div>
+<div class="chp"><img src="/_blob/29f779550590840a0ea51a4319be89f3" alt="NBA">27 DIC • TEMPORADA REGULAR</div><div class="gf"><div class="q l"><img src="/_blob/8ab7f07ef415fd78ac14bae1a77e042f" alt=""><div class="qn">PELICANS</div><div class="qr">8-24 • 13.º</div></div>
+<div class="nu2 l"><span class="nx" style="animation: none">72</span></div>
+<div class="mz"><div class="cap"><i class="rj" aria-hidden="true" style="opacity: 1"></i><div class="cl tx">3.er cuarto</div><div class="cs2">En juego</div></div></div>
+<div class="nu2 r"><span class="nx" style="animation: none">72</span></div>
+<div class="q r"><img src="/_blob/c51c6d2c3ddc51c27b1f746c20159ed5" alt=""><div class="qn">NETS</div><div class="qr">11-19 • 14.º</div></div></div>
+
+</section>
+<div class="bl" style="display: flex; flex-direction: column; gap: 28px; margin-top: 10px">
+<section data-sec><h2>Los que tiran del partido</h2><div class="jgs"><article class="pn jg" aria-label="Zion Williamson, 18 puntos" style="background: linear-gradient(120deg, #4f9bf51f, transparent 55%), #17181d"><div class="ft2"><div class="ci"><svg viewBox="0 0 120 110" aria-hidden="true" style="width: 100%; height: 100%; color: #4a4a55"><circle cx="60" cy="46" r="23" fill="currentColor"></circle><path d="M14 112c2-28 20-39 46-39s44 11 46 39z" fill="currentColor"></path></svg></div><span class="mi"><img src="/_blob/8ab7f07ef415fd78ac14bae1a77e042f" alt=""></span></div><div class="jn">Zion Williamson</div><div class="js"><div class="sv m"><b>18</b><span>PTS</span></div><div class="sv"><b>3</b><span>AST</span></div><div class="sv"><b>3</b><span>REB</span></div></div>
+<div class="jb"><div class="br"><i style="width: 25%; background: #4f9bf5; animation-delay: 0.1s"></i></div><span>25 % del equipo</span></div></article><article class="pn jg" aria-label="Michael Porter Jr., 15 puntos" style="background: linear-gradient(120deg, #4f9bf51f, transparent 55%), #17181d"><div class="ft2"><div class="ci"><svg viewBox="0 0 120 110" aria-hidden="true" style="width: 100%; height: 100%; color: #4a4a55"><circle cx="60" cy="46" r="23" fill="currentColor"></circle><path d="M14 112c2-28 20-39 46-39s44 11 46 39z" fill="currentColor"></path></svg></div><span class="mi"><img src="/_blob/8ab7f07ef415fd78ac14bae1a77e042f" alt=""></span></div><div class="jn">Michael Porter Jr.</div><div class="js"><div class="sv m"><b>15</b><span>PTS</span></div><div class="sv"><b>7</b><span>REB</span></div><div class="sv"><b>1</b><span>ROB</span></div></div>
+<div class="jb"><div class="br"><i style="width: 21%; background: #4f9bf5; animation-delay: 0.18s"></i></div><span>21 % del equipo</span></div></article><article class="pn jg" aria-label="Trey Murphy III, 22 puntos" style="background: linear-gradient(120deg, #f1f1f41f, transparent 55%), #17181d"><div class="ft2"><div class="ci"><svg viewBox="0 0 120 110" aria-hidden="true" style="width: 100%; height: 100%; color: #4a4a55"><circle cx="60" cy="46" r="23" fill="currentColor"></circle><path d="M14 112c2-28 20-39 46-39s44 11 46 39z" fill="currentColor"></path></svg></div><span class="mi"><img src="/_blob/c51c6d2c3ddc51c27b1f746c20159ed5" alt=""></span></div><div class="jn">Trey Murphy III</div><div class="js"><div class="sv m"><b>22</b><span>PTS</span></div><div class="sv"><b>5</b><span>REB</span></div><div class="sv"><b>2</b><span>AST</span></div></div>
+<div class="jb"><div class="br"><i style="width: 31%; background: #f1f1f4; animation-delay: 0.26s"></i></div><span>31 % del equipo</span></div></article><article class="pn jg" aria-label="Julius Randle, 17 puntos" style="background: linear-gradient(120deg, #f1f1f41f, transparent 55%), #17181d"><div class="ft2"><div class="ci"><svg viewBox="0 0 120 110" aria-hidden="true" style="width: 100%; height: 100%; color: #4a4a55"><circle cx="60" cy="46" r="23" fill="currentColor"></circle><path d="M14 112c2-28 20-39 46-39s44 11 46 39z" fill="currentColor"></path></svg></div><span class="mi"><img src="/_blob/c51c6d2c3ddc51c27b1f746c20159ed5" alt=""></span></div><div class="jn">Julius Randle</div><div class="js"><div class="sv m"><b>17</b><span>PTS</span></div><div class="sv"><b>5</b><span>REB</span></div><div class="sv"><b>1</b><span>AST</span></div></div>
+<div class="jb"><div class="br"><i style="width: 24%; background: #f1f1f4; animation-delay: 0.34s"></i></div><span>24 % del equipo</span></div></article></div></section>
+<section data-sec><h2>Cómo están tirando</h2><div class="pn tcs"><div class="tc"><h3>Tiros de campo</h3><div class="tr"><img src="/_blob/8ab7f07ef415fd78ac14bae1a77e042f" alt="Pelicans"><b style="color: #ffffff">42 %</b><div class="br gd" role="img" aria-label="23 de 55"><i style="width: 42%; background: #4f9bf5; animation-delay: 0.1s"></i></div><span>23 de 55</span></div><div class="tr"><img src="/_blob/c51c6d2c3ddc51c27b1f746c20159ed5" alt="Nets"><b style="color: #a9a9b4">39 %</b><div class="br gd" role="img" aria-label="23 de 59"><i style="width: 39%; background: #f1f1f4; animation-delay: 0.18s"></i></div><span>23 de 59</span></div></div><div class="tc"><h3>Triples</h3><div class="tr"><img src="/_blob/8ab7f07ef415fd78ac14bae1a77e042f" alt="Pelicans"><b style="color: #ffffff">33 %</b><div class="br gd" role="img" aria-label="4 de 12"><i style="width: 33%; background: #4f9bf5; animation-delay: 0.2s"></i></div><span>4 de 12</span></div><div class="tr"><img src="/_blob/c51c6d2c3ddc51c27b1f746c20159ed5" alt="Nets"><b style="color: #a9a9b4">27 %</b><div class="br gd" role="img" aria-label="8 de 30"><i style="width: 27%; background: #f1f1f4; animation-delay: 0.28s"></i></div><span>8 de 30</span></div></div><div class="tc"><h3>Tiros libres</h3><div class="tr"><img src="/_blob/8ab7f07ef415fd78ac14bae1a77e042f" alt="Pelicans"><b style="color: #a9a9b4">79 %</b><div class="br gd" role="img" aria-label="22 de 28"><i style="width: 79%; background: #4f9bf5; animation-delay: 0.3s"></i></div><span>22 de 28</span></div><div class="tr"><img src="/_blob/c51c6d2c3ddc51c27b1f746c20159ed5" alt="Nets"><b style="color: #ffffff">90 %</b><div class="br gd" role="img" aria-label="18 de 20"><i style="width: 90%; background: #f1f1f4; animation-delay: 0.38s"></i></div><span>18 de 20</span></div></div></div></section>
+<section data-sec><h2>El partido en números</h2><div class="dus"><div class="pn du" role="img" aria-label="Rebotes: Pelicans 30, Nets 36"><h3>Rebotes</h3><div class="dn"><b style="color: #9a9aa6">30</b><b style="color: #ffffff">36</b></div><div class="db2"><i style="flex: 30 1 0; background: #4f9bf5; opacity: 0.55; transform-origin: left; animation-delay: 0.1s"></i><i style="flex: 36 1 0; background: #f1f1f4; opacity: 1; transform-origin: right; animation-delay: 0.1s"></i></div></div><div class="pn du" role="img" aria-label="Asistencias: Pelicans 9, Nets 18"><h3>Asistencias</h3><div class="dn"><b style="color: #9a9aa6">9</b><b style="color: #ffffff">18</b></div><div class="db2"><i style="flex: 9 1 0; background: #4f9bf5; opacity: 0.55; transform-origin: left; animation-delay: 0.16s"></i><i style="flex: 18 1 0; background: #f1f1f4; opacity: 1; transform-origin: right; animation-delay: 0.16s"></i></div></div><div class="pn du" role="img" aria-label="Robos: Pelicans 5, Nets 2"><h3>Robos</h3><div class="dn"><b style="color: #ffffff">5</b><b style="color: #9a9aa6">2</b></div><div class="db2"><i style="flex: 5 1 0; background: #4f9bf5; opacity: 1; transform-origin: left; animation-delay: 0.22s"></i><i style="flex: 2 1 0; background: #f1f1f4; opacity: 0.5; transform-origin: right; animation-delay: 0.22s"></i></div></div><div class="pn du" role="img" aria-label="Tapones: Pelicans 0, Nets 1"><h3>Tapones</h3><div class="dn"><b style="color: #9a9aa6">0</b><b style="color: #ffffff">1</b></div><div class="db2"><i style="flex: 0 1 0; background: #4f9bf5; opacity: 0.55; transform-origin: left; animation-delay: 0.28s"></i><i style="flex: 1 1 0; background: #f1f1f4; opacity: 1; transform-origin: right; animation-delay: 0.28s"></i></div></div><div class="pn du" role="img" aria-label="Pérdidas: Pelicans 6, Nets 9"><h3>Pérdidas</h3><div class="dn"><b style="color: #ffffff">6</b><b style="color: #9a9aa6">9</b></div><div class="db2"><i style="flex: 6 1 0; background: #4f9bf5; opacity: 1; transform-origin: left; animation-delay: 0.34s"></i><i style="flex: 9 1 0; background: #f1f1f4; opacity: 0.5; transform-origin: right; animation-delay: 0.34s"></i></div></div></div></section>
+<section data-sec><h2>De dónde salen los puntos</h2><div class="pn" style="padding: 20px 22px; display: flex; flex-direction: column; gap: 20px"><div class="pr2"><img src="/_blob/8ab7f07ef415fd78ac14bae1a77e042f" alt="Pelicans"><div class="pb2"><div style="flex: 38 1 0"><i style="background: #4f9bf5; opacity: 1; animation-delay: 0.10s"></i><b>38 pts</b><span>19 de dos</span></div><div style="flex: 12 1 0"><i style="background: #4f9bf5; opacity: 0.72; animation-delay: 0.18s"></i><b>12 pts</b><span>4 triples</span></div><div style="flex: 22 1 0"><i style="background: #4f9bf5; opacity: 0.48; animation-delay: 0.26s"></i><b>22 pts</b><span>22 libres</span></div></div></div><div class="pr2"><img src="/_blob/c51c6d2c3ddc51c27b1f746c20159ed5" alt="Nets"><div class="pb2"><div style="flex: 30 1 0"><i style="background: #f1f1f4; opacity: 1; animation-delay: 0.20s"></i><b>30 pts</b><span>15 de dos</span></div><div style="flex: 24 1 0"><i style="background: #f1f1f4; opacity: 0.72; animation-delay: 0.28s"></i><b>24 pts</b><span>8 triples</span></div><div style="flex: 18 1 0"><i style="background: #f1f1f4; opacity: 0.48; animation-delay: 0.36s"></i><b>18 pts</b><span>18 libres</span></div></div></div></div></section></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1100}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    this.timers = [];
+    this.still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!this.el || this.still) return;
+    const secs = [...this.el.querySelectorAll('[data-sec]')];
+    const below = 'IntersectionObserver' in window ? secs.filter((s) => s.getBoundingClientRect().top > innerHeight * 0.92) : [];
+    secs.filter((s) => !below.includes(s)).forEach((s) => this.count(s));
+    if (!below.length) return;
+    this.io = new IntersectionObserver((es) => es.forEach((e) => {
+      if (!e.isIntersecting) return;
+      this.io.unobserve(e.target); e.target.removeAttribute('data-wait'); this.count(e.target);
+    }), { rootMargin: '0px 0px -12% 0px' });
+    below.forEach((s) => { s.setAttribute('data-wait', ''); this.io.observe(s); });
+  }
+  componentWillUnmount() { if (this.io) this.io.disconnect(); (this.timers || []).forEach(clearTimeout); }
+  count(sec) {
+    sec.querySelectorAll('[data-n]').forEach((el) => {
+      const end = el.getAttribute('data-n'), m = end.match(/^([\d,]+)(.*)$/); if (!m) return;
+      const node = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode(); if (!node) return;
+      const to = parseFloat(m[1].replace(',', '.')), d = (m[1].split(',')[1] || '').length;
+      const from = parseFloat(el.getAttribute('data-from') || '0'), wait = parseFloat(el.getAttribute('data-d') || '0') * 1000, dur = 900;
+      const put = (x) => { node.nodeValue = x.toFixed(d).replace('.', ',') + m[2]; };
+      const id = (el.__run = (el.__run || 0) + 1), t0 = performance.now() + wait;
+      put(from);
+      const step = (now) => { if (el.__run !== id) return; const p = Math.min(1, Math.max(0, (now - t0) / dur)); if (p < 1) { put(from + (to - from) * (1 - Math.pow(1 - p, 3))); requestAnimationFrame(step); } else node.nodeValue = end; };
+      requestAnimationFrame(step);
+      this.timers.push(setTimeout(() => { if (el.__run === id) node.nodeValue = end; }, wait + dur + 200));
+    });
+  }
+  replay() {
+    if (!this.el || this.still) return;
+    this.el.getAnimations({ subtree: true }).forEach((a) => { if (a.animationName) { a.currentTime = 0; a.play(); } });
+    this.el.querySelectorAll('[data-sec]:not([data-wait])').forEach((s) => this.count(s));
+  }
+
+  renderVals() {
+    const root = (el) => { if (el) this.el = el; }, replay = () => this.replay();
+    return { root, replay };
+  }
+}
+</script>
+</body>
+</html>
