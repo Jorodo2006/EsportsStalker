@@ -23,18 +23,18 @@ export function LiveFlow({ game, colors, live }: { game: BasketGame; colors: Col
   const c = useMemo(() => (chart ? chartOf(points.slice(0, i + 1), periods, len, max) : null), [points, i, periods, len, max, chart]);
   const d = (a ?? 0) - (b ?? 0), who = teamLabel(game, d > 0 ? game.away : game.home), over = post && !replay.active;
   const best = (r: Run | null, abbr: string) => (r ? `${abbr} ${r.pts}-0 (${perShort(r.per)})` : '');
-  const list: [string, string][] = chart ? [
-    ['Mayor ventaja', `${A} ${facts.maxLead.a}, ${B} ${facts.maxLead.b}`], ['Mayor parcial', [best(facts.best.a, A), best(facts.best.b, B)].filter(Boolean).join(', ') || '–'],
-    ['Cambios de líder', String(facts.leadChanges)], ['Empates', String(facts.ties)]
+  const list: [string, string[]][] = chart ? [
+    ['Mayor ventaja', [`${A} ${facts.maxLead.a}`, `${B} ${facts.maxLead.b}`]], ['Mayor parcial', [best(facts.best.a, A), best(facts.best.b, B)].filter(Boolean)],
+    ['Cambios de líder', [String(facts.leadChanges)]], ['Empates', [String(facts.ties)]]
   ] : [];
   const move = fx.smooth ? 'left .4s linear, top .4s linear' : 'none', many = periods > 4;
   return (
     <section aria-label={post ? 'Cómo fue el partido' : 'Cómo va el partido'} className="min-w-0 rounded-[14px] bg-surface px-4 pb-4 pt-[18px] sm:px-6">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1.5">
-        <h2 className="text-xl font-bold leading-7 text-zinc-50 sm:text-[22px]">{d === 0 ? 'Empate' : over ? `${who} ganó de ${Math.abs(d)}` : `${who}, ${Math.abs(d)} arriba`}</h2>
+        <h2 className="text-xl font-bold leading-7 text-zinc-50 sm:text-[22px]">{d === 0 ? 'Empate' : over ? `Victoria de ${who} por ${Math.abs(d)}` : `${who}, ${Math.abs(d)} arriba`}</h2>
         <Late at={live.late('plays') ?? live.late('head')} />
       </div>
-      {!!list.length && <dl className="mb-3 grid grid-cols-2 gap-x-5 gap-y-1.5 text-sm sm:flex sm:flex-wrap">{list.map(([l, v]) => <div key={l} className="min-w-0 sm:flex sm:gap-1.5"><dt className="text-zinc-400">{l}</dt><dd className="font-semibold text-zinc-100 tnum">{v}</dd></div>)}</dl>}
+      {!!list.length && <dl className="mb-3 grid grid-cols-2 gap-x-5 gap-y-1.5 text-sm sm:flex sm:flex-wrap">{list.map(([l, v]) => <div key={l} className="min-w-0 sm:flex sm:gap-1.5"><dt className="text-zinc-400">{l}</dt><dd className="font-semibold text-zinc-100 tnum">{v.length ? v.map((x, n) => <span key={n}><span className="whitespace-nowrap">{x}{n < v.length - 1 && ','}</span> </span>) : '–'}</dd></div>)}</dl>}
       {c && (
         <div className="relative h-[132px]">
           <svg viewBox="0 0 1000 132" preserveAspectRatio="none" role="img" aria-label={`Ventaja durante el partido: arriba ${A}, abajo ${B}`} className="absolute inset-0 h-full w-full">
