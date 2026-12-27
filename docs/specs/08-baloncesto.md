@@ -414,7 +414,7 @@ sitio. Con `null` se quita la regla (también en `server/services/bets/predictio
 **Acierto publicado** (`bets.published_picks`, `server/services/bets/published.js`): el servicio `basket` publica las que llegan al 2 % cada 5 min y al pedirlas,
 con la primera cuota y la hora de la base de datos. Un disparador rechaza cualquier cambio que no sea apuntar el resultado, y no admite partidos ya empezados. Cuenta toda línea
 publicada, aunque luego cambie la cuota o la sustituya otra. Con 100 resueltas o más se enseñan las acertadas, el total, el acierto esperado y el resultado por unidad,
-también si es negativo. En *Administración → Acierto del modelo* salen además por tipo, cuota y valor, y al lado la simulación con las líneas de antes, marcada como tal.
+también si es negativo. Las de una lectura errónea de la casa (`bets.bad_reads`) se conservan y no cuentan. En *Administración → Acierto del modelo* salen además por tipo, cuota y valor, y al lado la simulación con las líneas de antes, marcada como tal.
 
 ## Puntos de los equipos
 

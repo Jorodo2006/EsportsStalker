@@ -5,6 +5,7 @@ const { query } = require('../../shared/db');
 const { fail } = require('../../shared/service');
 const { modelo } = require('../../shared/modelo');
 const { clean, BARRED_SQL } = require('./predictions');
+const { BAD_PREDICTION, BAD_PUBLISHED } = require('./bad-reads');
 
 // Las dudosas (el modelo muy por encima de la casa) no se publican desde el 27-12-2026: se miden aparte, con lo guardado en bets.predictions
 const NEED = 100; // resueltas para enseñar cifras: con menos se mueven demasiado de un día a otro
@@ -62,14 +63,14 @@ function hitOf(t) {
 }
 
 const COLS = 'match, key, status, price::float, p::float, ev::float';
-const realRows = async () => (await query(`SELECT ${COLS} FROM bets.published_picks WHERE status IN ('won', 'lost', 'void')`)).rows;
+const realRows = async () => (await query(`SELECT ${COLS} FROM bets.published_picks WHERE status IN ('won', 'lost', 'void') AND NOT ${BAD_PUBLISHED}`)).rows;
 
 // La simulación: qué habría salido con las mismas reglas con las líneas que ya había, a la última cuota antes del partido. Desde después
 // del último día con el que se ajustó el modelo (5-12-2026). No es un historial: nunca se enseña fuera de Administración
 const SIM_SINCE = '2026-12-06';
 const SIM_SQL = `SELECT ${COLS}, out, p_model::float, p_market::float, rel FROM bets.predictions
   WHERE sport = 'basket' AND status IN ('won', 'lost', 'void') AND start >= $1 AND last_at < start AND ev >= ${MIN_EV} AND coalesce(rel, 0) >= ${MIN_REL}
-    AND price BETWEEN ${MIN_PRICE} AND ${MAX_PRICE} AND NOT ${BARRED_SQL}`;
+    AND price BETWEEN ${MIN_PRICE} AND ${MAX_PRICE} AND NOT ${BARRED_SQL} AND NOT ${BAD_PREDICTION}`;
 // Las que habrían salido, con la misma función que la ficha. La proyección no se guarda: se da por contraria si el modelo solo ve menos
 // del 50 %, que no es exactamente lo mismo
 const simulate = async rows => (await chosen(rows)).picks;
@@ -91,9 +92,10 @@ async function chosen(rows) {
 
 async function report() {
   const [real, sim, { rows: [c] }] = await Promise.all([realRows(), query(SIM_SQL, [SIM_SINCE]),
-    query(`SELECT min(published_at) AS since, count(*) FILTER (WHERE status = 'pending')::int AS pending, count(*) FILTER (WHERE status = 'unknown')::int AS unknown FROM bets.published_picks`)]);
+    query(`SELECT min(published_at) AS since, count(*) FILTER (WHERE status = 'pending' AND NOT ${BAD_PUBLISHED})::int AS pending, count(*) FILTER (WHERE status = 'unknown' AND NOT ${BAD_PUBLISHED})::int AS unknown,
+      count(*) FILTER (WHERE ${BAD_PUBLISHED})::int AS wrong FROM bets.published_picks`)]);
   const s = await chosen(sim.rows);
-  return { since: c.since, pending: c.pending, unknown: c.unknown, need: NEED, real: tableOf(real), simulation: { since: SIM_SINCE, ...tableOf(s.picks) }, doubtful: { since: SIM_SINCE, ...tableOf(s.doubt) } };
+  return { since: c.since, pending: c.pending, unknown: c.unknown, wrong: c.wrong, need: NEED, real: tableOf(real), simulation: { since: SIM_SINCE, ...tableOf(s.picks) }, doubtful: { since: SIM_SINCE, ...tableOf(s.doubt) } };
 }
 const hit = async () => hitOf(sum('Todas', await realRows()));
 

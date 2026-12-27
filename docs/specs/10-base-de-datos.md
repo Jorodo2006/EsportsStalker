@@ -406,6 +406,10 @@ Las lecturas de Bet365 se guardan en `odds.imports` como las de las otras casas 
 `bets.published_picks` (migración 038): las recomendaciones de baloncesto publicadas en la ficha, con su cuota y su hora (`published_at`). Una por partido, línea y lado.
 Los disparadores `publicadas_fijas` y `publicadas_sin_vaciar` sólo dejan pasar de pendiente a resuelta. Sin datos de ningún usuario.
 
+`bets.bad_reads` (migración 039): qué líneas de `predictions` y `published_picks` salieron de una lectura equivocada de Betway (`reason`: `equipo`,
+los puntos de un equipo como total; `partido`, la página de otro partido) y hasta cuándo (`until`). La llena la propia migración. No se toca la
+recomendación: `bad-reads.js` la deja fuera del acierto, la simulación, el reajuste, la vigilancia y la descarga.
+
 `bets.combo_checks`: las valoraciones de *Valorar una combinada*, para medir si acierta. Sin `user_id` a propósito: no son apuestas de
 nadie. `digest` (las selecciones y la cuota) evita contar dos veces la misma; `p`, `p_low`, `p_high` y `p_product`, lo que dijo el modelo,
 su margen y lo que saldría multiplicando; `legs`, cada selección con su estado; `status`: `pending`, `won`, `lost`, `void` o `unknown`.

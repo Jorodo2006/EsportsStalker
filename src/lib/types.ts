@@ -177,7 +177,7 @@ export interface PublishedHit { measuring: boolean; won?: number; decided?: numb
 // Lo mismo con detalle, para los administradores: las de verdad y la simulación con las líneas que ya había
 export interface HitGroup { key: string; n: number; games: number; decided: number; won: number; said: number; hit: number; units: number; roi: number; lo: number; hi: number }
 export interface HitTable { total: HitGroup | null; kind: HitGroup[]; price: HitGroup[]; ev: HitGroup[] }
-export interface PublishedReport { since: string | null; pending: number; unknown: number; need: number; real: HitTable; simulation: HitTable & { since: string }; doubtful: HitTable & { since: string } }
+export interface PublishedReport { since: string | null; pending: number; unknown: number; wrong: number; need: number; real: HitTable; simulation: HitTable & { since: string }; doubtful: HitTable & { since: string } }
 // Lo que falta por resolver, por lo que le pasa: por jugar, en juego (menos de 2 h), acabadas esperando resultado y sin poder
 // resolver en 4 días (fuera de las cuentas). oldestWaiting: el partido más antiguo de las que esperan resultado
 export interface PredictionQueue { resolved: number; upcoming: number; playing: number; waiting: number; unknown: number; oldestWaiting: string | null }

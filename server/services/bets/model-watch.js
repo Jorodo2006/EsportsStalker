@@ -17,6 +17,7 @@
 // Lo de decidir (checks) es puro y tiene pruebas (server/test/vigilancia.test.js); umbrales en LIMITS
 const { query } = require('../../shared/db');
 const { SOUND_SQL } = require('./tuning');
+const { BAD_PREDICTION } = require('./bad-reads');
 const { APART_SQL } = require('./predictions');
 
 const LIMITS = {
@@ -112,7 +113,7 @@ async function stats() {
     WITH r AS (
       SELECT ${GROUP_SQL} AS grp_, match, start, (status = 'won')::int AS y, least(0.995, greatest(0.005, p::float8)) AS p,
         CASE WHEN p_market IS NULL THEN NULL ELSE least(0.995, greatest(0.005, p_market::float8)) END AS f
-      FROM bets.predictions WHERE status IN ('won', 'lost') AND start > now() - interval '28 days' AND ${SOUND_SQL} AND NOT ${APART_SQL}),
+      FROM bets.predictions WHERE status IN ('won', 'lost') AND start > now() - interval '28 days' AND ${SOUND_SQL} AND NOT ${APART_SQL} AND NOT ${BAD_PREDICTION}),
     l AS (SELECT grp_, match, start, y, p, f,
         CASE WHEN f IS NULL THEN NULL ELSE (CASE WHEN y = 1 THEN -ln(p) ELSE -ln(1 - p) END) - (CASE WHEN y = 1 THEN -ln(f) ELSE -ln(1 - f) END) END AS d
       FROM r),

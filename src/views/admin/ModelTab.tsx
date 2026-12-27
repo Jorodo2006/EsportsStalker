@@ -342,7 +342,7 @@ function Published() {
     <div className="mb-4 grid grid-cols-1 gap-4">
       <Panel title="Recomendaciones publicadas" aside="Baloncesto">
         <div className="flex flex-col gap-3 p-4">
-          <Lead>{d.since ? `Las que han salido en la ficha de cada partido desde el ${day(d.since)}, a la cuota de cuando se publicaron.` : 'Todavía no se ha publicado ninguna.'} {d.pending ? `${d.pending} por resolver.` : ''} {n < d.need ? `En los partidos sale «Aún estamos midiendo el acierto» hasta llegar a ${d.need} resueltas (van ${n}).` : ''}</Lead>
+          <Lead>{d.since ? `Las que han salido en la ficha de cada partido desde el ${day(d.since)}, a la cuota de cuando se publicaron.` : 'Todavía no se ha publicado ninguna.'} {d.pending ? `${d.pending} por resolver.` : ''} {d.wrong ? `${d.wrong} con lectura errónea de la casa: se conservan, pero no cuentan.` : ''} {n < d.need ? `En los partidos sale «Aún estamos midiendo el acierto» hasta llegar a ${d.need} resueltas (van ${n}).` : ''}</Lead>
           <HitRows t={d.real} />
         </div>
       </Panel>

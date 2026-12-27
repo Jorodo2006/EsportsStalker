@@ -2,6 +2,7 @@
 // Las de baloncesto las manda el servicio basket cada pocos minutos (basket/picks.js); las demás, la interfaz mientras se ven; el resolvedor de apuestas las cierra con evaluate, igual que las apuestas. No son de ningún usuario.
 const { query } = require('../../shared/db');
 const { fail } = require('../../shared/service');
+const { BAD_PREDICTION } = require('./bad-reads');
 
 const SPORTS = ['basket', 'tennis', 'football', 'mma', 'lol'];
 // null y '' no son 0: una recomendación sin probabilidad de la casa no dice que la casa dé 0 %
@@ -132,13 +133,13 @@ const PICK_SQL = `(sport <> 'basket' OR (ev >= 0.02 AND coalesce(rel, 0) >= 55 A
 const GAPS_SQL = `SELECT band / 100.0 AS from, count(*)::int AS n, count(DISTINCT match)::int AS games, avg((status = 'won')::int)::float AS hit,
     avg(books_avg)::float AS avg, avg(books_low)::float AS low, sum(CASE WHEN status = 'won' THEN price - 1 ELSE -1 END)::float AS units
   FROM (SELECT *, CASE WHEN books_gap > 0.2 THEN 20 WHEN books_gap > 0.15 THEN 15 WHEN books_gap > 0.1 THEN 10 WHEN books_gap > 0.05 THEN 5 ELSE 0 END AS band
-    FROM bets.predictions WHERE sport = 'basket' AND books_gap IS NOT NULL AND books_avg IS NOT NULL AND books_low IS NOT NULL AND status IN ('won', 'lost')) x
+    FROM bets.predictions WHERE sport = 'basket' AND books_gap IS NOT NULL AND books_avg IS NOT NULL AND books_low IS NOT NULL AND status IN ('won', 'lost') AND NOT ${BAD_PREDICTION}) x
   GROUP BY band ORDER BY band`;
 async function report() {
   const { rows } = await query(`
     WITH done AS (
       SELECT *, ${PICK_SQL} AS pick, row_number() OVER (PARTITION BY sport, date_trunc('week', start AT TIME ZONE 'Europe/Madrid') ORDER BY md5(id::text)) AS k
-      FROM bets.predictions WHERE status IN ('won', 'lost', 'void') AND start > now() - interval '365 days')
+      FROM bets.predictions WHERE status IN ('won', 'lost', 'void') AND start > now() - interval '365 days' AND NOT ${BAD_PREDICTION})
     SELECT sport, grp, league, book, price::float, first_price::float, close_price::float, p::float, p_model::float, p_market::float, ev::float, rel, status, start, first_at, title, event, result, ${APART_SQL} AS apart, (sport = 'basket' AND ${LADDER_SQL}) AS ladder, (sport = 'basket' AND k > ${WEEK_SAMPLE}) AS extra
     FROM done WHERE pick OR k <= ${WEEK_SAMPLE}
     ORDER BY start DESC LIMIT 60000`);
@@ -173,7 +174,7 @@ async function exportCsv(res, { sport, days }) {
   let last = 0, head = false;
   for (;;) {
     const { rows } = await query(`SELECT id, ${COLS.join(', ')} FROM bets.predictions
-      WHERE id > $1 AND sport = $2 AND status IN ('won', 'lost', 'void') AND start > now() - make_interval(days => $3) ORDER BY id LIMIT ${PAGE}`, [last, sport, d]);
+      WHERE id > $1 AND sport = $2 AND status IN ('won', 'lost', 'void') AND start > now() - make_interval(days => $3) AND NOT ${BAD_PREDICTION} ORDER BY id LIMIT ${PAGE}`, [last, sport, d]);
     if (!head) {
       head = true;
       res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="predicciones-${sport}-${new Date().toISOString().slice(0, 10)}.csv"`, 'Cache-Control': 'no-store' });
