@@ -8,8 +8,8 @@ function pageFind(teams, opts) {
   const A = al(teams[0]), B = al(teams[1]);
   // Una palabra distintiva del nombre (5 letras o más, no genérica): "Zelli" encuentra "Rigas Zelli" cuando lo tenemos como "Riga
   // Zelli". Los dos equipos tienen que salir en el mismo bloque, así que no empareja partidos de otros. Sólo con opts.words (equipos
-  // de baloncesto): en tenis, "Carlos" o "Daniel" los comparten muchos jugadores
-  const GEN = /^(basket|basketball|baloncesto|club|sporting|united|city|calcio|futbol|football|tennis|esports?)$/;
+  // de baloncesto; una ciudad con dos equipos no distingue: con «Angeles», Grizzlies–Clippers pasaba por Grizzlies–Lakers): en tenis, "Carlos" o "Daniel" los comparten muchos jugadores
+  const GEN = /^(basket|basketball|baloncesto|club|sporting|united|city|calcio|futbol|football|tennis|esports?|angeles|istanbul|estambul|belgrad[eo]|beograd|melbourne|athens|atenas)$/;
   const keyWords = t => [...new Set([t.name, ...(t.alt || [])].flatMap(x => norm(x).split(' ')).filter(w => w.length >= 5 && !GEN.test(w)))];
   const WA = opts.words ? keyWords(teams[0]) : [], WB = opts.words ? keyWords(teams[1]) : [];
   const has = (txt, list, ws = []) => { const n = ' ' + norm(txt) + ' '; return list.some(x => n.includes(' ' + x + ' ')) || ws.some(w => n.includes(' ' + w + ' ')); };

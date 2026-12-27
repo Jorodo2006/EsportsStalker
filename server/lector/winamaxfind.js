@@ -42,7 +42,7 @@ function winamaxFind(teams, cfg) {
   };
   // Una palabra distintiva en común ("Zelli" en "Rigas Zelli" y "Riga Zelli"); sólo en baloncesto (en tenis los nombres de pila se
   // repiten) y sólo vale si el otro equipo también coincide (pick)
-  const GEN = /^(basket|basketball|baloncesto|club|sporting|united|city|calcio|futbol|football|tennis|esports?)$/;
+  const GEN = /^(basket|basketball|baloncesto|club|sporting|united|city|calcio|futbol|football|tennis|esports?|angeles|istanbul|estambul|belgrad[eo]|beograd|melbourne|athens|atenas)$/;
   const shares = (name, t) => { const ws = new Set(norm(name).split(' ').filter(w => w.length >= 5 && !GEN.test(w))); return [t.name, ...(t.alt || [])].some(x => norm(x).split(' ').some(w => ws.has(w))); };
   const eqOne = (name, t) => { if (cfg.sport === 117) return strictEq(name, t); const n = norm(name), st = strip(name); return al(t).some(x => x === n || x === st || (x.length > 3 && (n.includes(x) || x.includes(n)))) || fuzzy(name, t) || (cfg.sport === 2 && shares(name, t)); };
   // Dobles de tenis (cfg.doubles): nuestra pareja "Orlando Luz / Rafael Matos" contra "Luz O. / Matos R." o "Matos/Luz". Cada mitad del

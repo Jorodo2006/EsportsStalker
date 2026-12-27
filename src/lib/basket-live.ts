@@ -11,12 +11,37 @@ export interface Reading { id: SourceId; a: number; b: number; at: number; statu
 // cuándo va por detrás del marcador que se enseña
 export interface Source extends Reading { since: number; seen: number; lag: number | null; late: number | null }
 // shown: los marcadores que se han ido enseñando, con su hora
-export interface LiveState { sources: Source[]; pick: Source | null; shown: { a: number; b: number; t: number }[] }
+// fixes: las correcciones vivas. La fuente by ha bajado by puntos (less) a un equipo; las que no están en ok aún pueden llevarlos de más
+export interface Fix { by: SourceId; side: 'a' | 'b'; less: number; ok: SourceId[] }
+export interface LiveState { sources: Source[]; pick: Source | null; shown: { a: number; b: number; t: number }[]; fixes: Fix[] }
 
 export const STALL = 60e3; // sin responder o sin cambiar mientras las demás avanzan: deja de contar
 export const LATE = 25e3; // una actualización (20 s) y lo que tarda en llegar la siguiente: menos que esto no se avisa, para que no parpadee
 const sum = (x: { a: number; b: number }) => x.a + x.b;
 const same = (x: { a: number; b: number }, y: { a: number; b: number }) => x.a === y.a && x.b === y.b;
+
+// Una respuesta vieja (el reloj va hacia atrás) no es una corrección
+const playedAt = (status: string) => { const c = clockOf(status, 'in', 12); return c.per == null || c.left == null ? null : c.per * 100 - c.left; };
+const rewound = (old: Reading, r: Reading) => { const x = playedAt(old.status), y = playedAt(r.status); return x != null && y != null && y < x; };
+
+// Las correcciones de antes y las de esta lectura. La primera fuente que baja a un equipo la abre; si otra baja después, es que también
+// se ha corregido. Una que ya da lo mismo que la que corrigió está al día
+function fixesOf(prev: LiveState | null, next: Source[]): Fix[] {
+  const out = (prev?.fixes ?? []).map(f => ({ ...f, ok: [...f.ok] }));
+  for (const s of next) for (const side of ['a', 'b'] as const) {
+    const old = prev?.sources.find(x => x.id === s.id);
+    if (!old || s[side] >= old[side] || rewound(old, s)) continue;
+    const other = out.find(f => f.side === side && f.by !== s.id && !f.ok.includes(s.id)), mine = out.find(f => f.side === side && f.by === s.id);
+    if (other) other.ok.push(s.id);
+    else if (mine) { mine.less += old[side] - s[side]; mine.ok = []; }
+    else out.push({ by: s.id, side, less: old[side] - s[side], ok: [] });
+  }
+  for (const f of out) {
+    const by = next.find(s => s.id === f.by);
+    if (by) for (const s of next) if (s !== by && s[f.side] === by[f.side] && !f.ok.includes(s.id)) f.ok.push(s.id);
+  }
+  return out.filter(f => next.some(s => s.id === f.by) && next.some(s => s.id !== f.by && !f.ok.includes(s.id)));
+}
 
 export function step(prev: LiveState | null, reads: Reading[], now: number): LiveState {
   const next = reads.map((r): Source => {
@@ -24,20 +49,26 @@ export function step(prev: LiveState | null, reads: Reading[], now: number): Liv
     const moved = !old || !same(old, r);
     return { ...r, since: !old ? Math.min(r.at, now) : moved ? now : old.since, seen: old && old.at === r.at ? old.seen : now, lag: moved ? null : old!.lag, late: moved ? null : old!.late };
   });
+  const fixes = fixesOf(prev, next);
+  // Lo que s tiene de más sobre la que corrigió es sólo lo corregido: ninguna canasta nueva de ese equipo
+  const stale = (s: Source, f: Fix, by: Source) => s !== by && !f.ok.includes(s.id) && s[f.side] > by[f.side] && s[f.side] - f.less <= by[f.side];
+  const nothingNew = (s: Source, by: Source) => fixes.some(f => { const o = f.side === 'a' ? 'b' : 'a'; return f.by === by.id && stale(s, f, by) && s[o] <= by[o]; });
   for (const s of next) {
     // Otra ha cambiado después que ésta y no dicen lo mismo
-    const ahead = next.filter(o => o !== s && !same(o, s) && o.since > s.since);
+    const ahead = next.filter(o => o !== s && !same(o, s) && o.since > s.since && !nothingNew(o, s));
     s.lag = ahead.length ? s.lag ?? Math.min(...ahead.map(o => o.since)) : null;
   }
   const answering = Math.max(0, ...next.map(s => s.seen));
   const ok = next.filter(s => !(s.lag != null && now - s.lag > STALL) && !(answering - s.seen > STALL));
   // Los puntos de los dos, siempre de la misma: la suma más alta y, a igualdad, la que ha cambiado la última
-  const pick = [...(ok.length ? ok : next)].sort((x, y) => sum(y) - sum(x) || y.since - x.since)[0] ?? null;
+  // …sin contar las que aún llevan los puntos que otra ya ha corregido: el marcador iba 47, 48 y 47
+  const live = ok.length ? ok : next, right = live.filter(s => !fixes.some(f => { const by = live.find(x => x.id === f.by); return by && stale(s, f, by); }));
+  const pick = [...(right.length ? right : live)].sort((x, y) => sum(y) - sum(x) || y.since - x.since)[0] ?? null;
   const before = prev?.shown ?? [], kept = pick ? before.filter(x => x.a <= pick.a && x.b <= pick.b) : [], end = kept.at(-1);
   const shown = pick && !(end && same(end, pick)) ? [...kept, { a: pick.a, b: pick.b, t: now }].slice(-40) : kept;
   // Desde cuándo se enseña el primer marcador al que aún no ha llegado: una que avanza pero siempre tarde también va por detrás
   for (const s of next) s.late = pick && !same(s, pick) ? shown.find(x => x.a > s.a || x.b > s.b)?.t ?? s.late ?? now : null;
-  return { sources: next, pick, shown };
+  return { sources: next, pick, shown, fixes };
 }
 // La hora de los datos de una fuente si lleva más de una actualización por detrás del marcador; si no, null
 export function lateAt(st: LiveState, id: SourceId, now: number): number | null {
@@ -183,6 +214,14 @@ export function sourcesOf(t: BoxTeam): { two: number; three: number; free: numbe
   if (!fg || !t3 || !ft) return null;
   const out = { two: (fg.made - t3.made) * 2, three: t3.made * 3, free: ft.made };
   return out.two >= 0 && t.totals.pts > 0 && out.two + out.three + out.free === t.totals.pts ? out : null;
+}
+
+// Lo que se lee en cada tramo: los puntos y, aparte, cuántas canastas son. «15 triples» a secas se leía como 15 metidos, y eran 5
+export function madeOf(kind: 'two' | 'three' | 'free', pts: number): { pts: string; made: string; say: string } {
+  const n = pts / { two: 2, three: 3, free: 1 }[kind], one = n === 1, p = pts === 1 ? 'punto' : 'puntos';
+  const made = { two: 'de dos', three: one ? 'triple' : 'triples', free: one ? 'libre' : 'libres' }[kind];
+  const say = { two: one ? 'canasta de dos' : 'canastas de dos', three: made, free: one ? 'tiro libre' : 'tiros libres' }[kind];
+  return { pts: `${pts} ${pts === 1 ? 'pt' : 'pts'}`, made: `${n} ${made}`, say: `${pts} ${p} de ${n} ${say}` };
 }
 
 type Player = BoxTeam['players'][number];

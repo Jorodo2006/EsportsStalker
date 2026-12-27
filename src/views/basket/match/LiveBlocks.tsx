@@ -3,7 +3,7 @@
 import { useRef } from 'react';
 import { cn } from '@/lib/format';
 import { teamLabel } from '@/lib/basket-list';
-import { alsoOf, duelsOf, leadersOf, shotsOf, sourcesOf } from '@/lib/basket-live';
+import { alsoOf, duelsOf, leadersOf, shotsOf, madeOf, sourcesOf } from '@/lib/basket-live';
 import { useBasketPhotos } from '@/components/Faces';
 import { PickAvatar } from '@/components/PickParts';
 import type { BasketGame, BoxTeam } from '@/lib/types';
@@ -105,14 +105,17 @@ function Points({ game, teams, colors, note }: Props) {
     <Card play={false} title="De dónde salen los puntos" aside={note}>
       <div className="flex flex-col gap-3.5 pt-1">
         {rows.map((r, i) => {
-          const parts = [[r!.two, 'de dos'], [r!.three, 'de triples'], [r!.free, 'de libres']] as [number, string][], all = r!.two + r!.three + r!.free, t = i ? game.home : game.away;
+          const parts = (['two', 'three', 'free'] as const).map(k => ({ k, v: r![k], ...madeOf(k, r![k]) })), all = r!.two + r!.three + r!.free, t = i ? game.home : game.away;
           return (
             <div key={K[i]} className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-3.5">
               <LogoTile team={t} className="h-11 w-11" />
-              <div role="img" aria-label={`${teamLabel(game, t)}: ${parts.map(p => p.join(' puntos ')).join(', ')}`} className="flex h-[46px] gap-[3px] text-xl font-extrabold text-[#101014] tnum sm:text-2xl">
-                {parts.map(([v, l], j) => v > 0 && (
-                  <span key={l} title={`${v} ${l}`} className="@container grid min-w-[30px] place-items-center overflow-hidden whitespace-nowrap rounded-[5px]" style={{ flex: `${v} 1 0`, background: `color-mix(in srgb, ${colors[K[i]].bar} ${TONE[j]}%, #ffffff)`, transition: 'flex-grow .7s cubic-bezier(.22,.61,.36,1)' }} data-share={Math.round((v / all) * 100)}>
-                    <span>{v} <span className="hidden text-[13px] font-semibold @[104px]:inline sm:text-[15px]">{l.replace('de triples', 'triples').replace('de libres', 'libres')}</span></span>
+              <div role="img" aria-label={`${teamLabel(game, t)}: ${parts.filter(p => p.v > 0).map(p => p.say).join(', ')}`} className="flex h-[58px] gap-[3px] text-[#101014] tnum">
+                {parts.map(({ k, v, pts, made, say }, j) => v > 0 && (
+                  <span key={k} title={say} className="@container grid min-w-[62px] place-items-center whitespace-nowrap rounded-[5px]" style={{ flex: `${v} 1 0`, background: `color-mix(in srgb, ${colors[K[i]].bar} ${TONE[j]}%, #ffffff)`, transition: 'flex-grow .7s cubic-bezier(.22,.61,.36,1)' }} data-share={Math.round((v / all) * 100)}>
+                    <span className="flex flex-col items-center gap-1 leading-none @[150px]:flex-row @[150px]:items-baseline @[150px]:gap-2">
+                      <span className="text-[17px] font-extrabold leading-none @[150px]:text-2xl">{pts}</span>
+                      <span className="text-xs font-semibold leading-none @[150px]:text-[15px]">{made}</span>
+                    </span>
                   </span>
                 ))}
               </div>

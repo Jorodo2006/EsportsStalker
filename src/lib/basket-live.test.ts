@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BoxTeam, FlowPoint } from './types';
-import { LATE, STALL, alsoOf, chartOf, clockAt, clockNow, clockOf, duelsOf, factsOf, lateAt, leadersOf, periodIn, quartersAt, quartersOf, shareOf, sourcesOf, step, withNow, type LiveState, type Reading, type SourceId } from './basket-live';
+import { LATE, STALL, alsoOf, chartOf, clockAt, clockNow, clockOf, duelsOf, factsOf, lateAt, leadersOf, madeOf, periodIn, quartersAt, quartersOf, shareOf, sourcesOf, step, withNow, type LiveState, type Reading, type SourceId } from './basket-live';
 
 const read = (id: SourceId, a: number, b: number, at: number, per: number | null = 3): Reading => ({ id, a, b, at, status: '', per });
 const score = (s: LiveState) => `${s.pick!.a}-${s.pick!.b}`;
@@ -17,18 +17,18 @@ describe('qué marcador manda', () => {
   it('con la misma suma, la que ha cambiado la última', () => {
     expect(score(run([[0, [read('list', 50, 50, 0), read('box', 50, 50, 0)]], [20, [read('list', 50, 52, T(20)), read('box', 52, 50, 0)]], [21, [read('list', 50, 52, T(20)), read('box', 50, 52, T(21))]]]))).toBe('50-52');
   });
-  it('una corrección no baja el marcador hasta que la dan todas', () => {
+  it('una corrección baja el marcador en cuanto la da una, aunque otra siga con los puntos de antes', () => {
     const a = run([[0, [read('list', 63, 60, 0), read('box', 63, 60, 0)]], [20, [read('list', 61, 60, T(20)), read('box', 63, 60, T(20))]]]);
-    expect(score(a)).toBe('63-60');
+    expect(score(a)).toBe('61-60');
     expect(score(step(a, [read('list', 61, 60, T(40)), read('box', 61, 60, T(40))], T(40)))).toBe('61-60');
   });
   it('una fuente parada más de 60 s mientras las demás avanzan deja de contar, y vuelve a contar si se pone al día', () => {
     // El boxscore se queda en un 66-60 malo; la lista lo corrige y sigue
     const bad = (t: number) => read('box', 66, 60, T(t));
     let s = run([[0, [read('list', 66, 60, 0), bad(0)]], [20, [read('list', 63, 60, T(20)), bad(20)]]]);
-    expect(score(s)).toBe('66-60');
+    expect(score(s)).toBe('63-60');
     s = step(s, [read('list', 63, 62, T(60)), bad(60)], T(60));
-    expect(score(s)).toBe('66-60');
+    expect(score(s)).toBe('63-62');
     s = step(s, [read('list', 63, 62, T(81)), bad(81)], T(20) + STALL + 1000);
     expect(score(s)).toBe('63-62');
     s = step(s, [read('list', 63, 62, T(100)), read('box', 65, 62, T(100))], T(100));
@@ -44,6 +44,48 @@ describe('qué marcador manda', () => {
     const s = run([[0, l(0)], [900, l(900)]]);
     expect(s.sources.every(x => x.lag == null && x.late == null)).toBe(true);
     expect(score(s)).toBe('56-64');
+  });
+});
+
+// Pelicans–Nets, 27-12-2026: ESPN dejó en 47 un triple de los Nets que había dado como 48, y la ficha hizo 47, 48 y 47
+describe('una corrección de puntos', () => {
+  const both = (t: number, x: number, y: number, a = 40): [number, Reading[]] => [t, [read('list', a, x, T(t)), read('box', a, y, T(t))]];
+  const seen = (l: [number, Reading[]][]) => { let s: LiveState | null = null; return l.map(([t, r]) => { s = step(s, r, T(t)); return s.pick!.b; }); };
+  it('otra fuente que llega tarde al valor de antes no lo devuelve', () => {
+    expect(seen([both(0, 45, 45), both(10, 48, 45), both(20, 47, 45), both(30, 47, 48), both(40, 47, 47)])).toEqual([45, 48, 47, 47, 47]);
+  });
+  it('ni aunque la que corrigió pase más de 60 s sin cambiar', () => {
+    expect(seen([both(0, 48, 45), both(10, 47, 45), both(20, 47, 48), both(60, 47, 48), both(90, 47, 48), both(150, 47, 48)]).slice(1)).toEqual([47, 47, 47, 47, 47]);
+  });
+  it('sube con una canasta nueva, la dé la que corrigió o la otra', () => {
+    expect(seen([both(0, 48, 48), both(10, 47, 48), both(20, 49, 48)])).toEqual([48, 47, 49]);
+    expect(seen([both(0, 48, 48), both(10, 47, 48), both(20, 47, 50)])).toEqual([48, 47, 50]);
+  });
+  it('y si la que bajó vuelve a subir al valor de antes', () => expect(seen([both(0, 48, 48), both(10, 47, 48), both(20, 48, 48), both(30, 48, 48)])).toEqual([48, 47, 48, 48]));
+  it('una canasta del otro equipo no devuelve los puntos quitados', () => {
+    const s = run([both(0, 48, 48), both(10, 47, 48), [20, [read('list', 40, 47, T(20)), read('box', 42, 48, T(20))]], [30, [read('list', 42, 47, T(30)), read('box', 42, 48, T(30))]]]);
+    expect(score(s)).toBe('42-47');
+  });
+  it('cuando las dos se han corregido, vuelve a mandar la que va por delante', () => {
+    expect(seen([both(0, 48, 48), both(10, 47, 48), both(20, 47, 47), both(30, 47, 48)])).toEqual([48, 47, 47, 48]);
+  });
+  it('una respuesta vieja, con el reloj hacia atrás, no es una corrección', () => {
+    const at = (id: SourceId, b: number, t: number, status: string): Reading => ({ ...read(id, 40, b, T(t), 2), status });
+    const s = run([[0, [at('list', 48, 0, '2.º cuarto · 3:10'), at('box', 48, 0, '2.º cuarto · 3:10')]], [10, [at('list', 45, 10, '2.º cuarto · 3:40'), at('box', 48, 10, '2.º cuarto · 3:10')]]]);
+    expect(score(s)).toBe('40-48');
+  });
+});
+
+describe('de dónde salen los puntos', () => {
+  it('los puntos y, aparte, cuántas canastas son', () => {
+    expect(madeOf('three', 15)).toEqual({ pts: '15 pts', made: '5 triples', say: '15 puntos de 5 triples' });
+    expect(madeOf('two', 24)).toMatchObject({ pts: '24 pts', made: '12 de dos' });
+    expect(madeOf('free', 12)).toMatchObject({ pts: '12 pts', made: '12 libres' });
+  });
+  it('en singular si es uno', () => {
+    expect(madeOf('three', 3)).toEqual({ pts: '3 pts', made: '1 triple', say: '3 puntos de 1 triple' });
+    expect(madeOf('free', 1)).toEqual({ pts: '1 pt', made: '1 libre', say: '1 punto de 1 tiro libre' });
+    expect(madeOf('two', 2)).toMatchObject({ made: '1 de dos' });
   });
 });
 

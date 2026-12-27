@@ -70,6 +70,13 @@ vuelven a pedir.
   (en lo guardado, lo más alto de verdad fue el 54 % y el 26 %, y las copias, del 94 % para arriba). En el hándicap y el ganador
   no se puede saber por la línea: ahí sólo vale la primera. La migración `bets/017_periodos_imposibles.sql` borró las
   predicciones de ese tipo que ya se habían guardado (286 en local, todas de la NBL y de Betway).
+- **De quién es un total de Betway** (`marketsInto`; `server/test/betway-equipos.test.js`): lo que va delante de «Puntos totales» es el equipo, y se
+  reconoce con `teamScore`. Betway escribe «Los Angeles Clippers» y ESPN «LA Clippers»: hasta el 27-12-2026 los puntos de los Clippers en el
+  1.er cuarto (27,5) pasaban por el total de los dos, y los del partido, por los de un jugador. Un nombre que no se reconoce no se guarda, y
+  `dropImpossiblePeriods` quita también los totales demasiado bajos.
+- **Página de otro partido en Betway** (`otherTeams` de `otro-partido.js`): el lector cogió Grizzlies–Clippers para Grizzlies–Lakers por la
+  palabra «Angeles». Las ciudades con dos equipos ya no cuentan como palabra distintiva y, si el título de la página es de otros equipos, la
+  lectura se rechaza, se olvida la dirección y se busca de nuevo.
 - Lecturas programadas: el programador de `odds` también crea trabajos para los partidos de baloncesto que empiezan en
   las próximas N horas.
 
@@ -173,12 +180,15 @@ vuelven a pedir.
   respuesta del boxscore, de la cabecera de ESPN (`head`), de los totales (`box`) y de las jugadas (`plays`), que no siempre van a la vez.
   - Manda la fuente con la suma más alta, con los puntos de los dos equipos: mezclar uno de cada una daría un marcador que no existió. A
     igualdad, la que ha cambiado la última. El reloj, el más adelantado de las que dan ese marcador.
-  - Una corrección baja el marcador cuando la dan todas. Una fuente que lleva más de 60 s sin responder, o sin cambiar mientras las demás
+  - Una corrección baja el marcador en cuanto la da una fuente (`fixes` de `step`): las que aún llevan esos puntos de más no cuentan hasta
+    que traen una canasta nueva o se ponen al día. Antes ganaba la suma más alta y el marcador iba 47, 48 y 47 (Pelicans–Nets, 27-12-2026).
+    Una respuesta con el reloj hacia atrás es vieja, no una corrección. Una fuente que lleva más de 60 s sin responder, o sin cambiar mientras las demás
     avanzan (`STALL`), deja de contar hasta que se pone al día: sin eso, una parada en un marcador malo lo dejaba para siempre.
   - Si los cuartos no suman el marcador, la diferencia va al cuarto en juego sólo si las dos fuentes van por el mismo; si no, se quedan
     como están.
   - Lo que va por detrás más de una actualización (`LATE`, 25 s desde el primer marcador al que no ha llegado, aunque se vaya moviendo) dice «Datos de las 20:14».
   - El resumen de ESPN de un partido en juego no se sirve caducado (`live` de `remember`, `cache.js`): con 15 s de caché y una ficha que pregunta cada 20, cada respuesta era la de la vuelta anterior. Aun así, la tabla de jugadores de ESPN va a ratos unos segundos por detrás de su propio marcador: eso no se puede evitar, y por eso está el aviso.
+  - «De dónde salen los puntos» enseña los puntos y aparte las canastas («15 pts», «5 triples»; `madeOf`): «15 triples» se leía como 15 metidos.
   - Los puntos de dos son (TC − T3) × 2; si con triples y libres no suman los puntos del boxscore, ese bloque no sale. En pérdidas gana el
     que tiene menos. Con más de 60 tiros, círculos pequeños.
 - *Cómo va el partido* (`LiveFlow`): la ventaja en cada momento (visitante arriba, local abajo), con todos los cuartos y prórrogas igual de

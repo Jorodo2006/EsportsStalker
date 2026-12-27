@@ -4,7 +4,7 @@
 // Todo se guarda en PostgreSQL (esquema odds); el gateway publica estas rutas en 127.0.0.1:47365.
 const { lastMoves, movesOf } = require('./moves');
 const { recentCache } = require('./recent-cache');
-const { isOtherMatch } = require('./otro-partido');
+const { isOtherMatch, otherTeams } = require('./otro-partido');
 const fs = require('fs');
 const path = require('path');
 const { query, tx, notify } = require('../../shared/db');
@@ -62,6 +62,10 @@ async function assign(p) {
 }
 
 // ---------- Importaciones ----------
+// Cuándo se rechazó una casa por ser otro partido: la primera lectura buena se compara con las cuotas del otro y avisaría de caídas
+// y subidas que no han pasado
+const rejected = new Map();
+const REJECTED_MS = 30 * 60e3;
 // Guarda lo leído. Devuelve la respuesta para el lector y, aparte, el partido y la entrada (para el normalizador)
 async function add(payload) {
   if (payload?.type !== 'LOL_ET' || !BOOKS.includes(payload.book)) throw Object.assign(new Error('No son cuotas del marcador'), { status: 400 });
@@ -76,6 +80,21 @@ async function add(payload) {
       await query('DELETE FROM odds.book_urls WHERE match_key = $1 AND book = $2', [matchKey, 'winamax']);
       const when = wm?.matchStart ? new Date(wm.matchStart * 1000).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'Europe/Madrid' }) : 'otro día';
       throw Object.assign(new Error(`Winamax ha abierto otro partido entre los mismos equipos (del ${when})`), { status: 409 });
+    }
+  }
+  // Lo mismo en Betway, por los equipos del título. Lo que ya se hubiera guardado de ese otro partido se quita: no es de éste
+  if (payload.book === 'betway' && payload.job && m?.sport === 'basket') {
+    const wrong = otherTeams((await getJob(payload.job))?.match, payload.title);
+    if (wrong) {
+      await query('DELETE FROM odds.book_urls WHERE match_key = $1 AND book = $2', [matchKey, 'betway']);
+      const { rows } = await query(`SELECT id, payload->>'title' AS title FROM odds.imports WHERE match_key = $1 AND book = 'betway'`, [matchKey]);
+      const bad = rows.filter(r => otherTeams(m, r.title)).map(r => r.id);
+      if (bad.length) {
+        await query('DELETE FROM odds.imports WHERE id = ANY($1)', [bad]);
+        notify('odds:imported', { matchKey, book: 'betway' });
+      }
+      rejected.set(`${matchKey}|betway`, Date.now());
+      throw Object.assign(new Error(`Betway ha abierto otro partido (${wrong})`), { status: 409 });
     }
   }
   if (m?.sport) payload.sport = m.sport; // el normalizador de cuotas cambia según el deporte
@@ -186,7 +205,7 @@ async function recordPrices(matchKey, book, rows) {
     SELECT $1, $2, $3, * FROM jsonb_to_recordset($4::jsonb) AS x(market_key text, market text, outcome_id text, outcome text, line float, price float)`,
   [matchKey, book, start, JSON.stringify(changed.map(r => Object.fromEntries(cols.map(c => [c, r[c] ?? null]))))]);
   arrows.changed(matchKey, start);
-  return movesOf(prev, changed);
+  return Date.now() - (rejected.get(`${matchKey}|${book}`) ?? 0) < REJECTED_MS ? [] : movesOf(prev, changed);
 }
 
 // Histórico de un partido, del más antiguo al más nuevo: un tramo por cuota y casa

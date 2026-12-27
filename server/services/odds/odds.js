@@ -158,6 +158,9 @@ class Book {
 // del modelo y la resolución, y "1.er cuarto: menos de 188,5" se daba por ganada con 56 puntos. Sólo totales y totales por equipo:
 // en el hándicap y el ganador la mitad y el partido se parecen y no se puede saber por la línea
 const HALF = p => p === 1 || p === 2, QUARTER = p => p >= 11 && p <= 14;
+// Por abajo, igual: el total de los dos en un cuarto no baja del 18 % del partido, ni el de una mitad del 36 %, ni otra línea del partido
+// del 70 %. Más abajo son los puntos de un solo equipo («1.er cuarto: más de 27,5» de Grizzlies–Clippers, con el partido en 220)
+const TOTAL_MIN = { full: 0.7, half: 0.36, quarter: 0.18 };
 const PERIOD_MAX = { total: { half: 0.75, quarter: 0.45 }, team_total: { half: 0.42, quarter: 0.3 } };
 // ref: de dónde sacar el total del partido (por defecto, los mismos mercados)
 function dropImpossiblePeriods(markets, ref = markets) {
@@ -165,7 +168,9 @@ function dropImpossiblePeriods(markets, ref = markets) {
   if (!full.length) return markets;
   const total = full[Math.floor(full.length / 2)];
   return markets.filter(m => {
-    const lim = PERIOD_MAX[m.key.split('|')[0]];
+    const type = m.key.split('|')[0], lim = PERIOD_MAX[type];
+    const low = type !== 'total' || m.line == null ? null : !m.period ? TOTAL_MIN.full : HALF(m.period) ? TOTAL_MIN.half : QUARTER(m.period) ? TOTAL_MIN.quarter : null;
+    if (low != null && m.line < total * low) return false;
     if (!lim || !m.period || m.line == null) return true;
     const f = HALF(m.period) ? lim.half : QUARTER(m.period) ? lim.quarter : null;
     return f == null || m.line <= total * f;
@@ -619,6 +624,13 @@ function marketsInto(book, imp, match) {
     return sa >= 0.8 && sa > sb ? 'a' : sb >= 0.8 && sb > sa ? 'b' : null;
   };
   const mentions = t => [match.a, match.b].find(x => [x.name, x.code].filter(v => v && norm(v).length >= 2).some(v => norm(t).includes(norm(v))));
+  // Baloncesto: el equipo por delante de «Puntos totales». Betway escribe «Los Angeles Clippers» y ESPN «LA Clippers»: sin reconocerlo,
+  // sus puntos en el 1.er cuarto (27,5) pasaban por el total de los dos y los del partido, por los de un jugador
+  const ahead = t => t.replace(/\(.*?\)/g, ' ').replace(/\b(puntos|totale?s?|en|de|del|el|la|partido|equipo|pr[oó]rroga|incluida)\b/gi, ' ').replace(/[^\p{L}\d]+/gu, ' ').trim();
+  const teamAhead = t => {
+    const sa = teamScore(match.a, t), sb = teamScore(match.b, t);
+    return sa >= 0.6 && sa > sb ? match.a : sb >= 0.6 && sb > sa ? match.b : null;
+  };
   const lineOf = o => { const x = String(o.hcap || '').match(/[-+]?\d+(?:[.,]\d+)?/); return x ? Number(x[0].replace(',', '.')) : null; };
   const OBJ = /sangre|primer|primera|torre|drag|bar[oó]n|inhib|heraldo|grub|larva|duraci/;
   let n = 0;
@@ -651,7 +663,7 @@ function marketsInto(book, imp, match) {
     // Más/Menos de un jugador en Betway: "Bobby Portis Puntos + Rebotes", "Bam Adebayo Rebounds Plus Assists"
     const propOf = book.sport === 'basket' && !period
       && /^(.+?)\s+((?:puntos|rebotes|asistencias|triples|robos|tapones|p[eé]rdidas|points|rebounds|assists|three|steals|blocks|turnovers)\b.*)$/i.exec(rest);
-    const propStat = propOf && !mentions(propOf[1]) && !/total|mitad|cuarto|equipo|partido|margen|jugador/i.test(propOf[1]) ? basketStat(propOf[2]) : null;
+    const propStat = propOf && !mentions(propOf[1]) && !/^puntos totales/i.test(propOf[2]) && !/total|mitad|cuarto|equipo|partido|margen|jugador/i.test(propOf[1]) ? basketStat(propOf[2]) : null;
     if (propStat && outs.every(o => /^(m[aá]s|menos|over|under)/i.test(o.name))) {
       for (const l of [...new Set(outs.map(lineOf).filter(v => v != null).map(Math.abs))]) {
         const ov = outs.find(o => /^(m[aá]s|over)/i.test(o.name) && Math.abs(lineOf(o)) === l), un = outs.find(o => /^(menos|under)/i.test(o.name) && Math.abs(lineOf(o)) === l);
@@ -677,7 +689,10 @@ function marketsInto(book, imp, match) {
         if (h != null && ob) book.addStd('spread', period, h, BK, { a: oa.price, b: ob.price }, true);
       }
     } else if (ou && /total/.test(lo) && /kills|mapas|asesinatos|v[ií]ctimas|puntos|juegos/.test(lo) && !(basket ? /par|impar|victoria/.test(lo) : OBJ.test(lo))) {
-      const team = mentions(rest);
+      const who = book.sport === 'basket' ? ahead(rest) : '';
+      const team = book.sport === 'basket' ? who && teamAhead(who) : mentions(rest);
+      // De alguien que no se reconoce: no se sabe de quién es la línea, y no es el total del partido
+      if (who && !team) continue;
       const lines = [...new Set(outs.map(lineOf).filter(v => v != null).map(Math.abs))];
       for (const l of lines) {
         const ov = outs.find(o => overOf(o) && Math.abs(lineOf(o)) === l), un = outs.find(o => !overOf(o) && Math.abs(lineOf(o)) === l);
@@ -821,7 +836,7 @@ async function afterImport(match, imp) {
   // Baloncesto: las líneas de periodo imposibles fuera también del histórico (y de los avisos de caídas), con el total del partido
   // de las páginas guardadas sin periodo: una copia que llega antes que su página principal no la ve isPeriodCopy
   let list = [...book.markets.values()];
-  if ((imp.sport || match.sport) === 'basket' && list.some(m => m.period)) {
+  if ((imp.sport || match.sport) === 'basket') {
     const ref = new Book(match.a, match.b, 'basket');
     for (const o of await bridge.forMatch(match)) if (!PERIOD_TAB.test(o.page || '')) { try { intoBook(ref, match, o); } catch { /* una página que no se entiende no vale de referencia */ } }
     list = dropImpossiblePeriods(list, [...ref.markets.values(), ...list]);

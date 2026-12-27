@@ -208,7 +208,8 @@ async function betwayEvent(page, job, base, say, max = 10) {
     say('leyendo', `Leyendo ${g || 'mercados'}…`);
     if (g) await goTo(page, `${base}?marketGroup=${g}`);
     await until(page, () => document.querySelector('section[data-testid="market-table-section"] [data-testid="table-header-title"]'), [], 12000);
-    try { hechos.push(await readPage(page, job, 'betway')); } catch (e) { if (groups.length === 1) throw e; }
+    // Si es otro partido, las demás pestañas también: runJob lo busca de nuevo
+    try { hechos.push(await readPage(page, job, 'betway')); } catch (e) { if (groups.length === 1 || /otro partido/.test(e.message)) throw e; }
   }
   if (!hechos.length) throw new Error('Sin cuotas');
   return hechos.join(' · ');

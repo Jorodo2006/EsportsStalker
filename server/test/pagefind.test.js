@@ -104,3 +104,12 @@ test('dobles: encuentra la fila con las dos parejas y no la de otra con un solo 
     assert.match(pageFind(teams, { ...OPTS, doubles: true }), /event\/2$/);
   } finally { delete globalThis.document; delete globalThis.window; }
 });
+
+test('una ciudad con dos equipos no basta: Grizzlies–Clippers no es Grizzlies–Lakers', () => {
+  const MEM = { name: 'Memphis Grizzlies', code: 'MEM', alt: ['Grizzlies'] };
+  OPTS.words = true;
+  try {
+    assert.equal(find([ev(17659556, 'Memphis Grizzlies', 'Los Angeles Clippers')], [MEM, LAKERS]).r, null);
+    assert.match(find([ev(17659556, 'Memphis Grizzlies', 'Los Angeles Clippers')], [MEM, { name: 'LA Clippers', code: 'LAC', alt: ['Clippers'] }]).r, /17659556/);
+  } finally { delete OPTS.words; }
+});
