@@ -19,7 +19,7 @@ export function GameHero({ game: g, colors, odds, note, inSlip, onOpen, onOdd, a
         {!inGroup && <span className="truncate">{[LEAGUE_NAME[g.league], g.round].filter(Boolean).join(', ')}</span>}
       </div>}
       <button type="button" data-partido onClick={onOpen} aria-label={`${teamName(g.league, g.away)} contra ${teamName(g.league, g.home)}, ${live ? `en juego, ${sa ?? 'sin marcador'} a ${sb ?? 'sin marcador'}, ${g.status}` : time}`}
-        className={cn('bk-lift relative flex w-full cursor-pointer overflow-hidden rounded-[14px]', big ? (live ? 'h-[220px] sm:h-[300px]' : 'h-[210px] sm:h-[300px]') : 'h-[180px]')}>
+        className={cn('bk-lift relative flex w-full cursor-pointer overflow-hidden rounded-[14px]', big ? (live ? 'h-[220px] sm:h-[244px]' : 'h-[210px] sm:h-[300px]') : 'h-[180px]')}>
         {live ? <LiveBoard game={g} colors={colors} a={sa} b={sb} clock={clockOf(g.status, 'in', regLen(g.league))} at={readAt} compact /> : <>
           <Half game={g} side="away" color={colors.a} label={a} big={big} delay={at} />
           <Half game={g} side="home" color={colors.b} label={b} big={big} delay={at + 0.12} />

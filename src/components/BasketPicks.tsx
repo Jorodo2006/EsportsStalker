@@ -1,5 +1,6 @@
 // Recomendaciones de baloncesto: la mejor opción y las demás por perfil de riesgo, con filtros por mercado, línea y cuota mínima, y
 // las mejores de las próximas 24 horas en la lista de partidos. El cálculo está en lib/basket-picks.ts; lo hace el servidor (lib/use-basket-picks.ts) y aquí se enseña.
+import { initialsOf } from '@/lib/initials';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useModelFocus } from '@/lib/use-model-focus';
 import { useQueries } from '@tanstack/react-query';
@@ -73,7 +74,6 @@ const tip = (p: BasketPick) => `${p.market}: ${p.selection}. Modelo ${p0(p.pMode
 
 // La cara de cada recomendación, para que se vea de quién es y que se puede pulsar: la foto del jugador con el escudo de su equipo
 // en la esquina (sin foto, sus iniciales) o, en las de puntos, el escudo del equipo (los dos en las del total del partido)
-const initials = (name: string) => { const w = name.split(/\s+/).filter(Boolean); return ((w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); };
 export function PickFace({ pick, big }: { pick: BasketPick; big?: boolean }) {
   const [broken, setBroken] = useState(false);
   const g = pick.game;
@@ -89,7 +89,7 @@ export function PickFace({ pick, big }: { pick: BasketPick; big?: boolean }) {
     <span className={circle}>
       <span className="absolute inset-0 grid place-items-center overflow-hidden rounded-full">
         {photo ? <img src={sized(photo, big ? 64 : 40)} onError={() => setBroken(true)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-top" />
-          : <span className={cn('font-score font-semibold text-zinc-300', big ? 'text-lg' : 'text-fila')}>{initials(pick.who.name)}</span>}
+          : <span className={cn('font-score font-semibold text-zinc-300', big ? 'text-lg' : 'text-fila')}>{initialsOf(pick.who.name)}</span>}
       </span>
       {team?.logo && <span className={cn('absolute -bottom-0.5 -right-0.5 grid place-items-center rounded-full bg-zinc-950 ring-1 ring-zinc-800', big ? 'h-6 w-6' : 'h-[18px] w-[18px]')}>{logo(team, big ? 'h-4 w-4' : 'h-3 w-3')}</span>}
     </span>

@@ -94,7 +94,7 @@ export function GameDetail({ game, at, injuries, from, onClose }: { game: Basket
   if (sheet) return <BasketTeamSheet key={sheet} league={game.league} teamId={sheet} backLabel="Volver al partido" onBack={() => setSheet(null)}
     onPlayer={(p, teamId) => { setSheet(null); pick(p, teamId); }} />;
 
-  const record = (t: BasketSide, x: typeof ta) => [t.record || (x.data?.standing ? `${x.data.standing.w}-${x.data.standing.l}` : ''), st !== 'pre' && x.data?.standing?.pos ? `${x.data.standing.pos}.º` : ''].filter(Boolean).join(' · ');
+  const record = (t: BasketSide, x: typeof ta) => [t.record || (x.data?.standing ? `${x.data.standing.w}-${x.data.standing.l}` : ''), st !== 'pre' && x.data?.standing?.pos ? `${x.data.standing.pos}.º` : ''].filter(Boolean).join(' • ');
   const winner = winnerOf(odds.data);
   const rosters = <Rosters game={game} colors={colors} injuries={injuries} current={player?.id} onPick={pick} />;
   return (
@@ -108,7 +108,7 @@ export function GameDetail({ game, at, injuries, from, onClose }: { game: Basket
       {!palette.ready ? <div className="mk"><div className="mk-caja bg-surface" /></div>
         : <LiveBoard game={game} colors={colors} a={live.a} b={live.b} clock={live.clock} at={live.at} mode={live.mode} run={live.run} phase={phaseOf(game)}
           info={{ a: record(game.away, ta), b: record(game.home, th) }} pos={{ a: ta.data?.standing?.pos, b: th.data?.standing?.pos }} className="vt-partido"
-          corner={k => { const t = k === 'a' ? game.away : game.home; return <FavStar name={t.name} logo={t.logo} className={cn('absolute top-1.5 text-white/60 hover:bg-white/10 hover:text-white', k === 'a' ? 'left-1.5' : 'right-1.5')} />; }} />}
+          corner={k => { const t = k === 'a' ? game.away : game.home; return <FavStar name={t.name} logo={t.logo} className={cn('mk-fav text-white/60 hover:bg-white/10 hover:text-white', k === 'a' ? 'l' : 'r')} />; }} />}
       {st === 'pre' && winner && <ProbBar odds={{ a: winner.sides[0].prices[0].price, b: winner.sides[1].prices[0].price }} colors={colors} labels={[teamLabel(game, game.away), teamLabel(game, game.home)]} />}
       <div role="tablist" aria-label="Secciones del partido" className="no-scrollbar flex overflow-x-auto rounded-xl bg-surface p-[5px] sm:gap-1.5">
         {tabs.map(t => (

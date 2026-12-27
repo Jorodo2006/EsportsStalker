@@ -7,7 +7,7 @@ import { cn } from '@/lib/format';
 import { sized } from '@/lib/img';
 import { reducedMotion } from '@/lib/score-fx';
 import { useBasketPhotos } from '@/components/Faces';
-import { initialsOf } from '@/components/PickParts';
+import { initialsOf } from '@/lib/initials';
 import type { BasketGame, BoxTeam } from '@/lib/types';
 import { Reveal } from '../shared';
 import { Late, Logo, LogoTile, type Colors } from './parts';

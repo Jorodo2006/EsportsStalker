@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_COLOR, apart, contrast, distance, gameColors } from './basket-colors';
+import { NO_COLOR, PALE, PALE_BLUE, apart, contrast, distance, gameColors } from './basket-colors';
 import { NBA_KITS } from './nba-colors';
 
 const POR = { color: '#e03a3e', alt: '#000000' }, WSH = { color: '#e31837', alt: '#002b5c' }, HOU = { color: '#ce1141', alt: '#000000' };
@@ -38,7 +38,7 @@ describe('gameColors', () => {
       expect(distance(c.a.bar, c.b.bar), `${x.id} ${y.id}`).toBeGreaterThan(0.12);
       if (distance(c.a.bg, c.b.bg) < 0.09) close.push(`${x.id}-${y.id}`);
     }
-    // Los que ni con el alternativo se separan del todo: quedan las luces y la franja: Celtics (de verde) en San Antonio, y Hawks, Bulls, Rockets, Heat y Raptors en Portland. Ninguno más sin mirarlo
+    // Los que ni con el alternativo se separan del todo: quedan la franja y las barras: Celtics (de verde) en San Antonio, y Hawks, Bulls, Rockets, Heat y Raptors en Portland. Ninguno más sin mirarlo
     expect(close.sort()).toEqual(['1-22', '10-22', '14-22', '2-24', '28-22', '4-22']);
   });
   it('los Celtics en San Antonio siguen de verde: su negro se distingue menos', () => {
@@ -46,15 +46,25 @@ describe('gameColors', () => {
     expect(gameColors(t('2'), t('24')).a).toMatchObject({ bg: NBA_KITS['2'].base, alt: false });
     expect(gameColors(t('2'), t('15')).a).toMatchObject({ bg: NBA_KITS['2'].alt, alt: true });
   });
-  it('la barra es el fondo de la cabecera aclarado: mismo tono, o gris si el fondo es gris', () => {
+  it('la barra es el fondo de la cabecera aclarado: mismo tono, o casi blanca si el fondo es negro o gris', () => {
     const hue = (h: string) => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), max = Math.max(r, g, b), d = max - Math.min(r, g, b);
       return d < 24 ? null : ((max === r ? (g - b) / d : max === g ? 2 + (b - r) / d : 4 + (r - g) / d) * 60 + 360) % 360; };
     const nba = Object.values(NBA_KITS).map(kit => ({ color: '#123456', alt: null, kit }));
     for (const x of nba) for (const y of nba) if (x !== y) for (const t of Object.values(gameColors(x, y))) {
       const p = hue(t.bg), q = hue(t.bar);
-      if (p == null || q == null) { expect(p, JSON.stringify(t)).toBeNull(); continue; }
+      if (t.neutral) { expect(p, JSON.stringify(t)).toBeNull(); expect([PALE, PALE_BLUE]).toContain(t.bar); continue; }
+      if (p == null || q == null) throw new Error(JSON.stringify(t));
       expect(Math.min(Math.abs(p - q), 360 - Math.abs(p - q)), JSON.stringify(t)).toBeLessThan(12);
     }
+  });
+  it('negro o gris: barras en casi blanco y sin luces; si lo son los dos, la del visitante en gris azulado', () => {
+    const t = (id: string) => ({ color: '#000000', alt: null, kit: NBA_KITS[id] }), clear = (c: { lights: string[] }) => c.lights.every(l => l.endsWith('00'));
+    expect(gameColors(t('3'), t('17')).b).toMatchObject({ bar: PALE, neutral: true });
+    expect(clear(gameColors(t('3'), t('17')).b)).toBe(true);
+    expect(clear(gameColors(t('3'), t('17')).a)).toBe(false);
+    for (const [x, y] of [['17', '24'], ['24', '17']]) expect(gameColors(t(x), t(y))).toMatchObject({ a: { bar: PALE_BLUE }, b: { bar: PALE } });
+    expect(distance(PALE, PALE_BLUE)).toBeGreaterThan(0.13);
+    expect(distance(PALE_BLUE, '#a9a9b4')).toBeGreaterThan(0.06); // el gris de «el que pierde»
   });
   it('un verde oscuro no se vuelve fluorescente en la barra', () => {
     const { bar } = gameColors({ color: '#00573f', alt: '' }, HOU).a;

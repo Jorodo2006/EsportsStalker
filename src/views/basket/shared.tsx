@@ -24,13 +24,13 @@ export function Reveal({ play, children, className, ...rest }: { play: boolean; 
 }
 
 // El escudo llena su caja; si falta o no carga, las siglas
-export function Logo({ team, px, className, ghost }: { team: BasketSide; px: number; className?: string; ghost?: boolean }) {
+export function Logo({ team, px, className, ghost, style }: { team: BasketSide; px: number; className?: string; ghost?: boolean; style?: CSSProperties }) {
   const small = sized(team.logo, px);
   const [failed, setFailed] = useState<string[]>([]);
   const src = [small, team.logo].find(u => u && !failed.includes(u));
   if (!src && ghost) return null; // el de fondo, sin siglas
   if (!src) return <span className={cn('grid place-items-center font-bold tracking-tight text-current [container-type:inline-size]', className)}><span className="text-[34cqw] leading-none">{(team.abbr || team.name).slice(0, 4)}</span></span>;
-  return <img src={src} alt="" decoding="async" onError={() => setFailed(l => [...l, src])} className={cn('object-contain', className)} />;
+  return <img src={src} alt="" decoding="async" onError={() => setFailed(l => [...l, src])} className={cn('object-contain', className)} style={style} />;
 }
 // En las filas pequeñas, sobre una placa clara: hay escudos negros y blancos, y ahí se leen todos
 export const LogoTile = ({ team, className }: { team: BasketSide; className?: string }) => (
@@ -43,8 +43,8 @@ const SAME_TONE = ['nba:20', 'nba:26', 'nbl:6', 'nbl:9', 'wnba:131935'];
 // Escudos que van en placa clara: ésos y los europeos
 export const needsPlate = (game: Pick<BasketGame, 'league'>, team: BasketSide) => !!team.logo && (game.league === 'euroleague' || game.league === 'eurocup' || SAME_TONE.includes(`${game.league}:${team.id}`));
 // El escudo sobre el color de su equipo, con su placa redonda si hace falta. El mismo en la lista y en la cabecera
-export function Crest({ game, team, px }: { game: Pick<BasketGame, 'league'>; team: BasketSide; px: number }) {
-  return needsPlate(game, team) ? <span className="mk-placa"><Logo team={team} px={px} className="h-[74%] w-[74%]" /></span> : <Logo team={team} px={px} className="h-full w-full" />;
+export function Crest({ game, team, px, zoom }: { game: Pick<BasketGame, 'league'>; team: BasketSide; px: number; zoom?: number }) {
+  return needsPlate(game, team) ? <span className="mk-placa"><Logo team={team} px={px} className="h-[74%] w-[74%]" /></span> : <Logo team={team} px={px} className="h-full w-full" style={zoom ? { transform: `scale(${zoom.toFixed(3)})` } : undefined} />;
 }
 // La mitad de un equipo. Esos y los europeos, que llevan letras negras, van en una placa clara
 export function Half({ game, side, color, label, big, delay }: { game: BasketGame; side: 'away' | 'home'; color: GameColor; label: string; big?: boolean; delay: number }) {

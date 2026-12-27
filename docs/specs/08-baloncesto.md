@@ -168,7 +168,8 @@ vuelven a pedir.
   lectura, `at`): *En directo* o *El partido*, *Equipos* y *H2H*. La primera son, en este orden, cómo va (`LiveFlow`), los que tiran
   del partido, cómo están tirando, los cinco duelos y de dónde salen los puntos (`LiveBlocks`), la tabla de cada equipo y los
   enfrentamientos de
-  la temporada. Las columnas de la tabla se ordenan al pulsarlas (de más a menos, de menos a más, orden normal).
+  la temporada. La foto de quien ya no está en la plantilla (un partido de antes de un traspaso) sale de su id de ESPN, y sin foto van las iniciales del
+  nombre y el primer apellido (`src/lib/initials.ts`: Trey Murphy III, TM). Las columnas de la tabla se ordenan al pulsarlas (de más a menos, de menos a más, orden normal).
   Pulsar un jugador abre su partido (`BasketPlayerGameDialog`, como en fútbol): foto de ESPN, filtro Todos / Q1… / Pr,
   media pista con sus tiros (dentro y fallados) y sus estadísticas, y un botón *Sus líneas* que lleva al analizador.
   "Todos" sale del boxscore (oficial); cada cuarto y los tiros, de las jugadas de ESPN
@@ -178,12 +179,17 @@ vuelven a pedir.
 - **El marcador del directo** (`src/lib/basket-live.ts`, `use-live-game.ts`): el marcador llega de la lista (`list`) y, en la misma
   respuesta del boxscore, de la cabecera de ESPN (`head`), de los totales (`box`) y de las jugadas (`plays`), que no siempre van a la vez.
   - **La cabecera** es una sola pieza en todos los estados. Antes: la hora en la cápsula y el puesto en el sitio de los puntos. En juego:
-    reloj, cuarto, progreso y luz roja. Pausas: «DESCANSO, Vuelve el 3.º» o «Fin del 1.º», sin luz. Final: «FINAL», con el que pierde en gris.
+    reloj, cuarto y luz roja, sin barra de progreso. Pausas: «DESCANSO, Vuelve el 3.º» o «Fin del 1.º», sin luz. Final: «FINAL», con el que pierde en gris.
     La mezcla de los dos colores se corre medio punto por punto de ventaja, 6 % como mucho (`leanOf`). El tamaño depende del ancho de su
-    caja (`@container`, 720 px), no de la pantalla, y el de las cifras, de las tres cifras. El logo de la liga está en `public/ligas/` (NBA, WNBA
+    caja (`@container`, 760 px), no de la pantalla: a 1000 px, cifras de 124 px en el 33,5 % y el 66,5 % (con tres, 106 px en el 32 % y el 68 %) y
+    escudos de 78 px en el 8 % y el 92 %. «Parcial 8-0» va debajo de la cápsula, fuera de ella: no la mueve. La liga y la fecha, en una etiqueta
+    arriba a la derecha (en estrecho, arriba en el centro), y la estrella del local, abajo a la derecha para que no choquen.
+    El escudo de fondo va entero, sin máscara: 43 % del ancho centrado en el 9 % a la izquierda y 46 % en el 93 % a la derecha, con opacidad de 0,17 a
+    0,32 (`crest-box.ts`: el dibujo de cada escudo sin el margen de su imagen, medido; si una liga cambia un escudo, hay que volver a medirlo). Un
+    equipo de fondo negro o gris no lleva luces, que eran una mancha en el borde. El logo de la liga está en `public/ligas/` (NBA, WNBA
     y NBL); sin él, su nombre. La fase es la ronda o `phase` (el tipo de temporada de ESPN, en la misma respuesta). El cristal (desenfoque)
     sólo va en la cabecera: en Chrome con la CPU frenada 4 y 6 veces siguió a 60 fotogramas; si en un móvil baja de 50, quita `mk-cristal`.
-    Seis parejas no se separan del todo ni con el alternativo y se distinguen por las luces y la franja: Celtics (de verde) en San Antonio, y Hawks, Bulls,
+    Seis parejas no se separan del todo ni con el alternativo y se distinguen por la franja, las barras y, si las llevan, las luces: Celtics (de verde) en San Antonio, y Hawks, Bulls,
     Rockets, Heat y Raptors en Portland (`basket-colors.test.ts`). La placa clara de un escudo es redonda (`Crest`); la de los 76ers va con sus dos fondos, azul y rojo: el 6 no se lee en ninguno.
   - Manda la fuente con la suma más alta, con los puntos de los dos equipos: mezclar uno de cada una daría un marcador que no existió. A
     igualdad, la que ha cambiado la última. El reloj, el más adelantado de las que dan ese marcador.

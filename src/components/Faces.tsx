@@ -20,7 +20,8 @@ const chunks = <T,>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.len
 const again = (q: { state: { data?: Record<string, unknown>; dataUpdateCount: number } }) => (Object.values(q.state.data ?? {}).some(v => v === null) && q.state.dataUpdateCount < 10 ? 20_000 : false);
 
 // Baloncesto: de(liga, { id, name }) da su foto y el id de su equipo, por el id del jugador en su liga o, si no cuadra (otra fuente),
-// por el nombre
+// por el nombre. Quien ya no está en ninguna de las dos plantillas (un partido de antes de un traspaso) sale igual: en la NBA y la WNBA el
+// retrato va por el id del jugador, no por su equipo (team: '')
 export function useBasketPhotos(teams: { league: BasketLeagueId; id: string }[]) {
   const list = uniq(teams.filter(t => t.league && t.id), t => `${t.league}|${t.id}`);
   const qs = useQueries({
@@ -35,7 +36,8 @@ export function useBasketPhotos(teams: { league: BasketLeagueId; id: string }[])
       byName.set(`${t.league}|${normName(p.name)}`, { photo: u, team: t.id });
     }
   });
-  return (league: string, p: { id?: string; name: string }) => (p.id && byId.get(`${league}|${p.id}`)) || byName.get(`${league}|${normName(p.name)}`);
+  return (league: string, p: { id?: string; name: string }) => (p.id && byId.get(`${league}|${p.id}`)) || byName.get(`${league}|${normName(p.name)}`)
+    || (/^w?nba$/.test(league) && /^\d+$/.test(p.id ?? '') ? { photo: `https://a.espncdn.com/i/headshots/${league}/players/full/${p.id}.png`, team: '' } : undefined);
 }
 
 // Fútbol: la clave es la del servicio (el id de ESPN o, sin él, el nombre)

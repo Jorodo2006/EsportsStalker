@@ -6,8 +6,10 @@ import { cn } from '@/lib/format';
 import { teamLabel, teamName } from '@/lib/basket-list';
 import { LEAGUE_NAME } from '@/lib/basket-names';
 import { capOf, leanOf, type Clock, type Run } from '@/lib/basket-live';
+import { crestBox } from '@/lib/crest-box';
 import { reducedMotion, useScoreFx } from '@/lib/score-fx';
 import type { BasketGame } from '@/lib/types';
+import type { GameColor } from '@/lib/basket-colors';
 import type { Colors } from './match/parts';
 import { Crest, Logo } from './shared';
 import './board.css';
@@ -19,6 +21,17 @@ const FX: Record<string, [Keyframe[], number]> = {
 };
 const LOGOS: Partial<Record<BasketGame['league'], string>> = { nba: '/ligas/nba.png', wnba: '/ligas/wnba.png', nbl: '/ligas/nbl.png' };
 const solid = (c: string) => c.slice(0, 7);
+
+// El escudo de fondo, gigante y entero, sin apagarse: se sale por el borde y roza las cifras, que van siempre encima. Sobre negro o gris se
+// suma en claro: si no, lo negro del escudo sería un agujero
+function Giant({ game, side, color }: { game: BasketGame; side: 'a' | 'b'; color: GameColor }) {
+  const team = side === 'a' ? game.away : game.home, { ratio, opacity, img } = crestBox(game.league, team.id);
+  return (
+    <span className={cn('mk-gig', side === 'a' ? 'l' : 'r', color.neutral && 'claro')} style={{ '--r': Math.max(0.7, ratio), aspectRatio: ratio, opacity } as CSSProperties}>
+      <span><Logo team={team} px={250} ghost style={img} /></span>
+    </span>
+  );
+}
 
 // info: balance y puesto; pos: el puesto, que antes de empezar va en el sitio de los puntos
 export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, phase, info, pos, corner, compact, className }: {
@@ -39,7 +52,7 @@ export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, phase, 
     const t = k === 'a' ? g.away : g.home, name = teamLabel(g, t);
     return (
       <span className={cn('mk-q', k === 'a' ? 'l' : 'r')}>
-        <span className="mk-esc"><Crest game={g} team={t} px={112} /></span>
+        <span className="mk-esc"><Crest game={g} team={t} px={80} zoom={crestBox(g.league, t.id).zoom} /></span>
         <span className={cn('mk-nom', name.length > 10 && 'largo')} title={name}>{name}</span>
         {!compact && <span className="mk-inf tnum">{info?.[k] || ' '}</span>}
       </span>
@@ -64,27 +77,25 @@ export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, phase, 
       <span className="mk-caja" style={{ background: B.bg }}>
         <span aria-hidden>
           <span className="mk-lado" style={{ background: A.bg, '--va': pre ? 0 : leanOf(a, b) } as CSSProperties}>
-            <span className="mk-capa" style={{ background: `radial-gradient(42.5% 90% at 7.6% 112%, ${A.lights[0]}, transparent 70%), radial-gradient(31.4% 70% at 81.5% -10%, ${A.lights[1]}, transparent 72%)` }} />
+            <span className="mk-capa" style={{ background: `radial-gradient(39.2% 90% at 7.6% 112%, ${A.lights[0]}, transparent 70%), radial-gradient(29% 70% at 69% -10%, ${A.lights[1]}, transparent 72%)` }} />
           </span>
           <span className="mk-luz" style={{ background: `radial-gradient(30% 90% at 100% 110%, ${B.lights[0]}, transparent 70%), radial-gradient(26% 60% at 62% -14%, ${B.lights[1]}, transparent 72%)` }} />
-          {(['a', 'b'] as const).map(k => <span key={k} className={cn('mk-gig', k === 'a' ? 'l' : 'r')}><Logo team={k === 'a' ? g.away : g.home} px={160} ghost /></span>)}
+          <Giant game={g} side="a" color={A} /><Giant game={g} side="b" color={B} />
           {(['a', 'b'] as const).map(k => <span key={k} data-fx={`${k}-fogo`} className="mk-fogo" style={{ background: `radial-gradient(60% 120% at ${k === 'a' ? 22 : 78}% 50%, ${solid(colors[k].lights[1])}80, transparent 70%)` }} />)}
           {(['a', 'b'] as const).map(k => <span key={k} className={cn('mk-fj', k === 'a' ? 'l' : 'r')}>{colors[k].strip.map((c, i) => <i key={i} style={{ background: c }} />)}</span>)}
         </span>
         <span aria-hidden className="mk-red">
           {team('a')}{num('a')}
           <span className="mk-mz">
-            {!compact && (LOGOS[g.league] ? <img className="mk-lg" src={LOGOS[g.league]} alt="" /> : <span className="mk-lgn">{LEAGUE_NAME[g.league]}</span>)}
-            {!compact && <span className="mk-tp">{phase}</span>}
             <span className="mk-cap">
               {cap.live && <i className="mk-roja" />}
               <span className={cn('mk-cl', cap.word ? 'tx' : 'nu')}>{cap.big}</span>
               {cap.sub && <span className="mk-sub">{cap.sub}</span>}
-              {cap.progress != null && <span className="mk-pg"><i style={{ width: `${cap.progress * 100}%` }} /></span>}
             </span>
           </span>
           {num('b')}{team('b')}
         </span>
+        {!compact && <span aria-hidden className="mk-chp">{LOGOS[g.league] ? <img src={LOGOS[g.league]} alt="" /> : <b>{LEAGUE_NAME[g.league]}</b>}<span>{phase}</span></span>}
         {run && <span aria-hidden className="mk-parcial tnum">Parcial {run.pts}-0</span>}
         {corner && <>{corner('a')}{corner('b')}</>}
       </span>
