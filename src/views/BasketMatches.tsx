@@ -1,5 +1,5 @@
-// Baloncesto · Partidos. Tira de días (hora de España), filtro por estado, la lista (views/basket/GameList.tsx: uno destacado, los demás en
-// tarjetas y los terminados) y, al pulsar uno, su ficha (views/basket/GameDetail.tsx).
+// Baloncesto · Partidos. Tira de días (hora de España), filtro por estado, la lista (views/basket/GameList.tsx: una sola tarjeta para
+// todos y uno destacado) y, al pulsar uno, su ficha (views/basket/GameDetail.tsx).
 import { useCardOdd, useSlipSides } from '@/lib/card-odds';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -146,7 +146,7 @@ export default function BasketMatches() {
         : !all.length ? <NoGames app="basket" text={`${noGamesText('basket', date)} Aquí salen la NBA, la Euroliga, la EuroCup, la NBL y la WNBA.`} next={nextDay} onDay={setDate} />
           : !shown.length ? <NoGames app="basket" text="Ningún partido de ese día con este filtro." onDay={setDate}><Button size="sm" variant="secondary" onClick={() => setFilter('all')}>Ver todos</Button></NoGames>
             : !colors.ready ? <GamesSkeleton app="basket" />
-              : <GameList key={date} date={date} games={shown} readAt={readAt} by={by} order={ORDER} colorOf={colors.of} leagues={leagues.data} closed={closed} onToggle={toggle} slipOf={slipSides}
+              : <GameList key={date} games={shown} readAt={readAt} by={by} order={ORDER} colorOf={colors.of} leagues={leagues.data} closed={closed} onToggle={toggle} slipOf={slipSides}
                 oddsOf={g => (showOdds ? board.data?.[g.id] ?? null : null)} noteOf={g => (showOdds && board.data ? cardNote(g.date, { sport: 'basket' }, settings) : null)}
                 onOpen={g => openGame(g.id, madridDay(g.date))} onOdd={(g, s) => addOdd(targetOfGame(g), s)}
                 extra={side && (

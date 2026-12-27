@@ -32,7 +32,7 @@ export function GamesSkeleton({ app }: { app: Sport }) {
   if (app === 'basket') return (
     <Wait className="flex flex-col gap-3">
       {head}
-      <Bar className="h-[210px] rounded-[14px] sm:h-[300px]" /><Bar className="h-[52px] rounded-[10px]" />
+      <Bar className="h-[220px] rounded-[14px] sm:h-[244px]" /><Bar className="h-[52px] rounded-[10px]" />
       <div className="mt-3 grid gap-5 md:grid-cols-2">{times(2).map(i => <Bar key={i} className="h-[180px] rounded-[14px]" />)}</div>
     </Wait>
   );
@@ -88,7 +88,7 @@ export function MatchSkeleton({ app, children }: { app: Sport; children?: ReactN
     <Wait className={cn('flex min-w-0 flex-col', basket ? 'gap-4' : 'gap-3')}>
       {children}
       {basket ? <div className="flex h-10 items-center justify-between"><Bar className="h-4 w-24" /><Bar className="h-8 w-10 sm:w-[94px]" /></div> : <div className="flex h-5 items-center"><Bar className="h-3.5 w-32" /></div>}
-      {basket ? <div className="@container"><Bar className="vt-partido h-[248px] rounded-2xl @[720px]:h-[280px]" /></div> : <Bar className="vt-partido h-[290px] rounded-xl" />}
+      {basket ? <div className="@container"><Bar className="vt-partido h-[220px] rounded-[14px] @[760px]:h-[244px]" /></div> : <Bar className="vt-partido h-[290px] rounded-xl" />}
       {basket && <><Bar className="h-[54px] rounded-xl" /><Bar className="h-9 w-52 rounded-lg sm:h-8" /></>}
       <Bar className="h-[130px] rounded-xl" /><Bar className="h-[420px] rounded-xl" />
     </Wait>

@@ -97,6 +97,8 @@ export function periodIn(status: string): number | null {
 // Cuántos cuartos han acabado ya: «Descanso», 2; «Fin del 1.er cuarto», 1; en el tercero, 2
 export const periodsDone = (status: string): number => { const per = periodIn(status); return per == null ? 0 : /^(descanso|fin )/i.test(status) ? per : per - 1; };
 export function clockOf(status: string, state: BasketGame['state'], len: number): Clock {
+  // «Aplazado» o «Suspendido»: ESPN los da por cerrados, pero no han acabado
+  if (state === 'post' && status && !/final/i.test(status)) return { per: null, left: null, big: status, sub: '', progress: null };
   if (state === 'post') {
     const extra = /\((.+)\)/.exec(status)?.[1];
     return { per: null, left: null, big: 'Final', sub: extra ? (/^\d/.test(extra) ? `Tras ${extra}` : `Tras una ${extra}`) : '', progress: null };

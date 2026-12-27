@@ -1,4 +1,4 @@
-/* El marcador de un partido de baloncesto (LiveBoard.tsx): cabecera de la ficha y tarjeta en juego de la lista. Es la excepción a «sin degradados ni
+/* El marcador de un partido de baloncesto (LiveBoard.tsx): cabecera de la ficha y todas las tarjetas de la lista. Es la excepción a «sin degradados ni
    brillos» de AGENTS.md: no uses esto en otro sitio. Medidas y movimientos de docs/referencias/referencia-marcador.html. Se adapta a su
    caja, no a la pantalla: con la columna derecha, el centro es más estrecho. */
 .mk { container-type: inline-size; display: block; width: 100%; }
@@ -53,7 +53,7 @@
 /* La placa clara de los escudos que no se ven sobre su fondo: un círculo suave, sin borde ni sombra, para que no parezca un botón */
 .mk-placa { display: grid; place-items: center; aspect-ratio: 1; height: 100%; border-radius: 50%; color: #121215; background: radial-gradient(#eef1f5 58%, #dfe4ea); }
 
-/* La tarjeta de la lista: lo mismo en compacto, sin liga ni fecha, que ya las dice su cabecera, y sin desenfoque */
+/* Las tarjetas de la lista: lo mismo en compacto, sin liga ni fecha, que ya las dice su cabecera, y sin desenfoque */
 .mk-comp .mk-q { top: 12px; } .mk-comp .mk-esc { height: 48px; } .mk-comp .mk-mz { top: 50%; }
 .mk-comp .mk-num { bottom: 12px; font-size: min(62px, 18cqw); } .mk-comp .mk-num.tr { font-size: min(54px, 15cqw); }
 
@@ -72,5 +72,17 @@
   .mk-mz { top: 50%; } .mk-cap { min-width: 126px; max-width: none; padding: 8px 20px 9px; }
   .mk-cl.tx { font-size: 18px; } .mk-cl.nu { font-size: 24px; }
   .mk-parcial { top: calc(50% + 40px); font-size: 14px; }
+}
+/* Sin puntos (por jugar o aplazado): el escudo y el nombre, grandes y centrados en su mitad, y la hora en la cápsula. --e: lo que mide el escudo */
+.mk-solo { --e: 84px; } .mk-solo.mk-big { --e: 104px; }
+.mk-solo .mk-red .mk-q { top: calc(50% - var(--e) / 2 - 16px); width: 45cqw; } .mk-solo .mk-red .mk-q.l { left: 24%; } .mk-solo .mk-red .mk-q.r { left: 76%; }
+.mk-solo .mk-red .mk-esc { width: var(--e); height: var(--e); margin-bottom: 8px; }
+.mk-solo .mk-red .mk-nom, .mk-solo .mk-red .mk-nom.largo { line-height: 20px; }
+.mk-solo .mk-red .mk-nom { font-size: 17px; letter-spacing: .03em; } .mk-solo .mk-red .mk-nom.largo { font-size: min(15px, 4.2cqw); letter-spacing: .01em; }
+.mk-solo .mk-cap { min-width: 0; padding: 6px 13px 7px; }
+@container (min-width: 760px) {
+  .mk-solo .mk-red .mk-esc { width: 130px; height: 130px; margin-bottom: 12px; }
+  .mk-solo .mk-red .mk-nom, .mk-solo .mk-red .mk-nom.largo { font-size: 22px; line-height: 26px; letter-spacing: .05em; }
+  .mk-solo .mk-red .mk-q { top: calc(50% - 85px); } .mk-solo .mk-cap { padding: 9px 24px 10px; } .mk-solo .mk-cl.nu { font-size: 34px; }
 }
 @media (prefers-reduced-motion: reduce) { .mk * { animation: none !important; transition: none !important; } }

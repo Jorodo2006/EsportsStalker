@@ -1,4 +1,4 @@
-// El marcador de un partido: la cabecera de la ficha antes, durante y después, y (compact) la tarjeta en juego de la lista. Los colores de los dos
+// El marcador de un partido: la cabecera de la ficha antes, durante y después, y (compact) todas las tarjetas de la lista. Los colores de los dos
 // se funden en el centro, con la mezcla un poco hacia quien gana. Al anotar, una vez: la luz del equipo, la cifra que entra y «+3». Los
 // estilos, en board.css
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
@@ -24,21 +24,24 @@ const solid = (c: string) => c.slice(0, 7);
 
 // El escudo de fondo, gigante y entero, sin apagarse: se sale por el borde y roza las cifras, que van siempre encima. Sobre negro o gris se
 // suma en claro: si no, lo negro del escudo sería un agujero
-function Giant({ game, side, color }: { game: BasketGame; side: 'a' | 'b'; color: GameColor }) {
+function Giant({ game, side, color, px, lazy }: { game: BasketGame; side: 'a' | 'b'; color: GameColor; px: number; lazy?: boolean }) {
   const team = side === 'a' ? game.away : game.home, { ratio, opacity, img } = crestBox(game.league, team.id);
   return (
     <span className={cn('mk-gig', side === 'a' ? 'l' : 'r', color.neutral && 'claro')} style={{ '--r': Math.max(0.7, ratio), aspectRatio: ratio, opacity } as CSSProperties}>
-      <span><Logo team={team} px={250} ghost style={img} /></span>
+      <span><Logo team={team} px={px} ghost lazy={lazy} style={img} /></span>
     </span>
   );
 }
 
-// info: balance y puesto; pos: el puesto, que antes de empezar va en el sitio de los puntos
-export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, phase, info, pos, corner, compact, className }: {
+// info: balance y puesto; pos: el puesto, que antes de empezar va en el sitio de los puntos. En la lista (compact) no va: sin puntos, el escudo y el
+// nombre se agrandan y se centran en su mitad (mk-solo). big: la tarjeta destacada
+export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, phase, info, pos, corner, compact, big, className }: {
   game: BasketGame; colors: Colors; a: number | null; b: number | null; clock: Clock; at: number; mode?: string; run?: Run | null; phase?: string;
-  info?: { a: string; b: string }; pos?: { a?: number | null; b?: number | null }; corner?: (side: 'a' | 'b') => ReactNode; compact?: boolean; className?: string;
+  info?: { a: string; b: string }; pos?: { a?: number | null; b?: number | null }; corner?: (side: 'a' | 'b') => ReactNode; compact?: boolean; big?: boolean; className?: string;
 }) {
   const fx = useScoreFx(a, b, at, mode), root = useRef<HTMLSpanElement>(null), pre = g.state === 'pre', cap = capOf(clock, g.state, g.date);
+  // Un aplazado tampoco tiene puntos. El de fondo y el de delante piden la misma imagen en la lista: una descarga por equipo
+  const solo = compact && (pre || (g.state === 'post' && !!g.status && !/final/i.test(g.status))), px = compact && !big ? 160 : 250;
   useLayoutEffect(() => {
     if (!fx.n || !root.current || reducedMotion()) return;
     for (const [side, d] of [['a', fx.da], ['b', fx.db]] as const) {
@@ -52,7 +55,7 @@ export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, phase, 
     const t = k === 'a' ? g.away : g.home, name = teamLabel(g, t);
     return (
       <span className={cn('mk-q', k === 'a' ? 'l' : 'r')}>
-        <span className="mk-esc"><Crest game={g} team={t} px={80} zoom={crestBox(g.league, t.id).zoom} /></span>
+        <span className="mk-esc"><Crest game={g} team={t} px={compact ? px : 80} lazy={compact} zoom={crestBox(g.league, t.id).zoom} /></span>
         <span className={cn('mk-nom', name.length > 10 && 'largo')} title={name}>{name}</span>
         {!compact && <span className="mk-inf tnum">{info?.[k] || ' '}</span>}
       </span>
@@ -72,7 +75,7 @@ export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, phase, 
   const said = pre ? `${teamName(g.league, g.away)} contra ${teamName(g.league, g.home)}, a las ${cap.big}`
     : `${teamName(g.league, g.away)} ${a ?? 'sin marcador'}, ${teamName(g.league, g.home)} ${b ?? 'sin marcador'}. ${cap.big} ${cap.sub}`;
   return (
-    <span ref={root} className={cn('mk', compact ? 'mk-comp' : 'mk-cristal mk-entra', fx.smooth && 'mk-suave', className)}>
+    <span ref={root} className={cn('mk', compact ? 'mk-comp' : 'mk-cristal mk-entra', solo && 'mk-solo', big && 'mk-big', fx.smooth && 'mk-suave', className)}>
       <span className="sr-only">{said}</span>
       <span className="mk-caja" style={{ background: B.bg }}>
         <span aria-hidden>
@@ -80,12 +83,12 @@ export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, phase, 
             <span className="mk-capa" style={{ background: `radial-gradient(39.2% 90% at 7.6% 112%, ${A.lights[0]}, transparent 70%), radial-gradient(29% 70% at 69% -10%, ${A.lights[1]}, transparent 72%)` }} />
           </span>
           <span className="mk-luz" style={{ background: `radial-gradient(30% 90% at 100% 110%, ${B.lights[0]}, transparent 70%), radial-gradient(26% 60% at 62% -14%, ${B.lights[1]}, transparent 72%)` }} />
-          <Giant game={g} side="a" color={A} /><Giant game={g} side="b" color={B} />
-          {(['a', 'b'] as const).map(k => <span key={k} data-fx={`${k}-fogo`} className="mk-fogo" style={{ background: `radial-gradient(60% 120% at ${k === 'a' ? 22 : 78}% 50%, ${solid(colors[k].lights[1])}80, transparent 70%)` }} />)}
+          <Giant game={g} side="a" color={A} px={px} lazy={compact} /><Giant game={g} side="b" color={B} px={px} lazy={compact} />
+          {g.state === 'in' && (['a', 'b'] as const).map(k => <span key={k} data-fx={`${k}-fogo`} className="mk-fogo" style={{ background: `radial-gradient(60% 120% at ${k === 'a' ? 22 : 78}% 50%, ${solid(colors[k].lights[1])}80, transparent 70%)` }} />)}
           {(['a', 'b'] as const).map(k => <span key={k} className={cn('mk-fj', k === 'a' ? 'l' : 'r')}>{colors[k].strip.map((c, i) => <i key={i} style={{ background: c }} />)}</span>)}
         </span>
         <span aria-hidden className="mk-red">
-          {team('a')}{num('a')}
+          {team('a')}{!solo && num('a')}
           <span className="mk-mz">
             <span className="mk-cap">
               {cap.live && <i className="mk-roja" />}
@@ -93,7 +96,7 @@ export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, phase, 
               {cap.sub && <span className="mk-sub">{cap.sub}</span>}
             </span>
           </span>
-          {num('b')}{team('b')}
+          {!solo && num('b')}{team('b')}
         </span>
         {!compact && <span aria-hidden className="mk-chp">{LOGOS[g.league] ? <img src={LOGOS[g.league]} alt="" /> : <b>{LEAGUE_NAME[g.league]}</b>}<span>{phase}</span></span>}
         {run && <span aria-hidden className="mk-parcial tnum">Parcial {run.pts}-0</span>}

@@ -189,6 +189,7 @@ describe('cómo va', () => {
     expect(cap('Descanso')).toEqual(['DESCANSO', 'Vuelve el 3.º', false]);
     expect(cap('Fin del 1.er cuarto')).toEqual(['Fin del 1.º', '', false]);
     expect(cap('Prórroga · 2:00')).toEqual(['2:00', 'Prórroga 1', true]);
+    expect(cap('Aplazado', 'post')).toEqual(['Aplazado', '', false]);
     expect(cap('Final (prórroga)', 'post')).toEqual(['FINAL', 'Tras una prórroga', false]);
   });
   it('la fase: la ronda si la hay y, si no, la de la temporada', () => {

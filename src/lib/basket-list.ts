@@ -1,16 +1,23 @@
-// Cómo se reparte la lista de partidos de baloncesto: uno destacado, los que quedan y los terminados. Puro: pruebas en basket-list.test.ts
+// Cómo se reparte la lista de partidos de baloncesto: el destacado, las tandas por estado y los bloques. Puro: pruebas en basket-list.test.ts
 import { madridDay } from './route';
 import type { BasketGame, BasketLeagueId, BasketSide } from './types';
 
-const COMPACT_FROM = 8; // con más partidos, tarjetas compactas por liga
 const byDate = (a: BasketGame, b: BasketGame) => +new Date(a.date) - +new Date(b.date);
+const RANK = { in: 0, pre: 1, post: 2 };
+const byState = (a: BasketGame, b: BasketGame) => RANK[a.state] - RANK[b.state] || byDate(a, b);
 
-export interface ListPlan { hero: BasketGame | null; live: BasketGame[]; next: BasketGame[]; done: BasketGame[]; compact: boolean }
-// El destacado es el que está en juego (el que empezó antes) o, si no hay, el siguiente. Con sólo terminados no hay destacado
-export function planList(games: BasketGame[]): ListPlan {
-  const of = (s: BasketGame['state']) => games.filter(g => g.state === s).sort(byDate);
-  const live = of('in'), next = of('pre'), hero = live[0] ?? next[0] ?? null;
-  return { hero, live: live.filter(g => g !== hero), next: next.filter(g => g !== hero), done: of('post'), compact: games.length > COMPACT_FROM };
+// El destacado: el primero que está en juego o, si no hay, el próximo. Con sólo terminados no hay
+export const heroOf = (games: BasketGame[]): BasketGame | null => [...games].filter(g => g.state !== 'post').sort(byState)[0] ?? null;
+
+// Las tandas de una lista, cada una en sus filas: las tarjetas por jugar llevan cuotas debajo y son más altas, y mezcladas dejaban huecos. En juego,
+// próximos y terminados; por hora se respeta la hora y sólo se parte donde cambia el estado
+export function runsOf(games: BasketGame[], hour = false): { state: BasketGame['state']; games: BasketGame[] }[] {
+  const out: { state: BasketGame['state']; games: BasketGame[] }[] = [];
+  for (const g of [...games].sort(hour ? (a, b) => byDate(a, b) || RANK[b.state] - RANK[a.state] : byState)) {
+    const last = out[out.length - 1];
+    if (last?.state === g.state) last.games.push(g); else out.push({ state: g.state, games: [g] });
+  }
+  return out;
 }
 
 // Cómo se agrupa la lista, a elección de quien la mira
@@ -25,11 +32,12 @@ export function roundGames(day: string, today: BasketGame[], tomorrow: BasketGam
 }
 
 export interface GameGroup { key: string; league: BasketLeagueId; day: string | null; games: BasketGame[]; live: number; late: string | null }
-// Un bloque por liga (y, por jornada, por día de la liga), en el orden de las ligas y primero los que tienen algo en juego.
+// Un bloque por liga (y, por jornada, por día de la liga), en el orden de las ligas: primero el del destacado, luego los que tienen
+// algo en juego y al final los que ya han terminado.
 // late: el día de España al que pasan los de madrugada, si la jornada cambia de día
 export function groupGames(games: BasketGame[], by: 'league' | 'round', order: BasketLeagueId[]): GameGroup[] {
-  const map = new Map<string, GameGroup>();
-  for (const g of [...games].sort((a, b) => Number(b.state === 'in') - Number(a.state === 'in') || byDate(a, b))) {
+  const map = new Map<string, GameGroup>(), hero = heroOf(games);
+  for (const g of [...games].sort(byState)) {
     const day = by === 'round' ? roundDay(g) : null, key = day ? `${g.league}:${day}` : g.league, spain = madridDay(g.date);
     const x = map.get(key) ?? { key, league: g.league, day, games: [], live: 0, late: null };
     x.games.push(g);
@@ -37,7 +45,8 @@ export function groupGames(games: BasketGame[], by: 'league' | 'round', order: B
     if (day && spain > day) x.late = spain;
     map.set(key, x);
   }
-  return [...map.values()].sort((a, b) => Number(b.live > 0) - Number(a.live > 0) || order.indexOf(a.league) - order.indexOf(b.league) || (a.day ?? '').localeCompare(b.day ?? ''));
+  const rank = (x: GameGroup) => (hero && x.games.includes(hero) ? 0 : 1 + RANK[x.games[0].state]);
+  return [...map.values()].sort((a, b) => rank(a) - rank(b) || order.indexOf(a.league) - order.indexOf(b.league) || (a.day ?? '').localeCompare(b.day ?? ''));
 }
 
 // Nombres cortos que no dicen de qué equipo se habla. La Euroliga manda «Real», «Hapoel» o «Virtus», y en la EuroCup hay dos Roma: por el
@@ -52,10 +61,10 @@ const european = (league: BasketLeagueId) => league === 'euroleague' || league =
 export const teamName = (league: BasketLeagueId, t: Named) => (!european(league) ? t.name : CLUB[t.id] ?? (VAGUE.test(t.name.trim()) ? t.alt?.[0] || t.name : t.name));
 
 // El nombre para las tarjetas. En la NBA, la WNBA y la NBL el primer nombre alternativo es el apodo («Trail Blazers»). En la NBL hay cuatro
-// que no identifican: Hawks y Kings también son de la NBA, y Phoenix y United no dicen la ciudad
-const NBL_FULL = ['4', '9', '8', '5'];
+// que no identifican: Hawks y Kings también son de la NBA, y Phoenix y United no dicen la ciudad («South East Melbourne Phoenix» entero no cabe)
+const NBL_FULL = ['4', '9', '5'], NBL_SHORT: Record<string, string> = { 8: 'SE Melbourne' };
 export const teamLabel = (g: Pick<BasketGame, 'league'>, t: BasketSide) =>
-  (european(g.league) || (g.league === 'nbl' && NBL_FULL.includes(t.id)) ? teamName(g.league, t) : t.alt?.[0] || t.name);
+  (g.league === 'nbl' && NBL_SHORT[t.id]) || (european(g.league) || (g.league === 'nbl' && NBL_FULL.includes(t.id)) ? teamName(g.league, t) : t.alt?.[0] || t.name);
 
 // El marcador como número, o null si no ha llegado: un hueco no es un 0
 export const pointsOf = (t: BasketSide) => (t.score != null && t.score.trim() !== '' && Number.isFinite(Number(t.score)) ? Number(t.score) : null);
