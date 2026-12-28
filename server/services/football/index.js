@@ -19,6 +19,7 @@ const Props = require('./props');
 const { hits, playerIndex, queryOf } = require('../../shared/search');
 const { footballNews, squadOf } = require('./news');
 const season = require('./season');
+const { stageOf, statusOf, incidents, firstLeg, ranksOf } = require('./marcador');
 
 // En este orden salen en la lista de partidos
 const LEAGUES = [
@@ -111,51 +112,13 @@ function teamOf(x, state, national = false) {
     id: String(t.id || ''), name: nat?.[0] || t.displayName || t.name || '', short: nat?.[0] || t.shortDisplayName || t.displayName || '', abbr: t.abbreviation || '',
     logo: t.logo || t.logos?.[0]?.href || '', color: hex(t.color), alt: hex(t.alternateColor),
     score: state === 'pre' ? null : num(x.score), winner: !!x.winner,
+    pens: state === 'pre' ? null : num(x.shootoutScore), // los de la tanda, si la hay
     // form: últimos resultados, el más reciente al final (G, E o P); record: ganados-empatados-perdidos en la competición
     form: String(x.form || '').replace(/W/g, 'G').replace(/D/g, 'E').replace(/L/g, 'P'),
     record: (x.records || []).find(r => r.type === 'total')?.summary || '',
     // Cómo lo pueden llamar las casas ("Atlético Madrid", "Atlético", "ATM")
     alts: [...new Set([...(nat || []), t.displayName, t.shortDisplayName, t.name, t.location, t.abbreviation, ...(national ? [] : clubAlts(t))].filter(Boolean))]
   };
-}
-
-const STAGES = {
-  'league-phase': 'Fase de liga', 'knockout-round-playoffs': 'Eliminatoria previa', 'round-of-32': 'Dieciseisavos de final',
-  'round-of-16': 'Octavos de final', quarterfinals: 'Cuartos de final', semifinals: 'Semifinales', final: 'Final'
-};
-const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
-// Fase o ronda. En las ligas el slug es la temporada ("2026-27-laliga") y ESPN no da la jornada
-function stageOf(slug) {
-  const s = String(slug || '').replace(/^playoffs-+/, '');
-  if (!s || /^\d{4}/.test(s)) return '';
-  if (STAGES[s]) return STAGES[s];
-  const m = s.match(/^(\w+)-round$/);
-  if (m && ORDINAL.includes(m[1])) return `${ORDINAL.indexOf(m[1]) + 1}.ª ronda`;
-  return s.replace(/-+/g, ' ').replace(/^./, c => c.toUpperCase());
-}
-
-// Estado en español: el minuto si se está jugando
-function statusOf(status) {
-  const t = status?.type || {}, n = t.name || '';
-  if (/HALFTIME/.test(n)) return 'Descanso';
-  if (/POSTPONED/.test(n)) return 'Aplazado';
-  if (/CANCEL/.test(n)) return 'Cancelado';
-  if (/SUSPENDED|ABANDONED/.test(n)) return 'Suspendido';
-  if (/SHOOTOUT/.test(n) && t.state === 'in') return 'Penaltis';
-  if (/PEN/.test(n) && t.state === 'post') return 'Final (penaltis)';
-  if (/AET/.test(n)) return 'Final (prórroga)';
-  if (t.state === 'post') return 'Final';
-  if (t.state === 'in') return /EXTRA/.test(n) ? `Prórroga ${status.displayClock || ''}`.trim() : status.displayClock || t.shortDetail || 'En juego';
-  return '';
-}
-
-// Goles y tarjetas del marcador (la ficha los saca de keyEvents, con los cambios)
-function incidents(c) {
-  return (c.details || []).flatMap(d => {
-    const type = String(d.type?.text || '');
-    const kind = d.ownGoal ? 'owngoal' : /goal/i.test(type) ? (d.penaltyKick ? 'penalty' : 'goal') : d.redCard || /red card/i.test(type) ? 'red' : /yellow/i.test(type) ? 'yellow' : null;
-    return kind ? [{ kind, minute: d.clock?.displayValue || '', team: String(d.team?.id || ''), player: d.athletesInvolved?.[0]?.displayName || '' }] : [];
-  });
 }
 
 function matchOf(lg, e) {
@@ -264,7 +227,7 @@ async function detail(id) {
   const match = matchOf(lg, { id: ev, date: h.date, season: j.header?.season, competitions: [{ ...h, venue: j.gameInfo?.venue }] });
   if (!match) throw fail('Partido no encontrado', 404);
   const timeline = (j.keyEvents || []).flatMap(k => {
-    const kind = kindOf(k);
+    const kind = k.shootout ? null : kindOf(k); // la tanda no son goles del partido
     if (!kind) return [];
     const who = (k.participants || []).map(p => p.athlete?.displayName).filter(Boolean);
     // En los goles el segundo es quien da la asistencia; en los cambios, el que sale
@@ -296,7 +259,10 @@ async function detail(id) {
   const form = Object.fromEntries((j.lastFiveGames || []).map(x => [String(x.team?.id || ''), (x.events || []).map(pastGame).sort((p, q) => q.date.localeCompare(p.date))]));
   const h2h = (j.headToHeadGames || []).flatMap(x => (x.events || []).map(v => ({ ...pastGame(v), team: String(x.team?.id || '') })))
     .sort((p, q) => q.date.localeCompare(p.date)).slice(0, 10);
-  const out = { match, timeline, stats, lineups, shots, form, h2h, attendance: num(j.gameInfo?.attendance) || null, hasStandings: !!j.standings?.groups?.length };
+  const out = {
+    match, timeline, stats, lineups, shots, form, h2h, attendance: num(j.gameInfo?.attendance) || null, hasStandings: !!j.standings?.groups?.length,
+    firstLeg: firstLeg({ id: ev, ...h }, form), ranks: ranksOf(j.standings, [match.home.id, match.away.id])
+  };
   return lg.national ? spanishNames(lg, h.date, out) : out;
 }
 
