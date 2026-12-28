@@ -3,13 +3,13 @@
 // agrupados por evento con el principal arriba y, al pulsar uno, su ficha: comparativa de los luchadores con lo que dice el
 // modelo, recomendaciones, cuotas de Winamax, Betway y Bet365 y noticias. Como fútbol y baloncesto, con Partidos / Recomendaciones / Noticias.
 import { useCardOdd, useSlipSides } from '@/lib/card-odds';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { sectionId, useApp, useLostMatch, useRouteDay, useRouteMatch, useSections } from '@/lib/app-context';
 import { useBackLayer } from '@/lib/history';
 import { cn } from '@/lib/format';
-import type { MmaCard, MmaFight, MmaFighter, MmaOrg } from '@/lib/types';
+import type { MmaCard, MmaFight, MmaFighter, MmaFighterCard, MmaOrg } from '@/lib/types';
 import { cardDays, cardDaysText, cardKeyOf, defaultCard } from '@/lib/mma-cards';
 import { MmaCardStrip } from '@/components/MmaCardStrip';
 import { SportOdds } from '@/components/BasketOdds';
@@ -18,11 +18,18 @@ import { MatchNews, NewsDay } from '@/components/MatchNews';
 import { useMedia } from '@/lib/use-media';
 import { MmaFighterSheet } from '@/components/MmaFighterSheet';
 import { MmaSpotlight } from '@/components/MmaSpotlight';
-import { fightTime, weightEs, METHOD_ES, resultShort, surname, targetOfFight, winnerText } from '@/components/mma';
+import { MmaFightCard, MmaNewsHead, MmaPoster } from '@/components/MmaPoster';
+import { OrgLogo, withoutOrg } from '@/components/mma-logos';
+import { fightCap, fightTime, weightEs, METHOD_ES, surname, targetOfFight } from '@/components/mma';
 import { mmaPhoto } from '@/components/Faces';
-import { SheetScroll, CompetitionBlock, LiveSection, addDays, MatchCard, ModeSwitch, longDay, OddsLegend, NoGames, Scoreboard, SheetTabs, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
+import { FavStar } from '@/components/Favorites';
+import { PickAvatar } from '@/components/PickParts';
+import { SheetScroll, CompetitionBlock, LiveSection, addDays, ModeSwitch, longDay, OddsLegend, NoGames, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
 import { Badge, Button, ErrorBox, Loading } from '@/components/ui';
-import { Panel, TvFrame, TvHeader, panel } from '@/components/viz';
+import { Panel, panel } from '@/components/viz';
+import { MMA_COLORS, mmaFade, type MmaSide } from '@/lib/mma-colors';
+import { teamTint } from '@/lib/basket-colors';
+import './basket/moderno.css';
 import { GamesSkeleton, MatchSkeleton } from '@/components/Skeletons';
 import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
@@ -119,11 +126,13 @@ export default function MmaFights() {
   const whenOf = (g: MmaFight) => (twoDays && g.org !== 'wow' ? `${new Date(g.date).toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' })} ${fightTime(g)}` : fightTime(g));
   // Noticias del día: las de los dos luchadores de cada combate (por si uno se lesiona o se cae del cartel), por evento
   if (mode === 'news') {
+    const day = [...liveNow, ...byEvent.flatMap(([, list]) => list)];
+    const head = (id: string) => { const g = day.find(x => x.id === id); return g ? <MmaNewsHead f={g} when={fightCap(g)?.big ?? whenOf(g)} /> : null; };
     return (
       <div className="flex min-w-0 flex-col gap-5">{modes}
         {strip}
         {games.isLoading ? <GamesSkeleton app="mma" /> : games.error ? <ErrorBox error={games.error} />
-          : <NewsDay sport="mma" games={[...liveNow, ...byEvent.flatMap(([, list]) => list)].map(g => ({
+          : <NewsDay sport="mma" head={head} games={day.map(g => ({
             id: g.id, title: `${g.a.name} vs ${g.b.name}`, when: `${g.event} · ${g.cancelled ? 'Cancelado' : whenOf(g)}`, teams: [newsSide(g.a), newsSide(g.b)]
           }))} />}
       </div>
@@ -140,17 +149,18 @@ export default function MmaFights() {
 
   const toggle = (k: string) => { const n = closed.includes(k) ? closed.filter(x => x !== k) : [...closed, k]; setClosed(n); savePref('mma-closed', n); };
   const setOrg = (id: MmaOrg, v: boolean) => { const n = { ...orgs, [id]: v }; setOrgs(n); savePref('mma-orgs', n); };
-  const card = (g: MmaFight, featured?: boolean) => {
-    const st = stateOf(g), r = g.result;
-    const side = (f: MmaFighter, w: 'a' | 'b') => ({ name: f.name, alt: surname(f.name), logo: f.flag, win: !!r && r.winner === w, lose: st === 'post' && !!r && r.winner != null && r.winner !== w });
+  // Cada combate, su cartel: la hora y el peso en la cápsula (o cómo va o acabó) y arriba si es el principal y si es por el título
+  const card = (g: MmaFight) => {
+    const cap = fightCap(g), weight = weightEs(g.weightClass);
+    const tags: [ReactNode, ReactNode] = [g.cardPos === 1 ? 'Principal' : g.cardPos === 2 ? 'Co-principal' : null, g.title ? 'Por el título' : g.rounds >= 5 ? '5 asaltos' : null];
     return (
-      <MatchCard key={g.id} state={st} inSlip={slipSides(g.id)} onClick={() => openFight(g.id)} onOdd={s => addOdd(targetOfFight(g), s)} odds={showOdds && !g.cancelled ? board.data?.[g.id] : null} noOdds={showOdds && board.data && !g.cancelled ? cardNote(g.date, { sport: 'mma' }, settings) : null} featured={featured}
-        competition={featured ? g.event : undefined} tag={g.cardPos === 1 ? 'Principal' : g.cardPos === 2 ? 'Co-principal' : undefined}
-        time={g.cancelled ? 'Cancelado' : st === 'pre' ? whenOf(g) : st === 'live' ? 'En juego' : 'Final'}
-        status={st === 'post' ? [resultShort(g), weightEs(g.weightClass)].filter(Boolean).join(' · ') : st === 'live' ? g.status : [weightEs(g.weightClass), g.rounds >= 5 ? '5 asaltos' : ''].filter(Boolean).join(' · ')}
-        a={side(g.a, 'a')} b={side(g.b, 'b')} />
+      <MmaFightCard key={g.id} f={g} when={cap?.big ?? whenOf(g)} sub={g.state === 'pre' || g.cancelled ? weight : cap?.sub || weight} tags={tags}
+        odds={showOdds && !g.cancelled ? board.data?.[g.id] : null} note={showOdds && board.data && !g.cancelled ? cardNote(g.date, { sport: 'mma' }, settings) : null}
+        inSlip={slipSides(g.id)} onOpen={() => openFight(g.id)} onOdd={s => addOdd(targetOfFight(g), s)} />
     );
   };
+  // Sin recomendaciones del día (lo normal hasta 48 h antes), la columna de al lado se esconde (empty:hidden) y los carteles cogen todo el ancho
+  const cardGrid = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,340px),1fr))] gap-x-5 gap-y-6';
   return (
     <div className="flex flex-col gap-5">
       {modes}
@@ -162,7 +172,7 @@ export default function MmaFights() {
         <Toggle on={showOdds} onChange={v => { setShowOdds(v); savePref('mma-odds', v); }} label="Cuotas" />
       </StateFilterBar>
       {showOdds && !!shown.length && <OddsLegend />}
-      <div className={cn('grid items-start gap-4', side && 'grid-cols-[minmax(0,1fr)_minmax(300px,380px)]')}>
+      <div className={cn('grid items-start gap-4', side && 'grid-cols-[minmax(0,1fr)_auto]')}>
       <div className="flex min-w-0 flex-col gap-5">
       {games.isLoading ? <GamesSkeleton app="mma" /> : games.error ? <ErrorBox error={games.error} />
         : !shown.length ? (
@@ -175,16 +185,16 @@ export default function MmaFights() {
               : <NoGames app="mma" text={noGamesText('mma', date)} next={nextDay} onDay={setDate} />
         )
           : <>
-            {!!liveNow.length && <LiveSection count={liveNow.length}>{liveNow.map(g => card(g, true))}</LiveSection>}
+            {!!liveNow.length && <LiveSection count={liveNow.length}>{liveNow.map(g => card(g))}</LiveSection>}
             {byEvent.map(([k, list]) => (
-              <CompetitionBlock key={k} id={sectionId(k)} name={list[0].event} sub={[list[0].orgName, list[0].city].filter(Boolean).join(', ')}
-                count={list.length} open={!closed.includes(k)} onToggle={() => toggle(k)}>
+              <CompetitionBlock key={k} id={sectionId(k)} name={withoutOrg(list[0].event, list[0].orgName)} sub={list[0].city || undefined}
+                mark={<OrgLogo org={list[0].org} className="h-4 text-zinc-50" />} count={list.length} open={!closed.includes(k)} onToggle={() => toggle(k)} grid={cardGrid}>
                 {list.map(g => card(g))}
               </CompetitionBlock>
             ))}
           </>}
       </div>
-      {side && <div className="sticky top-0 flex min-w-0 flex-col gap-4"><MmaDayPicks date={date} onOpen={openFight} /></div>}
+      {side && <div className="sticky top-0 flex w-[min(380px,30vw)] min-w-[300px] flex-col gap-4 empty:hidden"><MmaDayPicks date={date} onOpen={openFight} /></div>}
       </div>
     </div>
   );
@@ -199,22 +209,29 @@ function FightDetail({ f, onClose }: { f: MmaFight; onClose: () => void }) {
   const [sheet, setSheet] = useState<string | null>(null);
   useBackLayer(!!sheet, () => setSheet(null));
   const t = targetOfFight(f);
-  if (sheet) return <MmaFighterSheet key={sheet} id={sheet} backLabel="Combate" onBack={() => setSheet(null)} onFighter={setSheet} />;
+  if (sheet) return <MmaFighterSheet key={sheet} id={sheet} side={sheet === f.b.id ? 'b' : 'a'} backLabel="Combate" onBack={() => setSheet(null)} onFighter={setSheet} />;
   const done = st === 'post' || !!f.cancelled;
-  // Su foto en grande con la bandera en la esquina (sin foto, sus iniciales)
-  const side = (x: MmaFighter) => ({ name: x.name, short: x.record, logo: x.flag, person: true, photo: mmaPhoto(x) });
+  const cap = fightCap(f);
+  const tabs: [Tab, string][] = [['tape', 'Comparativa'], ...(st === 'pre' && !f.cancelled ? [['picks', 'Recomendaciones']] as [Tab, string][] : []), ...(done ? [] : [['odds', 'Cuotas']] as [Tab, string][]), ['news', 'Noticias']];
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-3">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
       <SheetScroll />
-      <button onClick={onClose} className="flex w-fit cursor-pointer items-center gap-1.5 text-sm text-zinc-400 transition hover:text-zinc-100"><ArrowLeft size={16} />Volver a combates</button>
-      <Scoreboard competition={f.event} detail={[f.orgName, weightEs(f.weightClass), `${f.rounds} asaltos`, f.city].filter(Boolean).join(' · ')} state="pre"
-        a={side(f.a)} b={side(f.b)}
-        center={f.cancelled ? 'Cancelado' : st === 'pre' ? fightTime(f) : st === 'live' ? 'En juego' : f.result?.method ? METHOD_ES[f.result.method] : 'Final'}
-        centerSub={st === 'pre' && !f.cancelled ? new Date(f.date).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) : st === 'live' ? f.status : [winnerText(f), resultShort(f)].filter(Boolean).join(' · ')}>
-        <SheetTabs value={tab} onChange={setTab} items={[
-          ['tape', 'Comparativa'], ...(st === 'pre' && !f.cancelled ? [['picks', 'Recomendaciones']] as [Tab, string][] : []), ...(done ? [] : [['odds', 'Cuotas']] as [Tab, string][]), ['news', 'Noticias'] as [Tab, string]
-        ]} right={<Button size="sm" onClick={() => openBet({ sport: 'mma', league: f.orgName, event: t.event })}><Plus size={14} /><span className="max-sm:sr-only">Apuesta</span></Button>} />
-      </Scoreboard>
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={onClose} className="flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap text-[15px] font-semibold text-zinc-300 transition hover:text-zinc-50"><ArrowLeft size={17} />Volver<span className="max-sm:sr-only"> a combates</span></button>
+        <Button size="sm" className="ml-auto" onClick={() => openBet({ sport: 'mma', league: f.orgName, event: t.event })}><Plus size={14} /><span className="max-sm:sr-only">Apuesta</span></Button>
+      </div>
+      <h1 className="sr-only">{f.a.name} contra {f.b.name}</h1>
+      <MmaPoster big f={f} className="vt-partido" when={cap?.big ?? fightTime(f)}
+        sub={cap ? cap.sub : new Date(f.date).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' })}
+        top={<><b>{f.event}</b><small>{[weightEs(f.weightClass), `${f.rounds} asaltos`, f.title ? 'por el título' : '', f.city].filter(Boolean).join(' · ')}</small></>}
+        org={<><OrgLogo org={f.org} className="h-3" />{f.cardPos === 1 ? ' · principal' : f.cardPos === 2 ? ' · co-principal' : ''}</>}
+        corner={k => <FavStar name={f[k].name} logo={f[k].flag} className="shrink-0 text-white/60 hover:bg-white/10 hover:text-white" />} />
+      <div role="tablist" aria-label="Secciones del combate" className="no-scrollbar flex overflow-x-auto rounded-xl bg-surface p-[5px] sm:gap-1.5">
+        {tabs.map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+            className={cn('min-h-11 flex-auto cursor-pointer whitespace-nowrap rounded-[9px] px-[5px] text-[13px] font-semibold transition sm:px-4 sm:text-[15px]', tab === id ? 'bg-zinc-100 text-zinc-950' : 'text-zinc-400 hover:text-zinc-50')}>{label}</button>
+        ))}
+      </div>
       {tab === 'tape' ? <Tape f={f} onFighter={setSheet} /> : tab === 'odds' ? <SportOdds target={t} /> : tab === 'news' ? <MatchNews sport="mma" teams={[newsSide(f.a), newsSide(f.b)]} /> : <MmaPicksPanel m={f} onOdds={() => setTab('odds')} />}
     </div>
   );
@@ -228,33 +245,46 @@ function Tape({ f, onFighter }: { f: MmaFight; onFighter: (id: string) => void }
   const qb = useQuery({ queryKey: ['mma', 'fighter', f.b.id], queryFn: () => window.api.mma.fighter(f.b.id), staleTime: 30 * 60e3, retry: false });
   const ea = qa.data?.rating?.elo ?? null, eb = qb.data?.rating?.elo ?? null;
   return (
-    <div className="flex flex-col gap-2.5">
-      {pre && picks.data?.pred && <TvFrame><TvHeader title="Lo que dice el modelo" sub={`fiabilidad ${picks.data.pred.reliability}`}><PredBlock m={f} pred={picks.data.pred} /></TvHeader></TvFrame>}
+    <div className="flex flex-col gap-3">
+      {pre && picks.data?.pred && <Panel title="Lo que dice el modelo" aside={`fiabilidad ${picks.data.pred.reliability}`}><div className="p-4"><PredBlock m={f} pred={picks.data.pred} /></div></Panel>}
       <MmaSpotlight f={f} eloA={ea} eloB={eb} cardA={qa.data} cardB={qb.data} onFighter={onFighter} />
-      <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-        {([[f.a, qa], [f.b, qb]] as const).map(([x, q]) => (
-          <div key={x.id} className={cn(panel, 'overflow-hidden')}>
-            <div className="flex items-center gap-2.5 border-b border-zinc-800 bg-zinc-900 px-3.5 py-2 text-zinc-50">
-              <button onClick={() => onFighter(x.id)} title="Ver su ficha" className="min-w-0 flex-1 cursor-pointer truncate text-left text-[15px] font-semibold hover:text-amber-400">{x.name}</button>
-              <span className="font-mono text-[13px] font-bold text-zinc-400">{x.record}</span>
-            </div>
-            {q.isLoading ? <div className="px-4"><Loading /></div> : !q.data?.history.length ? <div className="px-3.5 py-2.5 text-[13px] text-zinc-500">Sin combates en el historial.</div> : (
-              <div className="divide-y divide-zinc-800/60">
-                {q.data.history.slice(0, 5).map(h => (
-                  <div key={h.id} className="flex items-center gap-2.5 px-3.5 py-1.5 text-[13px]">
-                    <Badge tone={h.result === 'G' ? 'success' : h.result === 'P' ? 'danger' : 'neutral'}>{h.result === 'N' ? 'NC' : h.result}</Badge>
-                    <div className="min-w-0 flex-1"><div className="truncate">vs {surname(h.opponent.name)}</div><div className="truncate text-xs text-zinc-500">{h.event}</div></div>
-                    <span className="shrink-0 text-xs text-zinc-400">{[METHOD_ES[h.method], h.round ? `R${h.round}` : ''].filter(Boolean).join(' ')}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        {([['a', qa], ['b', qb]] as const).map(([k, q]) => <LastFights key={k} x={f[k]} side={k} q={q} onFighter={onFighter} />)}
       </div>
       <Panel title="Sobre estos datos">
         <p className="px-4 py-2.5 text-[13px] text-zinc-400">El Elo y el historial salen de los combates de UFC, PFL y WOW desde 2016. ESPN no da el método de cada victoria ni la edad, la altura o el peso; WOW sí.</p>
       </Panel>
+    </div>
+  );
+}
+
+// Los últimos cinco combates de uno, con la cabecera de su color (rojo el primero, azul el segundo) y sus filas teñidas
+function LastFights({ x, side, q, onFighter }: { x: MmaFighter; side: MmaSide; q: UseQueryResult<MmaFighterCard>; onFighter: (id: string) => void }) {
+  const c = MMA_COLORS[side];
+  return (
+    <div className={cn(panel, 'overflow-hidden')}>
+      <div className="flex items-center gap-3 px-4 py-3 text-white" style={{ background: mmaFade(side) }}>
+        <PickAvatar photo={mmaPhoto(x)} name={x.name} badge={x.flag || undefined} />
+        <button onClick={() => onFighter(x.id)} title="Ver su ficha" className="min-w-0 flex-1 cursor-pointer text-left hover:underline">
+          <span className="block truncate text-base font-extrabold uppercase tracking-[.02em]">{surname(x.name)}</span>
+          <span className="block truncate text-xs text-white/75">{x.name.split(' ')[0]} · últimos combates</span>
+        </button>
+        <span className="shrink-0 text-[15px] font-bold tnum">{x.record}</span>
+      </div>
+      {q.isLoading ? <div className="px-4"><Loading /></div> : !q.data?.history.length ? <div className="px-4 py-3 text-[13px] text-zinc-500">Sin combates en el historial.</div> : (
+        <div className="divide-y divide-white/[.06]">
+          {q.data.history.slice(0, 5).map(h => (
+            <div key={h.id} className="flex items-center gap-3 px-4 py-2 text-[13px]" style={teamTint(c.bar, '40%')}>
+              <Badge tone={h.result === 'G' ? 'success' : h.result === 'P' ? 'danger' : 'neutral'}>{h.result === 'N' ? 'NC' : h.result}</Badge>
+              <div className="min-w-0 flex-1">
+                <button onClick={() => onFighter(h.opponent.id)} title="Ver su ficha" className="block max-w-full cursor-pointer truncate text-left font-semibold text-zinc-100 hover:underline">vs {surname(h.opponent.name)}</button>
+                <div className="truncate text-xs text-zinc-500">{h.event}</div>
+              </div>
+              <span className="shrink-0 text-xs text-zinc-400">{[METHOD_ES[h.method], h.round ? `R${h.round}` : ''].filter(Boolean).join(' ')}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

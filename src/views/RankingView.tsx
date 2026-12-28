@@ -10,6 +10,8 @@ import type { PublicBet, RankingList, RankingPeriod, RankingRow, RankingSort, Ra
 import { askLogin, useUser } from '@/components/AuthGate';
 import { usePublicProfile } from '@/components/PublicProfile';
 import { Badge, Button, Empty, ErrorBox, Loading, PageHeader, panelCls, Stat, Tabs } from '@/components/ui';
+import '@/views/basket/moderno.css';
+import '@/views/paginas.css';
 
 const PERIODS: { value: RankingPeriod; label: string }[] = [{ value: '30', label: '30 días' }, { value: '90', label: '3 meses' }, { value: 'all', label: 'Siempre' }];
 const PERIOD_TEXT: Record<RankingPeriod, string> = { '30': 'en los últimos 30 días', '90': 'en los últimos 3 meses', all: 'desde siempre' };
@@ -21,7 +23,7 @@ const signedPct = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${pct(Math.
 
 export default function RankingView() {
   const { viewParam } = useApp();
-  return viewParam ? <Profile name={viewParam} /> : <Board />;
+  return <div className="bk-moderno pg">{viewParam ? <Profile name={viewParam} /> : <Board />}</div>;
 }
 
 // La inicial del nombre en un círculo; los tres primeros, con el borde del acento

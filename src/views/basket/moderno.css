@@ -1,7 +1,8 @@
 /* Aspecto de prueba del apartado de baloncesto (27-12-2026, a petición de Hugo): el de las referencias de Roberto (docs/referencias/) y el
-   marcador, llevado a toda la sección. Sólo vale dentro de .bk-moderno (App.tsx: Partidos, Recomendaciones, Noticias, la ficha y Jugadores
-   de baloncesto) y cambia las piezas comunes por sus marcas (ui-panel, ui-chip, ui-seg…, de ui.tsx, viz.tsx y sport.tsx): los otros deportes
-   siguen igual. Va fuera de las capas de Tailwind, así que manda sobre sus clases sin !important */
+   marcador, llevado a toda la sección, y desde el 28-12-2026 también a la de MMA. Sólo vale dentro de .bk-moderno (App.tsx: Partidos,
+   Recomendaciones, Noticias, la ficha y Jugadores de baloncesto y de MMA) y cambia las piezas comunes por sus marcas (ui-panel, ui-chip,
+   ui-seg…, de ui.tsx, viz.tsx y sport.tsx): los otros deportes siguen igual. Va fuera de las capas de Tailwind, así que manda sobre sus
+   clases sin !important */
 .bk-moderno { --bk-pista: #1a1a1f; --bk-claro: #ececf0; --bk-claro-tx: #121215; --bk-sel: #2f2f37; --bk-linea: #ffffff14; }
 
 /* El título de la sección, grande */
@@ -20,6 +21,11 @@
 .bk-moderno .ui-dia.is-on { background: var(--bk-claro); color: var(--bk-claro-tx); }
 .bk-moderno .ui-dia.is-on .tnum { color: #60606c; }
 .bk-moderno .ui-flecha { width: 44px; height: 44px; border-radius: 9px; background: var(--bk-pista); box-shadow: none; }
+/* La tira de carteleras de MMA (MmaCardStrip): igual, la elegida en claro */
+.bk-moderno .ui-cartelera { min-height: 52px; justify-content: center; padding: 7px 16px; border-radius: 9px; }
+.bk-moderno .ui-cartelera > span:first-child { font-size: 15px; font-weight: 700; }
+.bk-moderno .ui-cartelera.is-on { background: var(--bk-claro); color: var(--bk-claro-tx); }
+.bk-moderno .ui-cartelera.is-on .ui-cartelera-x { color: #60606c; }
 
 /* Filtros: sin contorno, el elegido sobre gris (lo secundario no va en claro) */
 .bk-moderno .ui-chip { height: 40px; padding: 0 15px; border: 0; border-radius: 9px; font-size: 14px; font-weight: 600; background: transparent; }

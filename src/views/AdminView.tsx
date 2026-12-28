@@ -9,6 +9,8 @@ import Bet365Tab from '@/views/admin/Bet365Tab';
 import ChecksTab from '@/views/admin/ChecksTab';
 import SourcesTab from '@/views/admin/SourcesTab';
 import UsageTab from '@/views/admin/UsageTab';
+import '@/views/basket/moderno.css';
+import '@/views/paginas.css';
 
 // El canal de Telegram tiene su propia pantalla (TelegramView, /telegram) desde el 15-12-2026
 type Tab = 'users' | 'activity' | 'weekly' | 'model' | 'bet365' | 'checks' | 'sources' | 'usage';
@@ -22,9 +24,9 @@ export default function AdminView() {
   const [tab, setTab] = useState<Tab>(() => FROM_PARAM[viewParam ?? ''] ?? 'users');
   useEffect(() => { const t = FROM_PARAM[viewParam ?? '']; if (t) setTab(t); }, [viewParam]);
   return (
-    <>
+    <div className="bk-moderno pg">
       <PageHeader title="Administración" subtitle="Cuentas de los usuarios, registro de lo que ocurre en la app, resumen semanal y acierto del modelo, comprobaciones, fuentes de datos y uso" />
-      <div className="mb-4">
+      <div className="ui-nav pg-muchas fade-r mb-4">
         <Tabs value={tab} onChange={setTab} items={[{ value: 'users', label: 'Usuarios' }, { value: 'activity', label: 'Actividad' }, { value: 'weekly', label: 'Resumen semanal' }, { value: 'model', label: 'Acierto del modelo' }, { value: 'bet365', label: 'Bet365' }, { value: 'checks', label: 'Comprobaciones' }, { value: 'sources', label: 'Fuentes' }, { value: 'usage', label: 'Uso' }]} />
       </div>
       {tab === 'users' && <UsersTab />}
@@ -35,6 +37,6 @@ export default function AdminView() {
       {tab === 'checks' && <ChecksTab />}
       {tab === 'sources' && <SourcesTab />}
       {tab === 'usage' && <UsageTab />}
-    </>
+    </div>
   );
 }

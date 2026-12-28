@@ -1,27 +1,32 @@
 // Recomendaciones de MMA: la apuesta más fiable de un combate, las más fáciles y las más complicadas, y las mejores del día.
 // Todo se calcula en el servicio (server/services/mma/picks.js: Elo de los luchadores + cuotas); aquí sólo se enseña y se manda
 // al cupón. Las piezas de cada fila son las de tenis y fútbol.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ChevronRight, Plus } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import { useStarted } from '@/lib/use-started';
 import { cn, odd } from '@/lib/format';
+import { sized } from '@/lib/img';
 import { verdictOf } from '@/lib/value';
+import { MMA_COLORS, mmaFade, mmaSplit } from '@/lib/mma-colors';
+import { OrgLogo } from './mma-logos';
 import { logPredictions, mmaPredictions } from '@/lib/predictions';
-import type { MmaDayPick, MmaFight, MmaLineRow, MmaPick, MmaPred } from '@/lib/types';
+import type { PlanPick } from '@/lib/plan';
+import type { MmaDayPick, MmaFight, MmaFighter, MmaLineRow, MmaPick, MmaPred } from '@/lib/types';
 import { esTime, madridDay, surname } from './mma';
+import { mmaPhoto } from './Faces';
 import { RefreshOdds } from './RefreshOdds';
 import { PickRow, ValueChip } from './TennisPicks';
 import { ReliabilityMeter } from './ValuePanel';
 import { Empty, ErrorBox, Loading, Select, chip } from './ui';
 import { SaveStar } from './SavedPicks';
 import { mmaPlanPick, modeloOf } from '@/lib/plan-sources';
-import { TvBand, TvFrame, TvHeader, TvStat } from './viz';
+import { Panel, TvBand, TvFrame, TvHeader } from './viz';
 import { PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
 import { useMember } from './AuthGate';
-import { NoValueToday, BookSelect, FromAlert, PickNums, PickOdd, PickOddText, PicksTitle, PickLine, TierTabs, p0, PickAvatar, type TierDef } from './PickParts';
+import { NoValueToday, BookSelect, FromAlert, PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, signed, PickAvatar, SMALL_LIST, type TierDef } from './PickParts';
 import { BookTag } from './BookIcon';
 import { bookQuery, usePickBook } from '@/lib/pick-book';
 import type { PickBook } from '@/lib/basket-picks';
@@ -53,15 +58,75 @@ export const usePicks = (m: MmaFight) => {
   });
 };
 
-// Lo que dice el modelo sin mirar las cuotas: quién gana, cómo y cuánto dura
+// Lo que dice el modelo sin mirar las cuotas: quién gana, en una barra con el color de cada uno (rojo el primero, azul el segundo), y
+// cómo acaba el combate, sea quien sea el que gane
 export function PredBlock({ m, pred }: { m: MmaFight; pred: MmaPred }) {
+  const a = surname(m.a.name), b = surname(m.b.name), cell = 'flex min-w-[66px] items-center whitespace-nowrap text-[18px] font-extrabold tnum text-[#101014]';
+  const ways: [string, number, string][] = [['KO/TKO', pred.method.ko, 'gane quien gane'], ['Sumisión', pred.method.sub, 'gane quien gane'], ['Decisión', pred.method.dec, 'llega al final']];
   return (
-    <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-4 sm:gap-y-1">
-      <TvStat label={surname(m.a.name)} value={p0(pred.pA)} sub="gana · modelo" />
-      <TvStat label={surname(m.b.name)} value={p0(pred.pB)} sub="gana · modelo" />
-      <TvStat label="KO/TKO" value={p0(pred.method.ko)} sub="del combate" />
-      <TvStat label="Sumisión" value={p0(pred.method.sub)} sub="del combate" />
-      <TvStat label="Decisión" value={p0(pred.method.dec)} sub="llega al final" />
+    <div className="flex flex-col gap-4">
+      <div>
+        <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">
+          <span className="truncate font-bold uppercase tracking-[.02em] text-zinc-50">{a}</span>
+          <span className="shrink-0 text-zinc-400">gana, según el modelo</span>
+          <span className="truncate text-right font-bold uppercase tracking-[.02em] text-zinc-50">{b}</span>
+        </div>
+        <div role="img" aria-label={`Gana ${m.a.name} ${p0(pred.pA)}, gana ${m.b.name} ${p0(pred.pB)}`} className="flex h-[38px] gap-[3px]">
+          <div className={cn(cell, 'rounded-l-md pl-3')} style={{ width: `${pred.pA * 100}%`, background: MMA_COLORS.a.bar }}>{p0(pred.pA)}</div>
+          <div className={cn(cell, 'flex-1 justify-end rounded-r-md pr-3')} style={{ background: MMA_COLORS.b.bar }}>{p0(pred.pB)}</div>
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+        {ways.map(([label, v, sub]) => (
+          <div key={label} className="min-w-0 rounded-[10px] bg-white/[.05] px-3 py-2.5">
+            <div className="truncate text-[12px] font-medium text-zinc-400">{label}</div>
+            <div className="text-[22px] font-extrabold leading-7 tnum text-zinc-50">{p0(v)}</div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-zinc-300" style={{ width: `${v * 100}%` }} /></div>
+            <div className="mt-1 truncate text-[11px] text-zinc-500">{sub}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Una recomendación en tarjeta pequeña, como las de baloncesto (PickCard small): arriba, del color de su luchador y con su foto (las del
+// combate entero, el método o la duración, mitad y mitad), quién y la apuesta; debajo, probabilidad, valor y la cuota, y el porqué.
+// onOpen: abre el combate (en la pantalla Recomendaciones); context: lo que va bajo el nombre (la hora y el combate)
+type FightSides = { a: MmaFighter; b: MmaFighter };
+export function MmaPickCard({ f, p, onAdd, onOpen, context, match, save }: {
+  f: FightSides; p: MmaPick; onAdd: () => void; onOpen?: () => void; context?: ReactNode; match?: ReturnType<typeof mmaMatchOf>; save?: PlanPick;
+}) {
+  const s = p.who ?? p.side ?? null, x = s ? f[s] : null, good = verdictOf(p.ev, p.rel.score) === 'BET';
+  const [broken, setBroken] = useState(false), photo = x ? mmaPhoto(x) : undefined;
+  const head = <>
+    {x && photo && !broken
+      ? <img src={sized(photo, 120)} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className="absolute bottom-0 right-0 h-[80px] w-auto max-w-none drop-shadow-[0_4px_10px_#0008]" />
+      : <span className="absolute bottom-3 right-3 flex -space-x-2">{(x ? [x] : [f.a, f.b]).map(y => <PickAvatar key={y.id} photo={mmaPhoto(y)} name={y.name} badge={y.flag || undefined} />)}</span>}
+    <span className="relative flex max-w-[64%] flex-col justify-between gap-1 px-3 py-2">
+      <span className="block min-w-0">
+        <span className="block truncate text-sm font-semibold leading-tight group-hover:underline">{x ? x.name : `${surname(f.a.name)} - ${surname(f.b.name)}`}</span>
+        <span className="block truncate text-xs leading-tight text-white/80">{context ?? p.market}</span>
+      </span>
+      <span className="line-clamp-2 text-[16px] font-extrabold leading-[1.1] tracking-tight">{p.title}</span>
+    </span>
+  </>;
+  const cls = 'group relative flex min-h-[88px] w-full shrink-0 overflow-hidden text-left text-white';
+  return (
+    <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl bg-surface" title={`${p.market}: ${p.selection}. Modelo ${p0(p.pModel)}, casa ${p0(p.pMarket)}`}>
+      {onOpen
+        ? <button type="button" onClick={onOpen} aria-label={`${p.title}: abrir el combate`} className={cn(cls, 'cursor-pointer')} style={{ background: s ? mmaFade(s) : mmaSplit }}>{head}</button>
+        : <div className={cls} style={{ background: s ? mmaFade(s) : mmaSplit }}>{head}</div>}
+      <div className="flex items-center gap-1.5 px-3 pt-2">
+        <span className="flex flex-1 items-center gap-2.5 whitespace-nowrap tnum">
+          <span title="Probabilidad: lo a menudo que debería salir, según el modelo mezclado con la casa"><span className="block text-[15px] font-bold leading-5 text-zinc-50">{p0(p.p)}</span><span className="block text-[11px] leading-3 text-zinc-500">prob.</span></span>
+          <span title="Valor esperado por cada euro apostado con esta probabilidad y esta cuota"><span className={cn('block text-[15px] font-semibold leading-5', good ? 'text-emerald-400' : p.ev > 0 ? 'text-zinc-200' : 'text-zinc-500')}>{signed(p.ev)}</span><span className="block text-[11px] leading-3 text-zinc-500">valor</span></span>
+        </span>
+        {match && <RefreshOdds match={match} focus={p.id.split('#')[0]} />}
+        <PickOdd price={p.price} book={p.book} fair={p.fair} onAdd={onAdd} quiet={!good} />
+        {save && <SaveStar pick={save} />}
+      </div>
+      <p className="truncate px-3 pb-2.5 pt-1.5 text-xs leading-4 text-zinc-400" title={p.why}>{p.rel.label && <span className="text-zinc-300">Fiabilidad {p.rel.label.toLowerCase()} · </span>}{p.why}</p>
     </div>
   );
 }
@@ -97,31 +162,37 @@ function MmaPicksPanelInner({ m, onOdds }: { m: MmaFight; onOdds: () => void }) 
   if (!r?.ready || !r.match) {
     return (
       <div className="flex flex-col items-center gap-3">
-        {r?.pred && <TvFrame><TvHeader title="Lo que dice el modelo" sub="sin cuotas todavía"><PredBlock m={m} pred={r.pred} /></TvHeader></TvFrame>}
+        {r?.pred && <Panel title="Lo que dice el modelo" aside="sin cuotas todavía" className="w-full"><div className="p-4"><PredBlock m={m} pred={r.pred} /></div></Panel>}
         {r?.reason === 'noodds'
           ? <><Empty>Todavía no hay cuotas de este combate, y sin ellas no se puede recomendar nada.</Empty><button onClick={onOdds} className="cursor-pointer text-[13px] text-amber-400 hover:underline">Ir a Cuotas y actualizarlas</button></>
           : <Empty>Las recomendaciones son para antes de empezar: el modelo no sigue el combate en directo.</Empty>}
       </div>
     );
   }
-  const top = r.top, f = r.match;
+  const top = r.top, f = r.match, topSide = top ? top.who ?? top.side ?? null : null;
   return (
     <TvFrame>
-      <TvHeader title={<PicksTitle />} sub={[`fiabilidad del modelo: ${r.pred?.reliability ?? '–'}`, r.considered ? `${r.considered} selecciones` : ''].filter(Boolean).join(' · ')}>
-        {r.pred && <PredBlock m={m} pred={r.pred} />}
-        {f.pMarket != null && <div className="mt-1 text-[11px] text-zinc-400">Las casas dan {p0(f.pMarket)} a {surname(m.a.name)} (sin margen); el modelo pesa un {p0(f.weight)} en la mezcla.</div>}
-      </TvHeader>
+      <TvHeader title={<PicksTitle />} sub={[`fiabilidad del modelo: ${r.pred?.reliability ?? '–'}`, r.considered ? `${r.considered} selecciones` : ''].filter(Boolean).join(' · ')} />
+      {r.pred && (
+        <div className="border-b border-white/10 p-4">
+          <PredBlock m={m} pred={r.pred} />
+          {f.pMarket != null && <div className="mt-3 text-[12px] text-zinc-400">Las casas dan {p0(f.pMarket)} a {surname(m.a.name)} (sin margen); el modelo pesa un {p0(f.weight)} en la mezcla.</div>}
+        </div>
+      )}
 
       {(() => { const p = af ? r.all?.find(x => x.id === `${af.key}#${af.out}`) : null; return p ? <FromAlert><PickRow pick={p} onAdd={add} match={mmaMatchOf(m)} save={mmaPlanPick(m, p)} /></FromAlert> : null; })()}
       <TvBand>La más fiable</TvBand>
       {top ? (
-        <div className="grid grid-cols-1 items-center gap-x-6 gap-y-3 px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
-          <div className="min-w-0">
-            <div className="text-[24px] font-bold leading-tight tracking-tight text-zinc-50">{top.title}</div>
-            <div className="mt-1.5 text-[13px] text-zinc-300">{top.why}</div>
+        <div className="grid grid-cols-1 items-center gap-x-6 gap-y-3 px-4 py-4 md:grid-cols-[minmax(0,1fr)_auto_auto_auto]" style={{ background: topSide ? `linear-gradient(90deg, ${MMA_COLORS[topSide].bg}b3, transparent 75%)` : undefined }}>
+          <div className="flex min-w-0 items-center gap-3">
+            {topSide && <PickAvatar big photo={mmaPhoto(m[topSide])} name={m[topSide].name} badge={m[topSide].flag || undefined} />}
+            <div className="min-w-0">
+              <div className="text-[24px] font-extrabold leading-tight tracking-tight text-zinc-50">{top.title}</div>
+              <div className="mt-1.5 text-[13px] text-zinc-300">{top.why}</div>
+            </div>
           </div>
           <div className="text-center" title={`Modelo ${p0(top.pModel)}, casa ${p0(top.pMarket)}`}>
-            <div className="font-mono text-[44px] font-bold leading-[46px] text-[var(--tv-mark)] tnum">{p0(top.p)}</div>
+            <div className="text-[44px] font-extrabold leading-[46px] tracking-tight text-zinc-50 tnum">{p0(top.p)}</div>
             <div className="font-mono text-xs font-medium text-zinc-400">Probabilidad</div>
           </div>
           <div className="min-w-32">
@@ -145,8 +216,8 @@ function MmaPicksPanelInner({ m, onOdds }: { m: MmaFight; onOdds: () => void }) 
         </p>
       )}
 
-      <TierTabs tiers={TIERS} lists={{ easy: r.easy ?? [], mid: r.mid ?? [], hard: r.hard ?? [] }} remember="mma-picks-tier" empty="Ninguna que merezca la pena."
-        keyOf={p => p.id} row={p => <PickRow pick={p} onAdd={add} match={mmaMatchOf(m)} save={mmaPlanPick(m, p)} />} />
+      <TierTabs tiers={TIERS} lists={{ easy: r.easy ?? [], mid: r.mid ?? [], hard: r.hard ?? [] }} remember="mma-picks-tier" empty="Ninguna que merezca la pena." cards={SMALL_LIST}
+        keyOf={p => p.id} row={p => <MmaPickCard f={m} p={p} onAdd={() => add(p)} match={mmaMatchOf(m)} save={mmaPlanPick(m, p)} />} />
 
       {!!r.warnings?.length && <div className="flex flex-col gap-1 border-t border-white/10 px-3 py-1.5">{r.warnings.map(w => <div key={w} className="flex items-center gap-2 text-xs text-amber-300"><AlertTriangle size={12} />{w}</div>)}</div>}
       <p className="border-t border-white/10 px-3 py-1.5 text-[11px] text-zinc-400">
@@ -224,13 +295,14 @@ function MmaDayPicksInner({ date, onOpen, page }: { date: string; onOpen: (id: s
   const good = page ? [] : only('value');
   const list = all ? good : good.slice(0, 5);
   const face = (d: MmaDayPick & { top: MmaPick }) => { const s = d.top.side ?? d.top.who ?? null; return s ? <PickAvatar photo={d[s].photo} name={d[s].name} badge={d[s].flag} /> : <PickAvatar pair={[d.a.flag, d.b.flag]} />; };
-  // La de la pantalla: como la de fútbol, con las cifras debajo en el móvil (en una línea, el nombre de la apuesta no cabía)
-  const pageRow = (d: MmaDayPick & { top: MmaPick }) => (
-    <PickLine face={face(d)} title={d.top.title} tip={`${d.top.market}: ${d.top.selection}. ${d.top.why}`} onOpen={() => onOpen(d.id)}
-      context={<><span className="tnum text-zinc-300">{esTime(d.date)}</span><span className="text-zinc-300"> · {surname(d.a.name)} - {surname(d.b.name)}</span> · {d.orgName}</>}
-      nums={<PickNums p={d.top.p} ev={d.top.ev} good={verdictOf(d.top.ev, d.top.rel.score) === 'BET'} />}
-      odds={<><RefreshOdds match={mmaMatchOf(d)} focus={d.top.id.split('#')[0]} /><PickOdd price={d.top.price} book={d.top.book} fair={d.top.fair} onAdd={() => add(d, d.top)} /><SaveStar pick={mmaPlanPick(d, d.top)} /></>} />
-  );
+  // La de la pantalla: en tarjeta pequeña, como las de baloncesto, con la hora y el combate bajo el nombre
+  const pageRow = (d: MmaDayPick & { top: MmaPick }) => {
+    const s = d.top.who ?? d.top.side ?? null;
+    return (
+      <MmaPickCard f={d} p={d.top} onAdd={() => add(d, d.top)} onOpen={() => onOpen(d.id)} match={mmaMatchOf(d)} save={mmaPlanPick(d, d.top)}
+        context={<><OrgLogo org={d.org} className="mr-1.5 h-2.5" /><span className="tnum">{esTime(d.date)}</span> · {s ? `contra ${surname(d[s === 'a' ? 'b' : 'a'].name)}` : `${surname(d.a.name)} - ${surname(d.b.name)}`}</>} />
+    );
+  };
   const row = (d: MmaDayPick & { top: MmaPick }) => (
     <button key={d.id} onClick={() => onOpen(d.id)} title={`${d.top.market}: ${d.top.selection}. ${d.top.why}`} className="group flex w-full cursor-pointer items-center gap-3 border-b border-zinc-800 px-4 py-2.5 text-left transition last:border-0 hover:bg-white/[.04]">
       {face(d)}
@@ -246,7 +318,7 @@ function MmaDayPicksInner({ date, onOpen, page }: { date: string; onOpen: (id: s
   const frame = (
     <TvFrame>
       <TvBand aside={book !== 'all' ? `sólo ${book}` : undefined}>{page ? 'Una de cada combate' : 'Recomendaciones del día'}</TvBand>
-      {page && <TierTabs tiers={DAY_TIERS} lists={{ top: only('top'), mid: byEv('mid'), hard: byEv('hard') }} remember="mma-picks-day-tier" page={16} empty="Ninguna que merezca la pena." keyOf={d => d.id} row={pageRow} />}
+      {page && <TierTabs tiers={DAY_TIERS} lists={{ top: only('top'), mid: byEv('mid'), hard: byEv('hard') }} remember="mma-picks-day-tier" page={16} empty="Ninguna que merezca la pena." keyOf={d => d.id} row={pageRow} cards={SMALL_LIST} />}
       {!page && !good.length && <NoValueToday what="combates" />}
       {list.map(row)}
       {good.length > 5 && (

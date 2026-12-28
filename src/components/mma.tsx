@@ -40,6 +40,19 @@ export function resultShort(f: MmaFight): string {
   return [METHOD_ES[r.method], r.round ? `asalto ${r.round}${r.time ? `, ${r.time}` : ''}` : ''].filter(Boolean).join(' · ');
 }
 
+// La cápsula del cartel (MmaPoster) con el combate empezado o acabado: cómo va o cómo acabó, y en qué asalto. null antes de empezar
+export function fightCap(f: MmaFight): { big: string; sub: string } | null {
+  const r = f.result;
+  if (f.cancelled) return { big: 'Cancelado', sub: '' };
+  if (f.state === 'in') return { big: 'En juego', sub: f.status };
+  if (f.state !== 'post') return null;
+  const round = r?.round ? `Asalto ${r.round}${r.time ? `, ${r.time}` : ''}` : '';
+  if (!r) return { big: 'Final', sub: '' };
+  if (r.draw) return { big: 'Empate', sub: round };
+  if (r.noContest) return { big: 'Sin resultado', sub: round };
+  return { big: r.method && r.method !== 'other' ? METHOD_ES[r.method] : 'Final', sub: round };
+}
+
 // Quién ganó, en palabras
 export function winnerText(f: MmaFight): string {
   const r = f.result;

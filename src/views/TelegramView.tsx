@@ -15,6 +15,8 @@ import { cn, decimal, stakeCanalDe, units } from '@/lib/format';
 import { useCanalResumen } from '@/lib/canal';
 import { fmtWhen } from '@/views/admin/shared';
 import { squareJpeg } from '@/lib/img';
+import '@/views/basket/moderno.css';
+import '@/views/paginas.css';
 
 type Vista = 'bandeja' | 'a-mano' | 'registro' | 'ajustes';
 const KIND: Record<CanalKind, string> = {
@@ -351,7 +353,7 @@ function Cabecera() {
   return (
     <div className={cn(panel, 'flex flex-col gap-3 p-4')}>
       <Estado a={r.ajustes} />
-      <KpiStrip className="rounded-lg ring-1 ring-inset ring-zinc-800" items={[
+      <KpiStrip className="pg-kpistrip rounded-lg ring-1 ring-inset ring-zinc-800" items={[
         { label: 'Por publicar', value: r.pendientes, sub: r.pendientes ? 'en la bandeja' : 'nada pendiente' },
         { label: 'En juego', value: r.enJuego, sub: 'publicados sin resultado' },
         { label: r.ajustes.pruebas ? 'Mes (pruebas)' : 'Este mes', value: m.picks ? units(m.u) : '—', sub: `${m.picks} resuelto${m.picks === 1 ? '' : 's'}` },
@@ -384,21 +386,21 @@ export default function TelegramView() {
   const vista: Vista = VISTAS.includes(viewParam as Vista) ? (viewParam as Vista) : 'bandeja';
   const n = useCanalResumen().data?.pendientes ?? 0;
   return (
-    <>
+    <div className="bk-moderno pg">
       <PageHeader title="Telegram" subtitle="El canal de Sharpex: los pronósticos por publicar, lo que sale solo, lo publicado y sus ajustes" />
       <div className="flex flex-col gap-4">
         <Cabecera />
-        <Tabs value={vista} onChange={v => go('telegram', v === 'bandeja' ? undefined : v)} items={[
+        <div className="ui-nav"><Tabs value={vista} onChange={v => go('telegram', v === 'bandeja' ? undefined : v)} items={[
           { value: 'bandeja', label: <>Bandeja{n > 0 && <span className="ml-1.5 rounded bg-amber-500/20 px-1.5 text-[11px] font-semibold text-amber-300 tnum">{n}</span>}</> },
           { value: 'a-mano', label: 'Publicar a mano' },
           { value: 'registro', label: 'Registro' },
           { value: 'ajustes', label: 'Ajustes' }
-        ]} />
+        ]} /></div>
         {vista === 'bandeja' && <Bandeja />}
         {vista === 'a-mano' && <AManoTab />}
         {vista === 'registro' && <Registro />}
         {vista === 'ajustes' && <Ajustes />}
       </div>
-    </>
+    </div>
   );
 }

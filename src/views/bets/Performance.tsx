@@ -41,7 +41,7 @@ export function PerformanceKpis({ bets }: { bets: Bet[] }) {
   const streak = r.streak.kind ? `${r.streak.n} ${r.streak.kind === 'won' ? 'ganada' : 'perdida'}${r.streak.n === 1 ? '' : 's'} seguidas` : '—';
 
   return (
-    <div className="mb-5 grid grid-cols-2 gap-3 max-md:[&>:last-child:nth-child(odd)]:col-span-2 md:grid-cols-3 2xl:grid-cols-5">
+    <div className="pg-kpis mb-5 grid grid-cols-2 gap-3 max-md:[&>:last-child:nth-child(odd)]:col-span-2 md:grid-cols-3 2xl:grid-cols-5">
       <Stat label="CLV (frente al cierre)" icon={<Gauge size={15} />}
         value={c.n ? `${c.weighted > 0 ? '+' : ''}${pct(c.weighted)}` : '—'} valueClass={c.n ? tone(c.weighted) : 'text-zinc-500'}
         sub={c.n ? `Mejor cuota que la de cierre en ${pct(c.beat)} de ${c.n} apuestas`

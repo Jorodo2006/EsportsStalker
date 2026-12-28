@@ -7,12 +7,13 @@ import { Search } from 'lucide-react';
 import { MmaFighterSheet } from '@/components/MmaFighterSheet';
 import { mmaPhoto } from '@/components/Faces';
 import { PickAvatar } from '@/components/PickParts';
+import { OrgLogo } from '@/components/mma-logos';
 import { Empty, ErrorBox, Input, PageHeader, Tabs, td, th } from '@/components/ui';
 import type { MmaOrg } from '@/lib/types';
 import { useBackLayer } from '@/lib/history';
+import './basket/moderno.css';
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const ORG: Record<MmaOrg, string> = { ufc: 'UFC', pfl: 'PFL', wow: 'WOW' };
 type Filter = 'all' | MmaOrg;
 
 export default function MmaFighters() {
@@ -36,17 +37,17 @@ export default function MmaFighters() {
       </PageHeader>
       {r.isLoading ? <RowsSkeleton /> : r.error ? <ErrorBox error={r.error} />
         : !list.length ? <Empty>No hay luchadores con ese filtro.</Empty> : (
-          <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-surface">
+          <div className="ui-panel overflow-x-auto rounded-xl border border-zinc-800 bg-surface">
             <table className="w-full">
               <thead className="bg-zinc-900/60"><tr><th className={th + ' w-12 !px-2 text-right sm:w-14 sm:!px-3'}>Puesto</th><th className={th}>Luchador</th><th className={th + ' hidden sm:table-cell'}>Org.</th><th className={th + ' text-right'}>Récord</th><th className={th + ' text-right'}>Elo</th><th className={th + ' hidden text-right sm:table-cell'}>Combates</th></tr></thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y divide-white/[.06]">
                 {list.slice(0, 200).map(p => (
-                  <tr key={p.id} onClick={() => setOpen(p.id)} className="cursor-pointer hover:bg-zinc-800/30">
-                    <td className={td + ' !px-2 text-right font-score text-lg font-semibold tnum sm:!px-3'}>{p.rank}</td>
-                    <td className={td + ' font-medium'}><span className="flex items-center gap-2.5"><PickAvatar sm photo={mmaPhoto(p)} name={p.name} /><span className="min-w-0">{p.name}<span className="block text-xs font-normal text-zinc-500 sm:hidden">{ORG[p.org]}</span></span></span></td>
-                    <td className={td + ' hidden text-zinc-400 sm:table-cell'}>{ORG[p.org]}</td>
-                    <td className={td + ' whitespace-nowrap text-right text-zinc-400 tnum'}>{p.record || '–'}</td>
-                    <td className={td + ' !pl-2 text-right font-semibold tnum sm:!pl-3'}>{Math.round(p.elo)}</td>
+                  <tr key={p.id} onClick={() => setOpen(p.id)} className="cursor-pointer transition hover:bg-white/[.04]">
+                    <td className={td + ' !px-2 text-right text-xl font-extrabold tracking-tight tnum sm:!px-3'}>{p.rank}</td>
+                    <td className={td}><span className="flex items-center gap-3"><PickAvatar photo={mmaPhoto(p)} name={p.name} /><span className="min-w-0"><span className="block font-semibold text-zinc-50">{p.name}</span><span className="mt-1 flex text-zinc-500 sm:hidden"><OrgLogo org={p.org} className="h-2.5" /></span></span></span></td>
+                    <td className={td + ' hidden text-zinc-300 sm:table-cell'}><OrgLogo org={p.org} className="h-3 align-middle" /></td>
+                    <td className={td + ' whitespace-nowrap text-right text-zinc-300 tnum'}>{p.record || '–'}</td>
+                    <td className={td + ' !pl-2 text-right text-base font-extrabold tnum sm:!pl-3'}>{Math.round(p.elo)}</td>
                     <td className={td + ' hidden text-right text-zinc-400 tnum sm:table-cell'}>{p.fights}</td>
                   </tr>
                 ))}

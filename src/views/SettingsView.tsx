@@ -7,6 +7,8 @@ import { fmtTime } from '@/lib/format';
 import { useUser } from '@/components/AuthGate';
 import { Button, Card, Empty, Field, Input, PageHeader } from '@/components/ui';
 import { Toggle } from '@/components/sport';
+import '@/views/basket/moderno.css';
+import '@/views/paginas.css';
 
 // Ajustes de la app: sólo los ve y los cambia el administrador, y valen para todos los usuarios (el servidor rechaza los de
 // los demás). Lo de cada uno (contraseña, banca inicial, avisos) está en AccountView. Lo que sólo usa LoL (casas de su comparador,
@@ -32,14 +34,14 @@ export default function SettingsView() {
 
   if (!isAdmin) return <Empty icon={<ShieldAlert size={22} />}>Los ajustes de la app sólo los cambia el administrador. Lo tuyo está en «Tu cuenta».</Empty>;
   return (
-    <>
+    <div className="bk-moderno pg">
       <PageHeader title="Ajustes" subtitle="De la app entera: lo que cambies aquí vale al momento para todos los usuarios" />
       <div className="grid grid-cols-1 gap-5 2xl:grid-cols-2">
         <form onSubmit={submit}>
           <Card title="General">
             <div className="space-y-5">
               <Field label="Moneda" hint="La de todas las cantidades, para todos."><Input maxLength={4} value={f.currency ?? ''} onChange={set('currency')} /></Field>
-              <details className="group rounded-lg border border-zinc-800 p-4">
+              <details className="pg-plegable group rounded-lg border border-zinc-800 p-4">
                 <summary className="flex cursor-pointer list-none items-center justify-between text-sm text-zinc-300">
                   Esports (LoL, CS2, Valorant y Dota 2) <ChevronDown size={16} className="text-zinc-500 transition group-open:rotate-180" />
                 </summary>
@@ -83,7 +85,7 @@ export default function SettingsView() {
         <AutoOddsCard />
         <MarcadorCard />
       </div>
-    </>
+    </div>
   );
 }
 
@@ -186,7 +188,7 @@ function MarcadorCard() {
   return (
     <Card className="2xl:col-span-2" title="Si el lector falla">
       <p className="text-sm text-zinc-400">Las cuotas las lee solo el contenedor <code>lector</code>. Si Winamax o Betway lo bloquean, puedes leerlas desde tu Chrome con el marcador.</p>
-      <details className="group mt-3 rounded-lg border border-zinc-800 p-4">
+      <details className="pg-plegable group mt-3 rounded-lg border border-zinc-800 p-4">
         <summary className="flex cursor-pointer list-none items-center justify-between text-sm text-zinc-300">
           Marcador de cuotas (Winamax, Betway) <ChevronDown size={16} className="text-zinc-500 transition group-open:rotate-180" />
         </summary>

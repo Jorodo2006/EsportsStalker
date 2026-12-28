@@ -10,6 +10,8 @@ import { BestCard, MixCard, MixContext, OptionCard, type Mix } from '@/component
 import { PICK_BOOKS } from '@/lib/basket-picks';
 import { useUser } from '@/components/AuthGate';
 import { ComboCheck } from '@/components/plan/ComboCheck';
+import '@/views/basket/moderno.css';
+import '@/views/paginas.css';
 
 const KEY = 'plan-inputs';
 const MODES: PlanMode[] = ['combo', 'single', 'custom'];
@@ -144,7 +146,7 @@ export default function PlanView() {
   );
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="bk-moderno pg flex flex-col gap-5">
       <PageHeader title="Plan" subtitle="Elige cuánto, a qué cuota y cuándo: te damos la apuesta más probable para llegar." />
       {best && (
         <button type="button" onClick={() => document.getElementById('plan-resultado')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}

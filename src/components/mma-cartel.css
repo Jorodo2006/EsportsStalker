@@ -1,0 +1,90 @@
+/* El cartel de un combate de MMA (MmaPoster.tsx): las tarjetas de la lista y la cabecera de la ficha. Rojo el primero y azul el segundo, como
+   las esquinas (lib/mma-colors.ts), fundidos en el centro, con las fotos de los dos frente a frente apoyadas en la franja de los nombres y la
+   hora o el resultado en la cápsula. Es, con el marcador de baloncesto (board.css), la excepción a «sin degradados» de AGENTS.md. Se adapta a
+   su caja, no a la pantalla */
+.mc { container-type: inline-size; display: block; width: 100%; }
+.mc-caja { position: relative; display: flex; flex-direction: column; overflow: hidden; isolation: isolate; border-radius: 14px; color: #fff; text-align: left; white-space: nowrap; }
+.mc-caja::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px #ffffff24; pointer-events: none; }
+.mc-fondo, .mc-fondo > i { position: absolute; inset: 0; }
+.mc-fondo { z-index: -1; }
+/* El rojo encima del azul y fundido con él en el centro; detrás de cada uno, una luz suave desde abajo */
+.mc-fondo > .a { -webkit-mask-image: linear-gradient(90deg, #000 40%, transparent 60%); mask-image: linear-gradient(90deg, #000 40%, transparent 60%); }
+.mc-fondo > .luz { background: radial-gradient(30% 78% at 25% 100%, #ffffff21, transparent 72%), radial-gradient(30% 78% at 75% 100%, #ffffff21, transparent 72%); }
+
+/* Las fotos de ESPN son de 600 × 436 con el fondo transparente: se apoyan en la franja de abajo */
+.mc-ring { position: relative; height: 136px; }
+.mc-foto { position: absolute; bottom: 0; height: 112px; width: auto; max-width: none; transform: translateX(-50%); filter: drop-shadow(0 4px 12px #0008); }
+.mc-foto.a, .mc-ini.a { left: 25%; } .mc-foto.b, .mc-ini.b { left: 75%; }
+/* Las de otras webs (WOW) son rectángulos con su fondo: con los lados fundidos */
+.mc-foto.otra { filter: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+.mc-foto.pierde { filter: grayscale(1) brightness(.7) drop-shadow(0 4px 12px #0008); }
+.mc-foto.otra.pierde { filter: grayscale(1) brightness(.7); }
+.mc-ini { position: absolute; bottom: 14px; transform: translateX(-50%); font-size: 52px; font-weight: 800; line-height: 1; letter-spacing: -.02em; color: #ffffff30; }
+
+.mc-mz { position: absolute; left: 50%; top: 50%; z-index: 1; transform: translate(-50%, -50%); }
+.mc-cap { position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; min-width: 84px; max-width: 136px; padding: 6px 13px 7px; border-radius: 40px; text-align: center; background: linear-gradient(#ffffff24, #ffffff0f), #0e0e1259; box-shadow: inset 0 0 0 1px #ffffff40, 0 8px 24px #0006; }
+.mc-cl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-weight: 700; line-height: 1.2; }
+.mc-cl.tx { font-size: 14px; } .mc-cl.nu { font-size: 21px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.mc-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; line-height: 1.35; color: #d6d6de; }
+.mc-roja { position: absolute; left: 50%; top: -2px; width: 26px; height: 4px; margin-left: -13px; border-radius: 3px; background: #ff7a66; }
+.mc-tag { position: absolute; top: 9px; z-index: 1; padding: 0 7px; border-radius: 6px; font-size: 11px; font-weight: 600; line-height: 20px; color: #e4e4ea; background: #0c0c0e99; }
+.mc-tag.l { left: 9px; } .mc-tag.r { right: 9px; }
+
+/* La franja de los nombres: más oscura, con la bandera, el apellido grande y debajo el nombre y el récord */
+.mc-pie { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: #00000066; box-shadow: 0 -1px 0 #ffffff1f; }
+.mc-lado { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 12px 9px; }
+.mc-lado.b { flex-direction: row-reverse; text-align: right; box-shadow: -1px 0 0 #ffffff17; }
+.mc-band { flex: none; width: 21px; height: 14px; border-radius: 2px; object-fit: cover; }
+.mc-nom { display: flex; min-width: 0; flex-direction: column; }
+.mc-nom b { overflow: hidden; text-overflow: ellipsis; font-size: min(15px, 4.2cqw); font-weight: 800; line-height: 1.2; letter-spacing: .02em; text-transform: uppercase; }
+.mc-nom small { overflow: hidden; text-overflow: ellipsis; font-size: 12px; line-height: 1.3; color: #ffffffb8; font-variant-numeric: tabular-nums; }
+.mc-lado.pierde b, .mc-lado.pierde small { color: #ffffff8c; }
+/* «Gana» encima de la franja, en la esquina de su lado: al lado del nombre lo cortaba («ABDOURA…»). En la cabecera ancha sí cabe al lado */
+.mc-lado { position: relative; }
+.mc-gana { position: absolute; bottom: calc(100% + 7px); left: 10px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 700; line-height: 18px; color: #121215; background: #ececf0; }
+.mc-lado.b .mc-gana { left: auto; right: 10px; }
+
+/* La cabecera de la ficha (big): más alta, con el cartel y la organización arriba */
+.mc-big .mc-ring { height: 216px; }
+.mc-big .mc-foto { height: 168px; } .mc-big .mc-foto.a, .mc-big .mc-ini.a { left: 28%; } .mc-big .mc-foto.b, .mc-big .mc-ini.b { left: 72%; }
+.mc-big .mc-ini { bottom: 24px; font-size: 84px; }
+.mc-big .mc-cap { min-width: 120px; max-width: 240px; padding: 8px 20px 9px; }
+.mc-cristal .mc-cap { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.mc-big .mc-cl.tx { font-size: 18px; } .mc-big .mc-cl.nu { font-size: 30px; }
+.mc-big .mc-sub { font-size: 12.5px; }
+.mc-big .mc-lado { gap: 10px; padding: 12px 18px 13px; }
+.mc-big .mc-band { width: 27px; height: 18px; }
+.mc-big .mc-nom b { font-size: min(21px, 4.6cqw); } .mc-big .mc-nom small { font-size: 13px; }
+.mc-big .mc-gana { position: static; flex: none; }
+.mc-arriba { position: absolute; top: 12px; left: 16px; right: 16px; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.mc-ev { min-width: 0; text-shadow: 0 1px 8px #0009; }
+.mc-ev b, .mc-ev small { display: block; overflow: hidden; text-overflow: ellipsis; }
+.mc-ev b { font-size: 14px; font-weight: 700; line-height: 1.3; } .mc-ev small { font-size: 12px; line-height: 1.35; color: #ffffffcc; }
+.mc-org { flex: none; display: inline-flex; align-items: center; gap: .3em; padding: 0 9px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 24px; color: #e4e4ea; background: #0c0c0e99; }
+@container (max-width: 560px) {
+  .mc-big .mc-ring { height: 184px; }
+  .mc-big .mc-foto { height: 132px; } .mc-big .mc-foto.a, .mc-big .mc-ini.a { left: 25%; } .mc-big .mc-foto.b, .mc-big .mc-ini.b { left: 75%; }
+  .mc-big .mc-ini { font-size: 60px; }
+  .mc-big .mc-mz { top: 58%; }
+  .mc-big .mc-cap { min-width: 96px; max-width: 150px; padding: 7px 14px 8px; }
+  .mc-big .mc-cl.nu { font-size: 24px; } .mc-big .mc-cl.tx { font-size: 15px; }
+  .mc-big .mc-sub { font-size: 11.5px; white-space: normal; }
+  /* Con la estrella al lado del nombre, en el móvil el apellido no cabía: más pequeño y sin el país */
+  .mc-big .mc-lado { gap: 6px; padding: 10px 8px 11px 10px; }
+  .mc-big .mc-lado.b { padding: 10px 10px 11px 8px; }
+  .mc-big .mc-band { width: 21px; height: 14px; }
+  .mc-big .mc-nom b { font-size: 14px; }
+  .mc-big .mc-nom small { font-size: 12px; }
+  .mc-big .mc-pais { display: none; }
+  .mc-big .mc-gana { position: absolute; }
+  .mc-arriba { top: 10px; left: 12px; right: 12px; }
+}
+/* La cabecera de cada combate en Noticias es la de baloncesto (bk-nh de basket/moderno.css), pero un apellido es más largo que el nombre corto
+   de un equipo: en estrecho, la cara y los huecos más pequeños para que quepa «RODRIGUEZ» */
+@container (max-width: 420px) {
+  .bk-nh.mma, .bk-nh.mma .bk-nh-eq { gap: 6px; }
+  .bk-nh.mma .bk-nh-esc, .bk-nh.mma .bk-nh-esc > span { width: 30px; height: 30px; }
+  .bk-nh.mma .bk-nh-nom { font-size: 12.5px; letter-spacing: 0; }
+  .bk-nh.mma .bk-nh-hora { padding: 4px 9px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { .mc * { animation: none !important; transition: none !important; } }

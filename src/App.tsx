@@ -82,8 +82,8 @@ export default function App() {
   // pedía la lista de cuentas (el servidor responde 403) antes de que app-context le devolviera a los partidos
   const isAdmin = !!useUser().data?.isAdmin;
   const wide = useMedia('(min-width: 1400px)');
-  // El aspecto de prueba del apartado de baloncesto (views/basket/moderno.css): Partidos, Recomendaciones, Noticias, la ficha y Jugadores
-  const skin = app === 'basket' && (view === 'matches' || view === 'players') ? ' bk-moderno' : '';
+  // El aspecto nuevo (views/basket/moderno.css): Partidos, Recomendaciones, Noticias, la ficha y Jugadores de baloncesto, y lo mismo de MMA
+  const skin = (app === 'basket' || app === 'mma') && (view === 'matches' || view === 'players') ? ' bk-moderno' : '';
   // El cupón flotante (móvil y pantallas medianas) tapa el final de la pantalla: el pie deja hueco para que se lea entero
   const [searching, setSearching] = useState(false);
   const openSearch = useCallback(() => setSearching(true), []);

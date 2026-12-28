@@ -256,15 +256,16 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
 // Una competición: cabecera (se pliega al pulsarla) y sus partidos en una cuadrícula de tarjetas.
 // id: el ancla para el menú lateral
 // grid: otra cuadrícula para las tarjetas
-export function CompetitionBlock({ id, name, sub, logo, count, live, open, onToggle, children, grid }: {
-  id?: string; name: string; sub?: string; logo?: string; count: number; live?: number; open: boolean; onToggle: () => void; children: ReactNode; grid?: string;
+// mark: lo que va en el sitio del escudo cuando no es una imagen cuadrada (el logo de la UFC, la PFL o WOW, que son alargados)
+export function CompetitionBlock({ id, name, sub, logo, mark, count, live, open, onToggle, children, grid }: {
+  id?: string; name: string; sub?: string; logo?: string; mark?: ReactNode; count: number; live?: number; open: boolean; onToggle: () => void; children: ReactNode; grid?: string;
 }) {
   // Si el escudo de la liga no carga (Liquipedia responde 403 a las enlazadas desde otra web), sus iniciales
   const [broken, setBroken] = useState(false);
   return (
     <section id={id} className="scroll-mt-4">
       <button onClick={onToggle} aria-expanded={open} className="ui-comp mb-2.5 flex w-full cursor-pointer items-center gap-2.5 rounded-md px-1 py-1 text-left transition hover:bg-zinc-900/60">
-        {logo && !broken ? <img src={sized(logo, 20)} onError={e => { if (e.currentTarget.src !== logo) fallbackTo(logo)(e); else setBroken(true); }} alt="" loading="lazy" decoding="async" className="h-5 w-5 object-contain" /> : <span className="grid h-5 w-5 place-items-center rounded bg-zinc-800 text-nota font-semibold text-zinc-400">{name.slice(0, 2).toUpperCase()}</span>}
+        {mark ?? (logo && !broken ? <img src={sized(logo, 20)} onError={e => { if (e.currentTarget.src !== logo) fallbackTo(logo)(e); else setBroken(true); }} alt="" loading="lazy" decoding="async" className="h-5 w-5 object-contain" /> : <span className="grid h-5 w-5 place-items-center rounded bg-zinc-800 text-nota font-semibold text-zinc-400">{name.slice(0, 2).toUpperCase()}</span>)}
         <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-2">
           <span className="ui-comp-t truncate text-nombre font-semibold text-zinc-50">{name}</span>
           {sub && <span className="label-data truncate text-zinc-500">{sub}</span>}

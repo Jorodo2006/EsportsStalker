@@ -196,8 +196,8 @@ export function OddAdd({ p, on, onAdd, className }: { p: BasketPick; on: boolean
 // kicker: lo que va encima del nombre (quién vuelve); nums: otras cifras en vez de la probabilidad y el valor; odd: otra cosa en vez de
 // la cuota y sus botones (la casilla de «Pon tú la cuota»)
 interface SmallProps { small?: boolean; context?: ReactNode; kicker?: ReactNode; nums?: ReactNode; odd?: ReactNode }
-// Las listas de tarjetas pequeñas: en el móvil se deslizan de lado, para no bajar tanto, y desde sm van en rejilla
-export const SMALL_LIST = { list: 'no-scrollbar flex snap-x snap-mandatory scroll-px-3 gap-2.5 overflow-x-auto border-t border-white/10 p-3 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(280px,1fr))] sm:overflow-visible', item: 'w-[86%] shrink-0 snap-start sm:w-auto' };
+// Las listas de tarjetas pequeñas (PickParts.tsx, que también usa MMA)
+export { SMALL_LIST } from '@/components/PickParts';
 function SmallPick({ p, colors, play, on, onAdd, onOpen, tools, note, context, kicker, nums, odd: own }: ItemProps & SmallProps) {
   const w = wordsOf(p), c = paint(p, colors), good = isGood(p), rel = good ? relNote(p) : null;
   return (

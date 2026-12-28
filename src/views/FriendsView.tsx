@@ -13,6 +13,8 @@ import { useBackLayer } from '@/lib/history';
 import { STATUS_LABEL, STATUS_TONE, cn, odd } from '@/lib/format';
 import type { Bet, ChatItem, FriendRow, LegStatus, SharedBet, SharedBetData, SharedState } from '@/lib/types';
 import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, Input, Loading, PageHeader, panelCls } from '@/components/ui';
+import '@/views/basket/moderno.css';
+import '@/views/paginas.css';
 
 const SPORT_NAME: Record<string, string> = { basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', lol: 'Esports', mix: 'Varios' };
 const when = (iso: string) => new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
@@ -70,7 +72,7 @@ export default function FriendsView() {
   };
 
   return (
-    <>
+    <div className="bk-moderno pg">
       <PageHeader title="Amigos" subtitle="Habla con tus amigos y pasaos las apuestas que registráis" />
       <div className="grid grid-cols-1 gap-5 md:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)]">
         {(wide || !open) && (
@@ -140,7 +142,7 @@ export default function FriendsView() {
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }
 

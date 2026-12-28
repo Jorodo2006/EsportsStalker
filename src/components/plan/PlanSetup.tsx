@@ -94,7 +94,7 @@ export function PlanSetup({ inp, set, custom, setCustom, balance, target, toRetu
   const total = chosen.reduce((a, s) => a + counts[s.id].matches, 0);
 
   return (
-    <div className={cn(panelCls, 'flex flex-col divide-y divide-zinc-800/80', className)}>
+    <div className={cn(panelCls, 'pg-pasos flex flex-col divide-y divide-zinc-800/80', className)}>
       <Step n={1} title="Cuánto apuestas">
         <div className="relative">
           <Input inputMode="decimal" value={inp.budget} onChange={e => set({ budget: e.target.value })} placeholder="20" autoComplete="off"

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Charts } from '@/components/Charts';
-import { Check, CircleSlash, Download, Pencil, Percent, Plus, RefreshCw, Send, Target, Upload, Wallet, X } from 'lucide-react';
+import { Check, CircleSlash, Download, Pencil, Plus, RefreshCw, Send, Upload, Wallet, X } from 'lucide-react';
 import { PageSkeleton } from '@/components/Skeletons';
 import { ShareDialog } from '@/components/ShareDialog';
 import { TicketUpload } from '@/components/TicketScan';
@@ -14,8 +14,10 @@ import { useApp, useCurrency, useWallet } from '@/lib/app-context';
 import { useDraw } from '@/lib/motion';
 import { STATUS_LABEL, STATUS_TONE, betProfit, cn, decEs, fmtDate, money, moneyTick, odd, pct, summarize, tone } from '@/lib/format';
 import type { Bet, BetStatus, LegStatus } from '@/lib/types';
-import { Badge, Button, Card, Empty, PageHeader, Stat, Tabs } from '@/components/ui';
-
+import { Badge, Button, Card, Empty, PageHeader, Tabs } from '@/components/ui';
+import { TvFrame, TvHeader, TvStat } from '@/components/viz';
+import '@/views/basket/moderno.css';
+import '@/views/paginas.css';
 
 
 const APP_NAME: Record<string, string> = { lol: 'Esports', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
@@ -55,7 +57,7 @@ export default function BetsView() {
   if (isLoading) return <PageSkeleton view="bets" app={app} />;
 
   return (
-    <>
+    <div className="bk-moderno pg">
       <PageHeader title="Mis apuestas" subtitle={`${everything ? 'Todos los deportes' : APP_NAME[app]}: registro, beneficio y rendimiento`}>
         <Button variant="secondary" onClick={async () => {
           try { const n = await window.api.bets.import(); if (n) { toast(`${n} apuestas importadas`); qc.invalidateQueries({ queryKey: ['bets'] }); } }
@@ -83,17 +85,23 @@ export default function BetsView() {
 
       <Pending bets={bets} onEdit={b => openBet(b)} onSettle={quickSettle} onShare={setSharing} />
 
-      <div className="mb-5 grid grid-cols-2 gap-3 max-md:[&>:last-child:nth-child(odd)]:col-span-2 md:grid-cols-3 2xl:grid-cols-5">
-        <Stat label="Cartera (todas las apps)" icon={<Wallet size={15} />} value={money(w.balance, cur)}
-          sub={<>{money(w.inPlay, cur)} en juego · beneficio total <ProfitCount value={w.profit} of="todo" /></>} />
-        <Stat label={everything ? 'Beneficio de todo' : `Beneficio en ${APP_NAME[app].toLowerCase()}`} value={<ProfitCount value={s.profit} of={everything ? 'todo' : app} unitsClass="text-sm" />} valueClass={tone(s.profit)}
-          sub={`${s.settled} apuestas resueltas`} />
-        <Stat label="ROI / Yield" icon={<Percent size={15} />} value={pct(s.roi)} valueClass={tone(s.roi)}
-          sub={s.pendingStake ? `${money(s.staked, cur)} en resueltas · ${money(s.pendingStake, cur)} pendientes` : `Apostado ${money(s.staked, cur)}`} />
-        <Stat label="Acierto" icon={<Target size={15} />} value={s.decided ? pct(s.hit) : '—'}
-          sub={`${s.hits} de ${s.decided}${s.cashouts ? `, sin contar ${s.cashouts} cash out` : ''} · cuota media ${odd(s.avgOdds)}`} />
-        <Stat label="Pendientes" value={s.pendingCount} sub={`${money(s.pendingStake, cur)} en juego · retorno ${money(s.pendingReturn, cur)}`} />
-      </div>
+      <TvFrame className="pg-resumen mb-5">
+        <TvHeader title={<span className={tone(s.profit)}><ProfitCount value={s.profit} of={everything ? 'todo' : app} unitsClass="text-[0.5em] align-middle" /></span>}
+          sub={`${everything ? 'Beneficio de todo' : `Beneficio en ${APP_NAME[app].toLowerCase()}`} · ${s.settled} apuesta${s.settled === 1 ? '' : 's'} resuelta${s.settled === 1 ? '' : 's'}`}>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-4">
+            <TvStat label="ROI" value={<span className={tone(s.roi)}>{pct(s.roi)}</span>} sub={`apostado ${money(s.staked, cur)}`} />
+            <TvStat label="Acierto" value={s.decided ? pct(s.hit) : '—'} sub={`${s.hits} de ${s.decided}${s.cashouts ? ` · ${s.cashouts} cash out aparte` : ''}`} />
+            <TvStat label="Cuota media" value={s.settled ? odd(s.avgOdds) : '—'} sub="de las resueltas" />
+            <TvStat label="En juego" value={s.pendingCount} sub={`cobro ${money(s.pendingReturn, cur)}`} />
+          </div>
+        </TvHeader>
+        <div className="pg-pie">
+          <span className="inline-flex items-center gap-1.5 text-zinc-300 max-sm:basis-full"><Wallet size={14} />Cartera de las cinco apps</span>
+          <span>Saldo <b>{money(w.balance, cur)}</b></span>
+          <span>En juego <b>{money(w.inPlay, cur)}</b></span>
+          <span>Beneficio total <b className={tone(w.profit)}><ProfitCount value={w.profit} of="todo" /></b></span>
+        </div>
+      </TvFrame>
 
       {mixed > 0 && (
         <p className="-mt-2 mb-5 text-xs text-zinc-500">
@@ -115,7 +123,7 @@ export default function BetsView() {
       <History bets={bets} onEdit={b => openBet(b)} onSettle={quickSettle} onShare={setSharing} />
       <ShareDialog bet={sharing} onClose={() => setSharing(null)} />
       </>}
-    </>
+    </div>
   );
 }
 
@@ -144,7 +152,7 @@ function Pending({ bets, onEdit, onSettle, onShare }: {
   return (
     <Card className="mb-5 overflow-hidden" title={<>En juego <span className="text-sm font-normal text-zinc-500 tnum">{list.length}</span></>}
       action={<span className="text-xs text-zinc-500 tnum">{money(s.pendingStake, cur)} apostados · cobro posible {money(s.pendingReturn, cur)}</span>}>
-      <div className="-m-5 divide-y divide-zinc-800/70">
+      <div className="-m-2 grid grid-cols-1 gap-3 sm:-m-1 2xl:grid-cols-2">
         {list.map(b => <BetCard key={b.id} bet={b} onEdit={onEdit} onSettle={onSettle} onShare={onShare} />)}
       </div>
     </Card>
@@ -206,38 +214,33 @@ const SETTLE = [
   { status: 'void', label: 'Nula', title: 'Nula: se devuelve lo apostado', variant: 'info', Icon: CircleSlash }
 ] as const;
 
-// Cada apuesta de «En juego» es una tarjeta. En el móvil los botones de resolver van en su fila y con su nombre: con cinco iconos
-// en la de la fecha no cabía nada más
+// Cada apuesta de «En juego» es una ficha, como las tarjetas pequeñas de las recomendaciones: la selección en grande, debajo su
+// partido, y las cifras con su nombre (apostado, cuota, cobro). Los botones de resolver, con su nombre y a todo el ancho: con cinco
+// iconos en la fila de la fecha no se sabía cuál era cuál
 function BetCard({ bet: b, onEdit, onSettle, onShare }: { bet: Bet; onEdit: (b: Bet) => void; onSettle: (b: Bet, s: BetStatus) => void; onShare: (b: Bet) => void }) {
   const cur = useCurrency();
-  const p = betProfit(b);
   const combo = !!b.legs?.length;
   const settle = b.status === 'pending' && !combo;
   return (
-    <div className="px-4 py-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="truncate text-sm font-semibold">{decEs(b.selection)}</div>
-          <div className="truncate text-xs text-zinc-400">{combo ? `Combinada ×${b.legs!.length}` : `${b.event} · ${decEs(b.market)}`}</div>
-        </div>
-        <div className={'shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums ' + (b.status === 'pending' ? 'text-zinc-500' : tone(p))}>
-          <ProfitText value={b.status === 'pending' ? b.stake * (b.odds - 1) : p} />
-        </div>
-      </div>
-      <div className="mt-2 flex items-center gap-2 text-xs text-zinc-500">
+    <div className="pg-ficha flex min-w-0 flex-col p-4">
+      <div className="flex items-center gap-2 text-xs text-zinc-500">
         <Badge tone={STATUS_TONE[b.status]}>{STATUS_LABEL[b.status]}</Badge>
         <AutoMark bet={b} />
-        <span className="min-w-0 truncate tabular-nums">{[fmtDate(b.date), b.bookmaker, `${money(b.stake, cur)} a ${odd(b.odds)}`].filter(Boolean).join(' · ')}</span>
-        <div className="ml-auto flex shrink-0 gap-1">
-          {settle && SETTLE.map(x => (
-            <Button key={x.status} size="icon" variant={x.variant} className="hidden sm:inline-flex" title={x.title} aria-label={x.title} onClick={() => onSettle(b, x.status)}><x.Icon size={15} /></Button>
-          ))}
+        <span className="min-w-0 truncate tabular-nums">{[fmtDate(b.date), b.bookmaker].filter(Boolean).join(' · ')}</span>
+        <div className="-my-1 -mr-2 ml-auto flex shrink-0">
           <Button size="icon" variant="ghost" title="Pasar a un amigo" aria-label="Pasar a un amigo" onClick={() => onShare(b)}><Send size={15} /></Button>
           <Button size="icon" variant="ghost" title="Editar" aria-label="Editar" onClick={() => onEdit(b)}><Pencil size={15} /></Button>
         </div>
       </div>
+      <div className="mt-2 line-clamp-2 text-[17px] font-bold leading-snug tracking-tight text-zinc-50" title={decEs(b.selection)}>{decEs(b.selection)}</div>
+      <div className="mt-0.5 truncate text-[13px] text-zinc-400">{combo ? `Combinada ×${b.legs!.length}` : [b.event, decEs(b.market)].filter(Boolean).join(' · ')}</div>
+      <div className="mt-3 flex flex-wrap items-end gap-x-5 gap-y-2">
+        <div className="pg-cifra"><b>{money(b.stake, cur)}</b><small>apostado</small></div>
+        <div className="pg-cifra"><b>{odd(b.odds)}</b><small>cuota</small></div>
+        <div className="pg-cifra"><b><ProfitText value={b.stake * (b.odds - 1)} unitsClass="text-[12px]" /></b><small>si sale</small></div>
+      </div>
       {settle && (
-        <div className="mt-2.5 grid grid-cols-3 gap-2 sm:hidden">
+        <div className="mt-4 grid grid-cols-3 gap-2">
           {SETTLE.map(x => (
             <Button key={x.status} size="sm" variant={x.variant} className="h-9" title={x.title} onClick={() => onSettle(b, x.status)}><x.Icon size={14} />{x.label}</Button>
           ))}

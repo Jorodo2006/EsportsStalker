@@ -122,6 +122,10 @@ export function PickHelp() {
 // El título de un panel de recomendaciones con su ⓘ
 export const PicksTitle = ({ children = 'Recomendaciones' }: { children?: string }) => <span className="inline-flex items-center gap-1.5">{children}<PickHelp /></span>;
 
+// Las listas de tarjetas pequeñas de recomendaciones (PickCard small de baloncesto, MmaPickCard): en el móvil se deslizan de lado, para no
+// bajar tanto, y desde sm van en rejilla. Para el cards de TierTabs
+export const SMALL_LIST = { list: 'no-scrollbar flex snap-x snap-mandatory scroll-px-3 gap-2.5 overflow-x-auto border-t border-white/10 p-3 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(280px,1fr))] sm:overflow-visible', item: 'w-[86%] shrink-0 snap-start sm:w-auto' };
+
 // ---------- Listas por perfil de riesgo, en pestañas ----------
 // Las mismas en los cuatro deportes: una columna ancha con pestañas se lee mejor que dos o tres listas estrechas apiladas (en el móvil
 // había que bajar tres pantallas para llegar a las complicadas). La pestaña elegida se recuerda (remember) y cada una dice su cuenta

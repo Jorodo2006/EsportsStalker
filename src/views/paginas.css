@@ -1,0 +1,59 @@
+/* El aspecto nuevo (views/basket/moderno.css) llevado a las pantallas que no son de un deporte: Mis apuestas, Plan, Surebets, Ranking,
+   Amigos, Ajustes, Telegram y Administración (28-12-2026, a petición de Hugo). Cada vista importa moderno.css y éste, y pone
+   .bk-moderno en su raíz: lo de aquí sólo completa lo suyo. Plano, como el resto de AGENTS.md: sin degradados, tintes ni brillos
+   (la excepción del marcador es sólo de baloncesto y MMA) */
+.bk-moderno { --pg-ficha: #222228; --pg-ficha-hover: #2a2a31; }
+
+/* Las fichas dentro de un panel: un escalón más claras que la pista, con las esquinas del marcador */
+.bk-moderno .pg-ficha { border-radius: 12px; background: var(--pg-ficha); }
+.bk-moderno .pg-ficha[role=button]:hover, .bk-moderno a.pg-ficha:hover { background: var(--pg-ficha-hover); }
+
+/* Cifras con su nombre debajo, como las de las recomendaciones (PickNums): la cifra grande y el nombre pequeño */
+.bk-moderno .pg-cifra b { display: block; font-size: 17px; line-height: 1.2; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bk-moderno .pg-cifra small { display: block; margin-top: 1px; font-size: 11.5px; color: #8e8e99; white-space: nowrap; }
+
+/* Las cifras del resumen (TvStat dentro de una cabecera): más grandes, como «Opciones» y «Con valor» */
+.bk-moderno .pg-resumen .ui-head { align-items: flex-end; }
+.bk-moderno .pg-resumen .ui-head-t { font-size: 40px; line-height: 1.05; letter-spacing: -.035em; }
+.bk-moderno .pg-resumen .ui-head .font-score { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.bk-moderno .pg-pie { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 12px 18px; font-size: 13px; color: #a0a0ab; }
+.bk-moderno .pg-pie b { font-weight: 700; color: #ececf0; font-variant-numeric: tabular-nums; }
+
+/* Las cifras de rendimiento (Stat): planas, el número más grande y el nombre sin icono gris encima */
+.bk-moderno .pg-kpis > .ui-panel { padding: 16px 18px; }
+.bk-moderno .pg-kpis > .ui-panel > :nth-child(2) { font-size: 24px; line-height: 30px; font-weight: 800; letter-spacing: -.02em; }
+.bk-moderno .pg-kpis > .ui-panel > :nth-child(3) { font-size: 12.5px; color: #8e8e99; }
+
+/* Historial: el día y la semana como las tandas de la lista (en juego, próximos, terminados) */
+.bk-moderno .pg-dia { padding: 12px 18px 6px; font-size: 14px; font-weight: 700; color: #ececf0; background: transparent; }
+.bk-moderno .pg-semana { padding: 14px 18px 8px; font-size: 16px; font-weight: 800; color: #ececf0; background: transparent; border-color: var(--bk-linea); }
+.bk-moderno .pg-filas { display: flex; flex-direction: column; gap: 4px; padding: 0 10px 10px; }
+.bk-moderno .pg-filas > * { border-radius: 10px; }
+.bk-moderno .pg-filas > *:hover { background: var(--pg-ficha); }
+
+/* Lo de aquí abajo sólo en estas pantallas (.pg en su raíz, junto a .bk-moderno): no toca el baloncesto ni el MMA */
+
+/* Los plegables de Ajustes: fichas planas, sin contorno */
+.pg .pg-plegable { border-color: transparent; border-radius: 12px; background: var(--pg-ficha); }
+
+/* La tira de cifras de Telegram (KpiStrip): sin caja, separadas por líneas finas y las cifras grandes */
+.pg .pg-kpistrip { border-radius: 12px; background: var(--pg-ficha); box-shadow: none; }
+.pg .pg-kpistrip > div { padding: 12px 10px; border-color: var(--bk-linea); }
+.pg .pg-kpistrip .font-score { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+
+/* Los pasos del plan van en una columna estrecha: botones algo más justos para que «Bet365» y «Mi cartera» quepan en su fila */
+.pg .pg-pasos .ui-seg { padding: 8px 10px; font-size: 13.5px; }
+.pg .pg-pasos .ui-chip { padding: 0 12px; }
+
+/* Administración tiene ocho pestañas: más justas, para que quepan en una fila con la columna derecha (si no caben, se deslizan de lado) */
+.pg .pg-muchas .ui-seg { padding: 9px 11px; }
+
+@media (max-width: 639px) {
+  .bk-moderno .pg-resumen .ui-head-t { font-size: 34px; }
+  .bk-moderno .pg-resumen .ui-head .font-score { font-size: 19px; }
+  .bk-moderno .pg-kpis > .ui-panel > :nth-child(2) { font-size: 20px; line-height: 26px; }
+  .bk-moderno .pg-pie { padding: 10px 14px; }
+  .bk-moderno .pg-filas { padding: 0 4px 6px; }
+  .pg .pg-kpistrip > div { padding: 10px 4px; }
+  .pg .pg-kpistrip .font-score { font-size: 18px; letter-spacing: -.03em; }
+}

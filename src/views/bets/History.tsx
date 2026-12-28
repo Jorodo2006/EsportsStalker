@@ -44,13 +44,13 @@ export function History({ bets, ...act }: { bets: Bet[] } & Actions) {
 
   const dayBlock = (d: DayGroup) => (
     <div key={d.date || 'sin-fecha'}>
-      <div className="flex items-center justify-between gap-3 bg-zinc-900/60 px-4 py-2 text-xs text-zinc-400">
+      <div className="pg-dia flex items-center justify-between gap-3 bg-zinc-900/60 px-4 py-2 text-xs text-zinc-400">
         <span className="min-w-0 truncate">{d.date ? dayLabel(d.date) : 'Sin fecha'}</span>
         {d.pending > 0
           ? <span className="shrink-0 tabular-nums">{d.pending} en juego · {money(d.pendingStake, cur)} apostados</span>
           : <span className={cn('shrink-0 font-medium tabular-nums', tone(d.profit))}><ProfitText value={d.profit} /></span>}
       </div>
-      <div className="divide-y divide-zinc-800/70">{d.bets.map(b => <BetRow key={b.id} bet={b} {...act} />)}</div>
+      <div className="pg-filas">{d.bets.map(b => <BetRow key={b.id} bet={b} {...act} />)}</div>
     </div>
   );
 
@@ -106,7 +106,7 @@ export function History({ bets, ...act }: { bets: Bet[] } & Actions) {
               </Empty>
             ) : weeks.map(w => (
               <section key={w.start || 'sin-fecha'}>
-                <div className="flex items-center justify-between gap-3 border-y border-zinc-800 bg-zinc-800/40 px-4 py-2 text-xs font-medium text-zinc-300">
+                <div className="pg-semana flex items-center justify-between gap-3 border-y border-zinc-800 bg-zinc-800/40 px-4 py-2 text-xs font-medium text-zinc-300">
                   <span className="min-w-0 truncate">{w.start ? weekLabel(w.start) : 'Sin fecha'} <span className="font-normal text-zinc-500">· {w.count} apuesta{w.count === 1 ? '' : 's'}</span></span>
                   <span className={cn('shrink-0 tabular-nums', tone(w.profit))}><ProfitText value={w.profit} /></span>
                 </div>
