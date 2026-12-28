@@ -107,7 +107,7 @@ ahí cada liga nueva). Ninguna de las dos se ha podido comprobar con la casa: si
 
 ## Interfaz
 
-- `src/views/FootballMatches.tsx`: lista (en juego arriba, el resto por competición, con la cuota 1X2 en cada tarjeta y el
+- `src/views/FootballMatches.tsx`: lista (un bloque por competición y día, con en juego, próximos y terminados, las cuotas 1, X y 2 de los que no han empezado y el
   interruptor Cuotas) y ficha del partido con el marcador grande, los goleadores y las rojas debajo, y las pestañas Resumen,
   Recomendaciones, Plan y Córners, remates y faltas (antes de empezar), Cuotas (hasta que acaba), Noticias, Estadísticas y
   Alineaciones. Dentro de Estadísticas, un selector: Comparativa, H2H, Forma (últimos cinco y cara a cara) y Clasificación
@@ -132,6 +132,26 @@ ahí cada liga nueva). Ninguna de las dos se ha podido comprobar con la casa: si
   alguna. Si Wikipedia responde 429, su cola se para 2 minutos (reintentar enseguida sólo alarga el corte).
 - `src/views/FootballStandings.tsx`: la segunda sección de la app ("Clasificación" en vez de "Jugadores").
 - `src/components/football.tsx`: el balón del selector, `themeOf`, `esTime` y la tabla de clasificación.
+
+### Las tarjetas de partido (28-12-2026)
+
+Una sola tarjeta, `FootballBoard` de `src/views/football/LeagueCard.tsx`, en dos tamaños: en la lista, 150 px de alto (130 en el móvil) con escudo,
+nombre, marcador y caja central; en la ficha (`sheet`), 240 px, con puestos, goleadores, rojas y la ida. Diseño en `docs/referencias/referencia-futbol.html`.
+
+- **Tema por liga** (`league-card.css`): colores de las franjas, filo, caja, etiqueta, línea, dibujo de la cabecera y letra. Los tienen Premier, LaLiga,
+  Serie A, Bundesliga, Ligue 1 y Champions; las demás, el azul neutro. Los símbolos de la Premier y la Champions están en `public/ligas/`, sin letras y
+  en blanco; la Serie A y la Ligue 1 van sólo con el nombre, porque los logos que da ESPN son antiguos.
+- **Colores de los equipos** (`src/lib/football-kits.ts`): los 118 de las cinco grandes ligas y la Segunda, con el de casa y el segundo, contrastados con
+  las equipaciones 2026-27 de Wikipedia. Si se parecen (`APART`), cambia el visitante. De los demás, los de ESPN; su «000000» con «c60000» o «000000» de
+  segundo quiere decir que no lo sabe, y va en gris azulado.
+- **Goleadores**: ESPN llama «Penalty - Scored» a un penalti marcado y el servidor buscaba «goal»: faltaba un gol en 48 de 218 partidos de diciembre. Ahora
+  cuenta `scoringPlay`. Los de propia puerta vienen ya en el equipo que suma, y los de la tanda (`shootout`) no cuentan. Si aun así no cuadran con el
+  marcador, no se enseñan. Con más de dos, los dos últimos y «+2».
+- **Estados** (`boxOf`): hora, minuto con su parte, descanso, prórroga, «Pen. 4-3», final, aplazado, cancelado y suspendido (con el marcador que llevaba).
+- **Ida** (`firstLeg` de `marcador.js`): terminada la vuelta, del global de ESPN menos su marcador; antes, del partido de ida entre los últimos de cada equipo.
+  Si no se puede saber, no sale. Sin peticiones nuevas, igual que los puestos (`ranks`, de la clasificación que trae la ficha).
+- **El gol** (`useScoreFx` con `strict`): sólo si las dos últimas lecturas se hicieron con la página delante y con red, y nunca al bajar el marcador (VAR) ni
+  en el minuto siguiente.
 
 ## Noticias
 

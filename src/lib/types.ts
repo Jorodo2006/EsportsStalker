@@ -451,6 +451,7 @@ export interface FootballLeague { id: FootballLeagueId; name: string; country: s
 export interface FootballTeam {
   id: string; name: string; short: string; abbr: string; logo: string; color: string | null; alt: string | null;
   score: number | null; winner: boolean; form: string; record: string; alts: string[];
+  pens?: number | null; // los goles de la tanda de penaltis
 }
 export type FootballEventKind = 'goal' | 'penalty' | 'owngoal' | 'missed' | 'yellow' | 'red' | 'sub';
 // other: en los goles, quien da la asistencia; en los cambios, el que sale
@@ -471,6 +472,7 @@ export interface FootballShot {
 export interface FootballDetail {
   match: FootballMatch; timeline: FootballEvent[]; stats: Record<string, Record<string, number | null>>; lineups: FootballLineup[]; shots: FootballShot[];
   form: Record<string, FootballPastGame[]>; h2h: FootballPastGame[]; attendance: number | null; hasStandings: boolean;
+  firstLeg?: [number, number] | null; ranks?: Record<string, number>; // la ida, con el local de este partido primero, y el puesto de cada equipo
 }
 export interface FootballStandingRow {
   rank: number | null; team: { id: string; name: string; abbr: string; logo: string }; played: number; won: number; drawn: number; lost: number;

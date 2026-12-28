@@ -1,13 +1,12 @@
-// Cabecera de la ficha del partido de fútbol: marcador, goleadores y rojas, estadio y público.
+// Cabecera de la ficha del partido de fútbol y lo que comparte con el resumen: marcador tras cada gol, tarjetas y nombres
 import { type ReactNode } from 'react';
 import { cn } from '@/lib/format';
-import type { FootballEvent, FootballMatch, FootballTeam } from '@/lib/types';
-import { LiveDot } from '@/components/sport';
-import { FootballIcon, esTime, themeOf } from '@/components/football';
-import { TeamLogo, panelCls } from '@/components/ui';
+import { dayTag, goalsOf } from '@/lib/football-card';
+import type { FootballDetail, FootballEvent, FootballMatch } from '@/lib/types';
+import { esTime } from '@/components/football';
+import { panelCls } from '@/components/ui';
 import { FavStar } from '@/components/Favorites';
-import { stateOf } from './shared';
-
+import { FootballBoard, LeagueCard } from './LeagueCard';
 
 export const isGoal = (e: FootballEvent) => e.kind === 'goal' || e.kind === 'penalty' || e.kind === 'owngoal';
 export const goalNote = (e: FootballEvent) => (e.kind === 'penalty' ? ' (p.)' : e.kind === 'owngoal' ? ' (p.p.)' : '');
@@ -44,73 +43,21 @@ export function scoreLine(m: FootballMatch, events: FootballEvent[]) {
 }
 
 // ---------- cabecera del partido ----------
-// Fondo neutro (sin teñir con los colores de los equipos, que se mezclan cuando los dos son rojos), escudos grandes
-// encima del nombre, el marcador en el centro con el estado y el resultado al descanso, y los goleadores bajo su equipo
-export function MatchHeader({ m, events, attendance, children }: { m: FootballMatch; events: FootballEvent[]; attendance: number | null; children: ReactNode }) {
-  const st = stateOf(m);
-  const hs = m.home.score ?? 0, as = m.away.score ?? 0;
-  const lead = st === 'pre' || m.off || hs === as ? null : hs > as ? 'home' : 'away';
-  const { phases, half } = scoreLine(m, events);
-  const pastHalf = st === 'post' || phases.some(p => p >= 2) || /descanso|2.ª|segunda/i.test(m.status);
-  const where = [m.venue && `${m.venue}${m.city ? `, ${m.city}` : ''}`, attendance ? `${attendance.toLocaleString('es-ES')} espectadores` : ''].filter(Boolean).join(' · ');
-
-  const side = (t: FootballTeam, which: 'home' | 'away') => {
-    // Goles por jugador ("F. López 45', 66'") y rojas
-    const mine = events.filter(e => e.team === t.id && (isGoal(e) || e.kind === 'red'));
-    const byPlayer = new Map<string, FootballEvent[]>();
-    for (const e of mine) byPlayer.set(`${e.kind === 'red' ? 'r' : 'g'}|${e.player}`, [...(byPlayer.get(`${e.kind === 'red' ? 'r' : 'g'}|${e.player}`) ?? []), e]);
-    const plate = themeOf(t)?.plate;
-    return (
-      <div className="relative flex min-w-0 flex-col items-center gap-2 text-center">
-        <span className={cn('grid shrink-0 place-items-center', plate && 'rounded-xl bg-white/90 p-1.5')}>
-          <TeamLogo src={t.logo} name={t.abbr} size={56} />
-        </span>
-        <div className="flex max-w-full items-center gap-0.5">
-          <span className={cn('line-clamp-2 text-sm font-semibold sm:text-lg', lead && lead !== which ? 'text-zinc-300' : 'text-zinc-50')} title={t.name}>{t.name}</span>
-          <FavStar name={t.name} logo={t.logo} sport="football" className="absolute -right-1 -top-1.5 sm:static" />
-        </div>
-        {!!byPlayer.size && (
-          <ul className="flex max-w-full flex-col gap-0.5 text-xs text-zinc-400">
-            {[...byPlayer.values()].map(list => (
-              <li key={list[0].kind + list[0].player} className="flex min-w-0 items-center justify-center gap-1.5">
-                {list[0].kind === 'red' ? <Card red /> : <FootballIcon size={11} />}
-                <span className="truncate">{shortName(list[0].player || '¿?')}{list.map(goalNote).find(Boolean) ?? ''} <span className="tnum text-zinc-500">{list.map(e => e.minute).join(', ')}</span></span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    );
-  };
-
+// La tarjeta de la liga (LeagueCard) en grande, igual de alta en todas las pestañas y estados; debajo, el descanso, el estadio y el público, y las
+// pestañas (children). at: cuándo se leyó el marcador. d: la ficha; mientras no llega, lo que ya se sabe de la lista
+export function MatchHeader({ m, d, at, children }: { m: FootballMatch; d: FootballDetail | undefined; at: number; children: ReactNode }) {
+  const goals = goalsOf(m, d?.timeline, m.incidents), { phases, half } = scoreLine(m, d?.timeline ?? m.incidents);
+  const pastHalf = m.state === 'post' || phases.some(p => p >= 2) || /descanso|prórroga|penaltis/i.test(m.status);
+  const info = [
+    goals && pastHalf && `Al descanso ${half[0]}-${half[1]}`, m.venue && `${m.venue}${m.city ? `, ${m.city}` : ''}`, d?.attendance ? `${d.attendance.toLocaleString('es-ES')} espectadores` : ''
+  ].filter(Boolean).join(' · ');
   return (
-    <div className={cn(panelCls, 'vt-partido overflow-hidden')}>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-zinc-800 px-4 py-2.5 sm:px-5">
-        <span className="text-[13px] font-semibold text-zinc-100">{m.leagueName}</span>
-        {m.stage && <span className="text-xs text-zinc-500">{m.stage}</span>}
-        {where && <span className="ml-auto min-w-0 truncate text-xs text-zinc-500" title={where}>{where}</span>}
-      </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2 px-3 py-6 sm:gap-8 sm:px-8">
-        {side(m.home, 'home')}
-        <div className="flex flex-col items-center gap-2 pt-3">
-          {st === 'pre' || m.off
-            ? <span className="text-3xl font-semibold leading-none tnum text-zinc-100 sm:text-4xl">{m.off ? '–' : esTime(m.date)}</span>
-            : (
-              <div className="flex items-center gap-2 text-4xl font-semibold leading-none tracking-tight tnum sm:gap-3 sm:text-6xl">
-                <span className={lead === 'away' ? 'text-zinc-400' : 'text-zinc-50'}>{hs}</span>
-                <span className="text-2xl font-light text-zinc-600 sm:text-4xl">-</span>
-                <span className={lead === 'home' ? 'text-zinc-400' : 'text-zinc-50'}>{as}</span>
-              </div>
-            )}
-          {st === 'live'
-            ? <span className="inline-flex items-center gap-1.5 rounded-md bg-rose-500/10 px-2 py-0.5 text-xs font-semibold text-rose-300 tnum"><LiveDot />{m.status}</span>
-            : st === 'post'
-              ? <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-xs font-medium text-zinc-300">{m.off ? m.status : 'Final'}</span>
-              : <span className="max-w-[5.5rem] text-center text-xs text-zinc-400 first-letter:uppercase sm:max-w-none">{new Date(m.date).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</span>}
-          {st !== 'pre' && !m.off && pastHalf && <span className="text-[11px] text-zinc-500 tnum">Descanso {half[0]}-{half[1]}</span>}
-        </div>
-        {side(m.away, 'away')}
-      </div>
+    <div className={cn(panelCls, 'vt-partido overflow-hidden rounded-[14px]')}>
+      <LeagueCard league={m.league} name={m.leagueName} sub={m.stage} tag={dayTag(m.date)}>
+        <FootballBoard sheet m={m} time={esTime(m.date)} at={at} mode={d ? 'ficha' : 'lista'} ranks={d?.ranks} goals={goals} events={d?.timeline ?? m.incidents} first={d?.firstLeg}
+          star={t => <FavStar name={t.name} logo={t.logo} sport="football" />} />
+      </LeagueCard>
+      <p className="h-9 truncate px-4 text-center text-xs leading-9 text-zinc-400 tnum" title={info}>{info}</p>
       {children}
     </div>
   );

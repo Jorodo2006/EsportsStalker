@@ -1,5 +1,5 @@
-// Fútbol · Partidos: igual que en baloncesto y tenis. Tira de días (hora de España), filtro por estado, los partidos en juego
-// arriba y el resto por competición, con la cuota 1X2 en cada tarjeta, y en pantallas anchas las recomendaciones del día al
+// Fútbol · Partidos. Tira de días (hora de España), filtro por estado y los partidos por competición, cada una con su tema (football/LeagueCard.tsx):
+// en juego, próximos y terminados, con las cuotas 1, X y 2 de los que no han empezado, y en pantallas anchas las recomendaciones del día al
 // lado. El selector de arriba cambia a la pantalla Recomendaciones. Al pulsar un partido, su ficha: marcador grande con los
 // goleadores, resumen (goles, tarjetas y cambios), cuotas de Winamax, Betway y Bet365, estadísticas, alineaciones, forma, cara a cara
 // y clasificación.
@@ -9,7 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { sectionId, useApp, useLostMatch, useRouteDay, useRouteMatch, useSections } from '@/lib/app-context';
 import { cn } from '@/lib/format';
-import type { FootballLeagueId, FootballMatch } from '@/lib/types';
+import type { FootballMatch } from '@/lib/types';
 import { SportOdds } from '@/components/BasketOdds';
 import { targetOfFootball } from '@/lib/odds-targets';
 import { FootballDayPicks, FootballPicksPage, FootballPicksPanel, footballDayQuery } from '@/components/FootballPicks';
@@ -17,8 +17,7 @@ import { FootballProps } from '@/components/FootballProps';
 import { useMember } from '@/components/AuthGate';
 import { AdSlot } from '@/components/AdSlot';
 import { useMedia } from '@/lib/use-media';
-import { SheetScroll, CompetitionBlock, DayStrip, LiveSection, MatchCard, ModeSwitch, longDay, OddsLegend, NoGames, SheetTabs, StateFilterBar, Toggle, addDays, dayName, noGamesText, today, useNextDay, type StateFilter } from '@/components/sport';
-import { esTime } from '@/components/football';
+import { SheetScroll, DayStrip, ModeSwitch, longDay, OddsLegend, NoGames, SheetTabs, StateFilterBar, Toggle, addDays, dayName, noGamesText, today, useNextDay, type StateFilter } from '@/components/sport';
 import { Button, Empty, ErrorBox, Loading, Tabs } from '@/components/ui';
 import { FootballMatchPlan } from '@/components/MatchPlan';
 import { GamesSkeleton } from '@/components/Skeletons';
@@ -27,6 +26,8 @@ import { MyBetsLive } from '@/components/MyBetsLive';
 import { SavedPicksPanel } from '@/components/SavedPicks';
 import { stateOf } from './football/shared';
 import { MatchHeader } from './football/MatchHeader';
+import { LeagueList } from './football/LeagueList';
+import { byLeagueDay } from '@/lib/football-card';
 import { Timeline } from './football/Timeline';
 import { MatchShotMap } from './football/Shots';
 import { Stats } from './football/Stats';
@@ -74,14 +75,9 @@ export default function FootballMatches() {
     all: all.length, live: all.filter(g => g.state === 'in').length, pre: all.filter(g => g.state === 'pre').length, post: all.filter(g => g.state === 'post').length
   }), [all]);
   const shown = all.filter(g => filter === 'all' || stateOf(g) === filter);
-  // Los que están en juego van arriba, destacados; el resto por competición, en el orden del servicio
-  const liveNow = shown.filter(g => g.state === 'in');
   const order = (leagues.data ?? []).map(l => l.id);
-  const byLeague = useMemo(() => {
-    const m = new Map<FootballLeagueId, FootballMatch[]>();
-    for (const g of shown) if (g.state !== 'in') m.set(g.league, [...(m.get(g.league) ?? []), g]);
-    return [...m.entries()].sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0]));
-  }, [shown, order.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const blocks = useMemo(() => byLeagueDay(shown, order), [shown, order.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const liveCount = shown.filter(g => g.state === 'in').length;
   // Cuota 1X2 de las tarjetas: la mejor de las casas ya leídas
   // Sólo los que no han empezado: en juego, las cuotas guardadas son de antes (lib/in-play.ts)
   const pending = useMemo(() => all.filter(g => g.state === 'pre' && !g.off).map(g => ({ id: g.id, ...targetOfFootball(g).match, start: g.date })), [all]);
@@ -91,8 +87,8 @@ export default function FootballMatches() {
   });
   const open = openId ? all.find(g => g.id === openId) ?? null : null;
   useSections(openId || mode !== 'games' ? [] : [
-    ...(liveNow.length ? [{ id: 'comp-en-directo', label: 'En directo', count: liveNow.length, live: liveNow.length }] : []),
-    ...byLeague.map(([, list]) => ({ id: sectionId(list[0].leagueName), label: list[0].leagueName, count: list.length, live: 0 }))
+    ...(liveCount ? [{ id: 'comp-en-directo', label: 'En directo', count: liveCount, live: liveCount }] : []),
+    ...blocks.map(x => ({ id: sectionId(x.name), label: x.name, count: x.count, live: x.live }))
   ]);
   // Un id que no es de ninguna liga (dirección escrita a mano o de una liga que ya no se sigue) no se pide: a la lista
   const known = !openId || /^(laliga|champions|premier|seriea|bundesliga|ligue1|europa|conference|segunda|copa|supercopait|aleague|nations|amistosos|wchampions|ligaf|wsl):\d+$/.test(openId);
@@ -106,7 +102,7 @@ export default function FootballMatches() {
 
   if (!ok) return <ErrorBox error="Falta reiniciar la app">Para el fútbol hay que volver a lanzar <code>npm run backend</code> y recargar la página.</ErrorBox>;
   // La ficha se carga por su id: también abre los partidos que llegan desde la columna de directo aunque sean de otro día
-  if (openId && known) return <MatchDetail key={openId} id={openId} preview={open} initialTab={openTab?.id === openId ? openTab.tab : undefined} onClose={closeMatch} />;
+  if (openId && known) return <MatchDetail key={openId} id={openId} preview={open} previewAt={games.dataUpdatedAt} initialTab={openTab?.id === openId ? openTab.tab : undefined} onClose={closeMatch} />;
 
   const modes = <ModeSwitch value={mode} onChange={pickMode} news sub={longDay(date)} />;
   // Noticias del día: las de los dos equipos de cada partido (ESPN, Mundo Deportivo, BBC y The Guardian)
@@ -129,28 +125,16 @@ export default function FootballMatches() {
   }
 
   const toggle = (k: string) => { const n = closed.includes(k) ? closed.filter(x => x !== k) : [...closed, k]; setClosed(n); saveList('football-closed', n); };
-  const card = (g: FootballMatch, featured?: boolean) => {
-    const st = stateOf(g), done = st === 'post' && !g.off;
-    const hs = g.home.score ?? 0, as = g.away.score ?? 0;
-    return (
-      <MatchCard key={g.id} state={st} inSlip={slipSides(g.id)} onClick={() => openGame(g.id, date)} onOdd={s => addOdd(targetOfFootball(g), s)} featured={featured} odds={showOdds ? board.data?.[g.id] : null} noOdds={showOdds && board.data && !g.off ? cardNote(g.date, { sport: 'football' }, settings) : null}
-        competition={featured ? g.leagueName : undefined}
-        time={st === 'pre' ? esTime(g.date) : st === 'live' ? 'En juego' : g.off ? g.status : 'Final'}
-        status={st === 'live' ? g.status : g.stage || undefined}
-        a={{ name: g.home.name, short: g.home.abbr, alt: g.home.short, logo: g.home.logo, score: g.off ? null : g.home.score, win: done && hs > as, lose: done && hs < as }}
-        b={{ name: g.away.name, short: g.away.abbr, alt: g.away.short, logo: g.away.logo, score: g.off ? null : g.away.score, win: done && as > hs, lose: done && as < hs }} />
-    );
-  };
   return (
     <div className="flex min-w-0 flex-col gap-5">
       {modes}
       <MyBetsLive />
       <SavedPicksPanel />
       <FavoritesStrip />
-      <StateFilterBar above={<DayStrip value={date} onChange={setDate} counts={days.data} />} value={filter} onChange={setFilter} counts={counts}>
+      <StateFilterBar above={<DayStrip value={date} onChange={setDate} counts={days.data} />} value={filter} onChange={setFilter} counts={counts} inline>
         <Toggle on={showOdds} onChange={v => { setShowOdds(v); saveFlag('football-odds', v); }} label="Cuotas" />
       </StateFilterBar>
-      {showOdds && !!shown.length && <OddsLegend />}
+      {showOdds && !!shown.length && <OddsLegend once="football-ayuda" />}
       {games.isLoading ? <GamesSkeleton app="football" /> : games.error ? <ErrorBox error={games.error} />
         : !shown.length ? (
           filter !== 'all' && all.length
@@ -158,18 +142,9 @@ export default function FootballMatches() {
             : <NoGames app="football" text={noGamesText('football', date)} next={nextDay} onDay={setDate} />
         )
           : <div className={cn('grid items-start gap-4', showSide && 'grid-cols-[minmax(0,1fr)_minmax(300px,380px)]')}>
-            <div className="flex min-w-0 flex-col gap-5">
-            {!!liveNow.length && <LiveSection count={liveNow.length}>{liveNow.map(g => card(g, true))}</LiveSection>}
-            {byLeague.map(([id, list]) => {
-              const meta = leagues.data?.find(l => l.id === id);
-              return (
-                <CompetitionBlock key={id} id={sectionId(list[0].leagueName)} name={list[0].leagueName} sub={meta?.country} logo={meta?.logo}
-                  count={list.length} open={!closed.includes(id)} onToggle={() => toggle(id)}>
-                  {list.map(g => card(g))}
-                </CompetitionBlock>
-              );
-            })}
-            </div>
+            <LeagueList blocks={blocks} at={games.dataUpdatedAt} closed={closed} onToggle={toggle} onOpen={g => openGame(g.id, date)}
+              oddsOf={g => (showOdds ? board.data?.[g.id] : null)} noteOf={g => (showOdds && board.data ? cardNote(g.date, { sport: 'football' }, settings) : null)}
+              slipOf={slipSides} onOdd={(g, s) => addOdd(targetOfFootball(g), s)} />
             {showSide && (
               <div className="sticky top-0 flex min-w-0 flex-col gap-4">
                 <FootballDayPicks date={date} onOpen={openPick} onAll={() => pickMode('picks')} />
@@ -187,7 +162,7 @@ type Tab = 'summary' | 'picks' | 'plan' | 'players' | 'odds' | 'news' | 'stats' 
 type StatView = 'compare' | 'h2h' | 'form' | 'table';
 
 // initialTab: la pestaña con la que se abre (desde Recomendaciones, la suya)
-function MatchDetail({ id, preview, initialTab, onClose }: { id: string; preview: FootballMatch | null; initialTab?: Tab; onClose: () => void }) {
+function MatchDetail({ id, preview, previewAt, initialTab, onClose }: { id: string; preview: FootballMatch | null; previewAt: number; initialTab?: Tab; onClose: () => void }) {
   const { openBet } = useApp();
   const q = useQuery({
     queryKey: ['football', 'match', id], queryFn: () => window.api.football.match(id),
@@ -210,7 +185,7 @@ function MatchDetail({ id, preview, initialTab, onClose }: { id: string; preview
     <div className="flex flex-col gap-3">
       <SheetScroll />
       {back}
-      <MatchHeader m={m} events={d?.timeline ?? m.incidents} attendance={d?.attendance ?? null}>
+      <MatchHeader m={m} d={d} at={d ? q.dataUpdatedAt : previewAt}>
         <SheetTabs value={current} onChange={setTab} items={[
           ['summary', 'Resumen'], ...(st === 'pre' && !m.off ? [['picks', 'Recomendaciones'], ['plan', 'Plan'], ['players', 'Córners, remates y faltas']] as [Tab, string][] : []),
           ...(st === 'post' || m.off ? [] : [['odds', 'Cuotas']] as [Tab, string][]),

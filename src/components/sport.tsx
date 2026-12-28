@@ -212,8 +212,9 @@ export type StateFilter = 'all' | MatchState;
 // above: lo que va encima de los filtros (la tira de días). En el móvil se quedan fijos arriba al desplazarse (la barra de
 // la cabecera, que se esconde, publica su alto en --head) y los controles de debajo (cuotas, liga…) van en su fila, sin fijar;
 // desde `lg` todo queda como siempre, en el flujo y con los controles a la derecha de los filtros
-export function StateFilterBar({ value, onChange, counts, above, children }: {
-  value: StateFilter; onChange: (v: StateFilter) => void; counts: Record<StateFilter, number>; above?: ReactNode; children?: ReactNode;
+// inline: en el móvil los controles van en la misma fila que los filtros, a la derecha y siempre a la vista
+export function StateFilterBar({ value, onChange, counts, above, inline, children }: {
+  value: StateFilter; onChange: (v: StateFilter) => void; counts: Record<StateFilter, number>; above?: ReactNode; inline?: boolean; children?: ReactNode;
 }) {
   const items: [StateFilter, string][] = [['all', 'Todos'], ['live', 'En juego'], ['pre', 'Próximos'], ['post', 'Terminados']];
   // En el móvil los filtros se deslizan de lado en vez de partirse en dos líneas
@@ -221,7 +222,7 @@ export function StateFilterBar({ value, onChange, counts, above, children }: {
     <>
       <div data-barra className="sticky top-[var(--head,0px)] z-20 -mx-3 flex flex-col gap-3 bg-zinc-950 px-3 pb-2 pt-2 transition-[top] duration-200 lg:static lg:mx-0 lg:gap-5 lg:bg-transparent lg:p-0">
         {above}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={cn('flex items-center gap-2', inline ? 'lg:flex-wrap' : 'flex-wrap')}>
           <div className="fade-r -mx-3 flex min-w-0 max-w-[calc(100%+1.5rem)] gap-1.5 overflow-x-auto px-3 no-scrollbar sm:mx-0 sm:max-w-none sm:px-0">
             {items.map(([v, label]) => (
               <button key={v} onClick={() => onChange(v)} disabled={v !== 'all' && !counts[v]} aria-pressed={value === v} className={chip(value === v)}>
@@ -231,10 +232,10 @@ export function StateFilterBar({ value, onChange, counts, above, children }: {
               </button>
             ))}
           </div>
-          <div className="ml-auto hidden flex-wrap items-center gap-2 lg:flex">{children}</div>
+          <div className={cn('ml-auto items-center gap-2', inline ? 'flex shrink-0' : 'hidden flex-wrap lg:flex')}>{children}</div>
         </div>
       </div>
-      {!!children && <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 lg:hidden">{children}</div>}
+      {!!children && !inline && <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 lg:hidden">{children}</div>}
     </>
   );
 }
@@ -398,11 +399,14 @@ export function MatchCard({ state, time, status, a, b, odds: read, noOdds, activ
 }
 
 // Leyenda de las cuotas de las tarjetas y las filas de tenis: qué pasa al pulsarlas y qué es la resaltada
-export function OddsLegend() {
+// once: en el móvil es una línea y sale sólo la primera vez, para que el primer partido quede más arriba; se recuerda con esa clave
+export function OddsLegend({ once }: { once?: string }) {
+  const [seen] = useState(() => { try { return !!once && localStorage.getItem(once) === '1'; } catch { return false; } });
+  useEffect(() => { if (once) try { localStorage.setItem(once, '1'); } catch { /* sin almacenamiento */ } }, [once]);
   return (
-    <p className="-mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 px-1 text-xs text-zinc-500">
+    <p className={cn(seen && 'max-lg:hidden', '-mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 px-1 text-xs text-zinc-500')}>
       <span>Pulsa una cuota para añadirla al cupón.</span>
-      <span className="inline-flex items-center gap-1.5"><span aria-hidden className="inline-block h-3 w-5 rounded-sm bg-amber-500/10 ring-1 ring-inset ring-amber-500/35" />La del favorito (la más baja).</span>
+      <span className={cn('inline-flex items-center gap-1.5', once && 'max-lg:hidden')}><span aria-hidden className="inline-block h-3 w-5 rounded-sm bg-amber-500/10 ring-1 ring-inset ring-amber-500/35" />La del favorito (la más baja).</span>
     </p>
   );
 }
