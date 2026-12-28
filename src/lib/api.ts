@@ -1,5 +1,6 @@
 // Cliente del backend para el navegador: la web y el gateway van por el mismo origen (/api y /events).
 // Se publica en window.api para que las vistas no tengan que saber cómo se habla con el backend.
+import { reconnectWait } from './reconnect';
 import { loadChunk } from './chunk';
 import { fromCsv, toCsv } from './csv';
 import { footballPredictions, logPredictions, mmaPredictions } from './predictions';
@@ -78,6 +79,8 @@ const onAlert = new Set<() => void>();
 const onStatus = new Set<(up: boolean) => void>();
 let source: EventSource | null = null;
 let connected = false;
+let fails = 0; // intentos seguidos sin conectar: cada uno espera más (lib/reconnect.ts)
+let retry: ReturnType<typeof setTimeout> | undefined;
 let lost = false; // se cortó la conexión: al volver hay que recargar las cuotas
 
 function setConnected(up: boolean) {
@@ -87,11 +90,14 @@ function setConnected(up: boolean) {
 }
 
 function connect() {
+  clearTimeout(retry);
+  source?.close();
   source = new EventSource('/events');
   source.onopen = () => {
     // Al volver a conectar se han podido perder avisos de cuotas: sin clave, se recarga lo que haya en pantalla
     if (lost) onImported.forEach(cb => cb());
     lost = false;
+    fails = 0;
     setConnected(true);
   };
   source.onmessage = e => {
@@ -105,9 +111,20 @@ function connect() {
       else if (ev.type === 'alerts:new') onAlert.forEach(cb => cb());
     } catch { /* un aviso mal formado no debe romper la conexión */ }
   };
-  // Con un 502 del proxy el navegador no reintenta por sí mismo: hay que volver a conectar a mano
-  source.onerror = () => { source?.close(); lost = true; setConnected(false); setTimeout(connect, 3000); };
+  // Con un 502 del proxy o un 429 (demasiadas conexiones sin cuenta desde la misma red) el navegador no reintenta por sí mismo: a mano
+  source.onerror = () => { drop(); retry = setTimeout(connect, reconnectWait(fails++)); };
 }
+
+function drop() {
+  clearTimeout(retry);
+  source?.close();
+  lost = true;
+  setConnected(false);
+}
+// Al salir a otra página, el navegador puede guardar ésta para el botón atrás con su conexión abierta, y sin cuenta hay pocas por red: se
+// suelta al irse y se abre otra vez si se vuelve
+window.addEventListener('pagehide', () => { if (source) drop(); });
+window.addEventListener('pageshow', e => { if (e.persisted && source) { fails = 0; connect(); } });
 
 function listen<T>(set: Set<T>, cb: T) {
   if (!source) connect();
