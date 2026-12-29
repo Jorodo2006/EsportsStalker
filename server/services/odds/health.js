@@ -2,6 +2,7 @@
 // cada casa en las últimas 24 h, si el lector está cogiendo trabajos y la última petición de Bet365 a OddsPapi. Sólo cuenta, no
 // guarda nada nuevo: sale de odds.jobs y odds.api_reads.
 const { query } = require('../../shared/db');
+const faltan = require('./faltan');
 
 const BOOKS = ['winamax', 'betway'];
 // Que la casa no tenga el partido (o todavía sin mercados) no es un fallo del lector: no cuenta ni como buena ni como mala
@@ -25,18 +26,20 @@ function booksOf(jobs, now = Date.now()) {
 }
 
 async function report() {
-  const [jobs, open, done, api] = await Promise.all([
+  const [jobs, open, done, api, missing] = await Promise.all([
     query(`SELECT steps, done_at FROM odds.jobs WHERE done_at > now() - interval '24 hours'`),
     query(`SELECT count(*)::int AS n, min(created) AS oldest FROM odds.jobs WHERE done_at IS NULL AND picked_at IS NULL AND created > now() - interval '1 day'`),
     query(`SELECT max(done_at) AS at FROM odds.jobs`),
-    query(`SELECT sport, reason, fixtures, matched, error, at FROM odds.api_reads ORDER BY at DESC LIMIT 1`)
+    query(`SELECT sport, reason, fixtures, matched, error, at FROM odds.api_reads ORDER BY at DESC LIMIT 1`),
+    faltan.report()
   ]);
   const iso = t => (t ? new Date(t).toISOString() : null);
   const a = api.rows[0];
   return {
     books: booksOf(jobs.rows),
     reader: { waiting: open.rows[0].n, oldestWaiting: iso(open.rows[0].oldest), lastDone: iso(done.rows[0].at) },
-    bet365: a ? { at: iso(a.at), sport: a.sport, fixtures: a.fixtures, matched: a.matched, error: a.error ? String(a.error).slice(0, 160) : null } : null
+    bet365: a ? { at: iso(a.at), sport: a.sport, fixtures: a.fixtures, matched: a.matched, error: a.error ? String(a.error).slice(0, 160) : null } : null,
+    missing
   };
 }
 

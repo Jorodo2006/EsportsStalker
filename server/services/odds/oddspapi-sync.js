@@ -225,14 +225,15 @@ async function read(sports, tournaments, reason) {
       const game = sport === 'esports' ? gameOfSport[f.sportId] || tidGame.get(f.tournamentId) : null;
       const hit = matchFor(f, sport === 'esports' ? games.get(sport).filter(m => m.game === game) : games.get(sport));
       if (!hit) { r.missed.push(`${f.participant1Name} - ${f.participant2Name} (${f.tournamentId}, ${f.startTime})`); continue; }
-      const { std, props, wmx, unknown } = convert(markets, d, sport, hit.swapped);
+      const { std, gaps, props, wmx, unknown } = convert(markets, d, sport, hit.swapped);
       for (const u of unknown) r.unknown.add(u);
       if (!std.length && !props.length && !wmx.length) {
         // Para ver qué ha llegado: el primero que no da nada, con 5 de sus mercados
         if (!r.matched) await store('debug:empty', { ...f, bookmakerOdds: { [BOOKMAKER]: { ...f.bookmakerOdds[BOOKMAKER], markets: Object.fromEntries(Object.entries(markets).slice(0, 5)) } } }).catch(() => {});
         continue;
       }
-      const entry = await bridge.addApi(hit.match, { type: 'API', source: 'oddspapi', book: 'bet365', sport: sport === 'esports' ? 'lol' : sport, fixtureId: f.fixtureId, std, props, wmx });
+      const entry = await bridge.addApi(hit.match, { type: 'API', source: 'oddspapi', book: 'bet365', sport: sport === 'esports' ? 'lol' : sport, fixtureId: f.fixtureId, std, props, wmx, ...(gaps.length ? { gaps } : {}) });
+      if (gaps.length) console.log(`Bet365: ${hit.match.a.name} - ${hit.match.b.name}, opciones sin cuota: ${gaps.map(g => `${g.out} (${g.type}, periodo ${g.period}): ${g.why}`).join(' · ')}`);
       if (afterImport) afterImport(hit.match, entry).catch(e => console.warn('Bet365 tras importar:', api.redact(e.message)));
       r.matched++;
     }

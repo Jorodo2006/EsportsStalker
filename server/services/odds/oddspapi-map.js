@@ -59,6 +59,15 @@ function priceOf(outcome) {
   return p && p.active !== false && Number(p.price) > 1 ? { price: Number(p.price), main: !!p.mainLine } : null;
 }
 
+// Los mercados de tres opciones en los que falta alguna, y por qué: «desactivada» (OddsPapi la trae, pero dice que no se puede apostar) o «no
+// viene». Sin una de las tres no hay probabilidad (src/lib/fair-probs.ts). Tottenham - Brighton, 29-12-2026: 1X2 sin empate
+const THREE = { moneyline: ['1', 'X', '2'], '1x2': ['1', 'X', '2'], doublechance: ['1X', '12', '2X'] };
+function gapsOf(type, period, outcomes, names) {
+  const byName = Object.fromEntries(Object.entries(outcomes || {}).map(([id, o]) => [names[id], o]));
+  return (THREE[type] || []).filter(n => !priceOf(byName[n]))
+    .map(n => ({ type, period, out: n, why: byName[n]?.players?.['0']?.active === false ? 'desactivada' : 'no viene' }));
+}
+
 const namesOf = info => Object.fromEntries((info?.outcomes || []).map(o => [String(o.outcomeId), String(o.outcomeName)]));
 const hasPlayers = mk => Object.values(mk.outcomes || {}).some(o => Object.values(o.players || {}).some(p => p.playerName));
 // Cómo vienen las selecciones de un mercado, con los números quitados para que una escalera entera sea una sola línea: «N+», «Over/Under»
@@ -70,7 +79,7 @@ const formatOf = (mk, names) => [...new Set(Object.keys(mk.outcomes || {}).map(i
 // (los de jugador de fútbol, { title, suffix, players: [{ name, price }] }, con el sufijo de la clave de Winamax) y unknown
 // (los de jugador que no se han convertido; los de baloncesto, «Baloncesto · nombre · formato · motivo»)
 function convert(markets, dict, sport, swapped = false) {
-  const std = [], props = new Map(), wmx = new Map(), unknown = new Set();
+  const std = [], gaps = [], props = new Map(), wmx = new Map(), unknown = new Set();
   const A = swapped ? 'b' : 'a', B = swapped ? 'a' : 'b';
   const periods = PERIOD[sport] || {};
   // Los de jugador de baloncesto que no se convierten, con el formato en que llegan: así se ve si faltan porque OddsPapi no los manda
@@ -155,6 +164,7 @@ function convert(markets, dict, sport, swapped = false) {
       main = main || pr.main;
     }
     if (!Object.keys(out).length) continue;
+    if (sport === 'football') gaps.push(...gapsOf(type, period, mk.outcomes, names));
     const add = (t, prices, l = null, side) => {
       const clean = Object.fromEntries(Object.entries(prices).filter(([, v]) => v > 1));
       if (Object.keys(clean).length) std.push({ type: t, period, line: l, side: side || null, prices: clean, main });
@@ -185,7 +195,7 @@ function convert(markets, dict, sport, swapped = false) {
       add('corners', ou(), line);
     }
   }
-  return { std, props: [...props.values()], wmx: [...wmx].map(([id, m]) => { const [title, suffix] = id.split('|'); return { title, suffix, players: [...m].map(([name, price]) => ({ name, price })) }; }), unknown: [...unknown] };
+  return { std, gaps, props: [...props.values()], wmx: [...wmx].map(([id, m]) => { const [title, suffix] = id.split('|'); return { title, suffix, players: [...m].map(([name, price]) => ({ name, price })) }; }), unknown: [...unknown] };
 }
 
 // El circuito de un torneo de tenis de OddsPapi con partidos próximos: 'atp', 'wta', 'challenger' o null (dobles, ITF, sin partidos).

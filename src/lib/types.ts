@@ -119,7 +119,10 @@ export interface SourcesHealth {
   reader: { name: string; waiting: number; oldestWaiting: string | null; lastDone: string | null; status: HealthStatus } | null;
   bet365: { name: string; at?: string; sport?: string; fixtures?: number; matched?: number; error?: string | null; status: HealthStatus } | null;
   sources: SourceRow[];
+  missing: MissingBook[];
 }
+// Un partido a menos de 3 h sin una casa que debería estar, con el motivo (server/services/odds/faltan.js). solved_at: cuándo llegó
+export interface MissingBook { title: string; book: string; sport: Sport; league: string; start: string; kind: 'no_intentado' | 'caducada' | 'no_encontrado' | 'fallo' | 'sin_datos'; reason: string; first_at: string; last_at: string; solved_at: string | null }
 // Administración → Uso (server/services/bets/usage.js): contadores por día, pantalla, deporte y si había sesión
 export interface UsageReport { days: number; rows: { day: string; screen: string; sport: string; member: boolean; n: number }[] }
 export interface PublicConfig {

@@ -75,6 +75,8 @@ const CLUBS = {
   Napoli: ['Nápoles'], 'Sporting CP': ['Sporting de Lisboa', 'Sporting Lisboa'], 'FC Porto': ['Oporto'], Porto: ['Oporto'],
   'Club Brugge': ['Brujas', 'Club Brujas'], 'FC Basel': ['Basilea'], Nice: ['Niza'], Strasbourg: ['Estrasburgo'], 'FC Cologne': ['Colonia'],
   'Hamburg SV': ['Hamburgo'], 'Dynamo Kyiv': ['Dinamo Kiev'], 'Paris Saint-Germain': ['París Saint-Germain', 'Paris SG'],
+  // ESPN sólo da «Tottenham Hotspur» y «Spurs»: buscando esos dos en una lista que pone «Tottenham» no se encuentra (Betway, diciembre de 2026)
+  'Tottenham Hotspur': ['Tottenham'],
   'Borussia Mönchengladbach': ["Borussia M'gladbach", 'Mönchengladbach'], 'OFI Crete': ['OFI Creta'], 'Atalanta': ['Atalanta Bérgamo']
 };
 const clubAlts = t => [t.displayName, t.shortDisplayName, t.name].flatMap(n => CLUBS[n] || []);

@@ -395,6 +395,7 @@ Detectados al preparar este documento; las tareas relacionadas están en `tareas
 | `odds.line_watch` (`match_key`, `book`, `n`, `seen_at`) | Lo último que vio el vigía de cada partido: mercados en Winamax, pestañas de jugador en Betway |
 | `odds.line_events` (`match_key`, `sport`, `book`, `kind` `new`/`lines`, `prev`, `n`, `start`, `at`) | Cada vez que el vigía detecta que una casa ha publicado |
 | `odds.checks` (`kind` `sure`/`odd`, `match_key`, `start`, `sport`, `market_key`, `books`, `edge`, `age_min`, `ok`, `at`) | Comprobaciones a mano: si la cuota seguía en la casa. Sin el usuario |
+| `odds.missing_books` (`match_key`, `book`, `start`, `title`, `sport`, `league`, `kind`, `reason`, `first_at`, `last_at`, `solved_at`) | Partidos a menos de 3 h sin una casa que debería estar, con el motivo (`faltan.js`). 30 días |
 
 Las lecturas de Bet365 se guardan en `odds.imports` como las de las otras casas (`book = 'bet365'`, `page = 'oddspapi'`), con la
 `payload` ya convertida a las claves de la app, y duran 20 h en vez de 6/16 (`TTL_API_SQL` de `bridge.js`).

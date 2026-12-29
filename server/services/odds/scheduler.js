@@ -3,6 +3,7 @@
 const { query } = require('../../shared/db');
 const client = require('../../shared/client');
 const bridge = require('./bridge');
+const faltan = require('./faltan');
 
 const TICK = 60e3;
 const FAR_HOURS = 48; // hasta dónde llegan las lecturas espaciadas
@@ -256,6 +257,8 @@ async function tick() {
       await bridge.newJob(m, 'auto');
       queued++;
     }
+    // Los que empiezan pronto y no tienen una casa que debería estar, apuntados con el motivo (faltan.js)
+    await faltan.check(matches).catch(e => console.error('Casas que faltan:', e.message));
     last = { at: Date.now(), matches: [...near, ...chClose], far: matches.length - near.length + chEarly.length, challenger: chall.length, error: null };
   } catch (e) {
     console.error('Programador de cuotas:', e.message);

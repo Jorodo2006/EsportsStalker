@@ -175,6 +175,9 @@ programadas, de LoL, baloncesto y tenis). Todo lo leído se guarda en PostgreSQL
 - **Columnas**: una fija por casa destacada (`featuredBooks`), con su icono. Para usar iconos reales, deja
   `bet365.png`, `winamax.png` y `betway.png` en `src/assets/books/`; si no están, se pinta una insignia con los colores de la marca.
 - **Mejor cuota**: va en verde sólo si hay al menos 2 casas con precio. Se enseña también la probabilidad sin margen.
+  Sólo si están todas las opciones del mercado con cuota (`src/lib/fair-probs.ts`); si falta una (Bet365 sin el empate, 29-12-2026), un
+  guion. De los mercados de tres opciones de Bet365 a los que les falta alguna se guarda cuál y por qué en la lectura (`gaps`: `desactivada`
+  o `no viene`, `oddspapi-map.js`), y sale en el registro del servicio `odds`.
 - **Líneas de jugador** (`PlayerLines`): tabla jugador × línea × casa (Más/Menos), con pestañas por estadística y buscador.
 - **Valor de las líneas de jugador** (`src/lib/edge.ts`): columnas *Estimado* (probabilidad de Más / Menos) y *Valor*
   (valor esperado de la mejor cuota, `p × cuota − 1`). La cuota con valor de al menos un 3 % se marca en ámbar y hay un
