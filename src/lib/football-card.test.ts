@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boxOf, byLeagueDay, goalsOf, hasScore, redsOf, scorersOf } from './football-card';
+import { boxOf, byLeagueDay, foldsPost, goalsOf, hasScore, redsOf, scorersOf } from './football-card';
 import { seenLive } from './score-fx';
 import type { FootballEvent, FootballMatch } from './types';
 
@@ -60,6 +60,7 @@ it('un bloque por liga y día; dentro, en juego, próximos y terminados; arriba,
   expect(r.map(x => [x.key, x.live])).toEqual([['premier:2026-12-30', 1], ['laliga:2026-12-29', 0], ['laliga:2026-12-30', 0]]);
   expect(r[0].runs.map(x => x.games.map(m => m.id))).toEqual([['4'], ['5'], ['3']]);
   expect(r[2].runs.map(x => x.games.map(m => m.id))).toEqual([['8', '2'], ['7', '1']]); // 23:30Z ya es el día 30 en España
+  expect(r.map(foldsPost)).toEqual([true, false, true]); // plegados sólo donde queda algo
 });
 
 it('el gol sólo se celebra si se estaba mirando y no viene de una corrección', () => {

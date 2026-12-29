@@ -134,4 +134,8 @@ img.blanco { filter: brightness(0) invert(1); }
   .lc-gol { font-size: 150px; }
 }
 @media (prefers-reduced-motion: reduce) { .lc-fr g, .lc-est { animation: none !important; } }
+/* Los terminados, plegados mientras quede algo por jugar en su liga */
+.lc-ver { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; border-radius: 10px; background: #1d1d22; color: #d4d4d8; font-size: 14px; font-weight: 600; cursor: pointer; } .lc-ver:hover { background: #2a2a31; color: #fff; } .lc-ver:focus-visible { outline: 2px solid var(--ln); outline-offset: 2px; } .lc-ver + div { margin-top: 14px; }
+/* De dos en dos si cabe (320 px cada una) y nunca tres, por ancha que sea la pantalla */
+.lc-dos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(320px, 50% - 8px)), 1fr)); gap: 14px; }
 .lc-lista { display: flex; flex-direction: column; gap: 14px; padding-top: 14px; background: var(--color-zinc-950); }

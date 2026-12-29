@@ -275,12 +275,12 @@ function FootballPicksPageInner({ days, onOpen }: { days: { value: string; label
   );
 }
 
-// Las del día: la lista de partidos las enseña al lado y, si no hay ninguna, no les guarda la columna (quedaba media pantalla vacía)
+// Las del día: la lista de partidos las enseña debajo, si hay alguna
 export const footballDayQuery = (date: string) => ({
   queryKey: ['football', 'picks-day', date], queryFn: () => window.api.football.picksDay(date), staleTime: 3 * 60e3, refetchInterval: 5 * 60e3, retry: false
 });
 
-// Las mejores del día, al lado de la lista de partidos: cinco, el resto al pulsar y el enlace a la pantalla Recomendaciones
+// Las mejores del día, debajo de la lista de partidos: cinco, el resto al pulsar y el enlace a la pantalla Recomendaciones
 function FootballDayPicksInner({ date, onOpen, onAll }: { date: string; onOpen: (id: string) => void; onAll?: () => void }) {
   const [all, setAll] = useState(false);
   const q = useQuery(footballDayQuery(date));

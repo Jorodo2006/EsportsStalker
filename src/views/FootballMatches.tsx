@@ -8,7 +8,6 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { sectionId, useApp, useLostMatch, useRouteDay, useRouteMatch, useSections } from '@/lib/app-context';
-import { cn } from '@/lib/format';
 import type { FootballMatch } from '@/lib/types';
 import { SportOdds } from '@/components/BasketOdds';
 import { targetOfFootball } from '@/lib/odds-targets';
@@ -57,9 +56,10 @@ export default function FootballMatches() {
   const [openTab, setOpenTab] = useState<{ id: string; tab: Tab } | null>(null);
   // Se entra siempre en Partidos (lo primero son los partidos); Recomendaciones es la otra pestaña
   const [mode, pickMode] = useState<Mode>('games');
-  const side = useMedia('(min-width: 1280px)'); // columna de las recomendaciones del día al lado de la lista
+  const side = useMedia('(min-width: 1280px)'); // con las recomendaciones del día debajo de la lista
   const wide = useMedia('(min-width: 1400px)'); // con la columna del cupón y los anuncios a la derecha (App.tsx)
   const [closed, setClosed] = useState(() => loadList('football-closed'));
+  const [shownPost, setShownPost] = useState<string[]>([]); // ligas (de un día) con sus terminados desplegados
   const [showOdds, setShowOdds] = useState(() => loadFlag('football-odds', true));
   const ok = !!window.api.football;
 
@@ -94,8 +94,8 @@ export default function FootballMatches() {
   const known = !openId || /^(laliga|champions|premier|seriea|bundesliga|ligue1|europa|conference|segunda|copa|supercopait|aleague|nations|amistosos|wchampions|ligaf|wsl):\d+$/.test(openId);
   useLostMatch(!known);
   const nextDay = useNextDay('football', date, games.isSuccess && !all.length);
-  // La columna de las recomendaciones del día sólo se guarda si hay alguna (o un anuncio, entre 1280 y 1400 px); sin cuenta
-  // sale cómo conseguirlas. Antes, sin ninguna, la lista se quedaba en la mitad izquierda y el resto vacío
+  // Las recomendaciones del día van debajo de la lista, a lo ancho: al lado, las tarjetas sólo cabían de una en una. Salen si hay
+  // alguna (o un anuncio, entre 1280 y 1400 px); sin cuenta, cómo conseguirlas
   const member = useMember();
   const dayPicks = useQuery({ ...footballDayQuery(date), enabled: ok && member && side && mode === 'games' });
   const showSide = side && (!member || !wide || !!dayPicks.data?.length);
@@ -141,13 +141,13 @@ export default function FootballMatches() {
             ? <NoGames app="football" text="Ningún partido de ese día con este filtro." onDay={setDate}><Button size="sm" variant="secondary" onClick={() => setFilter('all')}>Ver todos</Button></NoGames>
             : <NoGames app="football" text={noGamesText('football', date)} next={nextDay} onDay={setDate} />
         )
-          : <div className={cn('grid items-start gap-4', showSide && 'grid-cols-[minmax(0,1fr)_minmax(300px,380px)]')}>
-            <LeagueList blocks={blocks} at={games.dataUpdatedAt} closed={closed} onToggle={toggle} onOpen={g => openGame(g.id, date)}
+          : <div className="flex min-w-0 flex-col gap-7">
+            <LeagueList blocks={blocks} at={games.dataUpdatedAt} closed={closed} onToggle={toggle} shown={shownPost} onShow={k => setShownPost(l => (l.includes(k) ? l.filter(x => x !== k) : [...l, k]))} onOpen={g => openGame(g.id, date)}
               oddsOf={g => (showOdds ? board.data?.[g.id] : null)} noteOf={g => (showOdds && board.data ? cardNote(g.date, { sport: 'football' }, settings) : null)}
               slipOf={slipSides} onOdd={(g, s) => addOdd(targetOfFootball(g), s)} />
             {showSide && (
-              <div className="sticky top-0 flex min-w-0 flex-col gap-4">
-                <FootballDayPicks date={date} onOpen={openPick} onAll={() => pickMode('picks')} />
+              <div className="flex items-start justify-center gap-4">
+                <div className="min-w-0 flex-1 empty:hidden"><FootballDayPicks date={date} onOpen={openPick} onAll={() => pickMode('picks')} /></div>
                 {!wide && <AdSlot size="rect" />}
               </div>
             )}

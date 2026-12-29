@@ -38,7 +38,7 @@ export function GamesSkeleton({ app }: { app: Sport }) {
   );
   if (app === 'tennis') return <Wait className="flex flex-col gap-3">{head}<Box>{times(6).map(i => <div key={i} className="flex h-[72px] flex-col justify-center gap-2.5 border-b border-zinc-800/60 px-4 last:border-0"><Bar className="h-3 w-40 bg-zinc-800" /><Bar className="h-3 w-32 bg-zinc-800" /></div>)}</Box></Wait>;
   if (app === 'football') return (
-    <Wait className="flex flex-col gap-3.5"><Bar className="h-[60px] rounded-[14px]" /><div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-3.5">{times(6).map(i => <Bar key={i} className="h-[176px] rounded-[10px] lg:h-[196px]" />)}</div></Wait>
+    <Wait className="flex flex-col gap-3.5"><Bar className="h-[60px] rounded-[14px]" /><div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(320px,50%_-_8px)),1fr))] gap-3.5">{times(6).map(i => <Bar key={i} className="h-[176px] rounded-[10px] lg:h-[196px]" />)}</div></Wait>
   );
   return (
     <Wait className="flex flex-col gap-3">

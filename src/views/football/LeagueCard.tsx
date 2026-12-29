@@ -28,7 +28,7 @@ export function LeagueCard({ league, name, sub, tag, id, open = true, onToggle, 
       <header className="lc-hd">
         <span aria-hidden className="lc-dib" />
         {t?.logo && <img src={t.logo} alt="" decoding="async" />}
-        <h2><span className={cn(name.length > 20 && 'largo')}>{name}</span>{sub && <small>{sub}</small>}</h2>
+        <h2><span className={cn(name.length > 18 && 'largo')}>{name}</span>{sub && <small>{sub}</small>}</h2>
         <span className="lc-tag">{tag}</span>
         {onToggle && <><span aria-hidden className="lc-fl"><ChevronDown size={18} className={cn(!open && '-rotate-90')} /></span><button type="button" onClick={onToggle} aria-expanded={open} aria-label={`${name}, ${tag}`} /></>}
       </header>

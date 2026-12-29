@@ -144,6 +144,8 @@ nombre, marcador y caja central; en la ficha (`sheet`), 240 px, con puestos, gol
 - **Colores de los equipos** (`src/lib/football-kits.ts`): los 118 de las cinco grandes ligas y la Segunda, con el de casa y el segundo, contrastados con
   las equipaciones 2026-27 de Wikipedia. Si se parecen (`APART`), cambia el visitante. De los demás, los de ESPN; su «000000» con «c60000» o «000000» de
   segundo quiere decir que no lo sabe, y va en gris azulado.
+- **Terminados** (`foldsPost`): en una liga con algo en juego o por jugar van plegados tras «Ver 4 terminados»; si ha acabado todo, o con el filtro
+  *Terminados*, salen. Lo desplegado se recuerda al abrir un partido y volver.
 - **Escudos**: de nuestro servidor, en WebP (`server/shared/escudos.js`; `docs/specs/07-backend.md`).
 - **Goleadores**: ESPN llama «Penalty - Scored» a un penalti marcado y el servidor buscaba «goal»: faltaba un gol en 48 de 218 partidos de diciembre. Ahora
   cuenta `scoringPlay`. Los de propia puerta vienen ya en el equipo que suma, y los de la tanda (`shootout`) no cuentan. Si aun así no cuadran con el
@@ -267,7 +269,7 @@ Como en tenis: el modelo está en el servicio y la interfaz sólo enseña lo que
 - **Interfaz** (`src/components/FootballPicks.tsx`): pestaña Recomendaciones en la ficha (se abre en ella antes de empezar),
   pantalla *Recomendaciones* con el selector *Partidos / Recomendaciones* de arriba (`FootballPicksPage`: hoy, mañana o pasado,
   la más fiable de cada partido, la mejor equilibrada y la más complicada; al pulsar una se abre su partido en esa pestaña) y, en pantallas
-  anchas, "Recomendaciones del día" al lado de la lista. Encima de la lista no: primero los partidos.
+  anchas, "Recomendaciones del día" debajo de la lista (desde el 29-12-2026; al lado, las tarjetas sólo cabían de una en una). Encima de la lista no: primero los partidos.
 
 ### Descanso entre partidos: medido y descartado (noviembre de 2026)
 

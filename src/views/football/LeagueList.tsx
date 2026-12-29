@@ -1,9 +1,10 @@
 // La lista de partidos de un día de fútbol: un bloque por liga con su tema y su fecha y, dentro, en juego, próximos y terminados, cada tanda en sus filas.
 // Pulsar la tarjeta abre el partido; pulsar una cuota la añade al cupón. Nada se anima al cargar: hay días con más de 30
 import { memo, useLayoutEffect, useRef } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { sectionId } from '@/lib/app-context';
 import { cn, odd } from '@/lib/format';
-import { boxOf, dayTag, hasScore, type LeagueDay } from '@/lib/football-card';
+import { boxOf, dayTag, foldsPost, hasScore, type LeagueDay } from '@/lib/football-card';
 import type { CardSide } from '@/lib/card-odds';
 import type { FootballMatch } from '@/lib/types';
 import { esTime } from '@/components/football';
@@ -17,8 +18,9 @@ const aria = (m: FootballMatch) => {
   return `${m.home.name} contra ${m.away.name}, ${[hasScore(m) && `${m.home.score} a ${m.away.score}`, b.big, b.sub].filter(Boolean).join(', ')}`;
 };
 
-export function LeagueList({ blocks, at, closed, onToggle, onOpen, oddsOf, noteOf, slipOf, onOdd }: {
+export function LeagueList({ blocks, at, closed, onToggle, shown, onShow, onOpen, oddsOf, noteOf, slipOf, onOdd }: {
   blocks: LeagueDay[]; at: number; closed: string[]; onToggle: (league: string) => void; onOpen: (m: FootballMatch) => void;
+  shown: string[]; onShow: (key: string) => void; // los bloques con los terminados desplegados
   oddsOf: (m: FootballMatch) => Odds; noteOf: (m: FootballMatch) => string | null; slipOf: (id: string) => string[]; onOdd: (m: FootballMatch, side: CardSide) => void;
 }) {
   // Las tarjetas sólo se repintan si cambia lo suyo (cada 20 s se vuelve a leer el día entero): estas dos no cambian nunca y llaman a las últimas
@@ -26,7 +28,8 @@ export function LeagueList({ blocks, at, closed, onToggle, onOpen, oddsOf, noteO
   useLayoutEffect(() => { last.current = { onOpen, onOdd }; });
   const firstLive = blocks.flatMap(x => x.runs).find(r => r.run === 'in')?.games[0].id;
   // Los que caben en la primera pantalla cargan sus escudos enseguida; los demás, al bajar
-  const first = new Set(blocks.filter(x => !closed.includes(x.league)).flatMap(x => x.runs.flatMap(r => r.games)).slice(0, FIRST).map(g => g.id));
+  const seen = (x: LeagueDay, run: string) => !closed.includes(x.league) && (run !== 'post' || !foldsPost(x) || shown.includes(x.key));
+  const first = new Set(blocks.flatMap(x => x.runs.flatMap(r => (seen(x, r.run) ? r.games : []))).slice(0, FIRST).map(g => g.id));
   return (
     <div className="flex min-w-0 flex-col gap-7">
       {blocks.map(x => (
@@ -36,10 +39,14 @@ export function LeagueList({ blocks, at, closed, onToggle, onOpen, oddsOf, noteO
             {x.runs.map(({ run, games }) => {
               // Si alguno de la tanda ya tiene cuotas, los demás dicen desde cuándo las habrá: si no, quedaría un hueco en su fila
               const some = run === 'pre' && games.some(g => oddsOf(g));
+              const fold = run === 'post' && foldsPost(x), open = seen(x, run);
               return (
-                <div key={run} role="group" aria-label={RUN[run]} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-3.5">
+                <div key={run}>
+                {fold && <button type="button" className="lc-ver" aria-expanded={open} onClick={() => onShow(x.key)}>{open ? 'Ocultar' : 'Ver'} {games.length} {games.length === 1 ? 'terminado' : 'terminados'}<ChevronDown size={16} aria-hidden className={cn(open && 'rotate-180')} /></button>}
+                {open && <div role="group" aria-label={RUN[run]} className="lc-dos">
                   {games.map(g => <Cell key={g.id} m={g} eager={first.has(g.id)} at={g.state === 'in' ? at : 0} id={g.id === firstLive ? 'comp-en-directo' : undefined} onOpen={act.open} onOdd={act.odd}
                     odds={some ? oddsOf(g) : null} note={some ? noteOf(g) || 'Sin cuotas todavía' : null} inSlip={some ? slipOf(g.id).join() : ''} />)}
+                </div>}
                 </div>
               );
             })}

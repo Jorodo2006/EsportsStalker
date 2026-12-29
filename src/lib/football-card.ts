@@ -64,5 +64,7 @@ export function byLeagueDay(games: FootballMatch[], order: FootballLeagueId[]): 
     };
   }).sort((a, b) => Number(!a.live) - Number(!b.live) || at(a.league) - at(b.league) || a.day.localeCompare(b.day));
 }
+// En una liga con algo en juego o por jugar, los terminados van plegados; si ya ha acabado todo (o se filtra por terminados), salen
+export const foldsPost = (x: LeagueDay) => x.runs.some(r => r.run !== 'post');
 // «Mié 30 dic»
 export const dayTag = (iso: string) => new Date(iso.length === 10 ? iso + 'T12:00:00Z' : iso).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Madrid' }).replace(/[.,]/g, '').replace(/^./, c => c.toUpperCase());
