@@ -11,7 +11,7 @@ const { migrate, query } = require('../../shared/db');
 const { cachedJSON, warmEvery } = require('../../shared/cached');
 const { bookParam } = require('../../shared/books');
 const { photoOf, photosOf } = require('./photos');
-const { teamsFor, picksFor, scannable, oddsOfMatch, COUNT_MARKETS, ticketPlayerPicks, ticketCardPicks, ticketStatPicks, samePlayer, weightsNow } = require('./picks');
+const { teamsFor, planFor, picksFor, scannable, oddsOfMatch, COUNT_MARKETS, ticketPlayerPicks, ticketCardPicks, ticketStatPicks, samePlayer, weightsNow } = require('./picks');
 const { rules } = require('../../shared/focus');
 const { MENU, menuText } = require('./menu');
 const { ticketLegs, byMatch } = require('../../shared/ticket-lines');
@@ -458,24 +458,30 @@ const routes = [
   }],
   // Plan de un partido (pestaña «Plan» de la ficha, src/lib/match-plan.ts): sus líneas para montar una combinada. rows: las leídas y, de los
   // mercados de siempre que no lo estén (MENU), lo que dice el modelo solo (casa «Ticket», con una cuota de relleno que la interfaz quita);
-  // players: las de jugador, con o sin cuota. Las leídas se calculan aparte: con la de relleno en el ganador cambiaría su probabilidad
+  // teams: lo que hace y concede cada equipo y todas las líneas de córners, tarjetas, remates y faltas, con cuota o sin ella (planOf).
+  // players: las de jugador, con o sin cuota; van aparte (part=players) porque la primera vez miran hasta 20 partidos de cada equipo y
+  // tardan: el plan no las espera. Las leídas se calculan aparte: con la de relleno en el ganador cambiaría su probabilidad
   ['GET', '/api/football/picks/match', async ({ query: q }) => {
     const day = valid(q.date), book = bookParam(q.book);
     const m = (await between(day, day)).find(x => x.id === q.id);
     if (!m) throw fail('Partido no encontrado');
-    if (m.state !== 'pre' || m.off) return { rows: [], players: [] };
-    const espn = BY_ID[m.league].espn, news = await newsOf(m), lineups = await lineupsOf(m), log = e => { console.error('[football] plan del partido:', m.id, e.message); return null; };
-    const [read, menu, props] = await Promise.all([
+    if (m.state !== 'pre' || m.off) return { rows: [], players: [], teams: null };
+    const espn = BY_ID[m.league].espn, news = await newsOf(m), log = e => { console.error('[football] plan del partido:', m.id, e.message); return null; };
+    if (q.part === 'players') {
+      const lineups = await lineupsOf(m), odds = await oddsOfMatch(m, book).catch(() => null);
+      const props = await Props.propsFor(m, espn, { lineups, odds, countMarkets: COUNT_MARKETS }).catch(log);
+      // Sin los que no juegan según las noticias, como en las recomendaciones
+      const gone = news.filter(s => s.status === 'out' || s.status === 'suspended');
+      return { rows: [], teams: null, players: props?.ready ? Props.comboLegs(m, props, book || null).filter(l => !gone.some(s => samePlayer(s.name, l.player))) : [] };
+    }
+    const [read, menu, teams] = await Promise.all([
       picksFor(m, espn, { all: true, news, book }).catch(log),
       picksFor(m, espn, { all: true, news, book, extra: MENU }).catch(log),
-      oddsOfMatch(m, book).catch(() => null).then(odds => Props.propsFor(m, espn, { lineups, odds, countMarkets: COUNT_MARKETS })).catch(log)
+      planFor(m, espn, book).catch(log)
     ]);
     const have = read?.ready ? read.all : [], ids = new Set(have.map(x => x.id));
     const rows = [...have, ...(menu?.ready ? menu.all.filter(x => x.book === 'Ticket' && !ids.has(x.id)).map(x => ({ ...x, ...menuText(x, m) })) : [])];
-    // Sin los que no juegan según las noticias, como en las recomendaciones
-    const gone = news.filter(s => s.status === 'out' || s.status === 'suspended');
-    return { rows: rows.map(pick => ({ id: m.id, league: m.league, leagueName: m.leagueName, date: m.date, home: m.home, away: m.away, pick })),
-      players: props?.ready ? Props.comboLegs(m, props, book || null).filter(l => !gone.some(s => samePlayer(s.name, l.player))) : [] };
+    return { teams, players: [], rows: rows.map(pick => ({ id: m.id, league: m.league, leagueName: m.leagueName, date: m.date, home: m.home, away: m.away, pick })) };
   }],
   // book: sólo con las cuotas de esa casa (filtro «Casa»); la caché va por día y casa
   ['GET', '/api/football/picks/day', async ({ query: q }) => {

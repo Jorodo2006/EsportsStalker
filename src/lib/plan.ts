@@ -16,6 +16,8 @@ export interface PlanPick {
   ref?: BetRef;
   // La cara (PickAvatar): el jugador, el luchador o el escudo de la apuesta
   face?: PickFaceData;
+  // Cuánto más probable es aquí que en un partido normal de su liga (plan de un partido): lo que tiene de propio este partido
+  lean?: number;
   // Lo que dice el modelo solo, sin mezclar con la casa: es lo que vale si la selección no trae cuota («Crear apuesta»)
   pm?: number;
   // La probabilidad es la de las casas sin su margen, porque el modelo no calcula ese mercado (sólo en Valorar una combinada)

@@ -793,6 +793,13 @@ function readMarket(item, G, A, B, aliases) {
     const p = playerMarketOf(market);
     if (p && sel.length >= 4 && !/^(s[ií]|no|m[aá]s de|menos de)(?!\p{L})/iu.test(sel) && !mentions(A, sel) && !mentions(B, sel)) return { key: `wmx|${p}|`, out: 'yes', market: p };
   }
+  // Como lo escribe la app: «Córners de Hull City» o «Total de tarjetas» + «Más de 3.5». Sin esto, «Córners de Hull City» pasaba por «gana Hull»
+  const st = G.sport === 'football' && /^(?:total de )?(c[oó]rners|tarjetas|remates a puerta|remates|faltas|paradas)(?: de (.+))?$/i.exec(market.trim()), ou = st && /^(m[aá]s|menos) de (\d+[.,]5)$/i.exec(sel);
+  if (ou) {
+    const type = TEAM_STAT.find(([re]) => re.test(plain(st[1])))[1], a = !!st[2] && mentions(A, st[2]), b = !!st[2] && mentions(B, st[2]);
+    if (st[2] && a === b) return null; // ni uno ni otro, o los dos: no se adivina
+    return { key: `${st[2] ? 'team_' : ''}${type}|0|${st[2] ? (a ? 'a' : 'b') : ''}|${num(ou[2])}`, out: /^m[aá]s/i.test(ou[1]) ? 'over' : 'under', market };
+  }
   const mk = marketOf(`${market} ${sel}`.trim(), G, A, B);
   return mk && !mk.key.startsWith('wmx|') ? mk : null; // los de jugador miran la selección, que aquí es otra cosa
 }

@@ -194,7 +194,8 @@ function gapsOf(mine) {
 // Todo lo de un partido para la pestaña: por estadística, lo de cada equipo, lo esperado y las líneas (las de las casas; si no hay, tres
 // típicas alrededor de lo esperado con lo que dice el modelo solo), y los picks. leagues: los partidos de cada liga, la suya primero (en
 // una copa vale la que comparten). w: lo que pesa el modelo frente a la casa
-function teamBoard(m, leagues, odds, w) {
+// ladder: además, todas las líneas que no son casi seguras ni casi imposibles, tengan cuota o no (planOf)
+function teamBoard(m, leagues, odds, w, { ladder = false } = {}) {
   const age = Math.max(0, Date.now() - Math.max(0, ...Object.values(odds?.sources || {}).map(s => s.ts || 0)));
   const all = bookLines(odds, m), stats = [];
   for (const stat of Object.keys(STATS)) {
@@ -210,6 +211,14 @@ function teamBoard(m, leagues, odds, w) {
         const mu = side ? ex[side] : ex.a + ex.b, mid = Math.max(0, Math.round(mu) - 1) + 0.5, step = mu > 15 ? 2 : 1;
         mine = [mid - step, mid, mid + step].filter(x => x > 0).map(line => bare(stat, side, line));
       } else mine = [...mine, ...gapsOf(mine).map(line => bare(stat, side, line))];
+      if (ladder) {
+        const have = new Set(mine.map(l => l.line));
+        for (let line = 0.5; line < 80; line++) {
+          const { over } = probOf(ex, { stat, side, line });
+          if (over < LADDER_P) break;
+          if (over <= 1 - LADDER_P && !have.has(line)) mine.push(bare(stat, side, line));
+        }
+      }
       for (const l of mine.sort((x, y) => x.line - y.line)) {
         const P = probOf(ex, l);
         for (const dir of ['over', 'under']) {
@@ -224,9 +233,29 @@ function teamBoard(m, leagues, odds, w) {
         }
       }
     }
-    stats.push({ stat, name: S.name, what: S.what, avg: ex.avg, a: ex.a, b: ex.b, games: ex.games, prof, lines });
+    stats.push({ stat, name: S.name, what: S.what, avg: ex.avg, a: ex.a, b: ex.b, games: ex.games, prof, lines, ...(ladder ? { rows } : {}) });
   }
   return { ready: stats.length > 0, oddsAge: Object.keys(odds?.sources || {}).length ? age : null, stats, picks: picksOf(stats.flatMap(s => s.lines)) };
+}
+
+// Plan de un partido (/picks/match): lo que hace y lo que le hacen a cada equipo, lo que se espera y todas las líneas con su probabilidad,
+// tengan cuota o no. usual: la que tendría esa línea en un partido normal de la liga; lo que se separa de ella es lo propio de este partido.
+// Los goles sólo llevan las medias: sus líneas salen del modelo de goles
+const LADDER_P = 0.05;
+function planOf(m, leagues, odds, w) {
+  const d = teamBoard(m, leagues, odds, w, { ladder: true });
+  const short = p => ({ games: p.games, f: p.f, c: p.c, venue: p.venue });
+  const stats = d.stats.map(s => ({
+    stat: s.stat, name: s.name, what: s.what, avg: s.avg, a: s.a, b: s.b, games: s.games, prof: { a: short(s.prof.a), b: short(s.prof.b) },
+    lines: s.lines.map(l => ({ key: l.key, out: l.dir, side: l.side, line: l.line, title: l.title, market: l.market, selection: l.selection, p: l.p, pModel: l.pModel,
+      usual: probOf({ a: s.avg, b: s.avg }, l)[l.dir], ...(l.price ? { price: l.price, book: l.book, rel: l.rel.score } : {}) }))
+  }));
+  const rows = d.stats[0]?.rows.filter(x => x.t.every(t => x.goals?.[t[0]] != null));
+  if (!rows?.length) return { stats, goals: null };
+  // Con los goles puestos en cada equipo, para usar las mismas cuentas que las demás estadísticas
+  const G = byTeam(rows.map(x => ({ ...x, t: x.t.map(t => Object.assign([...t], { goals: x.goals[t[0]] })) })), t => t.goals);
+  const a = profile(G, m.home.id, true), b = profile(G, m.away.id, false);
+  return { stats, goals: a.games && b.games ? { avg: rows.reduce((s, x) => s + x.t.reduce((q, t) => q + x.goals[t[0]], 0), 0) / rows.length / 2, prof: { a: short(a), b: short(b) } } : null };
 }
 
 // Los picks: una por estadística y equipo (o partido), con cuota normal, sin alejarse mucho de la casa ni perder más de un 5 % de media.
@@ -240,4 +269,4 @@ function picksOf(lines, max = 6) {
     .filter(x => { const k = `${x.stat}|${x.side}`; return !seen.has(k) && seen.add(k); }).slice(0, max).map(x => x.id);
 }
 
-module.exports = { teamBoard, reliability, picksOf, profile, STATS, expected, bookLines, marketP, probOf, byTeam, usable, sideOf };
+module.exports = { teamBoard, planOf, reliability, picksOf, profile, STATS, expected, bookLines, marketP, probOf, byTeam, usable, sideOf };

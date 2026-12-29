@@ -150,7 +150,7 @@ async function fill(leagues, { pause = 1500, max = 400 } = {}) {
   } finally { filling = false; }
 }
 
-// Los partidos de la temporada ya guardados, con su fecha (para totals.js: córneres del partido en las recomendaciones). Sin pedir
+// Los partidos de la temporada ya guardados, con su fecha y los goles de cada equipo (para totals.js: córneres del partido en las recomendaciones). Sin pedir
 // nada a ESPN: lo que falte lo trae fill. Diez minutos en memoria
 const hist = new Map();
 async function history(espn) {
@@ -158,7 +158,7 @@ async function history(espn) {
   if (hit && Date.now() - hit.t < 10 * 60e3) return hit.v;
   const { games } = await gamesOf(espn);
   const have = await cached(espn, games.map(g => g.id));
-  const v = games.filter(g => have.has(g.id)).map(g => ({ date: g.date, ...have.get(g.id) })).sort((a, b) => a.date.localeCompare(b.date));
+  const v = games.filter(g => have.has(g.id)).map(g => ({ date: g.date, goals: { [g.h]: g.hg, [g.a]: g.ag }, ...have.get(g.id) })).sort((a, b) => a.date.localeCompare(b.date));
   hist.set(espn, { t: Date.now(), v });
   return v;
 }
