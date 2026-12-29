@@ -80,6 +80,10 @@ programadas, de LoL, baloncesto y tenis). Todo lo leído se guarda en PostgreSQL
 - Crea un trabajo `auto` para cada uno que no tenga un trabajo abierto ni uno (manual o programado) de hace menos de
   lo que le toque, sin pasar de **10 en cola**. Entran primero los cercanos y luego los lejanos, y en cada grupo por
   turnos entre deportes, para que el tenis no deje sin sitio al baloncesto, que suele jugarse de noche.
+- **Sitios reservados** (`cola.js`, 29-12-2026): 3 de los 10 son para volver a leer los lejanos, del más atrasado al menos. Antes iban siempre los
+  últimos y, con `oddsAutoHours` en 24 y 35 partidos de baloncesto cada 5 min, no entraban nunca: la Premier del día siguiente pasó más de 20 h
+  sin leerse. No son lecturas de más: salen de las repeticiones de los cercanos. En la simulación de un día así (`cola.test.js`, una lectura por
+  minuto), 10 partidos de fútbol pasan de 0 a 70 lecturas, nunca con más de 4 h entre dos, y el baloncesto, de 1.436 a 1.366 (un 5 % menos).
 - El lector hace **uno cada vez** (unos 35 s de media, unas 100 lecturas por hora): primero los manuales y luego el que
   empieza antes. Si no da abasto, lo que se retrasa son los partidos lejanos.
 - `GET /api/odds/auto/status` da el estado para *Ajustes → Cuotas automáticas*: partidos cercanos, cuántos hay más

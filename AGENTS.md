@@ -302,7 +302,8 @@ Más detalle en [`docs/specs/01-arquitectura.md`](docs/specs/01-arquitectura.md)
 - **Leaguepedia** limita mucho las peticiones anónimas: no quites la cola ni la caché de `leaguepedia.js`.
 - **Lecturas programadas** (`server/services/odds/scheduler.js`): los cinco deportes, desde 48 h antes y más seguidas cuanto más
   cerca está el partido (tenis, fútbol y MMA, cada 8 h a más de un día); el lector las hace de una en una, primero las más cercanas.
-  No subas mucho la frecuencia: las casas pueden bloquear. La interfaz repite esos plazos para decir desde cuándo habrá cuotas
+  No subas mucho la frecuencia: las casas pueden bloquear. En la cola, 3 de los 10 sitios son para volver a leer los lejanos (`cola.js`, con
+  pruebas): sin ellos, una noche de baloncesto los dejaba sin leer un día entero. La interfaz repite esos plazos para decir desde cuándo habrá cuotas
   (`src/lib/odds-window.ts`, con sus pruebas): si cambias uno, cambia el otro. Cuando una casa no tiene el partido, lo que dijo
   en la última lectura llega en `sources` (`bridge.lastJob`) y se enseña en la pestaña de cuotas.
 - **Líneas raras** (`server/services/odds/odd-lines.js`, `/lineas-raras`; `docs/specs/03-cuotas.md`): donde una casa se separa mucho de las otras, con las cuotas ya leídas. Pueden ser lecturas nuestras mal hechas: no las llames recomendación ni valor, y no las bajes de umbral sin mirar cuántas falsas salen. Pruebas en `server/test/odd-lines.test.js`. Las comprobaciones («Estaba» / «Ya no estaba», `checks.js`) son sólo de administradores y se guardan sin el usuario.
