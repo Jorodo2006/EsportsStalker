@@ -19,6 +19,7 @@ const Props = require('./props');
 const { hits, playerIndex, queryOf } = require('../../shared/search');
 const { footballNews, squadOf } = require('./news');
 const season = require('./season');
+const { crests } = require('../../shared/escudos');
 const { stageOf, statusOf, incidents, firstLeg, ranksOf } = require('./marcador');
 
 // En este orden salen en la lista de partidos
@@ -375,7 +376,16 @@ async function search(raw) {
   return { matches, competitions };
 }
 
+// Los escudos de los equipos de estos días (y los símbolos de LaLiga y la Bundesliga, que van en su cabecera), en nuestro servidor (shared/escudos.js): al arrancar y cada 30 min, lo que falte
+const escudos = crests('football');
+async function prepareCrests() {
+  const t = madridDay(Date.now()), games = await between(addDays(t, -2), addDays(t, 4));
+  const n = await escudos.prepare([15, 10].map(id => `https://a.espncdn.com/i/leaguelogos/soccer/500/${id}.png`).concat(games.flatMap(m => [m.home.logo, m.away.logo])));
+  if (n) console.log(`[football] escudos nuevos: ${n}`);
+}
+
 const routes = [
+  escudos.route,
   ['GET', '/api/football/search', ({ query: q }) => search(q.q)],
   ['GET', '/api/football/leagues', () => leagues()],
   // Noticias de unos equipos (news.js): ?teams=<id>,<id> (los dos de un partido, o hasta 40 de un día)
@@ -565,6 +575,7 @@ const news = footballNews({ leagues: LEAGUES, upcoming: upcomingTeams, finished:
 const players = playerIndex({ name: 'football', teams: async () => (await upcomingTeams()).map(t => ({ ...t, key: String(t.id) })), rosterOf: t => squadOf(BY_ID[t.league].espn, t.id) });
 
 // Partidos de ayer a mañana y directos siempre preparados: el primero que entra no espera a ESPN (shared/cached.js)
+warmEvery('football-escudos', 30 * 60e3, prepareCrests, 20e3);
 warmEvery('football', 4 * 60e3, () => { const t = madridDay(Date.now()); return Promise.all([between(addDays(t, -1), addDays(t, 1)), live()]); });
 
 // Las líneas de equipos y del partido se guardan solas para medir el modelo (record.js)

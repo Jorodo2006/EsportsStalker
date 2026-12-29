@@ -39,12 +39,14 @@
 .lc-gig.l { left: -20%; } .lc-gig.r { right: -20%; }
 .lc-fr { position: absolute; left: 50%; top: 0; height: 100%; width: calc(var(--h) * 4.16667); max-width: none; margin-left: calc(var(--h) * -2.08333); }
 .lc-eq { position: absolute; top: 14px; width: min(130px, 33cqw); transform: translateX(-50%); text-align: center; } .lc-eq.l { left: 17%; } .lc-eq.r { left: 83%; }
-.lc-eq img { display: block; width: 62px; height: 62px; margin: 0 auto 6px; object-fit: contain; }
+.lc-eq :is(img, .lc-ini) { display: block; width: 62px; height: 62px; margin: 0 auto 6px; object-fit: contain; }
 .lc-eq b { display: block; overflow: hidden; text-overflow: ellipsis; font: 800 14px/17px var(--lf); font-stretch: min(var(--ws), 112%); letter-spacing: .02em; text-transform: uppercase; } .lc-eq b.largo { font-size: 12.5px; font-stretch: 88%; letter-spacing: 0; }
 .lc-eq > span { display: flex; align-items: center; justify-content: center; margin-top: 2px; font-size: 13px; line-height: 1.3; }
 img.blanco { filter: brightness(0) invert(1); }
+/* Sin escudo, las iniciales en su sitio y del color de las letras de su mitad */
+.lc-pt .lc-eq .lc-ini { display: grid; place-items: center; border: 2px solid currentColor; border-radius: 50%; font: 800 17px/1 var(--lf); }
 /* Sin marcador: el escudo y el nombre, más grandes y centrados en su mitad */
-.lc-solo .lc-eq { top: 58px; } .lc-solo .lc-eq img { width: 82px; height: 82px; margin-bottom: 8px; }
+.lc-solo .lc-eq { top: 58px; } .lc-solo .lc-eq :is(img, .lc-ini) { width: 82px; height: 82px; margin-bottom: 8px; }
 .lc-pt .lc-eq b.muy { font-stretch: 70%; } .lc-hd h2 span.largo { font-stretch: 76%; }
 .lc-caja.muy b { font-size: 15px; font-stretch: 80%; } .vt-partido .lc { border-radius: 0; }
 /* La estrella de favorito y las rojas, sólo en la ficha */
@@ -85,18 +87,18 @@ img.blanco { filter: brightness(0) invert(1); }
 .lc-mini { --h: 130px; }
 .lc-mini .lc-gig { width: 60%; height: 190px; margin-top: -95px; }
 .lc-mini .lc-eq { top: 50%; width: 29cqw; transform: translate(-50%, -50%); } .lc-mini .lc-eq.l { left: 15.5%; } .lc-mini .lc-eq.r { left: 84.5%; }
-.lc-mini .lc-eq img { width: 50px; height: 50px; margin-bottom: 5px; } .lc-mini .lc-eq b { font-size: 13px; line-height: 16px; letter-spacing: 0; } .lc-mini .lc-eq b.largo { font-size: 12px; }
+.lc-mini .lc-eq :is(img, .lc-ini) { width: 50px; height: 50px; margin-bottom: 5px; } .lc-mini .lc-eq b { font-size: 13px; line-height: 16px; letter-spacing: 0; } .lc-mini .lc-eq b.largo { font-size: 12px; }
 .lc-mini .lc-num { top: 50%; bottom: auto; width: 60px; transform: translate(-50%, -50%); font-size: 44px; line-height: 1; } .lc-mini .lc-num.l { left: 32%; } .lc-mini .lc-num.r { left: 68%; }
-.lc-mini.lc-solo .lc-eq { top: 50%; width: 36cqw; } .lc-mini.lc-solo .lc-eq.l { left: 20%; } .lc-mini.lc-solo .lc-eq.r { left: 80%; } .lc-mini.lc-solo .lc-eq img { width: 60px; height: 60px; }
+.lc-mini.lc-solo .lc-eq { top: 50%; width: 36cqw; } .lc-mini.lc-solo .lc-eq.l { left: 20%; } .lc-mini.lc-solo .lc-eq.r { left: 80%; } .lc-mini.lc-solo .lc-eq :is(img, .lc-ini) { width: 60px; height: 60px; }
 .lc-mini .lc-caja { padding: 6px 11px; } .lc-mini .lc-caja b { font-size: 18px; } .lc-mini .lc-caja.tx b { font-size: 13px; line-height: 1.4; } .lc-mini .lc-caja.muy b { font-size: 12px; font-stretch: 72%; } .lc-mini .lc-caja span { margin-top: 0; }
 .lc-ll .lc-mini .lc-caja { padding: 5px 13px; } .lc-ll .lc-mini .lc-caja b { font-size: 23px; } .lc-ll .lc-mini .lc-caja.tx b { font-size: 15px; }
 .lc-sa .lc-mini .lc-caja { --c: 13px; padding: 9px 17px; } .lc-sa .lc-mini .lc-caja::before { inset: 4px 6px; } .lc-sa .lc-mini .lc-caja::after { inset: 5px 8px; }
 .lc-mini .lc-gol { font-size: 62px; }
-@media (min-width: 1024px) { .lc-mini { --h: 150px; } .lc-mini .lc-gig { height: 220px; margin-top: -110px; } .lc-mini .lc-eq img { width: 56px; height: 56px; } .lc-mini.lc-solo .lc-eq img { width: 68px; height: 68px; } .lc-mini .lc-num { font-size: 48px; } }
+@media (min-width: 1024px) { .lc-mini { --h: 150px; } .lc-mini .lc-gig { height: 220px; margin-top: -110px; } .lc-mini .lc-eq :is(img, .lc-ini) { width: 56px; height: 56px; } .lc-mini.lc-solo .lc-eq :is(img, .lc-ini) { width: 68px; height: 68px; } .lc-mini .lc-num { font-size: 48px; } }
 
 /* Tarjeta estrecha (el móvil): el nombre va en su propia línea, debajo del escudo, el marcador y la caja, y así ni el más largo toca el número */
 @container (max-width: 440px) {
-  .lc-mini:not(.lc-solo) .lc-eq { top: calc(var(--h) * .5 - 50px); width: 31cqw; transform: translateX(-50%); } .lc-mini:not(.lc-solo) .lc-eq img { width: min(50px, 13.5cqw); height: 50px; margin-bottom: 7px; }
+  .lc-mini:not(.lc-solo) .lc-eq { top: calc(var(--h) * .5 - 50px); width: 31cqw; transform: translateX(-50%); } .lc-mini:not(.lc-solo) .lc-eq :is(img, .lc-ini) { width: min(50px, 13.5cqw); height: 50px; margin-bottom: 7px; }
   .lc-mini:not(.lc-solo) .lc-num, .lc-mini:not(.lc-solo) .lc-cz { top: calc(var(--h) * .5 - 25px); } .lc-mini .lc-num.l { left: 31%; } .lc-mini .lc-num.r { left: 69%; } .lc-mini .lc-num.dos { font-size: 32px; font-stretch: 66%; }
   .lc-l1 .lc-mini .lc-caja.tx, .lc-sa .lc-mini .lc-caja.tx { padding-left: 13px; padding-right: 13px; } .lc-mini .lc-caja.tx b { font-stretch: min(var(--ws), 92%); } .lc-pt.lc-mini .lc-caja.muy b { font-stretch: 65%; }
   .lc-hd { gap: 7px; padding: 0 11px; } .lc-tag { padding: 5px 9px; font-size: 12px; }
@@ -122,8 +124,8 @@ img.blanco { filter: brightness(0) invert(1); }
   .lc-hd { height: 64px; gap: 12px; padding: 0 20px; } .lc-bl .lc-hd img { height: 36px; } .lc-hd h2 span { font-size: 21px; line-height: 1.2; } .lc-ll h2 span { font-size: 26px; line-height: 1.05; } .lc-bl h2 span { font-size: 22px; } .lc-tag { padding: 6px 16px; font-size: 14px; } .lc-ll .lc-dib { background-size: 270px 100%; }
   .lc-bl .lc-dib { background: linear-gradient(#fff, #fff) right 0 top 14px / 190px 5px no-repeat, linear-gradient(#fff, #fff) right 0 top 28px / 172px 5px no-repeat, linear-gradient(#fff, #fff) right 0 top 42px / 154px 5px no-repeat; }
   .lc-gig { width: 44%; height: 420px; margin-top: -210px; } .lc-gig.l { left: -9%; } .lc-gig.r { right: -9%; }
-  .lc-eq { top: 46px; width: 150px; } .lc-eq.l { left: 9%; } .lc-eq.r { left: 91%; } .lc-eq img { width: 92px; height: 92px; margin-bottom: 9px; } .lc-eq b { font-size: 16px; line-height: 19px; letter-spacing: .03em; } .lc-eq b.largo { font-size: 15px; }
-  .lc-solo .lc-eq { top: 40px; } .lc-solo .lc-eq img { width: 104px; height: 104px; } .lc-solo .lc-eq.l { left: 14%; } .lc-solo .lc-eq.r { left: 86%; }
+  .lc-eq { top: 46px; width: 150px; } .lc-eq.l { left: 9%; } .lc-eq.r { left: 91%; } .lc-eq :is(img, .lc-ini) { width: 92px; height: 92px; margin-bottom: 9px; } .lc-eq b { font-size: 16px; line-height: 19px; letter-spacing: .03em; } .lc-eq b.largo { font-size: 15px; }
+  .lc-solo .lc-eq { top: 40px; } .lc-solo .lc-eq :is(img, .lc-ini) { width: 104px; height: 104px; } .lc-solo .lc-eq.l { left: 14%; } .lc-solo .lc-eq.r { left: 86%; }
   .lc-pt .lc-num { top: 50%; bottom: auto; width: 220px; margin-top: -64px; font-size: 124px; line-height: 124px; } .lc-num.l { left: 31.5%; } .lc-num.r { left: 68.5%; }
   .lc-gl { bottom: 12px; width: 27cqw; font-size: 13px; line-height: 1.25; } .lc-gl.l { left: 30.5%; } .lc-gl.r { left: 69.5%; }
   .lc-caja { padding: 14px 30px; } .lc-caja b { font-size: 32px; } .lc-caja.tx b { font-size: 28px; } .lc-caja.muy b { font-size: 24px; } .lc-caja span { font-size: 13px; } .lc-caja::before { left: -9px; width: 4px; } .lc-caja::after { right: -9px; width: 4px; }

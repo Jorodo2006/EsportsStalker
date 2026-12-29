@@ -1,10 +1,10 @@
 // La tarjeta de un partido de fútbol con el tema de su liga: la cabecera de la ficha (sheet) y las de la lista, más bajas, son la misma pieza. Las
 // franjas del centro son un solo dibujo para todas las ligas: cambian los colores del tema (league-card.css) y los tonos de cada equipo. Al marcar,
 // una vez: dos franjas de la liga cruzan la tarjeta, sale «GOL» y entra el número nuevo
-import { useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/format';
-import { sized } from '@/lib/img';
+import { ownCrest, sized } from '@/lib/img';
 import { sideColors } from '@/lib/football-colors';
 import { boxOf, hasScore, redsOf, scorersOf } from '@/lib/football-card';
 import { reducedMotion, useScoreFx } from '@/lib/score-fx';
@@ -77,11 +77,18 @@ const FX = {
 // Escudos del mismo color que el fondo de su equipo: van en blanco. Por id de ESPN
 const WHITE_CREST = new Set(['133', '2950']);
 
+// El escudo, de nuestro servidor. Sin él, las iniciales; el gigante de fondo (big), nada. eager: los de la primera pantalla, enseguida; los demás, al bajar
+function Crest({ t, dark, big, eager }: { t: FootballTeam; dark: boolean; big?: string; eager?: boolean }) {
+  const [broken, setBroken] = useState<string | null>(null), logo = dark ? t.logo : t.logo.replace('/500/', '/500-dark/');
+  if (!logo || broken === logo) return big != null ? null : <i className="lc-ini" aria-hidden>{(t.abbr || t.short || t.name).slice(0, 3).toUpperCase()}</i>;
+  return <img className={cn(big, !dark && WHITE_CREST.has(t.id) && 'blanco')} alt="" decoding="async" loading={eager ? undefined : 'lazy'} fetchPriority={eager && big == null ? 'high' : undefined} src={ownCrest(logo, 320, true) ?? logo} onError={() => setBroken(logo)} />;
+}
+
 // time: la hora; at: cuándo se leyó el marcador; mode: de dónde sale (al cambiar de la lista a la ficha no hay gol que celebrar).
 // sheet: la cabecera de la ficha, alta, con las franjas que entran, las estrellas que parpadean y lo que sólo se ve ahí: los puestos (ranks), los
 // goleadores (goals; null, no cuadran con el marcador y no se enseñan), las rojas (events), la ida (first) y la estrella de favorito (star)
-export function FootballBoard({ m, time, at, mode, sheet, ranks, goals, events, first, star }: {
-  m: FootballMatch; time: string; at: number; mode?: string; sheet?: boolean; ranks?: Record<string, number>; goals?: FootballEvent[] | null; events?: FootballEvent[];
+export function FootballBoard({ m, time, at, mode, sheet, eager, ranks, goals, events, first, star }: {
+  m: FootballMatch; time: string; at: number; mode?: string; sheet?: boolean; eager?: boolean; ranks?: Record<string, number>; goals?: FootballEvent[] | null; events?: FootballEvent[];
   first?: [number, number] | null; star?: (t: FootballTeam) => ReactNode;
 }) {
   const scored = hasScore(m), a = scored ? m.home.score : null, b = scored ? m.away.score : null, box = boxOf(m, time);
@@ -93,17 +100,14 @@ export function FootballBoard({ m, time, at, mode, sheet, ranks, goals, events, 
     for (const [k, d] of [['a', fx.da], ['b', fx.db]] as const) if (d > 0) { run(`[data-n="${k}"]`, FX.nuevo, 600, 750, 'ease-out'); run(`[data-v="${k}"]`, FX.viejo, 500, 0); }
   }, [fx.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const crest = (t: FootballTeam, dark: boolean, px: number, cls: string) => (
-    <img className={cn(cls, !dark && WHITE_CREST.has(t.id) && 'blanco')} alt="" decoding="async" loading={sheet ? undefined : 'lazy'} src={sized(dark ? t.logo : t.logo.replace('/500/', '/500-dark/'), px)}
-      onError={e => { const s = sized(t.logo, px); if (s && e.currentTarget.src !== s) e.currentTarget.src = s; }} />
-  );
+  const now = sheet || eager;
   const side = (k: 'a' | 'b') => {
     const t = k === 'a' ? m.home : m.away, c = k === 'a' ? A : B, mine = k === 'a' ? a : b, other = k === 'a' ? b : a, d = k === 'a' ? fx.da : fx.db;
     const name = t.short || t.name, pos = k === 'a' ? 'l' : 'r', reds = sheet ? redsOf(events, t.id) : [], g = sheet && goals ? scorersOf(goals, t.id) : null, rank = sheet ? ranks?.[t.id] : null;
     return (
       <div style={{ color: c.ink }}>
         <div className={`lc-eq ${pos}`}>
-          {crest(t, c.dark, 160, '')}<b className={cn(name.length > 10 && 'largo', name.length > 13 && 'muy')} title={t.name}>{name}</b>
+          <Crest t={t} dark={c.dark} eager={now} /><b className={cn(name.length > 10 && 'largo', name.length > 13 && 'muy')} title={t.name}>{name}</b>
           {(!!rank || !!reds.length) && (
             <span>{rank ? `${rank}.º` : ''}{!!reds.length && <em title={reds.map(e => `Roja a ${e.player || 'un jugador'} (${e.minute})`).join(', ')} aria-label={`${reds.length} ${reds.length === 1 ? 'roja' : 'rojas'}`}>{reds.map((_, i) => <i key={i} />)}{reds.length < 3 && reds.map(e => e.minute).join(', ')}</em>}</span>
           )}
@@ -120,8 +124,8 @@ export function FootballBoard({ m, time, at, mode, sheet, ranks, goals, events, 
   };
   return (
     <div ref={root} className={cn('lc-pt', sheet ? 'lc-entra' : 'lc-mini', !scored && 'lc-solo')} style={{ '--sa': A.stripe, '--sb': B.stripe } as CSSProperties}>
-      <div className="lc-mt" style={{ background: A.bg }}>{crest(m.home, A.dark, 160, `lc-gig l${A.dark ? ' os' : ''}`)}</div>
-      <div className="lc-mt r" style={{ background: B.bg }}>{crest(m.away, B.dark, 160, `lc-gig r${B.dark ? ' os' : ''}`)}</div>
+      <div className="lc-mt" style={{ background: A.bg }}><Crest t={m.home} dark={A.dark} big={`lc-gig l${A.dark ? ' os' : ''}`} eager={now} /></div>
+      <div className="lc-mt r" style={{ background: B.bg }}><Crest t={m.away} dark={B.dark} big={`lc-gig r${B.dark ? ' os' : ''}`} eager={now} /></div>
       <Stripes />
       {m.league === 'champions' && [0, 1, 2].map(k => <svg key={k} className={`lc-fr lc-est e${k}`} viewBox="0 0 1000 240" aria-hidden>{STARS.filter((_, i) => i % 3 === k).map(s => <circle key={s.cx} {...s} fill="#fff" />)}</svg>)}
       {side('a')}{side('b')}

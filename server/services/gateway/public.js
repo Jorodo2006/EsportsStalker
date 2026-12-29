@@ -12,6 +12,11 @@ const RANKING = /^\/api\/ranking(\/|$)/;
 // Entrar, registrarse y salir: abiertas como siempre
 const AUTH = /^\/api\/auth\/(config|me|register|login|logout|google|google\/callback)$/;
 
+// Los escudos de los equipos (shared/escudos.js): imágenes que son iguales para todos. Ni se mira la sesión ni gastan las peticiones por minuto de
+// quien no ha entrado (una lista lleva decenas, y antes se pedían a ESPN). Sólo salen las que valida el servicio
+const CREST = /^\/api\/(football|basket)\/escudo\/[\w.-]+$/;
+const isCrest = (method, pathname) => method === 'GET' && CREST.test(pathname);
+
 // El panel de administración: el gateway exige sesión y administrador (index.js); aquí sólo se reconoce el prefijo
 const isAdminPath = pathname => pathname === '/api/admin' || pathname.startsWith('/api/admin/');
 
@@ -64,4 +69,4 @@ function adsTxt(env = process.env) {
   return client ? `google.com, ${client.slice(3)}, DIRECT, f08c47fec0942fa0\n` : '# Sin cuenta de AdSense configurada (ADSENSE_CLIENT en el .env)\n';
 }
 
-module.exports = { isPublic, anonymousAllowed, publicSettings, publicConfig, adsTxt, LIMIT, isAdminPath };
+module.exports = { isPublic, isCrest, anonymousAllowed, publicSettings, publicConfig, adsTxt, LIMIT, isAdminPath };

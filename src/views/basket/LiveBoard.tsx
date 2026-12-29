@@ -34,10 +34,10 @@ function Giant({ game, side, color, px, lazy }: { game: BasketGame; side: 'a' | 
 }
 
 // info: balance y puesto; pos: el puesto, que antes de empezar va en el sitio de los puntos. En la lista (compact) no va: sin puntos, el escudo y el
-// nombre se agrandan y se centran en su mitad (mk-solo). big: la tarjeta destacada
-export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, phase, info, pos, corner, compact, big, className }: {
+// nombre se agrandan y se centran en su mitad (mk-solo). big: la tarjeta destacada; eager: de las primeras, sus escudos cargan sin esperar
+export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, phase, info, pos, corner, compact, big, eager, className }: {
   game: BasketGame; colors: Colors; a: number | null; b: number | null; clock: Clock; at: number; mode?: string; run?: Run | null; phase?: string;
-  info?: { a: string; b: string }; pos?: { a?: number | null; b?: number | null }; corner?: (side: 'a' | 'b') => ReactNode; compact?: boolean; big?: boolean; className?: string;
+  info?: { a: string; b: string }; pos?: { a?: number | null; b?: number | null }; corner?: (side: 'a' | 'b') => ReactNode; compact?: boolean; big?: boolean; eager?: boolean; className?: string;
 }) {
   const fx = useScoreFx(a, b, at, mode), root = useRef<HTMLSpanElement>(null), pre = g.state === 'pre', cap = capOf(clock, g.state, g.date);
   // Un aplazado tampoco tiene puntos. El de fondo y el de delante piden la misma imagen en la lista: una descarga por equipo
@@ -55,7 +55,7 @@ export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, phase, 
     const t = k === 'a' ? g.away : g.home, name = teamLabel(g, t);
     return (
       <span className={cn('mk-q', k === 'a' ? 'l' : 'r')}>
-        <span className="mk-esc"><Crest game={g} team={t} px={compact ? px : 80} lazy={compact} zoom={crestBox(g.league, t.id).zoom} /></span>
+        <span className="mk-esc"><Crest game={g} team={t} px={compact ? px : 80} lazy={compact && !eager} zoom={crestBox(g.league, t.id).zoom} /></span>
         <span className={cn('mk-nom', name.length > 10 && 'largo')} title={name}>{name}</span>
         {!compact && <span className="mk-inf tnum">{info?.[k] || ' '}</span>}
       </span>
@@ -83,7 +83,7 @@ export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, phase, 
             <span className="mk-capa" style={{ background: `radial-gradient(39.2% 90% at 7.6% 112%, ${A.lights[0]}, transparent 70%), radial-gradient(29% 70% at 69% -10%, ${A.lights[1]}, transparent 72%)` }} />
           </span>
           <span className="mk-luz" style={{ background: `radial-gradient(30% 90% at 100% 110%, ${B.lights[0]}, transparent 70%), radial-gradient(26% 60% at 62% -14%, ${B.lights[1]}, transparent 72%)` }} />
-          <Giant game={g} side="a" color={A} px={px} lazy={compact} /><Giant game={g} side="b" color={B} px={px} lazy={compact} />
+          <Giant game={g} side="a" color={A} px={px} lazy={compact && !eager} /><Giant game={g} side="b" color={B} px={px} lazy={compact && !eager} />
           {g.state === 'in' && (['a', 'b'] as const).map(k => <span key={k} data-fx={`${k}-fogo`} className="mk-fogo" style={{ background: `radial-gradient(60% 120% at ${k === 'a' ? 22 : 78}% 50%, ${solid(colors[k].lights[1])}80, transparent 70%)` }} />)}
           {(['a', 'b'] as const).map(k => <span key={k} className={cn('mk-fj', k === 'a' ? 'l' : 'r')}>{colors[k].strip.map((c, i) => <i key={i} style={{ background: c }} />)}</span>)}
         </span>

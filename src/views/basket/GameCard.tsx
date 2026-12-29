@@ -8,7 +8,7 @@ import { clockOf, regLen } from '@/lib/basket-live';
 import { LiveBoard } from './LiveBoard';
 import { OddButton, ProbBar, type GameCardProps } from './shared';
 
-export function GameCard({ game: g, id, colors, odds, note, inSlip, onOpen, onOdd, at, big, league }: GameCardProps & { at: number; big?: boolean; league?: boolean }) {
+export function GameCard({ game: g, id, colors, odds, note, inSlip, onOpen, onOdd, at, big, eager, league }: GameCardProps & { at: number; big?: boolean; eager?: boolean; league?: boolean }) {
   const a = teamLabel(g, g.away), b = teamLabel(g, g.home), sa = pointsOf(g.away), sb = pointsOf(g.home), pre = g.state === 'pre';
   const score = `${sa ?? 'sin marcador'} a ${sb ?? 'sin marcador'}`;
   return (
@@ -16,7 +16,7 @@ export function GameCard({ game: g, id, colors, odds, note, inSlip, onOpen, onOd
       {league && <span className="truncate px-0.5 text-sm text-zinc-300">{[LEAGUE_NAME[g.league], g.round].filter(Boolean).join(', ')}</span>}
       <button type="button" data-partido onClick={onOpen} aria-label={`${teamName(g.league, g.away)} contra ${teamName(g.league, g.home)}, ${pre ? esTime(g.date) : g.state === 'in' ? `en juego, ${score}, ${g.status}` : `${score}, ${g.status || 'final'}`}`}
         className={cn('bk-lift relative flex w-full shrink-0 cursor-pointer overflow-hidden rounded-[14px]', big ? 'h-[220px] sm:h-[244px]' : 'h-[180px]')}>
-        <LiveBoard game={g} colors={colors} a={sa} b={sb} clock={clockOf(g.status, g.state, regLen(g.league))} at={at} compact big={big} />
+        <LiveBoard game={g} colors={colors} a={sa} b={sb} clock={clockOf(g.status, g.state, regLen(g.league))} at={at} compact big={big} eager={eager} />
       </button>
       {/* En juego, ni cuotas ni probabilidad: las guardadas son de antes de empezar. Lo de abajo llena la fila: sin cuotas no queda un hueco */}
       {pre && odds && (odds.a > 1 || odds.b > 1) ? <>

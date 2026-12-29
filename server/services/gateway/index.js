@@ -151,6 +151,7 @@ const server = http.createServer(async (req, res) => {
   // La API pide sesión salvo lo público (public.js); con sesión, también ahí se pasa el usuario. Las rutas del lector
   // (/jobs, /odds…) no: nginx no las publica, sólo se llega a ellas desde este equipo y no tienen datos de ningún usuario
   let user = null;
+  if (pub.isCrest(req.method, pathname)) return proxy(req, res, pathname.split('/')[2], null);
   if (isApi || pathname === '/events') {
     try { user = await sessionUser(req); }
     catch (e) { return json(res, 502, { ok: false, error: `No se puede comprobar la sesión (${e.message})` }); }

@@ -71,3 +71,10 @@ test('isAdminPath: sólo el prefijo /api/admin', () => {
   for (const p of ['/api/admin', '/api/admin/', '/api/admin/users', '/api/admin/log', '/api/admin/users/3/password', '/api/admin/predictions', '/api/admin/canal', '/api/admin/canal/manual']) assert.equal(isAdminPath(p), true, p);
   for (const p of ['/api/administrador', '/api/bets', '/api/settings', '/api/auth/me', '/admin']) assert.equal(isAdminPath(p), false, p);
 });
+
+test('los escudos no gastan las peticiones por minuto; nada más se cuela por ahí', () => {
+  const { isCrest } = require('../services/gateway/public');
+  assert.ok(isCrest('GET', '/api/football/escudo/aHR0-_x.96.webp') && isCrest('GET', '/api/basket/escudo/abc.40.webp'));
+  for (const p of ['/api/bets/escudo/a', '/api/football/escudo/', '/api/football/escudo/a/b', '/api/football/picks', '/api/football/games']) assert.ok(!isCrest('GET', p), p);
+  assert.ok(!isCrest('POST', '/api/football/escudo/abc.40.webp'));
+});

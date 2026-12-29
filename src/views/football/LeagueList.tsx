@@ -10,6 +10,7 @@ import { esTime } from '@/components/football';
 import { FootballBoard, LeagueCard } from './LeagueCard';
 
 type Odds = { a: number; b: number; x?: number } | null | undefined;
+const FIRST = 6;
 const RUN = { in: 'En juego', pre: 'Próximos', post: 'Terminados' };
 const aria = (m: FootballMatch) => {
   const b = boxOf(m, esTime(m.date));
@@ -24,6 +25,8 @@ export function LeagueList({ blocks, at, closed, onToggle, onOpen, oddsOf, noteO
   const last = useRef({ onOpen, onOdd }), act = useRef({ open: (m: FootballMatch) => last.current.onOpen(m), odd: (m: FootballMatch, s: CardSide) => last.current.onOdd(m, s) }).current;
   useLayoutEffect(() => { last.current = { onOpen, onOdd }; });
   const firstLive = blocks.flatMap(x => x.runs).find(r => r.run === 'in')?.games[0].id;
+  // Los que caben en la primera pantalla cargan sus escudos enseguida; los demás, al bajar
+  const first = new Set(blocks.filter(x => !closed.includes(x.league)).flatMap(x => x.runs.flatMap(r => r.games)).slice(0, FIRST).map(g => g.id));
   return (
     <div className="flex min-w-0 flex-col gap-7">
       {blocks.map(x => (
@@ -35,7 +38,7 @@ export function LeagueList({ blocks, at, closed, onToggle, onOpen, oddsOf, noteO
               const some = run === 'pre' && games.some(g => oddsOf(g));
               return (
                 <div key={run} role="group" aria-label={RUN[run]} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-3.5">
-                  {games.map(g => <Cell key={g.id} m={g} at={g.state === 'in' ? at : 0} id={g.id === firstLive ? 'comp-en-directo' : undefined} onOpen={act.open} onOdd={act.odd}
+                  {games.map(g => <Cell key={g.id} m={g} eager={first.has(g.id)} at={g.state === 'in' ? at : 0} id={g.id === firstLive ? 'comp-en-directo' : undefined} onOpen={act.open} onOdd={act.odd}
                     odds={some ? oddsOf(g) : null} note={some ? noteOf(g) || 'Sin cuotas todavía' : null} inSlip={some ? slipOf(g.id).join() : ''} />)}
                 </div>
               );
@@ -47,14 +50,14 @@ export function LeagueList({ blocks, at, closed, onToggle, onOpen, oddsOf, noteO
   );
 }
 
-const Cell = memo(function Cell({ m, at, id, odds, note, inSlip, onOpen, onOdd }: {
-  m: FootballMatch; at: number; id?: string; odds: Odds; note: string | null; inSlip: string; onOpen: (m: FootballMatch) => void; onOdd: (m: FootballMatch, s: CardSide) => void;
+const Cell = memo(function Cell({ m, at, eager, id, odds, note, inSlip, onOpen, onOdd }: {
+  m: FootballMatch; at: number; eager: boolean; id?: string; odds: Odds; note: string | null; inSlip: string; onOpen: (m: FootballMatch) => void; onOdd: (m: FootballMatch, s: CardSide) => void;
 }) {
   const list: [CardSide, string, string, number][] = odds ? [['a', '1', m.home.name, odds.a], ['x', 'X', 'Empate', odds.x ?? 0], ['b', '2', m.away.name, odds.b]] : [];
   const best = Math.min(...list.map(o => o[3] || 99));
   return (
     <div id={id} className="lc-cel scroll-mt-4">
-      <button type="button" data-partido onClick={() => onOpen(m)} aria-label={aria(m)}><FootballBoard m={m} time={esTime(m.date)} at={at} /></button>
+      <button type="button" data-partido onClick={() => onOpen(m)} aria-label={aria(m)}><FootballBoard m={m} time={esTime(m.date)} at={at} eager={eager} /></button>
       {odds ? (
         <div className="lc-cu">
           {list.map(([s, tag, who, o]) => {

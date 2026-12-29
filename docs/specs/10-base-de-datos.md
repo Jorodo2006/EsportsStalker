@@ -331,6 +331,9 @@ Los cinco tienen una única tabla con la misma forma (migración `001` de cada u
 
 Cada una tiene un índice `cache_t_idx` sobre `t`. Son datos recuperables: se pueden vaciar sin perder nada del usuario.
 
+`football.escudos` y `basket.escudos` (migración `004` de cada uno, `server/shared/escudos.js`): los escudos de los equipos en WebP. `url` text (la original) y `w`
+integer (el ancho; 0, la fuente no lo tiene) son la clave; `data` bytea y `t` timestamptz. También se pueden vaciar: se vuelven a bajar.
+
 Aparte, `tennis.fotos` (migración `tennis/002_fotos.sql`, `server/services/tennis/fotos.js`): la foto de cada tenista del ranking por
 `clave` (`atp|nombre normalizado`), con `origen` (`subida`, `sofascore`, `espn`, `wikipedia` o `ninguna`), `url` (la de ESPN o Wikipedia),
 `imagen` (bytea) y `mime` de la subida o la de SofaScore, `por` (el id del administrador que la subió, la trajo o la quitó), `sofa` (su

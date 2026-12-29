@@ -31,6 +31,8 @@ export function GameList({ games, by, order, colorOf, leagues, closed, onToggle,
     const id = sectionId(LEAGUE_NAME[g.league]);
     if (g.state !== 'in' && ![...anchors.values()].includes(id)) anchors.set(g.id, id);
   }
+  // Los que caben en la primera pantalla cargan sus escudos enseguida; los demás, al bajar
+  const first = new Set((hour ? runsOf(games, true) : groups.filter(x => !closed.has(x.league)).flatMap(x => runsOf(x.games))).flatMap(r => r.games).slice(0, 6).map(g => g.id));
   // El título de una tanda sale una vez; «Próximos» y «Terminados», sólo si hay más de una
   const list = (l: BasketGame[]) => runsOf(l, hour).map((r, i, all) => (
     <section key={r.games[0].id} aria-label={RUN[r.state]} className={cn('min-w-0', i > 0 && 'mt-7')}>
@@ -38,7 +40,7 @@ export function GameList({ games, by, order, colorOf, leagues, closed, onToggle,
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,340px),1fr))] gap-x-5 gap-y-6">
         {r.games.map(g => (
           <GameCard key={g.id} game={g} id={anchors.get(g.id)} colors={gameColors(colorOf(g.league, g.away.id), colorOf(g.league, g.home.id))} odds={oddsOf(g)} note={noteOf(g)} inSlip={slipOf(g.id)}
-            at={readAt(g)} big={g.id === hero?.id} league={hour} onOpen={() => onOpen(g)} onOdd={s => onOdd(g, s)} />
+            at={readAt(g)} big={g.id === hero?.id} eager={first.has(g.id)} league={hour} onOpen={() => onOpen(g)} onOdd={s => onOdd(g, s)} />
         ))}
       </div>
     </section>

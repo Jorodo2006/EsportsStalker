@@ -144,6 +144,7 @@ nombre, marcador y caja central; en la ficha (`sheet`), 240 px, con puestos, gol
 - **Colores de los equipos** (`src/lib/football-kits.ts`): los 118 de las cinco grandes ligas y la Segunda, con el de casa y el segundo, contrastados con
   las equipaciones 2026-27 de Wikipedia. Si se parecen (`APART`), cambia el visitante. De los demás, los de ESPN; su «000000» con «c60000» o «000000» de
   segundo quiere decir que no lo sabe, y va en gris azulado.
+- **Escudos**: de nuestro servidor, en WebP (`server/shared/escudos.js`; `docs/specs/07-backend.md`).
 - **Goleadores**: ESPN llama «Penalty - Scored» a un penalti marcado y el servidor buscaba «goal»: faltaba un gol en 48 de 218 partidos de diciembre. Ahora
   cuenta `scoringPlay`. Los de propia puerta vienen ya en el equipo que suma, y los de la tanda (`shootout`) no cuentan. Si aun así no cuadran con el
   marcador, no se enseñan. Con más de dos, los dos últimos y «+2».

@@ -1,5 +1,5 @@
 // Piezas comunes de la pestaña Estadísticas: el bloque que se anima al llegar, el escudo y la cifra que sube
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { cn, decimal } from '@/lib/format';
 import { sized } from '@/lib/img';
 import { IntroCtx, useReveal, useRise } from '@/lib/stats-intro';
@@ -22,8 +22,9 @@ export function Block({ play, title, label, children, className }: { play: boole
 }
 
 export function Crest({ team, className, px = 64 }: { team: FootballTeam; className?: string; px?: number }) {
-  if (!team.logo) return <span title={team.name} className={cn('grid shrink-0 place-items-center text-[11px] font-semibold text-zinc-300', className)}>{team.abbr || team.name.slice(0, 3)}</span>;
-  return <img src={sized(team.logo, px)} alt={team.name} title={team.name} decoding="async" className={cn('shrink-0 object-contain', className)} />;
+  const [broken, setBroken] = useState(false);
+  if (!team.logo || broken) return <span title={team.name} className={cn('grid shrink-0 place-items-center text-[11px] font-semibold text-zinc-300', className)}>{team.abbr || team.name.slice(0, 3)}</span>;
+  return <img src={sized(team.logo, px)} alt={team.name} title={team.name} decoding="async" onError={() => setBroken(true)} className={cn('shrink-0 object-contain', className)} />;
 }
 
 // La cifra de verdad va aparte para los lectores de pantalla: la que se ve va cambiando mientras sube

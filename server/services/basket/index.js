@@ -11,6 +11,7 @@ const { warmEvery } = require('../../shared/cached');
 const { basketNews, keyOf } = require('./news');
 const { basketPicks } = require('./picks');
 const client = require('../../shared/client');
+const { crests } = require('../../shared/escudos');
 
 const LEAGUES = [
   { id: 'nba', name: 'NBA', country: 'EE. UU.', logo: 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png', src: espn },
@@ -82,7 +83,16 @@ function askedGames(q) {
   return { ids, days };
 }
 
+// Los escudos de los equipos de estos días, en nuestro servidor (shared/escudos.js): al arrancar y cada 30 min, lo que falte
+const escudos = crests('basket');
+async function prepareCrests() {
+  const t = madridDay(Date.now()), games = await between(addDays(t, -2), addDays(t, 4));
+  const n = await escudos.prepare([...LEAGUES.map(l => l.logo), ...games.flatMap(g => [g.home.logo, g.away.logo])]);
+  if (n) console.log(`[basket] escudos nuevos: ${n}`);
+}
+
 const routes = [
+  escudos.route,
   ['GET', '/api/basket/search', ({ query: q }) => search(q.q)],
   ['GET', '/api/basket/leagues', () => meta()],
   ['GET', '/api/basket/games', async ({ query: q }) => between(valid(q.date), valid(q.date))],
@@ -166,6 +176,7 @@ const routes = [
 
 // Partidos de ayer a mañana de todas las ligas y las bajas de la NBA siempre preparados: ESPN tarda 1-2,5 s y el primero que
 // entra no tiene que esperarlo (la caché sirve lo caducado hace poco mientras se renueva, cache.js)
+warmEvery('basket-escudos', 30 * 60e3, prepareCrests, 20e3);
 warmEvery('basket', 4 * 60e3, () => { const t = madridDay(Date.now()); return Promise.all([between(addDays(t, -1), addDays(t, 1)), espn.injuries('nba')]); });
 
 // Los equipos de los partidos de ayer a dentro de 4 días, para unir a ellos las noticias de la prensa (news.js)

@@ -306,6 +306,11 @@ como notificación del sistema aunque la app esté cerrada (Web Push).
 - **Desplegar con la web abierta** (`src/lib/chunk.ts`, con pruebas): los trozos de la versión anterior ya no existen (404). Se recarga la página una sola vez por
   versión, apuntándolo en `sessionStorage`; si aun así falla, o el servidor no contesta, sale el aviso con «Reintentar» (`ScreenGuard`) y el resto sigue.
 
+- **Escudos de fútbol y baloncesto** (`server/shared/escudos.js`, desde el 28-12-2026): `GET /api/<football|basket>/escudo/<dirección en base64url>.<ancho>.webp`.
+  El servicio baja el original una vez, lo guarda en WebP a 40, 64, 96, 160 y 320 px y lo da con 30 días de caché; nginx guarda una copia (`proxy_cache`). Los de
+  los partidos de hace 2 días a dentro de 4 se preparan al arrancar y cada 30 min. Si la fuente falla, 302 a la original y no se guarda; si no lo tiene, 204 y se
+  vuelve a mirar a la semana. Un escudo de 320 px pasa de unos 59 KB a 18. Primera pantalla con sus escudos (60 ms de red, HTTP/2, sin caché, mediana de 3): fútbol
+  de unos 0,9 s a 0,8 y baloncesto a 1280 px de 1,25 a 0,91. Si un club cambia de escudo, se borran sus filas de `<servicio>.escudos`.
 - **Compresión y caché** (`web/nginx.conf`, `web/Dockerfile`): la compilación deja una copia `.gz` (nivel 9) de cada fichero
   de texto y nginx la sirve con `gzip_static`; el JSON de la API se comprime al vuelo (`gzip_proxied any`). `/assets/` (con
   hash en el nombre) va con `Cache-Control: public, max-age=31536000, immutable` e `index.html` con `no-cache`. Las
