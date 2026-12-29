@@ -1,6 +1,7 @@
 // Piezas comunes de las tres apps (LoL, baloncesto y tenis) para ver partidos: título, tira de días, filtro por estado,
 // bloque de competición con sus tarjetas, la sección En directo y el marcador grande del partido abierto.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarDays, CalendarX, ChevronDown, ChevronLeft, ChevronRight, Lightbulb, Newspaper } from 'lucide-react';
 import { cn, odd, shortDay } from '@/lib/format';
@@ -8,6 +9,7 @@ import { Button, Empty, TeamLogo, chip, oddBtn, panelCls } from './ui';
 import { useApp } from '@/lib/app-context';
 import { countScreen } from '@/lib/usage';
 import { askSlide, useSlide } from '@/lib/motion';
+import { useMedia } from '@/lib/use-media';
 import { SPORT_NAME, gamesWord, useLive } from '@/lib/live';
 import type { Sport } from '@/lib/types';
 import { sized, fallbackTo } from '@/lib/img';
@@ -111,19 +113,18 @@ export function ModeSwitch<T extends 'games' | 'picks' | 'news'>({ value, onChan
   };
   const box = useRef<HTMLDivElement>(null);
   useSlide(box, value);
+  // Desde lg los botones van a la barra de arriba (#barra-modos de App.tsx) y aquí se queda el título
+  const desk = useMedia('(min-width: 1024px)');
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => { setSlot(desk ? document.getElementById('barra-modos') : null); }, [desk]);
   // Con tres botones, en el móvil el icono va encima del texto y Recomendaciones lleva más ancho: en fila, a 375 px se cortaba
-  const base = cn('ui-modo flex min-w-0 cursor-pointer items-center justify-center rounded-md font-medium transition',
+  const base = cn('ui-modo flex min-w-0 cursor-pointer items-center justify-center rounded-lg font-medium transition',
     news ? 'h-12 flex-col gap-0.5 whitespace-nowrap px-1 text-xs leading-4 sm:h-9 sm:flex-row sm:gap-2 sm:px-4 sm:text-sm' : 'h-10 gap-2 px-4 text-sm sm:h-9');
-  const tab = (on: boolean) => (on ? 'is-on bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100');
+  const tab = (on: boolean) => (on ? 'is-on' : 'text-zinc-400 hover:bg-white/[.06] hover:text-zinc-100');
   const picks = value === 'picks';
   const title = app === 'lol' ? 'Esports' : cap(SPORT_NAME[app]);
-  return (
-    <div ref={box} className="ui-modos flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
-      <div className="min-w-0">
-        <h1 className="ui-h1 text-2xl font-semibold tracking-tight">{title}</h1>
-        <p className="ui-h1-sub mt-1 truncate text-sm text-zinc-400 first-letter:uppercase">{picks ? PICKS_SUB : sub}</p>
-      </div>
-      <div role="tablist" aria-label="Sección" className={cn('ui-modos-pista grid w-full shrink-0 gap-0.5 rounded-lg bg-zinc-900 p-0.5 ring-1 ring-inset ring-zinc-800 sm:inline-grid sm:w-auto', news ? 'grid-cols-[1fr_1.35fr_1fr] sm:grid-cols-[auto_auto_auto]' : 'grid-cols-2 sm:grid-cols-[auto_auto]')}>
+  const tabs = (
+    <div role="tablist" aria-label="Sección" className={cn('ui-modos-pista grid w-full shrink-0 gap-1 rounded-xl bg-white/[.04] p-1 ring-1 ring-inset ring-white/[.08] sm:inline-grid sm:w-auto', news ? 'grid-cols-[1fr_1.35fr_1fr] sm:grid-cols-[auto_auto_auto]' : 'grid-cols-2 sm:grid-cols-[auto_auto]')}>
         <button type="button" role="tab" aria-selected={value === 'games'} onClick={() => go('games' as T)} className={cn(base, tab(value === 'games'))}>
           <CalendarDays size={16} />{app === 'mma' ? 'Combates' : 'Partidos'}
         </button>
@@ -136,7 +137,15 @@ export function ModeSwitch<T extends 'games' | 'picks' | 'news'>({ value, onChan
             <Newspaper size={16} />Noticias
           </button>
         )}
+    </div>
+  );
+  return (
+    <div ref={box} className="ui-modos flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
+      <div className="min-w-0">
+        <h1 className="ui-h1 text-2xl font-semibold tracking-tight">{title}</h1>
+        <p className="ui-h1-sub mt-1 truncate text-sm text-zinc-400 first-letter:uppercase">{picks ? PICKS_SUB : sub}</p>
       </div>
+      {slot ? createPortal(tabs, slot) : tabs}
     </div>
   );
 }

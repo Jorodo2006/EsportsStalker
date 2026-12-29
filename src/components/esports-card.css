@@ -1,0 +1,106 @@
+/* Las tarjetas de esports (EsportsBoard.tsx), con el tema de cada juego (28-12-2026, decisión de Hugo): como las del fútbol, la cabecera de la liga
+   y cada serie en su tarjeta, de dos en dos si caben. Un tema son sólo variables: --hb fondo de la cabecera; --ln su línea y la etiqueta del día;
+   --ac y --ac2 las franjas de la diagonal y el borde de la caja. Se adapta a su caja (consultas de contenedor), no a la pantalla */
+.ec { container-type: inline-size; overflow: hidden; border-radius: 14px; }
+.ec-lol { --hb: #0b1626; --ln: #c8aa6e; --ac: #c8aa6e; --ac2: #0ac8b9; }
+.ec-cs2 { --hb: #1a1e25; --ln: #de9b35; --ac: #de9b35; --ac2: #5d79ae; }
+.ec-val { --hb: #0f1923; --ln: #ff4655; --ac: #ff4655; --ac2: #ece8e1; }
+.ec-dota { --hb: #1a110e; --ln: #c8402c; --ac: #c8402c; --ac2: #a8987f; }
+
+/* La cabecera de la liga */
+.ec-hd { position: relative; display: flex; align-items: center; gap: 10px; height: 58px; padding: 0 14px; border-bottom: 3px solid var(--ln); color: #fff; white-space: nowrap; background: var(--hb); }
+.ec-hd > * { position: relative; flex: none; }
+.ec-hd-logo { width: 34px; height: 34px; object-fit: contain; }
+.ec-hd-ini { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; font-size: 13px; font-weight: 800; background: #ffffff17; }
+.ec-hd h2 { display: flex; min-width: 0; flex: 0 1 auto; flex-direction: column; }
+.ec-hd h2 span, .ec-hd h2 small { overflow: hidden; text-overflow: ellipsis; }
+.ec-hd h2 span { font-size: 18px; font-weight: 800; line-height: 1.25; letter-spacing: -.01em; }
+.ec-hd h2 small { font-size: 12.5px; font-weight: 500; line-height: 1.3; color: #ffffffc2; }
+.ec-tag { margin-left: auto; padding: 4px 10px; border-radius: 6px; font-size: 13px; font-weight: 700; color: #0b0b0e; background: var(--ln); }
+.ec-fl { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: #00000059; }
+.ec-hd > button { position: absolute; inset: 0; cursor: pointer; }
+.ec-hd > button:focus-visible { outline: 2px solid var(--ln); outline-offset: -4px; }
+@container (min-width: 760px) { .ec-hd { height: 64px; gap: 12px; padding: 0 20px; } .ec-hd h2 span { font-size: 21px; } .ec-hd-logo, .ec-hd-ini { width: 40px; height: 40px; } .ec-tag { padding: 5px 14px; font-size: 14px; } }
+
+/* Las series de la liga, de dos en dos si caben (320 px cada una) y nunca de tres en tres, sobre el fondo de la página.
+   Los colores salen de la escala zinc (azul marino desde el aspecto general): --ec-base es el de la fila de cuotas */
+.ec-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(320px, 50% - 7px)), 1fr)); gap: 14px; padding-top: 14px; }
+.ec-cel { --ec-base: color-mix(in srgb, var(--color-zinc-900) 94%, #fff); --ec-hover: color-mix(in srgb, var(--color-zinc-900) 87%, #fff); container-type: inline-size; overflow: hidden; border-radius: 12px; background: var(--ec-base); box-shadow: inset 0 0 0 1px #ffffff0f; transition: transform .16s ease-out; }
+.ec-cel > button { display: block; width: 100%; cursor: pointer; text-align: inherit; }
+.ec-cel > button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+@media (hover: hover) { .ec-cel:hover { transform: translateY(-2px); } }
+
+/* La serie. --h: su alto; de él salen la diagonal y dónde va cada cosa */
+.ec-pt { --h: 136px; position: relative; height: var(--h); overflow: hidden; isolation: isolate; white-space: nowrap; color: #fff; background: var(--color-zinc-900); }
+.ec-mt { position: absolute; inset: 0; overflow: hidden; }
+.ec-mt.r { background: color-mix(in srgb, var(--color-zinc-900), var(--color-zinc-800) 40%); clip-path: polygon(calc(50% + var(--h) * .14) 0, 100% 0, 100% 100%, calc(50% - var(--h) * .14) 100%); }
+.ec-gig { position: absolute; top: 50%; width: 60%; height: 190%; max-width: none; transform: translateY(-50%); object-fit: contain; opacity: .16; }
+.ec-gig.l { left: -17%; } .ec-gig.r { right: -17%; }
+/* Las franjas del juego en la diagonal (la misma inclinación que el corte de la mitad derecha) */
+.ec-fr { position: absolute; top: -10%; height: 120%; transform: skewX(-15.6deg); }
+.ec-fr.f1 { left: calc(50% - 3px); width: 5px; background: var(--ac); }
+.ec-fr.f2 { left: calc(50% + 7px); width: 2px; background: var(--ac); opacity: .5; }
+.ec-fr.f3 { left: calc(50% - 12px); width: 2px; background: var(--ac2); opacity: .55; }
+
+/* Cada equipo: el escudo y, debajo, el nombre (si no cabe, sus siglas); el número de la serie, a la altura del escudo, hacia el centro */
+.ec-eq { position: absolute; top: calc(var(--h) / 2 - 38px); z-index: 1; width: 29cqw; transform: translateX(-50%); text-align: center; }
+.ec-eq.l { left: 15%; } .ec-eq.r { left: 85%; }
+.ec-logo { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 7px; }
+.ec-logo img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 10px #000a); }
+.ec-logo i { display: grid; place-items: center; width: 100%; height: 100%; border: 2px solid #ffffff59; border-radius: 50%; font-size: 15px; font-style: normal; font-weight: 800; }
+.ec-nom { font-size: 13px; font-weight: 800; line-height: 17px; letter-spacing: .02em; text-transform: uppercase; }
+.ec-eq.pierde .ec-logo img { filter: grayscale(1) brightness(.7) drop-shadow(0 3px 10px #000a); }
+.ec-eq.pierde .ec-nom { color: #ffffff99; }
+.ec-num { position: absolute; top: calc(var(--h) / 2 - 12px); z-index: 1; width: 48px; transform: translate(-50%, -50%); text-align: center; font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ec-num.l { left: 32%; } .ec-num.r { left: 68%; }
+.ec-num.pierde { opacity: .5; }
+.ec-cz { position: absolute; left: 50%; top: calc(var(--h) / 2 - 12px); z-index: 2; transform: translate(-50%, -50%); }
+.ec-caja { position: relative; isolation: isolate; padding: 7px 15px; text-align: center; }
+.ec-caja::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 10px; transform: skewX(-15.6deg); background: var(--color-zinc-950); box-shadow: inset 0 0 0 2px var(--ac), 0 8px 24px #0009; }
+.ec-caja b { display: block; font-size: 19px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; text-transform: uppercase; }
+.ec-caja.tx b { font-size: 14px; line-height: 1.35; }
+.ec-caja span { display: block; margin-top: 1px; font-size: 12px; font-weight: 600; color: #ffffffb8; }
+.ec-caja.vivo b { color: #ff8a78; }
+/* Sin empezar: los escudos más grandes, cada uno centrado en su mitad */
+.ec-solo .ec-eq { top: calc(var(--h) / 2 - 44px); width: 34cqw; } .ec-solo .ec-eq.l { left: 20%; } .ec-solo .ec-eq.r { left: 80%; }
+.ec-solo .ec-logo { width: 62px; height: 62px; }
+.ec-solo .ec-cz { top: 50%; }
+@media (min-width: 1024px) { .ec-mini { --h: 148px; } }
+
+/* La cabecera de la ficha: más alta, con la liga arriba y la estrella de cada equipo junto a su escudo */
+.ec-ficha { container-type: inline-size; }
+.ec-big { --h: 196px; border-radius: 14px; }
+.ec-big::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; box-shadow: inset 0 0 0 1px #ffffff1f; pointer-events: none; }
+.ec-arriba { position: absolute; top: 12px; left: 16px; right: 16px; z-index: 2; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 8px #000a; }
+.ec-arriba b, .ec-arriba small { display: block; overflow: hidden; text-overflow: ellipsis; }
+.ec-arriba b { font-size: 14px; font-weight: 700; line-height: 1.3; } .ec-arriba small { font-size: 12.5px; line-height: 1.35; color: #ffffffc7; }
+.ec-big .ec-eq { top: calc(var(--h) / 2 - 30px); }
+.ec-big .ec-num, .ec-big .ec-cz { top: calc(var(--h) / 2 + 4px); }
+.ec-big.ec-solo .ec-eq { top: calc(var(--h) / 2 - 34px); }
+/* En la esquina del escudo, como una insignia: más a un lado pisaba el número */
+.ec-fav { position: absolute; top: -12px; right: calc(50% - 44px); border-radius: 50%; background: #00000080; }
+.ec-fav button { border-radius: 50%; color: #ffffffb3; } .ec-fav button:hover { background: #ffffff1a; color: #fff; }
+@container (min-width: 600px) {
+  .ec-big { --h: 236px; }
+  .ec-big .ec-eq { top: calc(var(--h) / 2 - 52px); width: 24cqw; } .ec-big .ec-eq.l { left: 14%; } .ec-big .ec-eq.r { left: 86%; }
+  .ec-big .ec-logo { width: 92px; height: 92px; margin-bottom: 10px; }
+  .ec-big .ec-nom { font-size: 17px; line-height: 21px; }
+  .ec-big .ec-num, .ec-big .ec-cz { top: calc(var(--h) / 2 + 6px); }
+  .ec-big .ec-num { width: 100px; font-size: 96px; } .ec-big .ec-num.l { left: 33%; } .ec-big .ec-num.r { left: 67%; }
+  .ec-big .ec-caja { padding: 11px 26px; } .ec-big .ec-caja b { font-size: 28px; } .ec-big .ec-caja.tx b { font-size: 22px; } .ec-big .ec-caja span { font-size: 13px; }
+  .ec-big.ec-solo .ec-eq { top: calc(var(--h) / 2 - 56px); } .ec-big.ec-solo .ec-eq.l { left: 20%; } .ec-big.ec-solo .ec-eq.r { left: 80%; }
+  .ec-big .ec-fav { top: -2px; right: calc(50% - 80px); }
+  .ec-big .ec-fr.f1 { width: 7px; }
+}
+
+/* Las cuotas del ganador, debajo. fav: la más baja; on: ya está en el cupón */
+.ec-cu { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding-top: 2px; background: var(--color-zinc-950); }
+.ec-cu button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; min-height: 44px; padding: 0 14px; background: var(--ec-base); color: #fff; cursor: pointer; }
+.ec-cu button:hover { background: var(--ec-hover); }
+.ec-cu span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; opacity: .75; }
+.ec-cu b { flex: none; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ec-cu .fav { background: color-mix(in srgb, var(--color-amber-500) 20%, var(--ec-base)); }
+.ec-cu .fav:hover { background: color-mix(in srgb, var(--color-amber-500) 30%, var(--ec-base)); }
+.ec-cu .on, .ec-cu .on:hover { background: var(--color-amber-500); color: #101014; }
+.ec-cu .on span { opacity: 1; }
+.ec-cu p { grid-column: 1 / -1; display: grid; place-items: center; min-height: 44px; padding: 0 12px; background: var(--ec-base); font-size: 13px; color: var(--color-zinc-400); }

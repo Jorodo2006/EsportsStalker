@@ -1,28 +1,34 @@
 // Esports · Partidos (LoL, CS2, Valorant y Dota 2): misma estructura que el baloncesto y el tenis.
 // LoL viene de lolesports; los otros tres, de Liquipedia (una sola página de partidos por juego, sin días anteriores ni siguientes). Título, tira de días, filtro por estado, cuotas de
-// ganador opcionales, los partidos en juego destacados arriba y el resto en tarjetas agrupadas por liga.
+// ganador opcionales y los partidos de cada liga en tarjetas grandes con el tema del juego (EsportsBoard), primero los que están en juego.
 // Al abrir uno se ve su ficha completa (marcador, cuotas y partida en vivo).
 import { useCardOdd, useSlipSides } from '@/lib/card-odds';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { sectionId, useApp, useLostMatch, useRefreshMs, useRouteDay, useRouteMatch, useSections } from '@/lib/app-context';
-import { cn, fmtTime } from '@/lib/format';
+import { cn, odd } from '@/lib/format';
 import type { EsportGame, MatchEvent } from '@/lib/types';
 import { GAMES, GAME_NAME, gameOfId, leagueTag } from '@/lib/esports';
 import { PediaCredit } from '@/components/PediaCredit';
 import { GameIcon } from '@/components/GameIcon';
 import { useUser } from '@/components/AuthGate';
-import { CompetitionBlock, DayStrip, LiveSection, MatchCard, MatchesTitle, OddsLegend, NoGames, StateFilterBar, Toggle, SheetScroll, isoDay, noGamesText, today, type MatchState, type StateFilter } from '@/components/sport';
+import { DayStrip, MatchesTitle, OddsLegend, NoGames, StateFilterBar, Toggle, SheetScroll, isoDay, noGamesText, today, type MatchState, type StateFilter } from '@/components/sport';
 import { Button, ErrorBox, Select, seg, segWrap } from '@/components/ui';
 import { lazyPage } from '@/lib/lazy-page';
 import { GamesSkeleton, MatchSkeleton } from '@/components/Skeletons';
 import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
 import { cardNote } from '@/lib/odds-window';
+import { EsportsBoard, EsportsLeague, esTag } from '@/components/EsportsBoard';
+import './basket/moderno.css';
+
+// La región en minúsculas normales («INTERNACIONAL» → «Internacional»); las siglas («EMEA») se quedan
+const regionEs = (r?: string) => (r && r.length > 4 && r === r.toUpperCase() ? r.charAt(0) + r.slice(1).toLowerCase() : r || '');
 
 const stateOf = (m: MatchEvent): MatchState => (m.state === 'inProgress' ? 'live' : m.state === 'completed' ? 'post' : 'pre');
 const dayOf = (m: MatchEvent) => isoDay(new Date(m.startTime));
+const fmtHour = (iso: string) => new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 
 function loadPref<T>(key: string, def: T): T { try { const v = localStorage.getItem(key); return v == null ? def : JSON.parse(v); } catch { return def; } }
 function savePref(key: string, v: unknown) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* sin almacenamiento */ } }
@@ -80,12 +86,14 @@ export default function MatchesView() {
   }, [events]);
   const ofDay = events.filter(e => dayOf(e) === date);
   const shown = ofDay.filter(e => filter === 'all' || stateOf(e) === filter);
-  // Los que están en juego van arriba, destacados; el resto por liga
+  // Por liga, con los que están en juego primero dentro de la suya, y primero las ligas con alguno en juego
   const liveNow = shown.filter(e => e.state === 'inProgress');
   const byLeague = useMemo(() => {
     const m = new Map<string, MatchEvent[]>();
-    for (const e of shown) if (e.state !== 'inProgress') m.set(e.league, [...(m.get(e.league) ?? []), e]);
-    return [...m.entries()];
+    const live = (e: MatchEvent) => Number(e.state === 'inProgress');
+    for (const e of shown) m.set(e.league, [...(m.get(e.league) ?? []), e]);
+    return [...m.entries()].map(([k, l]) => [k, l.slice().sort((x, y) => live(y) - live(x) || +new Date(x.startTime) - +new Date(y.startTime))] as const)
+      .sort((x, y) => live(y[1][0]) - live(x[1][0]));
   }, [shown]);
 
   // Sólo los que no han empezado: en juego, las cuotas guardadas son de antes (lib/in-play.ts)
@@ -98,7 +106,7 @@ export default function MatchesView() {
   const openMatch = opened ?? (openId ? events.find(e => e.id === openId) ?? null : null);
   useSections(openId ? [] : [
     ...(liveNow.length ? [{ id: 'comp-en-directo', label: 'En directo', count: liveNow.length, live: liveNow.length }] : []),
-    ...byLeague.map(([name, list]) => ({ id: sectionId(name), label: name, count: list.length, live: 0 }))
+    ...byLeague.map(([name, list]) => ({ id: sectionId(name), label: name, count: list.length, live: list.filter(e => e.state === 'inProgress').length }))
   ]);
   useLostMatch(!!openId && !openMatch && schedule.isSuccess && !live.isLoading);
 
@@ -112,16 +120,30 @@ export default function MatchesView() {
   const nd = loaded.find(d => d > date && counts[d].total > 0);
   const nextDay = nd ? { day: nd, count: counts[nd].total } : null;
   const toggle = (name: string) => { const n = closed.includes(name) ? closed.filter(x => x !== name) : [...closed, name]; setClosed(n); savePref('lol-closed', n); };
-  const card = (m: MatchEvent, featured?: boolean) => {
-    const [a, b] = m.teams, st = stateOf(m);
+  const firstLive = liveNow[0]?.id;
+  const addFor = (m: MatchEvent, s: 'a' | 'b') => addOdd({ id: m.id, done: false, sport: 'lol', league: leagueTag(m), event: `${m.teams[0].code || m.teams[0].name} vs ${m.teams[1].code || m.teams[1].name}`, match: { a: m.teams[0], b: m.teams[1], start: m.startTime, sport: 'lol', ...(m.game ? { game: m.game } : {}) } }, s);
+  // La tarjeta (abre el partido) y, antes de empezar, las cuotas del ganador o desde cuándo las habrá. Las lecturas programadas son de LoL y de los
+  // torneos principales de los otros juegos: en el resto, las cuotas salen al abrir el partido y pulsar «Actualizar cuotas»
+  const cell = (m: MatchEvent, i: number) => {
+    const [a, b] = m.teams, pre = m.state === 'unstarted';
+    const o = showOdds && pre ? board.data?.[m.id] ?? null : null;
+    const note = showOdds && pre && board.data && !o ? (m.game ? 'Cuotas al abrir el partido' : cardNote(m.startTime, { sport: 'lol' }, settings)) : null;
+    const inSlip = slipSides(m.id), best = o ? Math.min(o.a || 99, o.b || 99) : 0;
+    const score = pre ? '' : `, ${a.wins ?? 0} a ${b.wins ?? 0}`;
     return (
-      <MatchCard key={m.id} state={st} inSlip={slipSides(m.id)} onClick={() => setOpenMatch(m)} onOdd={s => addOdd({ id: m.id, done: false, sport: 'lol', league: leagueTag(m), event: `${m.teams[0].code || m.teams[0].name} vs ${m.teams[1].code || m.teams[1].name}`, match: { a: m.teams[0], b: m.teams[1], start: m.startTime, sport: 'lol', ...(m.game ? { game: m.game } : {}) } }, s)} odds={showOdds ? board.data?.[m.id] : null}
-        // Las lecturas programadas son de LoL: en los otros juegos las cuotas salen al abrir el partido y pulsar «Actualizar cuotas»
-        noOdds={showOdds && board.data ? (m.game ? 'Cuotas al abrir el partido' : cardNote(m.startTime, { sport: 'lol' }, settings)) : null} featured={featured}
-        competition={featured ? m.league : undefined} status={featured ? m.blockName : undefined}
-        time={st === 'pre' ? fmtTime(m.startTime) : st === 'live' ? 'En juego' : 'Final'} tag={m.bestOf ? `Bo${m.bestOf}` : undefined}
-        a={{ name: a.name, short: a.code, alt: a.code, logo: a.image, score: st === 'pre' ? null : a.wins ?? 0, win: a.outcome === 'win', lose: a.outcome === 'loss' }}
-        b={{ name: b.name, short: b.code, alt: b.code, logo: b.image, score: st === 'pre' ? null : b.wins ?? 0, win: b.outcome === 'win', lose: b.outcome === 'loss' }} />
+      <div key={m.id} id={m.id === firstLive ? 'comp-en-directo' : undefined} className="ec-cel scroll-mt-4">
+        <button type="button" data-partido onClick={() => setOpenMatch(m)} aria-label={`${a.name} contra ${b.name}${score}, ${pre ? fmtHour(m.startTime) : m.state === 'inProgress' ? 'en juego' : 'final'}`}>
+          <EsportsBoard m={m} eager={i < 4} />
+        </button>
+        {o ? (
+          <div className="ec-cu">
+            {(['a', 'b'] as const).map((side, k) => {
+              const t = m.teams[k], v = o[side], on = inSlip.includes(side);
+              return <button key={side} type="button" disabled={!v} onClick={() => addFor(m, side)} aria-pressed={on} aria-label={`${on ? 'Quitar del' : 'Añadir al'} cupón: ${t.name} a ${odd(v)}`} title={`${t.name}${v === best ? ' · la del favorito' : ''}`} className={cn(on ? 'on' : v === best && 'fav')}><span>{t.code || t.name}</span><b>{v ? odd(v) : '–'}</b></button>;
+            })}
+          </div>
+        ) : note && <div className="ec-cu"><p>{note}</p></div>}
+      </div>
     );
   };
 
@@ -161,14 +183,14 @@ export default function MatchesView() {
             {page && <Button size="sm" variant="ghost" onClick={() => { setPage(null); setDate(today()); }}>Volver a hoy</Button>}
           </NoGames>
       ) : <>
-        {!!liveNow.length && <LiveSection count={liveNow.length}>{liveNow.map(m => card(m, true))}</LiveSection>}
-        {byLeague.map(([name, list]) => {
-          const meta = leagues.data?.find(l => l.name === name);
+        {byLeague.map(([name, list], n) => {
+          const meta = leagues.data?.find(l => l.name === name), live = list.filter(e => e.state === 'inProgress').length;
           return (
-            <CompetitionBlock key={name} id={sectionId(name)} name={name} sub={[meta?.region, list[0]?.blockName].filter(Boolean).join(', ')} logo={meta?.image}
-              count={list.length} open={!closed.includes(name)} onToggle={() => toggle(name)}>
-              {list.map(m => card(m))}
-            </CompetitionBlock>
+            <EsportsLeague key={name} id={sectionId(name)} game={game} name={name} logo={meta?.image} tag={esTag(list[0].startTime)}
+              open={!closed.includes(name)} onToggle={() => toggle(name)}
+              sub={[regionEs(meta?.region), list[0]?.blockName, `${list.length} ${list.length === 1 ? 'partido' : 'partidos'}`, live && `${live} en juego`].filter(Boolean).join(' · ')}>
+              <div className="ec-lista">{list.map((m, i) => cell(m, n === 0 ? i : 9))}</div>
+            </EsportsLeague>
           );
         })}
       </>}

@@ -17,6 +17,7 @@ import { TennisPlayerSheet } from '@/components/TennisPlayerSheet';
 import { Button, ErrorBox, Input, PageHeader, Tabs, td, th } from '@/components/ui';
 import { sized, fallbackTo, squareJpeg } from '@/lib/img';
 import { useBackLayer } from '@/lib/history';
+import './basket/moderno.css';
 
 const PAGE = 100;
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

@@ -8,6 +8,7 @@ import { Badge, Card, Empty, ErrorBox, Loading, PageHeader, Stat, td, th } from 
 import { SearchBox } from '@/components/SearchBox';
 import { useLolPhotos } from '@/components/Faces';
 import { PickAvatar } from '@/components/PickParts';
+import './basket/moderno.css';
 
 // Equipo: "nombre|siglas" cuando viene de lolesports (hay que buscar su nombre en Leaguepedia); exact si ya es el de Leaguepedia
 type Sel = { kind: 'player' | 'team'; name: string; exact?: boolean } | null;

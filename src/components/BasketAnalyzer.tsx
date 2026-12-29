@@ -261,7 +261,7 @@ function CasaTable({ casa, line, onPick, note, bar }: { casa: CasaLine[]; line: 
   const rows = casa.slice().sort((x, y) => x.line - y.line);
   const only = (c: CasaLine, b: string): CasaLine => ({ line: c.line, ...c.books[b], overBook: b, underBook: b, books: { [b]: c.books[b] } });
   return (
-    <div className="ui-panel overflow-hidden rounded-xl border border-zinc-800 bg-surface">
+    <div className="ui-panel vidrio overflow-hidden rounded-[14px]">
       <div className="ui-card-h flex items-baseline justify-between gap-2 border-b border-zinc-800/60 px-4 py-2.5">
         <span className="ui-card-t text-sm font-semibold">En las casas</span>
         <span className="text-nota text-zinc-500">{books.length > 1 ? 'Resaltada, la que paga más' : `Sólo la tiene ${books[0]}`}</span>

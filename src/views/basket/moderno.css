@@ -3,54 +3,54 @@
    Recomendaciones, Noticias, la ficha y Jugadores de baloncesto y de MMA) y cambia las piezas comunes por sus marcas (ui-panel, ui-chip,
    ui-seg…, de ui.tsx, viz.tsx y sport.tsx): los otros deportes siguen igual. Va fuera de las capas de Tailwind, así que manda sobre sus
    clases sin !important */
-.bk-moderno { --bk-pista: #1a1a1f; --bk-claro: #ececf0; --bk-claro-tx: #121215; --bk-sel: #2f2f37; --bk-linea: #ffffff14; }
+/* Desde el 29-12-2026, con el aspecto general (src/aspecto.css): las pistas y los paneles de cristal, lo elegido teñido del acento y en claro
+   sólo la navegación (Partidos / Recomendaciones / Noticias, el día, la cartelera) */
+.bk-moderno { --bk-pista: rgb(255 255 255 / .04); --bk-hover: rgb(255 255 255 / .07); --bk-claro: #eef6f6; --bk-claro-tx: #0c1016; --bk-sel: color-mix(in srgb, var(--acc-500) 16%, transparent); --bk-sel-borde: color-mix(in srgb, var(--acc-400) 42%, transparent); --bk-linea: #ffffff12; }
 
 /* El título de la sección, grande */
 .bk-moderno .ui-h1 { font-size: 34px; line-height: 1; font-weight: 800; letter-spacing: -.035em; }
 .bk-moderno .ui-h1-sub { margin-top: 8px; font-size: 15px; color: #c4c4cd; }
 
 /* Partidos / Recomendaciones / Noticias: pista oscura, botones altos y el elegido en claro (la navegación principal, como las pestañas de la ficha) */
-.bk-moderno .ui-modos-pista { gap: 4px; padding: 5px; border-radius: 12px; background: var(--bk-pista); box-shadow: none; }
+.bk-moderno .ui-modos-pista { gap: 4px; padding: 5px; border-radius: 12px; background: var(--bk-pista); box-shadow: inset 0 0 0 1px var(--vidrio-borde); }
 .bk-moderno .ui-modo { min-height: 46px; border-radius: 9px; font-weight: 600; }
-.bk-moderno .ui-modo.is-on { background: var(--bk-claro); color: var(--bk-claro-tx); }
-.bk-moderno .ui-modo.is-on svg { color: currentColor; }
-.bk-moderno .ui-modo:not(.is-on):hover { background: #ffffff0d; }
+.bk-moderno .ui-modo:not(.is-on):hover { background: var(--bk-hover); }
 
 /* La tira de días: igual, el día elegido en claro */
 .bk-moderno .ui-dia { height: 44px; padding: 0 14px; border-radius: 9px; font-size: 15px; font-weight: 600; }
 .bk-moderno .ui-dia.is-on { background: var(--bk-claro); color: var(--bk-claro-tx); }
-.bk-moderno .ui-dia.is-on .tnum { color: #60606c; }
-.bk-moderno .ui-flecha { width: 44px; height: 44px; border-radius: 9px; background: var(--bk-pista); box-shadow: none; }
+.bk-moderno .ui-dia.is-on .tnum { color: #5b6474; }
+.bk-moderno .ui-flecha { width: 44px; height: 44px; border-radius: 9px; background: var(--bk-pista); box-shadow: inset 0 0 0 1px var(--vidrio-borde); }
 /* La tira de carteleras de MMA (MmaCardStrip): igual, la elegida en claro */
 .bk-moderno .ui-cartelera { min-height: 52px; justify-content: center; padding: 7px 16px; border-radius: 9px; }
 .bk-moderno .ui-cartelera > span:first-child { font-size: 15px; font-weight: 700; }
 .bk-moderno .ui-cartelera.is-on { background: var(--bk-claro); color: var(--bk-claro-tx); }
-.bk-moderno .ui-cartelera.is-on .ui-cartelera-x { color: #60606c; }
+.bk-moderno .ui-cartelera.is-on .ui-cartelera-x { color: #5b6474; }
 
-/* Filtros: sin contorno, el elegido sobre gris (lo secundario no va en claro) */
+/* Filtros: sin contorno, el elegido teñido del acento con su filo (lo secundario no va en claro) */
 .bk-moderno .ui-chip { height: 40px; padding: 0 15px; border: 0; border-radius: 9px; font-size: 14px; font-weight: 600; background: transparent; }
-.bk-moderno .ui-chip:not(.is-on):not(:disabled):hover { background: #ffffff0d; }
-.bk-moderno .ui-chip.is-on { background: var(--bk-sel); color: #fff; }
-.bk-moderno .ui-chip.is-on .text-amber-300 { color: #c4c4cd; }
-.bk-moderno .ui-seg-wrap { gap: 3px; padding: 4px; border-radius: 12px; background: var(--bk-pista); box-shadow: none; }
+.bk-moderno .ui-chip:not(.is-on):not(:disabled):hover { background: var(--bk-hover); }
+.bk-moderno .ui-chip.is-on { background: var(--bk-sel); color: #fff; box-shadow: inset 0 0 0 1px var(--bk-sel-borde); }
+.bk-moderno .ui-chip.is-on .text-amber-300 { color: var(--acc-200); }
+.bk-moderno .ui-seg-wrap { gap: 3px; padding: 4px; border-radius: 12px; background: var(--bk-pista); box-shadow: inset 0 0 0 1px var(--vidrio-borde); }
 .bk-moderno .ui-seg { padding: 9px 14px; border-radius: 9px; font-size: 14px; font-weight: 600; }
-.bk-moderno .ui-seg.is-on { background: var(--bk-sel); color: #fff; }
-.bk-moderno .ui-nav .ui-seg.is-on { background: var(--bk-claro); color: var(--bk-claro-tx); }
+.bk-moderno .ui-seg.is-on { background: var(--bk-sel); color: #fff; box-shadow: inset 0 0 0 1px var(--bk-sel-borde); }
+.bk-moderno .ui-nav .ui-seg.is-on { background: var(--bk-claro); color: #0d4744; box-shadow: none; }
 .bk-moderno .ui-toggle { height: 40px; font-size: 14px; font-weight: 600; }
-.bk-moderno .ui-input { border-color: transparent; border-radius: 9px; background: #232329; }
+.bk-moderno .ui-input { border-color: var(--vidrio-borde); border-radius: 9px; background: var(--bk-pista); }
 .bk-moderno .ui-odd { border-radius: 9px; }
 
 /* Mercados del análisis de un jugador: en su pista, y el elegido con la barra de su equipo (--eq, de BasketAnalyzer) */
-.bk-moderno .ui-mercados { width: fit-content; max-width: 100%; gap: 3px; padding: 4px; border-radius: 12px; background: var(--bk-pista); }
+.bk-moderno .ui-mercados { width: fit-content; max-width: 100%; gap: 3px; padding: 4px; border-radius: 12px; background: var(--bk-pista); box-shadow: inset 0 0 0 1px var(--vidrio-borde); }
 .bk-moderno .ui-mercado { padding: 8px 12px; border-radius: 9px; font-size: 13px; background: transparent; }
-.bk-moderno .ui-mercado:not(.is-on):hover { background: #ffffff0d; }
+.bk-moderno .ui-mercado:not(.is-on):hover { background: var(--bk-hover); }
 .bk-moderno .ui-mercado.is-on { background: var(--eq, var(--bk-claro)); color: #101014; }
 /* Los jugadores que encuentra el buscador, con el color de su equipo */
 .bk-moderno .ui-hit { padding: 8px 18px 8px 8px; border-radius: 12px; background-color: var(--bk-pista); }
-.bk-moderno .ui-hit:hover { background-color: #232329; }
+.bk-moderno .ui-hit:hover { background-color: var(--bk-hover); }
 
-/* Paneles: planos, sin borde y con las esquinas del marcador */
-.bk-moderno .ui-panel { border-color: transparent; border-radius: 14px; background: var(--bk-pista); }
+/* Paneles: de cristal (.vidrio de aspecto.css), con las esquinas del marcador */
+.bk-moderno .ui-panel { border-radius: 14px; }
 .bk-moderno .ui-band { padding: 14px 18px; border-bottom-color: var(--bk-linea); }
 .bk-moderno .ui-band > span:first-child { font-size: 16px; font-weight: 700; }
 /* Los plegables de las recomendaciones («Bajas: quién gana minutos»): el título como el de las bandas */
@@ -60,9 +60,9 @@
 .bk-moderno .ui-head-t { font-size: 28px; font-weight: 800; letter-spacing: -.03em; }
 
 /* El análisis de una línea (ValuePanel: Puntos y Valor de jugador): sin contornos, como los paneles; la que sale a cuenta, con un filo verde */
-.bk-moderno .ui-veredicto { border-color: transparent; border-radius: 14px; }
-.bk-moderno .ui-lado, .bk-moderno .ui-tarjeta { border-color: transparent; border-radius: 14px; background-color: var(--bk-pista); }
-.bk-moderno .ui-lado[role=button]:hover { background-color: #232329; }
+.bk-moderno .ui-veredicto { border-color: var(--vidrio-borde); border-radius: 14px; }
+.bk-moderno .ui-lado, .bk-moderno .ui-tarjeta { border-color: var(--vidrio-borde); border-radius: 14px; background-color: var(--bk-pista); }
+.bk-moderno .ui-lado[role=button]:hover { background-color: var(--bk-hover); }
 .bk-moderno .ui-lado.is-good { outline: 1px solid #34d39966; outline-offset: -1px; }
 /* …y en grande, con el color de su equipo (--eq: BasketAnalyzer; sin él, gris): el veredicto (verde si hay que apostar, del acento si es valor
    ligero), los dos lados con la cabecera teñida y cifras grandes, el botón a todo el ancho, y la fiabilidad */
@@ -104,8 +104,8 @@
 .bk-moderno .ui-tanda { margin-bottom: 12px; font-size: 16px; font-weight: 700; color: var(--bk-claro); }
 
 /* Quién vuelve y las bajas de Noticias: fichas planas, sin contorno */
-.bk-moderno .ui-persona { padding: 6px 14px 6px 6px; border-radius: 12px; background: var(--bk-pista); box-shadow: none; }
-.bk-moderno a.ui-persona:hover { background: #232329; }
+.bk-moderno .ui-persona { padding: 6px 14px 6px 6px; border-radius: 12px; background: var(--bk-pista); box-shadow: inset 0 0 0 1px var(--vidrio-borde); }
+.bk-moderno a.ui-persona:hover { background: var(--bk-hover); }
 .bk-moderno .ui-persona-t { font-size: 13px; font-weight: 700; }
 
 /* En el móvil, los filtros un poco más pequeños y las filas de pestañas (periodo, riesgo) en una sola línea, que se desliza de lado si no

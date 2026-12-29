@@ -33,10 +33,12 @@ import { AlertsBell, WatchSync } from './components/Alerts';
 import { countScreen, screenOf } from '@/lib/usage';
 
 // Estructura de la app (diseño de Stitch, tres columnas):
-//   - desde lg: menú lateral a la izquierda (deportes, navegación, competiciones del día y cartera) y el contenido;
+//   - desde lg: menú lateral a la izquierda (deportes, navegación, competiciones del día y cartera), la barra de arriba (el buscador y, en
+//     las listas de partidos, Partidos / Recomendaciones / Noticias, que ModeSwitch pone en #barra-modos) y el contenido;
 //   - desde 1400 px: además, a la derecha (300 px, el ancho de los anuncios), el cupón fijo, un anuncio, los partidos en directo
 //     y otro anuncio;
 //   - por debajo de lg: cabecera arriba, barra de navegación abajo y el cupón flotante.
+// Todo con el aspecto general de src/aspecto.css (cristal sobre fondo azul marino y el turquesa del logo de acento)
 
 const NAV: { view: View; label: string; icon: typeof Users }[] = [
   { view: 'matches', label: 'Partidos', icon: CalendarDays },
@@ -82,8 +84,9 @@ export default function App() {
   // pedía la lista de cuentas (el servidor responde 403) antes de que app-context le devolviera a los partidos
   const isAdmin = !!useUser().data?.isAdmin;
   const wide = useMedia('(min-width: 1400px)');
-  // El aspecto nuevo (views/basket/moderno.css): Partidos, Recomendaciones, Noticias, la ficha y Jugadores de baloncesto, y lo mismo de MMA
-  const skin = (app === 'basket' || app === 'mma') && (view === 'matches' || view === 'players') ? ' bk-moderno' : '';
+  // El aspecto nuevo (views/basket/moderno.css): Partidos, Recomendaciones, Noticias, la ficha y Jugadores de baloncesto, MMA, tenis y esports
+  // (el fútbol tiene el suyo, views/football/league-card.css)
+  const skin = app !== 'football' && (view === 'matches' || view === 'players') ? ' bk-moderno' : '';
   // El cupón flotante (móvil y pantallas medianas) tapa el final de la pantalla: el pie deja hueco para que se lea entero
   const [searching, setSearching] = useState(false);
   const openSearch = useCallback(() => setSearching(true), []);
@@ -151,11 +154,11 @@ export default function App() {
 
   // Selector de app del móvil: control segmentado; la elegida en gris claro y cada una con el punto de su color
   const appTabs = (
-    <div className="grid grid-cols-5 gap-0.5 rounded-lg bg-zinc-900 p-0.5 ring-1 ring-inset ring-zinc-800" role="tablist" aria-label="App">
+    <div className="grid grid-cols-5 gap-0.5 rounded-xl bg-white/[.04] p-1 ring-1 ring-inset ring-white/[.08]" role="tablist" aria-label="App">
       {APPS.map(({ id, label, color }) => (
         <button key={id} role="tab" aria-selected={app === id} onClick={() => switchApp(id)} onPointerEnter={() => preloadPage(view === 'players' || view === 'bets' ? view : 'matches', id)} data-app={id}
-          className={cn('flex h-8 min-w-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-md px-1 text-xs font-medium transition sm:gap-1.5 sm:px-2 sm:text-[13px]',
-            app === id ? 'bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:text-zinc-100')}>
+          className={cn('flex h-8 min-w-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1 text-xs font-medium transition sm:gap-1.5 sm:px-2 sm:text-[13px]',
+            app === id ? 'bg-white/[.1] font-semibold text-zinc-50 ring-1 ring-inset ring-white/[.1]' : 'text-zinc-400 hover:text-zinc-100')}>
           <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />
           <span className="truncate">{label}</span>
           {!!live[id] && <span className="text-nota font-semibold text-directo tnum">{live[id]}</span>}
@@ -170,31 +173,37 @@ export default function App() {
 
   return (
     <div data-app={app} className="flex h-full">
-      <Sidebar live={live} onSearch={openSearch} />
+      <Sidebar live={live} />
       <SearchDialog open={searching} onClose={() => setSearching(false)} />
       <WatchSync />
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* relative: los textos para lectores de pantalla (sr-only) son absolutos y, sin él, alargan el documento: salía un segundo scroll */}
         <main ref={mainRef} onScroll={onMainScroll} style={{ '--head': hideHead ? '0px' : `${headH}px` } as React.CSSProperties} className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-        <header ref={headRef} className={cn('sticky top-0 z-30 shrink-0 border-b border-zinc-800 bg-zinc-950 px-3 pt-[env(safe-area-inset-top)] transition-transform duration-200 lg:hidden', hideHead && '-translate-y-full')}>
-          <div className="flex h-12 items-center gap-2">
+        <header ref={headRef} className={cn('sh-barra sticky top-0 z-30 shrink-0 px-3 pt-[env(safe-area-inset-top)] transition-transform duration-200 lg:static lg:px-5 lg:pt-0', hideHead && 'max-lg:-translate-y-full')}>
+          <div className="mx-auto hidden h-16 max-w-[1680px] items-center gap-4 lg:flex">
+            <button onClick={openSearch} title="Buscar equipos, jugadores y competiciones (Ctrl+K)" className="sh-buscar">
+              <Search size={16} className="shrink-0" /><span className="min-w-0 flex-1 truncate">Buscar equipos, jugadores y competiciones</span><span className="sh-tecla">Ctrl K</span>
+            </button>
+            <div id="barra-modos" className="ml-auto flex min-w-0 items-center" />
+          </div>
+          <div className="flex h-12 items-center gap-2 lg:hidden">
             <Logo />
             {member ? <WalletChip onClick={() => go('bets')} /> : (
               <Button className="ml-auto" onClick={() => askLogin()}>Entrar</Button>
             )}
             <button onClick={openSearch} title="Buscar" aria-label="Buscar"
-              className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-md text-zinc-400 ring-1 ring-inset ring-zinc-800 transition hover:bg-zinc-900 hover:text-zinc-100">
+              className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-[10px] bg-white/[.04] text-zinc-300 ring-1 ring-inset ring-white/[.08] transition hover:bg-white/[.08] hover:text-zinc-50">
               <Search size={16} />
             </button>
             <AlertsBell />
             <button onClick={() => go('account')} title="Tu cuenta" aria-label="Tu cuenta" aria-current={view === 'account' || view === 'settings' || view === 'admin' || view === 'telegram'}
-              className={cn('grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-md transition',
-                view === 'account' || view === 'settings' || view === 'admin' || view === 'telegram' ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400 ring-1 ring-inset ring-zinc-800 hover:bg-zinc-900 hover:text-zinc-100')}>
+              className={cn('grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-[10px] transition',
+                view === 'account' || view === 'settings' || view === 'admin' || view === 'telegram' ? 'bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-400/40' : 'bg-white/[.04] text-zinc-300 ring-1 ring-inset ring-white/[.08] hover:bg-white/[.08] hover:text-zinc-50')}>
               <CircleUser size={16} />
             </button>
           </div>
-          <div className="pb-2">{appTabs}</div>
+          <div className="pb-2 lg:hidden">{appTabs}</div>
         </header>
 
           <div className="mx-auto flex w-full max-w-[1680px] flex-1 items-start gap-5 px-3 py-4 lg:px-5 lg:py-5">
@@ -230,11 +239,11 @@ export default function App() {
           <FooterJuego className={cn('mt-6', !wide && slip.length > 0 && 'pb-16')} inner="max-w-[1680px] px-3 lg:px-5" />
         </main>
 
-        <nav className="flex shrink-0 justify-between border-t border-zinc-800 bg-zinc-950 px-0.5 pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <nav className="sh-abajo flex shrink-0 justify-between px-0.5 pb-[env(safe-area-inset-bottom)] lg:hidden">
           {NAV.map(({ view: v, label, icon: Icon }) => (
             <button key={v} onClick={() => go(v)} onPointerEnter={() => preloadPage(v, app)} aria-current={view === v}
               className={cn('flex min-w-[44px] flex-auto cursor-pointer flex-col items-center gap-1 py-2 text-[10px] font-medium max-[349px]:text-[9px] min-[420px]:text-[11px]', view === v ? 'text-zinc-50' : 'text-zinc-500')}>
-              <span className={cn('grid h-7 place-items-center transition', view === v ? 'text-amber-400' : '')}><Icon size={19} /></span>
+              <span className="sh-abajo-i"><Icon size={19} /></span>
               <span className="flex items-center gap-1 whitespace-nowrap">{shortNav(navLabel(app, v, label))}{v === 'friends' && member && <FriendsBadge />}</span>
             </button>
           ))}
@@ -246,7 +255,7 @@ export default function App() {
       {!wide && <Coupon />}
       <Notifier />
       {toastMsg && (
-        <div className="fixed bottom-20 left-1/2 z-[60] w-max max-w-[90vw] -translate-x-1/2 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm shadow-lg shadow-black/40 lg:bottom-5">{toastMsg}</div>
+        <div className="fixed bottom-20 left-1/2 z-[60] w-max max-w-[90vw] -translate-x-1/2 rounded-xl border border-white/[.1] bg-[#141a24]/85 px-4 py-2.5 text-sm shadow-xl shadow-black/50 backdrop-blur-xl lg:bottom-5">{toastMsg}</div>
       )}
     </div>
   );
@@ -263,68 +272,61 @@ function TelegramBadge() {
   return n ? <span className="ml-auto rounded bg-amber-500/20 px-1.5 text-[11px] font-semibold text-amber-300 tnum" title="Por publicar">{n}</span> : null;
 }
 
-// Menú lateral de escritorio: deportes, navegación, competiciones de la lista de partidos y la cartera abajo
-function Sidebar({ live, onSearch }: { live: Record<AppId, number>; onSearch: () => void }) {
+// Menú lateral de escritorio, de cristal (aspecto.css): deportes, análisis, comunidad, cuenta, competiciones de la lista de partidos y
+// la cartera abajo. El buscador está en la barra de arriba
+function Sidebar({ live }: { live: Record<AppId, number> }) {
   // Los ajustes de la app sólo los ve el administrador; «Tu cuenta», todos
   const me = useUser().data;
   const isAdmin = !!me?.isAdmin;
   const { app, switchApp, view, go, sections } = useApp();
-  const label = (t: string) => <div className="mb-1 px-3 text-xs font-medium text-zinc-500">{t}</div>;
-  const navRow = (on: boolean) => cn('flex h-9 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-sm transition',
-    on ? 'bg-zinc-800 font-medium text-zinc-50' : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-100');
+  const label = (t: string) => <div className="sh-rotulo">{t}</div>;
+  const item = (v: View, Icon: typeof Users, text: ReactNode, title?: string) => (
+    <button key={v} onClick={() => go(v)} onPointerEnter={() => preloadPage(v, app)} aria-current={view === v} title={title} className={cn('sh-item', view === v && 'is-on')}>
+      <Icon size={17} />{text}
+    </button>
+  );
   const jump = (id: string) => { go('matches'); setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0); };
   return (
-    <aside className="hidden w-[232px] shrink-0 flex-col overflow-hidden border-r border-zinc-800 bg-surface lg:flex">
-      <div className="flex items-center justify-between gap-2 pb-3 pl-5 pr-2.5 pt-5"><Logo big /><AlertsBell /></div>
-      <div className="px-2.5 pb-4">
-        <button onClick={onSearch} title="Buscar equipos, jugadores y competiciones (Ctrl+K)"
-          className="flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-left text-sm text-zinc-500 transition hover:border-zinc-500 hover:text-zinc-300">
-          <Search size={15} className="shrink-0" /><span className="min-w-0 flex-1 truncate">Buscar</span><span className="shrink-0 text-xs text-zinc-600">Ctrl K</span>
-        </button>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-2.5 pb-3 no-scrollbar">
+    <aside className="sh-lateral hidden w-[244px] shrink-0 flex-col overflow-hidden lg:flex">
+      <div className="flex h-16 shrink-0 items-center justify-between gap-2 pl-5 pr-3"><Logo big /><AlertsBell /></div>
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 pb-3 pt-2 no-scrollbar">
         <div>
           {label('Deportes')}
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-0.5">
             {APPS.map(({ id, long, color, icon: Icon }) => (
               <button key={id} onClick={() => switchApp(id)} onPointerEnter={() => preloadPage(view === 'players' || view === 'bets' ? view : 'matches', id)} aria-pressed={app === id} data-app={id}
-                className={cn('flex h-9 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-left text-sm transition',
-                  app === id ? 'bg-zinc-800 font-medium text-zinc-50' : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-100')}>
-                <span className="grid w-4 place-items-center" style={{ color }}><Icon size={16} /></span>
+                className={cn('sh-item', app === id && 'is-dep')}>
+                <span className="grid w-[17px] place-items-center" style={{ color }}><Icon size={17} /></span>
                 <span className="min-w-0 flex-1 truncate">{long}</span>
-                {!!live[id] && <span className="shrink-0 text-xs text-directo tnum" title="Partidos en juego">{live[id]} en juego</span>}
+                {!!live[id] && <span className="shrink-0 text-xs font-medium text-directo tnum" title="Partidos en juego">{live[id]} en juego</span>}
               </button>
             ))}
           </div>
         </div>
 
-        <div>
-          <nav className="flex flex-col gap-1">
-            {NAV.map(({ view: v, label: l, icon: Icon }) => (
-              <button key={v} onClick={() => go(v)} onPointerEnter={() => preloadPage(v, app)} aria-current={view === v} className={navRow(view === v)}>
-                <Icon size={16} className={view === v ? 'text-zinc-50' : ''} />{v === 'bets' ? 'Mis apuestas' : navLabel(app, v, l)}{v === 'friends' && me && <FriendsBadge />}
-              </button>
-            ))}
-            {isAdmin && (
-              <button onClick={() => go('telegram')} onPointerEnter={() => preloadPage('telegram', app)} aria-current={view === 'telegram'} className={navRow(view === 'telegram')} title="El canal de Telegram: bandeja, publicar, registro y ajustes">
-                <Send size={16} className={view === 'telegram' ? 'text-zinc-50' : ''} />Telegram<TelegramBadge />
-              </button>
-            )}
-            <button onClick={() => go('account')} onPointerEnter={() => preloadPage('account', app)} aria-current={view === 'account'} className={navRow(view === 'account')}>
-              <CircleUser size={16} className={view === 'account' ? 'text-zinc-50' : ''} />Tu cuenta
-            </button>
-            {isAdmin && (
-              <button onClick={() => go('settings')} onPointerEnter={() => preloadPage('settings', app)} aria-current={view === 'settings'} className={navRow(view === 'settings')} title="De la app entera: valen para todos">
-                <Cog size={16} className={view === 'settings' ? 'text-zinc-50' : ''} />Ajustes
-              </button>
-            )}
-            {isAdmin && (
-              <button onClick={() => go('admin')} onPointerEnter={() => preloadPage('admin', app)} aria-current={view === 'admin'} className={navRow(view === 'admin')} title="Cuentas y registro de actividad">
-                <Shield size={16} className={view === 'admin' ? 'text-zinc-50' : ''} />Administración
-              </button>
-            )}
-          </nav>
-        </div>
+        <nav className="flex flex-col gap-5" aria-label="Secciones">
+          <div>
+            {label('Análisis')}
+            <div className="flex flex-col gap-0.5">
+              {NAV.filter(n => n.view !== 'friends').map(({ view: v, label: l, icon }) => item(v, icon, v === 'bets' ? 'Mis apuestas' : navLabel(app, v, l)))}
+            </div>
+          </div>
+          <div>
+            {label('Comunidad')}
+            <div className="flex flex-col gap-0.5">
+              {item('friends', UserPlus, <>Amigos{me && <FriendsBadge />}</>)}
+              {isAdmin && item('telegram', Send, <>Telegram<TelegramBadge /></>, 'El canal de Telegram: bandeja, publicar, registro y ajustes')}
+            </div>
+          </div>
+          <div>
+            {label('Cuenta')}
+            <div className="flex flex-col gap-0.5">
+              {item('account', CircleUser, 'Tu cuenta')}
+              {isAdmin && item('settings', Cog, 'Ajustes', 'De la app entera: valen para todos')}
+              {isAdmin && item('admin', Shield, 'Administración', 'Cuentas y registro de actividad')}
+            </div>
+          </div>
+        </nav>
 
         {view === 'matches' && !!sections.length && (
           <div>
@@ -332,17 +334,17 @@ function Sidebar({ live, onSearch }: { live: Record<AppId, number>; onSearch: ()
             <div className="flex flex-col gap-0.5">
               {sections.map(s => (
                 <button key={s.id} onClick={() => jump(s.id)}
-                  className="flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-md px-3 text-left text-[13px] text-zinc-400 transition hover:bg-zinc-800/50 hover:text-zinc-100">
+                  className="flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 text-left text-[13px] text-zinc-400 transition hover:bg-white/[.045] hover:text-zinc-100">
                   <span className="min-w-0 flex-1 truncate">{s.label}</span>
                   {!!s.live && <LiveDot />}
-                  <span className="text-xs text-zinc-600 tnum">{s.count}</span>
+                  <span className="text-xs text-zinc-500 tnum">{s.count}</span>
                 </button>
               ))}
             </div>
           </div>
         )}
       </div>
-      {me ? <SidebarWallet onClick={() => go('bets')} /> : <SidebarJoin />}
+      <div className="shrink-0 p-3">{me ? <SidebarWallet onClick={() => go('bets')} /> : <SidebarJoin />}</div>
     </aside>
   );
 }
@@ -350,8 +352,8 @@ function Sidebar({ live, onSearch }: { live: Record<AppId, number>; onSearch: ()
 // Sin cuenta, en lugar de la cartera: qué se gana entrando
 function SidebarJoin() {
   return (
-    <div className="border-t border-zinc-800 px-4 py-4">
-      <p className="text-xs leading-relaxed text-zinc-400">Crea tu cuenta gratis para ver las recomendaciones, apuntar tus apuestas y llevar tu cartera.</p>
+    <div className="sh-cartera">
+      <p className="text-xs leading-relaxed text-zinc-300">Crea tu cuenta gratis para ver las recomendaciones, apuntar tus apuestas y llevar tu cartera.</p>
       <div className="mt-3 flex flex-col gap-2">
         <Button size="sm" onClick={() => askLogin({ mode: 'register' })}>Crear cuenta</Button>
         <Button size="sm" variant="secondary" onClick={() => askLogin()}>Entrar</Button>
@@ -379,26 +381,22 @@ function NotFound() {
   );
 }
 
-// Cartera común a las cinco apps en el menú lateral: el saldo en grande y, debajo, cada cifra con su nombre (antes el
-// beneficio iba sin etiqueta junto a «Cartera»). Sin banca inicial el saldo no dice nada (sale en negativo con la primera
-// apuesta): en su lugar se invita a ponerla
+// Cartera común a las cinco apps al pie del menú lateral, en su caja de cristal: el saldo en grande, el beneficio con su nombre y lo que
+// está en juego en una ficha. Sin banca inicial el saldo no dice nada (sale en negativo con la primera apuesta): en su lugar se invita a ponerla
 function SidebarWallet({ onClick }: { onClick: () => void }) {
   const { settings, go } = useApp();
   const w = useWallet();
   const cur = useCurrency();
   const noBank = !!settings && !settings.initialBankroll;
-  const row = (label: string, value: ReactNode) => <div className="mt-1 flex justify-between text-xs text-zinc-500"><span>{label}</span>{value}</div>;
   return (
-    <div className="border-t border-zinc-800">
-      <button onClick={noBank ? () => go('account') : onClick} className="w-full cursor-pointer px-5 py-4 text-left transition hover:bg-zinc-800/40">
-        <div className="text-xs text-zinc-500">{noBank ? 'Cartera' : 'Saldo'}</div>
-        {noBank
-          ? <div className="mt-1 text-sm font-medium text-amber-300">Pon tu banca inicial</div>
-          : <div className="mt-0.5 text-xl font-semibold text-zinc-50 tnum">{money(w.balance, cur)}</div>}
-        {row('Beneficio', <span className={cn('font-medium tnum', tone(w.profit) || 'text-zinc-300')}>{money(w.profit, cur, true)}</span>)}
-        {row('En juego', <span className="text-zinc-300 tnum">{money(w.inPlay, cur)}</span>)}
-      </button>
-    </div>
+    <button onClick={noBank ? () => go('account') : onClick} className="sh-cartera">
+      <div className="flex items-center justify-between text-xs text-zinc-400">{noBank ? 'Cartera' : 'Saldo'}<Wallet size={14} className="text-zinc-500" /></div>
+      {noBank
+        ? <div className="mt-1 text-sm font-semibold text-amber-300">Pon tu banca inicial</div>
+        : <div className="mt-1 text-[22px] font-bold leading-7 tracking-tight text-zinc-50 tnum">{money(w.balance, cur)}</div>}
+      <div className="mt-1 flex items-baseline justify-between gap-2 text-xs text-zinc-400">Beneficio<span className={cn('text-[13px] font-semibold tnum', tone(w.profit) || 'text-zinc-300')}>{money(w.profit, cur, true)}</span></div>
+      <div className="mt-2.5"><span className="sh-ficha"><span className="h-1.5 w-1.5 rounded-full bg-amber-400" />En juego<b className="font-semibold text-zinc-100 tnum">{money(w.inPlay, cur)}</b></span></div>
+    </button>
   );
 }
 
@@ -410,7 +408,7 @@ function WalletChip({ onClick }: { onClick: () => void }) {
   const noBank = !!settings && !settings.initialBankroll;
   return (
     <button onClick={noBank ? () => go('account') : onClick} title={`Beneficio total ${money(w.profit, cur, true)} · en juego ${money(w.inPlay, cur)}`}
-      className="ml-auto flex h-9 min-w-0 shrink cursor-pointer items-center gap-2 rounded-md px-2.5 ring-1 ring-inset ring-zinc-800 transition hover:bg-zinc-900">
+      className="ml-auto flex h-9 min-w-0 shrink cursor-pointer items-center gap-2 rounded-[10px] bg-white/[.04] px-2.5 ring-1 ring-inset ring-white/[.08] transition hover:bg-white/[.08]">
       <Wallet size={15} className="hidden shrink-0 text-zinc-400 min-[400px]:block" />
       <span className="flex min-w-0 flex-col items-start leading-tight">
         <span className="text-[11px] text-zinc-500">{noBank ? 'Cartera' : 'Saldo'}</span>
@@ -436,7 +434,7 @@ function LiveNow({ items, onAll }: { items: LiveItem[]; onAll: () => void }) {
         <div className="flex flex-col gap-1.5">
           {items.slice(0, MAX).map(it => (
             <button key={it.id} onClick={it.open}
-              className="flex w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-left transition hover:bg-zinc-800/60">
+              className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-white/[.05]">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-medium text-zinc-100">{it.a} <span className="text-zinc-500">vs</span> {it.b}</span>
                 <span className="block truncate text-[11px] text-zinc-500">{it.info}</span>

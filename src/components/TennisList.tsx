@@ -10,7 +10,8 @@ import { countryEs } from '@/lib/countries';
 import type { TennisMatch, TennisPlayer, TennisSurface } from '@/lib/types';
 import { sized, fallbackTo } from '@/lib/img';
 import { LiveDot } from './sport';
-import { CircuitBadge, type Circuit } from './tennis-logos';
+import { AtpLogo, ChallengerLogo, CircuitBadge, WtaLogo, type Circuit } from './tennis-logos';
+import { TennisPoster, surnameOf } from './TennisPoster';
 import { oddBtn, panelCls } from './ui';
 import { useApp } from '@/lib/app-context';
 import { cardNote } from '@/lib/odds-window';
@@ -39,6 +40,14 @@ export const countriesOf = (p: TennisPlayer) => (p.players ? [...new Set(p.playe
 // El circuito de un partido, para su logo
 export const circuitKey = (m: TennisMatch): Circuit => (m.level ? 'challenger' : m.tour);
 const TourBadge = ({ m, small }: { m: TennisMatch; small?: boolean }) => <CircuitBadge circuit={circuitKey(m)} size={small ? 'sm' : 'lg'} title={circuitOf(m)} />;
+// El color de la cabecera (tenis.css): el de su circuito o, en los Grand Slam, el de cada uno
+const SLAMS: [RegExp, string][] = [[/australian/i, 'tn-ao'], [/roland|french/i, 'tn-rg'], [/wimbledon/i, 'tn-wb'], [/us open/i, 'tn-uso']];
+const themeOf = (m: TennisMatch) => (m.major && SLAMS.find(([re]) => re.test(m.tournament))?.[1]) || (m.level ? 'tn-ch' : m.tour === 'wta' ? 'tn-wta' : '');
+// El logo del circuito en blanco, sin placa: va sobre su color
+const TourLogo = ({ m }: { m: TennisMatch }) => {
+  const c = circuitKey(m);
+  return <span className="tn-logo" title={circuitOf(m)}>{c === 'challenger' ? <ChallengerLogo /> : c === 'wta' ? <WtaLogo /> : <AtpLogo />}</span>;
+};
 
 // La superficie del torneo sale de TennisMyLife (la misma consulta que la ficha del partido). Los Challenger no la tienen
 export function useSurface(m: TennisMatch) {
@@ -46,7 +55,7 @@ export function useSurface(m: TennisMatch) {
     queryKey: ['tennis', 'surface', m.tour, m.tournament, m.city], queryFn: () => window.api.tennis.surface(m.tour, m.tournament, m.city),
     staleTime: 6 * 3600e3, retry: false, enabled: !m.level
   });
-  return q.data ? SURFACE[q.data] : null;
+  return q.data ? { key: q.data, ...SURFACE[q.data] } : null;
 }
 
 // La bandera del jugador o, en los dobles, la de cada uno de la pareja. Sin bandera queda el hueco (un país que ESPN no tiene),
@@ -91,27 +100,25 @@ export function TournamentGroup({ id, matches, open, onToggle, odds, selected, o
   // Las fotos de los jugadores, sólo con el torneo abierto (una petición por torneo)
   const photoOf = useTennisPhotos(open ? playersOf(matches) : []);
   return (
-    <section id={id} className={cn(panelCls, 'scroll-mt-4 overflow-hidden')}>
-      <button onClick={onToggle} aria-expanded={open} className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-zinc-900/60">
-        <TourBadge m={m0} />
+    <section id={id} className={cn(panelCls, 'tn scroll-mt-4', themeOf(m0))}>
+      <button onClick={onToggle} aria-expanded={open} className="tn-hd">
+        <TourLogo m={m0} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14px] font-semibold leading-5 text-zinc-50">{m0.tournament}</span>
-          <span className="flex min-w-0 items-center gap-1.5 text-xs leading-4 text-zinc-500">
+          <span className="tn-t">{m0.tournament}</span>
+          <span className="tn-s">
             <span className="shrink-0">{circuitOf(m0)}</span>
-            {surface && <><span className="text-zinc-700">·</span><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: surface.color }} /><span className="shrink-0">{surface.label}</span></>}
-            {where && <><span className="text-zinc-700">·</span><span className="truncate">{where}</span></>}
+            {surface && <><span aria-hidden>·</span><span className="h-2 w-2 shrink-0 rounded-full ring-1 ring-white/40" style={{ background: surface.color }} /><span className="shrink-0">{surface.label}</span></>}
+            {where && <><span aria-hidden className="max-sm:hidden">·</span><span className="truncate max-sm:hidden">{where}</span></>}
           </span>
         </span>
-        {!!live && <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-directo"><LiveDot />{live} en juego</span>}
-        <span className="w-5 shrink-0 text-right text-xs text-zinc-500 tnum">{matches.length}</span>
-        <ChevronDown size={16} className={cn('shrink-0 text-zinc-500 transition-transform', !open && '-rotate-90')} />
+        {!!live && <span className="tn-vivo"><LiveDot />{live}<span className="max-sm:hidden"> en juego</span></span>}
+        <span className="tn-n">{matches.length}</span>
+        <span aria-hidden className="tn-fl"><ChevronDown size={16} className={cn('transition-transform', !open && '-rotate-90')} /></span>
       </button>
       {open && rounds.map(([round, list]) => (
         <div key={round}>
-          {round && <div className="border-t border-zinc-800 bg-zinc-900/50 px-3.5 py-1 text-[11px] font-medium text-zinc-400">{round}</div>}
-          <div className="divide-y divide-zinc-800/70 border-t border-zinc-800">
-            {list.map(m => <MatchRow key={m.id} m={m} photoOf={photoOf} odds={odds?.[m.id]} active={selected === m.id} inSlip={slipSides?.(m.id)} onClick={() => onPick(m)} onOdd={onOdd && (s => onOdd(m, s))} />)}
-          </div>
+          {round && <div className="tn-ronda">{round}</div>}
+          {list.map(m => <MatchRow key={m.id} m={m} photoOf={photoOf} odds={odds?.[m.id]} active={selected === m.id} inSlip={slipSides?.(m.id)} onClick={() => onPick(m)} onOdd={onOdd && (s => onOdd(m, s))} />)}
         </div>
       ))}
     </section>
@@ -131,20 +138,20 @@ function MatchRow({ m, photoOf, odds: read, active, inSlip, onClick, onOdd }: { 
   const line = (p: TennisPlayer, o: TennisPlayer, side: 'a' | 'b') => {
     const lost = st === 'post' && !p.winner;
     return (
-      <div className="flex h-8 min-w-0 items-center gap-2 lg:h-7">
-        <TennisFace m={m} p={p} photoOf={photoOf} />
-        <span className={cn('min-w-0 flex-1 truncate text-[13px]', p.winner ? 'font-semibold text-zinc-50' : lost ? 'text-zinc-500' : 'text-zinc-100')} title={p.name}>
-          <span className="sm:hidden">{p.short || rowName(p)}</span><span className="max-sm:hidden">{rowName(p)}</span>{p.seed ? <span className="ml-1 text-[11px] text-zinc-500">({p.seed})</span> : null}
+      <div className="flex h-9 min-w-0 items-center gap-2.5">
+        <span className="tn-cara contents"><TennisFace m={m} p={p} photoOf={photoOf} /></span>
+        <span className={cn('min-w-0 flex-1 truncate text-[14.5px]', p.winner ? 'font-semibold text-zinc-50' : lost ? 'text-zinc-500' : 'text-zinc-100')} title={p.name}>
+          <span className="sm:hidden">{p.short || rowName(p)}</span><span className="max-sm:hidden">{rowName(p)}</span>{p.seed ? <span className="ml-1 text-[12px] text-zinc-500">({p.seed})</span> : null}
         </span>
         {pts?.server === side && <span title="Saca" aria-label="Saca" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />}
         {st !== 'pre' && Array.from({ length: n }, (_, i) => (
-          <span key={i} className={cn('w-5 shrink-0 text-center font-score text-[13px] tnum',
+          <span key={i} className={cn('w-6 shrink-0 text-center font-score text-[15px] tnum',
             st === 'live' && i === n - 1 ? 'font-semibold text-zinc-50' : p.setWins[i] ? 'text-zinc-200' : o.setWins[i] ? 'text-zinc-500' : 'text-zinc-300')}>
             {p.sets[i] ?? ''}{p.tiebreaks[i] != null && <sup className="text-[9px] text-zinc-500">{p.tiebreaks[i]}</sup>}
           </span>
         ))}
-        {pts && <span title="Puntos del juego" className="w-7 shrink-0 rounded bg-amber-500/10 text-center font-score text-[12px] font-semibold leading-[18px] text-amber-300 tnum">{pts[side]}</span>}
-        {st !== 'pre' && <span title="Sets" className={cn('w-6 shrink-0 border-l border-zinc-800 text-right font-score text-[14px] font-bold tnum', lost ? 'text-zinc-500' : 'text-zinc-50')}>{setsWon(p)}</span>}
+        {pts && <span title="Puntos del juego" className="w-8 shrink-0 rounded-md bg-amber-500/10 text-center font-score text-[13px] font-semibold leading-[22px] text-amber-300 tnum">{pts[side]}</span>}
+        {st !== 'pre' && <span title="Sets" className={cn('w-7 shrink-0 border-l border-white/10 text-right font-score text-[17px] font-extrabold tnum', lost ? 'text-zinc-500' : 'text-zinc-50')}>{setsWon(p)}</span>}
       </div>
     );
   };
@@ -154,17 +161,17 @@ function MatchRow({ m, photoOf, odds: read, active, inSlip, onClick, onOdd }: { 
     if (onOdd && o) {
       const on = !!inSlip?.includes(side);
       return <button type="button" onClick={() => onOdd(side)} aria-pressed={on} aria-label={`${on ? 'Quitar del' : 'Añadir al'} cupón: ${side === 'a' ? m.a.name : m.b.name} a ${odd(o)}`} title={on ? 'Está en tu cupón: pulsa para quitarla' : fav === side ? 'Añadir al cupón · la del favorito' : 'Añadir al cupón'}
-        className={cn(oddBtn(fav === side, on), 'h-6 w-12 shrink-0 text-[12px] active:scale-[.96] lg:h-5 lg:w-11 lg:text-[11.5px]')}>{odd(o)}</button>;
+        className={cn(oddBtn(fav === side, on), 'h-7 w-[52px] shrink-0 text-[13px] active:scale-[.96]')}>{odd(o)}</button>;
     }
-    return <span className={cn('w-10 shrink-0 text-right font-score text-[12px] tnum', fav === side ? 'font-semibold text-amber-300' : 'text-zinc-400')}>{o ? odd(o) : ''}</span>;
+    return <span className={cn('w-11 shrink-0 text-right font-score text-[13px] tnum', fav === side ? 'font-semibold text-amber-300' : 'text-zinc-400')}>{o ? odd(o) : ''}</span>;
   };
   const tap = !!onOdd;
   // Las cuotas van fuera del botón que abre el partido (un botón dentro de otro no vale); donde no son botones, abren el partido
   return (
-    <div data-partido className={cn('relative flex w-full items-center transition', active ? 'bg-zinc-800/60' : 'hover:bg-zinc-900/70')}>
-      {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-amber-500" />}
-      <button onClick={onClick} aria-current={active} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3.5 py-2 text-left">
-        <span className="flex w-12 shrink-0 flex-col text-[12px] leading-[18px]">
+    <div data-partido className={cn('tn-fila flex w-full items-center', active && 'is-on')}>
+      {active && <span aria-hidden className="tn-marca" />}
+      <button onClick={onClick} aria-current={active} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 pl-4 pr-3 text-left">
+        <span className="flex w-12 shrink-0 flex-col text-[13px] leading-[19px]">
           <span className={cn('tnum', st === 'pre' ? 'font-semibold text-zinc-100' : 'text-zinc-500')}>{hhmm(m.date)}</span>
           {st === 'live'
             ? <span className="flex min-w-0 items-center gap-1 font-medium text-directo"><LiveDot /><span className="truncate">{m.status || 'En juego'}</span></span>
@@ -173,9 +180,9 @@ function MatchRow({ m, photoOf, odds: read, active, inSlip, onClick, onOdd }: { 
         <span className="flex min-w-0 flex-1 flex-col">{line(m.a, m.b, 'a')}{line(m.b, m.a, 'b')}</span>
       </button>
       {odds && (
-        <div onClick={tap ? undefined : onClick} className={cn('flex shrink-0 flex-col py-2 pr-3.5', !tap && 'cursor-pointer')}>
-          <span className="flex h-7 items-center justify-end lg:h-[22px]">{oddCell('a')}</span>
-          <span className="flex h-7 items-center justify-end lg:h-[22px]">{oddCell('b')}</span>
+        <div onClick={tap ? undefined : onClick} className={cn('flex shrink-0 flex-col py-2 pr-4', !tap && 'cursor-pointer')}>
+          <span className="flex h-9 items-center justify-end">{oddCell('a')}</span>
+          <span className="flex h-9 items-center justify-end">{oddCell('b')}</span>
         </div>
       )}
     </div>
@@ -198,88 +205,56 @@ export function TennisSpotlight({ m, odds: read, date, onOpen }: { m: TennisMatc
   // En los Challenger, la más probable de su motor aparte (sin ventaja sobre la casa). Los dobles no tienen recomendaciones
   const chTop = useChallengerTop(m.id, date, member && st === 'pre' && !!m.level && !m.doubles);
   const photoOf = useTennisPhotos(playersOf([m]));
-  const n = Math.max(m.a.sets.length, m.b.sets.length);
-  const pts = st === 'live' ? m.points ?? null : null;
   // Lo que dan las casas a cada uno, quitando su margen
   const pa = odds?.a && odds?.b ? (1 / odds.a) / (1 / odds.a + 1 / odds.b) : null;
-  const when = st === 'pre'
-    ? `${new Date(m.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '')} · ${hhmm(m.date)}`
-    : st === 'live' ? m.status || 'En juego' : 'Final';
-
-  const player = (p: TennisPlayer, o: TennisPlayer, side: 'a' | 'b') => {
-    const lost = st === 'post' && !p.winner;
-    return (
-      <div className="flex min-w-0 items-center gap-3">
-        <TennisFace m={m} p={p} photoOf={photoOf} big />
-        <span className="min-w-0 flex-1">
-          <span className={cn('block truncate text-[15px] leading-5', p.winner ? 'font-semibold text-zinc-50' : lost ? 'text-zinc-500' : 'font-medium text-zinc-50')}>{p.name}</span>
-          <span className="block truncate text-[11px] leading-4 text-zinc-500">{[p.rank ? `n.º ${p.rank}` : '', p.seed ? `cabeza de serie ${p.seed}` : '', countriesOf(p)].filter(Boolean).join(' · ') || ' '}</span>
-        </span>
-        {pts?.server === side && <span title="Saca" className="h-2 w-2 shrink-0 rounded-full bg-amber-400" />}
-        {st !== 'pre' && Array.from({ length: n }, (_, i) => (
-          <span key={i} className={cn('w-6 shrink-0 text-center font-score text-[15px] tnum', p.setWins[i] ? 'font-semibold text-zinc-50' : o.setWins[i] ? 'text-zinc-500' : 'text-zinc-300')}>
-            {p.sets[i] ?? ''}{p.tiebreaks[i] != null && <sup className="text-[9px] text-zinc-500">{p.tiebreaks[i]}</sup>}
-          </span>
-        ))}
-        {pts && <span title="Puntos del juego" className="w-8 shrink-0 rounded bg-amber-500/10 text-center font-score text-[14px] font-semibold leading-6 text-amber-300 tnum">{pts[side]}</span>}
-        {st !== 'pre' && <span title="Sets" className={cn('w-8 shrink-0 border-l border-zinc-800 text-right font-score text-[20px] font-bold tnum', lost ? 'text-zinc-500' : 'text-zinc-50')}>{setsWon(p)}</span>}
-      </div>
-    );
-  };
-
   return (
-    <section className={cn(panelCls, 'overflow-hidden')}>
-      <div className="flex items-center gap-2 border-b border-zinc-800 px-4 py-2.5">
-        <TourBadge m={m} small />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-semibold text-zinc-100">{m.tournament}</span>
-          <span className="block truncate text-[11px] text-zinc-500">{[m.round, surface?.label, m.level ? '' : m.city].filter(Boolean).join(' · ')}</span>
-        </span>
-        <span className={cn('flex shrink-0 items-center gap-1.5 text-xs font-medium first-letter:uppercase', st === 'live' ? 'text-directo' : 'text-zinc-400')}>{st === 'live' && <LiveDot />}{when}</span>
-      </div>
-
-      {m.fixed && <div className="flex items-start gap-2 border-b border-zinc-800 px-4 py-2 text-[11px] leading-4 text-amber-300"><AlertTriangle size={12} className="mt-0.5 shrink-0" />{m.fixed}</div>}
-      <div className="flex flex-col gap-3 px-4 py-4">{player(m.a, m.b, 'a')}{player(m.b, m.a, 'b')}</div>
+    <section className={cn(panelCls, 'tn-foco overflow-hidden')}>
+      <button type="button" data-partido onClick={() => onOpen()} aria-label={`Abrir la ficha: ${m.a.name} contra ${m.b.name}`} className="block w-full cursor-pointer">
+        <TennisPoster m={m} surface={surface?.key ?? null} photoOf={photoOf}
+          top={<><b>{m.tournament}</b><small>{[m.round, surface?.label, m.level ? '' : m.city].filter(Boolean).join(' · ')}</small></>}
+          badge={<TourBadge m={m} small />} />
+      </button>
+      {m.fixed && <div className="flex items-start gap-2 border-b border-white/[.08] px-4 py-2.5 text-[12px] leading-4 text-amber-300"><AlertTriangle size={13} className="mt-0.5 shrink-0" />{m.fixed}</div>}
 
       {odds && pa != null && (
-        <div className="border-t border-zinc-800 px-4 py-3">
-          <div className="mb-2 flex items-center justify-between text-[11px] font-medium text-zinc-500"><span>Ganador · mejor cuota</span><span>Probabilidad de las casas</span></div>
+        <div className="px-4 pb-4 pt-3.5">
+          <div className="mb-2.5 flex items-center justify-between text-[12.5px] font-medium text-zinc-400"><span>Ganador · mejor cuota</span><span>Probabilidad de las casas</span></div>
           <div className="grid grid-cols-2 gap-2">
             {(['a', 'b'] as const).map(s => {
               const p = m[s], best = (s === 'a' ? pa : 1 - pa) >= 0.5;
               return (
                 <button key={s} onClick={() => onOpen('odds')} title="Comparar las cuotas de las casas"
-                  className={cn('flex h-10 min-w-0 cursor-pointer items-center justify-between gap-2 rounded-md px-3 text-sm transition',
+                  className={cn('flex h-12 min-w-0 cursor-pointer items-center justify-between gap-2 rounded-[10px] px-3.5 transition',
                     best ? 'bg-amber-500/10 text-amber-300 ring-1 ring-inset ring-amber-500/35 hover:bg-amber-500/20' : 'bg-zinc-800 text-zinc-100 hover:bg-zinc-700')}>
-                  <span className="min-w-0 truncate text-xs font-medium opacity-80">{p.players ? p.short : p.name.split(' ').pop()}</span>
-                  <span className="font-score font-semibold tnum">{odd(odds[s])}</span>
+                  <span className="min-w-0 truncate text-[14px] font-semibold opacity-90">{surnameOf(p)}</span>
+                  <span className="font-score text-[20px] font-bold tnum">{odd(odds[s])}</span>
                 </button>
               );
             })}
           </div>
-          <div className="mt-2.5 flex h-1.5 overflow-hidden rounded-full bg-zinc-800">
+          <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-zinc-800">
             <div className="h-full bg-amber-500" style={{ width: `${pa * 100}%` }} />
           </div>
-          <div className="mt-1 flex justify-between text-[11px] text-zinc-400 tnum"><span>{pct(pa)}</span><span>{pct(1 - pa)}</span></div>
+          <div className="mt-1.5 flex justify-between text-[13px] font-semibold text-zinc-300 tnum"><span>{pct(pa)}</span><span>{pct(1 - pa)}</span></div>
         </div>
       )}
 
       {!(odds && pa != null) && st === 'pre' && (
         <button onClick={() => onOpen('odds')} title="Ver por qué todavía no hay cuotas"
-          className="flex w-full cursor-pointer items-center justify-center border-t border-zinc-800 px-4 py-3 text-xs text-zinc-500 transition hover:bg-zinc-900/70">
+          className="flex w-full cursor-pointer items-center justify-center px-4 py-3.5 text-[13px] text-zinc-400 transition hover:bg-white/[.04]">
           {cardNote(m.date, { sport: 'tennis', challenger: m.level === 'challenger', qualifying: /^previa/i.test(m.round || ''), doubles: !!m.doubles }, settings)}
         </button>
       )}
 
       {top && (
         <button onClick={() => onOpen('picks')} title="Ver todas las recomendaciones del partido"
-          className="flex w-full cursor-pointer items-center gap-3 border-t border-zinc-800 px-4 py-3 text-left transition hover:bg-zinc-900/70">
+          className="flex w-full cursor-pointer items-center gap-3 border-t border-white/[.08] px-4 py-3.5 text-left transition hover:bg-white/[.04]">
           <span className="min-w-0 flex-1">
-            <span className="block text-[11px] font-medium text-zinc-500">La más fiable de Sharpex</span>
-            <span className="block truncate text-[14px] font-semibold text-zinc-50">{top.title}</span>
+            <span className="block text-[12px] font-medium text-zinc-400">La más fiable de Sharpex</span>
+            <span className="block truncate text-[15px] font-bold text-zinc-50">{top.title}</span>
           </span>
           <span className="shrink-0 text-right">
-            <span className="block font-score text-[17px] font-bold leading-5 text-amber-400 tnum">{pct(top.p)}</span>
+            <span className="block font-score text-[20px] font-extrabold leading-6 text-amber-400 tnum">{pct(top.p)}</span>
             <span className="block text-[11px] text-zinc-500 tnum">{odd(top.price)} · <BookTag name={top.book} size={11} className="align-middle" /></span>
           </span>
           <ChevronRight size={15} className="shrink-0 text-zinc-600" />
@@ -287,21 +262,21 @@ export function TennisSpotlight({ m, odds: read, date, onOpen }: { m: TennisMatc
       )}
       {chTop && (
         <button onClick={() => onOpen('picks')} title="Ver las recomendaciones del partido"
-          className="flex w-full cursor-pointer items-center gap-3 border-t border-zinc-800 px-4 py-3 text-left transition hover:bg-zinc-900/70">
+          className="flex w-full cursor-pointer items-center gap-3 border-t border-white/[.08] px-4 py-3.5 text-left transition hover:bg-white/[.04]">
           <span className="min-w-0 flex-1">
-            <span className="block text-[11px] font-medium text-zinc-500">Más probable · sin ventaja sobre la casa</span>
-            <span className="block truncate text-[14px] font-semibold text-zinc-50">Gana {chTop.jugador}</span>
+            <span className="block text-[12px] font-medium text-zinc-400">Más probable · sin ventaja sobre la casa</span>
+            <span className="block truncate text-[15px] font-bold text-zinc-50">Gana {chTop.jugador}</span>
           </span>
           <span className="shrink-0 text-right">
-            <span className="block font-score text-[17px] font-bold leading-5 text-amber-400 tnum">{pct(chTop.p)}</span>
+            <span className="block font-score text-[20px] font-extrabold leading-6 text-amber-400 tnum">{pct(chTop.p)}</span>
             <span className="block text-[11px] text-zinc-500 tnum">{odd(chTop.cuota)} · {chTop.casa}</span>
           </span>
           <ChevronRight size={15} className="shrink-0 text-zinc-600" />
         </button>
       )}
 
-      <div className="border-t border-zinc-800 p-2">
-        <button onClick={() => onOpen()} className="flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md text-[13px] font-medium text-zinc-200 transition hover:bg-zinc-800">
+      <div className="border-t border-white/[.08] p-3">
+        <button onClick={() => onOpen()} className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[10px] bg-white/[.07] text-[14px] font-semibold text-zinc-50 ring-1 ring-inset ring-white/[.08] transition hover:bg-white/[.11]">
           Ficha del partido<ChevronRight size={15} />
         </button>
       </div>

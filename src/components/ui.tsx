@@ -13,13 +13,13 @@ import { sized, fallbackTo } from '@/lib/img';
 import { useBackLayer } from '@/lib/history';
 
 // ---------- estilos compartidos ----------
-// Un solo panel en toda la app (Card, Panel y TvFrame de viz.tsx): 8 px de radio, borde fino y la superficie
-export const panelCls = 'ui-panel rounded-xl border border-zinc-800 bg-surface';
+// Un solo panel en toda la app (Card, Panel y TvFrame de viz.tsx): de cristal (vidrio, en src/aspecto.css: translúcido, con un filo claro), 14 px de radio
+export const panelCls = 'ui-panel vidrio rounded-[14px]';
 export const chip = (on: boolean) => cn('ui-chip inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition disabled:cursor-default disabled:opacity-35 sm:h-8',
-  on ? 'is-on border-amber-500/40 bg-amber-500/10 text-amber-300' : 'border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-100');
-export const segWrap = 'ui-seg-wrap inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-zinc-900 p-0.5 ring-1 ring-inset ring-zinc-800 no-scrollbar';
-export const seg = (on: boolean) => cn('ui-seg shrink-0 cursor-pointer whitespace-nowrap rounded-md px-3 py-2 text-fila sm:py-1.5 font-medium transition disabled:cursor-default disabled:opacity-35',
-  on ? 'is-on bg-zinc-700 text-zinc-50' : 'text-zinc-400 hover:text-zinc-100');
+  on ? 'is-on border-amber-400/45 bg-amber-500/15 text-zinc-50' : 'border-white/[.08] bg-white/[.03] text-zinc-300 hover:bg-white/[.06] hover:text-zinc-50');
+export const segWrap = 'ui-seg-wrap inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl bg-white/[.04] p-1 ring-1 ring-inset ring-white/[.08] no-scrollbar';
+export const seg = (on: boolean) => cn('ui-seg shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-2 text-fila sm:py-1.5 font-medium transition disabled:cursor-default disabled:opacity-35',
+  on ? 'is-on bg-amber-500/15 text-zinc-50 ring-1 ring-inset ring-amber-400/45' : 'text-zinc-400 hover:bg-white/[.05] hover:text-zinc-100');
 // inSlip: ya está en el cupón, rellena del acento (lleva además aria-pressed donde se usa)
 export const oddBtn = (best?: boolean, inSlip?: boolean) => cn('ui-odd cursor-pointer rounded-md font-mono font-semibold tnum transition disabled:cursor-default',
   inSlip ? 'bg-amber-500 text-zinc-950 hover:bg-amber-400' : best ? 'bg-amber-500/10 text-amber-300 ring-1 ring-inset ring-amber-500/35 hover:bg-amber-500/20' : 'bg-zinc-800 text-zinc-100 hover:bg-zinc-700');
@@ -27,9 +27,9 @@ export const oddBtn = (best?: boolean, inSlip?: boolean) => cn('ui-odd cursor-po
 // success, danger e info son los de ganada, perdida y nula (el color de su etiqueta en Mis apuestas)
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'info';
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-amber-500 font-semibold text-zinc-950 hover:bg-amber-400',
-  secondary: 'bg-zinc-800 text-zinc-100 hover:bg-zinc-700',
-  ghost: 'text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100',
+  primary: 'bg-amber-500 font-semibold text-zinc-950 shadow-[0_6px_20px_-8px_var(--acc-500)] hover:bg-amber-400',
+  secondary: 'bg-white/[.07] text-zinc-100 ring-1 ring-inset ring-white/[.08] hover:bg-white/[.11]',
+  ghost: 'text-zinc-300 hover:bg-white/[.07] hover:text-zinc-100',
   danger: 'bg-rose-500/15 text-rose-300 hover:bg-rose-500/25',
   success: 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25',
   info: 'bg-sky-500/15 text-sky-300 hover:bg-sky-500/25'
@@ -54,7 +54,7 @@ export function Card({ className, children, title, action }: { className?: strin
   return (
     <div className={cn(panelCls, className)}>
       {(title || action) && (
-        <div className="ui-card-h flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/70 px-5 py-3">
+        <div className="ui-card-h flex flex-wrap items-center justify-between gap-3 border-b border-white/[.06] px-5 py-3">
           <h3 className="ui-card-t flex items-center gap-2 text-sm font-semibold text-zinc-50">{title}</h3>
           {action}
         </div>
@@ -65,7 +65,7 @@ export function Card({ className, children, title, action }: { className?: strin
 }
 
 const BADGE: Record<string, string> = {
-  neutral: 'bg-zinc-800 text-zinc-300',
+  neutral: 'bg-white/[.07] text-zinc-300',
   live: 'bg-directo/15 text-directo',
   success: 'bg-emerald-500/15 text-emerald-300',
   danger: 'bg-rose-500/15 text-rose-300',
@@ -77,7 +77,7 @@ export function Badge({ tone = 'neutral', children, className }: { tone?: keyof 
 }
 
 // 16 px en el móvil: con menos, el iPhone amplía la página al tocar el campo
-export const inputCls = 'ui-input h-10 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 lg:h-9 lg:text-sm placeholder:text-zinc-500 outline-none transition focus:border-zinc-500';
+export const inputCls = 'ui-input h-10 w-full rounded-lg border border-white/[.1] bg-white/[.04] px-3 text-base text-zinc-100 lg:h-9 lg:text-sm placeholder:text-zinc-500 outline-none transition focus:border-amber-400/60';
 
 export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...p} className={cn(inputCls, className)} />;
@@ -117,9 +117,9 @@ export function Dialog({ open, onClose, title, children, wide }: { open: boolean
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/75 p-2 pt-4 sm:p-6 sm:pt-14" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <div className={cn('relative w-full rounded-2xl border border-zinc-700 bg-surface shadow-xl shadow-black/40', wide ? 'max-w-5xl' : 'max-w-2xl')}>
-        <div className="flex items-center justify-between gap-4 border-b border-zinc-800 px-4 py-3 sm:px-6">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#05070b]/70 p-2 pt-4 backdrop-blur-sm sm:p-6 sm:pt-14" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <div className={cn('relative w-full rounded-2xl border border-white/[.1] bg-[#121722] shadow-2xl shadow-black/60', wide ? 'max-w-5xl' : 'max-w-2xl')}>
+        <div className="flex items-center justify-between gap-4 border-b border-white/[.07] px-4 py-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-2 text-base font-semibold">{title}</div>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar"><X size={18} /></Button>
         </div>
@@ -205,7 +205,7 @@ export function FoldOnPhone({ summary, children, always, label = 'Filtros', reme
   return (
     <>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-        className={cn('flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-2xl border border-zinc-800 bg-surface px-3.5 text-left text-fila transition hover:border-zinc-700', !always && 'lg:hidden')}>
+        className={cn('vidrio flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-[14px] px-3.5 text-left text-fila transition hover:bg-white/[.06]', !always && 'lg:hidden')}>
         <SlidersHorizontal size={15} className="shrink-0 text-zinc-400" />
         <span className="shrink-0 font-medium text-zinc-100">{label}</span>
         <span className="min-w-0 flex-1 truncate text-zinc-500">{summary}</span>

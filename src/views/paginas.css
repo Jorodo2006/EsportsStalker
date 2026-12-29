@@ -2,7 +2,7 @@
    Amigos, Ajustes, Telegram y Administración (28-12-2026, a petición de Hugo). Cada vista importa moderno.css y éste, y pone
    .bk-moderno en su raíz: lo de aquí sólo completa lo suyo. Plano, como el resto de AGENTS.md: sin degradados, tintes ni brillos
    (la excepción del marcador es sólo de baloncesto y MMA) */
-.bk-moderno { --pg-ficha: #222228; --pg-ficha-hover: #2a2a31; }
+.bk-moderno { --pg-ficha: rgb(255 255 255 / .05); --pg-ficha-hover: rgb(255 255 255 / .08); }
 
 /* Las fichas dentro de un panel: un escalón más claras que la pista, con las esquinas del marcador */
 .bk-moderno .pg-ficha { border-radius: 12px; background: var(--pg-ficha); }
@@ -10,19 +10,19 @@
 
 /* Cifras con su nombre debajo, como las de las recomendaciones (PickNums): la cifra grande y el nombre pequeño */
 .bk-moderno .pg-cifra b { display: block; font-size: 17px; line-height: 1.2; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.bk-moderno .pg-cifra small { display: block; margin-top: 1px; font-size: 11.5px; color: #8e8e99; white-space: nowrap; }
+.bk-moderno .pg-cifra small { display: block; margin-top: 1px; font-size: 11.5px; color: #8f97a5; white-space: nowrap; }
 
 /* Las cifras del resumen (TvStat dentro de una cabecera): más grandes, como «Opciones» y «Con valor» */
 .bk-moderno .pg-resumen .ui-head { align-items: flex-end; }
 .bk-moderno .pg-resumen .ui-head-t { font-size: 40px; line-height: 1.05; letter-spacing: -.035em; }
 .bk-moderno .pg-resumen .ui-head .font-score { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
-.bk-moderno .pg-pie { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 12px 18px; font-size: 13px; color: #a0a0ab; }
+.bk-moderno .pg-pie { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 12px 18px; font-size: 13px; color: #a3aab8; }
 .bk-moderno .pg-pie b { font-weight: 700; color: #ececf0; font-variant-numeric: tabular-nums; }
 
 /* Las cifras de rendimiento (Stat): planas, el número más grande y el nombre sin icono gris encima */
 .bk-moderno .pg-kpis > .ui-panel { padding: 16px 18px; }
 .bk-moderno .pg-kpis > .ui-panel > :nth-child(2) { font-size: 24px; line-height: 30px; font-weight: 800; letter-spacing: -.02em; }
-.bk-moderno .pg-kpis > .ui-panel > :nth-child(3) { font-size: 12.5px; color: #8e8e99; }
+.bk-moderno .pg-kpis > .ui-panel > :nth-child(3) { font-size: 12.5px; color: #8f97a5; }
 
 /* Historial: el día y la semana como las tandas de la lista (en juego, próximos, terminados) */
 .bk-moderno .pg-dia { padding: 12px 18px 6px; font-size: 14px; font-weight: 700; color: #ececf0; background: transparent; }

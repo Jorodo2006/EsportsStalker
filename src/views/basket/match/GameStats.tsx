@@ -73,7 +73,7 @@ function BoxTable({ team, game, color, onPick, focus }: { team: BoxTeam; game: B
   // Las fotos, de la plantilla del equipo (la misma consulta que su ficha)
   const photoOf = useBasketPhotos([{ league: game.league, id: team.id }]);
   return (
-    <div className="ui-panel overflow-hidden rounded-xl border border-zinc-800 bg-surface">
+    <div className="ui-panel vidrio overflow-hidden rounded-[14px]">
       <TeamHead game={game} team={game[team.side]} color={color} aside={<span className="hidden sm:inline">Pulsa un jugador para ver su partido</span>} />
       {/* En el móvil, una fila por jugador con minutos, puntos, rebotes y asistencias (lo que más se mira); al pulsarla, su partido
           entero con el resto. La tabla de 720 px obligaba a moverse de lado */}

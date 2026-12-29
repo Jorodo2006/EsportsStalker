@@ -26,7 +26,8 @@ export function RowsSkeleton({ rows = 12, height = 'h-[53px]' }: { rows?: number
   );
 }
 
-// Los partidos de un día, sin la cabecera: baloncesto con el destacado a lo ancho; tenis, un panel de filas; los demás, tarjetas
+// Los partidos de un día, sin la cabecera: baloncesto con el destacado a lo ancho; tenis, un panel de filas por torneo; esports, la cabecera
+// de la liga y sus tarjetas de dos en dos; los demás, tarjetas
 export function GamesSkeleton({ app }: { app: Sport }) {
   const head = <div className="flex h-8 items-center gap-2.5"><Bar className="h-5 w-5 rounded" /><Bar className="h-3.5 w-28" /></div>;
   if (app === 'basket') return (
@@ -36,7 +37,20 @@ export function GamesSkeleton({ app }: { app: Sport }) {
       <div className="mt-3 grid gap-5 md:grid-cols-2">{times(2).map(i => <Bar key={i} className="h-[180px] rounded-[14px]" />)}</div>
     </Wait>
   );
-  if (app === 'tennis') return <Wait className="flex flex-col gap-3">{head}<Box>{times(6).map(i => <div key={i} className="flex h-[72px] flex-col justify-center gap-2.5 border-b border-zinc-800/60 px-4 last:border-0"><Bar className="h-3 w-40 bg-zinc-800" /><Bar className="h-3 w-32 bg-zinc-800" /></div>)}</Box></Wait>;
+  if (app === 'tennis') return (
+    <Wait className="flex flex-col gap-3">{times(2).map(k => (
+      <Box key={k} className="overflow-hidden rounded-[14px]">
+        <Bar className="h-[60px] rounded-none border-b-[3px] border-zinc-800" /><div className="flex h-9 items-center px-4"><Bar className="h-3 w-24 bg-zinc-800" /></div>
+        {times(k ? 2 : 3).map(i => <div key={i} className="flex h-[89px] flex-col justify-center gap-4 px-4"><Bar className="h-3.5 w-40 bg-zinc-800" /><Bar className="h-3.5 w-32 bg-zinc-800" /></div>)}
+      </Box>
+    ))}</Wait>
+  );
+  if (app === 'lol') return (
+    <Wait className="@container overflow-hidden rounded-[14px]">
+      <Bar className="h-[58px] rounded-none @[760px]:h-16" />
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(320px,50%_-_7px)),1fr))] gap-3.5 pt-3.5">{times(4).map(i => <Bar key={i} className="h-[182px] rounded-xl lg:h-[194px]" />)}</div>
+    </Wait>
+  );
   if (app === 'football') return (
     <Wait className="flex flex-col gap-3.5"><Bar className="h-[60px] rounded-[14px]" /><div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(320px,50%_-_8px)),1fr))] gap-3.5">{times(6).map(i => <Bar key={i} className="h-[176px] rounded-[10px] lg:h-[196px]" />)}</div></Wait>
   );
@@ -85,14 +99,17 @@ export function ListSkeleton({ app }: { app: Sport }) {
 }
 
 // La ficha de un partido: volver, la cabecera con los dos equipos, las pestañas y lo de debajo. children: SheetScroll, donde haga falta
+// Baloncesto, tenis y esports: el marcador, el cartel o la tarjeta grande, cuyo alto depende del ancho de su caja, y las pestañas segmentadas
+const HEAD: Partial<Record<Sport, string>> = { basket: 'h-[220px] @[760px]:h-[244px]', tennis: 'h-[235px] @[560px]:h-[287px]', lol: 'h-[196px] @[600px]:h-[236px]' };
 export function MatchSkeleton({ app, children }: { app: Sport; children?: ReactNode }) {
-  const basket = app === 'basket';
+  const head = HEAD[app];
   return (
-    <Wait className={cn('flex min-w-0 flex-col', basket ? 'gap-4' : 'gap-3')}>
+    <Wait className={cn('flex min-w-0 flex-col', head ? 'gap-4' : 'gap-3')}>
       {children}
-      {basket ? <div className="flex h-10 items-center justify-between"><Bar className="h-4 w-24" /><Bar className="h-8 w-10 sm:w-[94px]" /></div> : <div className="flex h-5 items-center"><Bar className="h-3.5 w-32" /></div>}
-      {basket ? <div className="@container"><Bar className="vt-partido h-[220px] rounded-[14px] @[760px]:h-[244px]" /></div> : <Bar className={cn('vt-partido', app === 'football' ? 'h-[379px] rounded-[14px] sm:h-[387px]' : 'h-[290px] rounded-xl')} />}
-      {basket && <><Bar className="h-[54px] rounded-xl" /><Bar className="h-9 w-52 rounded-lg sm:h-8" /></>}
+      {head ? <div className="flex h-10 items-center justify-between"><Bar className="h-4 w-24" /><Bar className="h-8 w-10 sm:w-[94px]" /></div> : <div className="flex h-5 items-center"><Bar className="h-3.5 w-32" /></div>}
+      {head ? <div className="@container"><Bar className={cn('vt-partido rounded-[14px]', head)} /></div> : <Bar className={cn('vt-partido', app === 'football' ? 'h-[379px] rounded-[14px] sm:h-[387px]' : 'h-[290px] rounded-xl')} />}
+      {head && <Bar className="h-[54px] rounded-xl" />}
+      {app === 'basket' && <Bar className="h-9 w-52 rounded-lg sm:h-8" />}
       <Bar className="h-[130px] rounded-xl" /><Bar className="h-[420px] rounded-xl" />
     </Wait>
   );

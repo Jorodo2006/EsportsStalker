@@ -3,6 +3,7 @@
 @import "@fontsource/inter/500.css";
 @import "@fontsource/inter/600.css";
 @import "@fontsource/inter/700.css";
+@import "./aspecto.css";
 
 /* Tema sobrio: fondo oscuro neutro, superficies planas con borde fino y esquinas pequeñas (6-10 px), sin brillos ni neones.
    Toda la app usa las clases zinc, así que se cambia la escala entera aquí (grises neutros, un punto fríos):
@@ -25,17 +26,18 @@
   --text-cifra: 17px; --text-cifra--line-height: 20px; /* cifras de las recomendaciones */
   --text-titulo: 22px; --text-titulo--line-height: 28px; /* el valor de un dato grande (Stat) */
 
-  --color-zinc-50: #f4f4f6;
-  --color-zinc-100: #e6e6ea;
-  --color-zinc-200: #d0d0d6;
-  --color-zinc-300: #b3b3bb;
-  --color-zinc-400: #94949d;
-  --color-zinc-500: #76767f;
-  --color-zinc-600: #5a5a62;
-  --color-zinc-700: #3d3d44;
-  --color-zinc-800: #2a2a30;
-  --color-zinc-900: #1d1d22;
-  --color-zinc-950: #121215;
+  /* Desde el 29-12-2026 (aspecto general, src/aspecto.css) los grises tiran a azul marino, como el fondo */
+  --color-zinc-50: #f4f6f9;
+  --color-zinc-100: #e5e8ee;
+  --color-zinc-200: #cfd4dd;
+  --color-zinc-300: #b0b7c3;
+  --color-zinc-400: #8f97a5;
+  --color-zinc-500: #6f7786;
+  --color-zinc-600: #535a68;
+  --color-zinc-700: #363d4a;
+  --color-zinc-800: #242a35;
+  --color-zinc-900: #171c25;
+  --color-zinc-950: #0c1016;
 
   /* Positivo (beneficio, ganada) y negativo o en juego (pérdida, directo) */
   --color-emerald-200: #c6ecd5;
@@ -49,8 +51,9 @@
   --color-rose-500: #d4564d;
   --color-rose-600: #b03f37;
 
-  /* Superficie de paneles y tarjetas: un punto por encima del fondo (zinc-950) */
-  --color-surface: #18181c;
+  /* Superficie opaca, un punto por encima del fondo: lo que no puede ser translúcido (la primera columna fija de las tablas, ventanas).
+     Los paneles (panelCls) son de cristal y sobre el fondo se ven casi de este color */
+  --color-surface: #131821;
   /* El directo: un rojo propio, más puro que el rosa de las perdidas (rose), para que «en juego» y «va mal» no se confundan */
   --color-directo: #ff4d4d;
 
@@ -71,26 +74,12 @@
   --radius-3xl: 12px;
 }
 
-/* --tv-*: las fichas (src/components/viz.tsx): franja de cabecera, marca de acento y fondo de los paneles */
-:root, [data-app="lol"] {
-  --acc-200: #b9e6dd; --acc-300: #84d3c4; --acc-400: #55bfac; --acc-500: #3aa894; --acc-600: #2e8c7b;
-  --tv-band: #1d1d22; --tv-band-2: #1d1d22; --tv-mark: #55bfac; --tv-bg: #18181c;
-}
-[data-app="basket"] {
-  --acc-200: #f6d5bf; --acc-300: #efb38c; --acc-400: #e8955f; --acc-500: #dc7d41; --acc-600: #bf6631;
-  --tv-band: #1d1d22; --tv-band-2: #1d1d22; --tv-mark: #e8955f; --tv-bg: #18181c;
-}
-[data-app="tennis"] {
-  --acc-200: #cdeac4; --acc-300: #a6d898; --acc-400: #82c56f; --acc-500: #67ad53; --acc-600: #528f41;
-  --tv-band: #1d1d22; --tv-band-2: #1d1d22; --tv-mark: #82c56f; --tv-bg: #18181c;
-}
-[data-app="football"] {
-  --acc-200: #cad7f1; --acc-300: #a2b9e6; --acc-400: #7d9bd9; --acc-500: #5f84cc; --acc-600: #4b6cb0;
-  --tv-band: #1d1d22; --tv-band-2: #1d1d22; --tv-mark: #7d9bd9; --tv-bg: #18181c;
-}
-[data-app="mma"] {
-  --acc-200: #efcaca; --acc-300: #e2a1a1; --acc-400: #d27a7a; --acc-500: #bf5a5a; --acc-600: #a24747;
-  --tv-band: #1d1d22; --tv-band-2: #1d1d22; --tv-mark: #d27a7a; --tv-bg: #18181c;
+/* El acento, uno solo para las cinco apps desde el 29-12-2026 (decisión de Hugo): el turquesa del logo (#40c8b0), un punto más azul para
+   que no se confunda con el verde de lo que sale a cuenta (emerald). Cada deporte conserva su color sólo en su icono (APPS de App.tsx).
+   --tv-*: las fichas (src/components/viz.tsx): franja de cabecera, marca de acento y fondo de los paneles */
+:root, [data-app] {
+  --acc-200: #c3f0ea; --acc-300: #8de2d8; --acc-400: #4ecfc5; --acc-500: #33b8ae; --acc-600: #26958e;
+  --tv-band: #171c25; --tv-band-2: #171c25; --tv-mark: #4ecfc5; --tv-bg: #131821;
 }
 /* Las variables que apuntan a otras se resuelven donde se declaran: hay que repetirlas en cada app */
 [data-app] {
@@ -104,7 +93,7 @@ html, body, #root { height: 100%; }
 #root { height: 100dvh; }
 body { @apply bg-zinc-950 text-zinc-100 antialiased; font-feature-settings: "cv11", "ss01"; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #2a2a30; border-radius: 99px; border: 2px solid #121215; }
+::-webkit-scrollbar-thumb { background: #262d39; border-radius: 99px; border: 2px solid #0c1016; }
 /* Tiras que se desplazan de lado (pestañas, filtros) sin barra visible */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -127,9 +116,9 @@ body { @apply bg-zinc-950 text-zinc-100 antialiased; font-feature-settings: "cv1
   input, select, textarea { font-size: 16px !important; }
 }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; }
-::-webkit-scrollbar-thumb:hover { background: #3d3d44; }
+::-webkit-scrollbar-thumb:hover { background: #363d4a; }
 ::-webkit-scrollbar-track { background: transparent; }
-select option { background: #1d1d22; }
+select option { background: #171c25; }
 input[type=number]::-webkit-inner-spin-button { opacity: .4; }
 :focus-visible { outline: 1px solid var(--acc-500); outline-offset: 1px; }
 .tnum { font-variant-numeric: tabular-nums; }

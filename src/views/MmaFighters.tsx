@@ -37,7 +37,7 @@ export default function MmaFighters() {
       </PageHeader>
       {r.isLoading ? <RowsSkeleton /> : r.error ? <ErrorBox error={r.error} />
         : !list.length ? <Empty>No hay luchadores con ese filtro.</Empty> : (
-          <div className="ui-panel overflow-x-auto rounded-xl border border-zinc-800 bg-surface">
+          <div className="ui-panel vidrio overflow-x-auto rounded-[14px]">
             <table className="w-full">
               <thead className="bg-zinc-900/60"><tr><th className={th + ' w-12 !px-2 text-right sm:w-14 sm:!px-3'}>Puesto</th><th className={th}>Luchador</th><th className={th + ' hidden sm:table-cell'}>Org.</th><th className={th + ' text-right'}>Récord</th><th className={th + ' text-right'}>Elo</th><th className={th + ' hidden text-right sm:table-cell'}>Combates</th></tr></thead>
               <tbody className="divide-y divide-white/[.06]">

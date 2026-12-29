@@ -205,7 +205,7 @@ function GoalCard({ g, w, ws, onPick }: { g: Goal; w: WeekProgress; ws: WeekProg
   const scale = g.unit === 'mil' ? 1 : 100;
   const data = ws.map((x, k) => ({ k, d: shortWeek(x.week), v: x.goals[g.id].value == null || x.goals[g.id].ok == null ? null : x.goals[g.id].value! * scale }));
   return (
-    <section className="rounded-xl border border-zinc-800 bg-[var(--tv-bg)] p-3">
+    <section className="vidrio rounded-[14px] p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="text-fila font-semibold text-zinc-50">{g.label}</div>
         <Status s={s} />

@@ -132,7 +132,7 @@ function Roster({ game, side, color, injuries, current, onPick }: {
   const r = useQuery({ queryKey: ['basket', 'roster', game.league, team.id], queryFn: () => window.api.basket.roster(game.league, team.id), staleTime: 30 * 60e3 });
   const injuryOf = (p: BasketRosterPlayer) => (game.league === 'nba' ? injuries.find(i => i.playerId === p.id)?.status : null) || p.injury;
   return (
-    <div className="ui-panel overflow-hidden rounded-xl border border-zinc-800 bg-surface">
+    <div className="ui-panel vidrio overflow-hidden rounded-[14px]">
       <TeamHead game={game} team={team} color={color} aside={side === 'home' ? 'Local' : 'Visitante'} />
       {r.isLoading ? <div className="px-4"><Loading /></div> : r.error ? <div className="p-3"><ErrorBox error={r.error} /></div> : (
         <div className="divide-y divide-zinc-800/60">

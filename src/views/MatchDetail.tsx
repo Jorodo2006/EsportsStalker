@@ -11,7 +11,9 @@ import { ReliabilityMeter, ValuePanel, VerdictBadge } from '@/components/ValuePa
 import { Badge, Button, Empty, ErrorBox, Loading, chip, oddBtn, panelCls, ScrollRow, td, th } from '@/components/ui';
 import { BookHead, BookIcon, bookKey } from '@/components/BookIcon';
 import { ago, InPlayNote, movesOf, useUsable, type Move } from '@/components/BasketOdds';
-import { SheetScroll, Scoreboard, SheetTabs } from '@/components/sport';
+import { SheetScroll } from '@/components/sport';
+import { EsportsBoard } from '@/components/EsportsBoard';
+import { FavStar } from '@/components/Favorites';
 import { useLolPhotos } from '@/components/Faces';
 import { PickAvatar } from '@/components/PickParts';
 import { oddsMeta } from '@/lib/odds-live';
@@ -46,30 +48,36 @@ export default function MatchDetail({ match, onClose }: { match: MatchEvent; onC
   const eventName = `${a.code || a.name} vs ${b.code || b.name}`;
 
   return (
-    <div>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
       <SheetScroll />
-      <button onClick={onClose} className="mb-4 flex cursor-pointer items-center gap-1.5 text-sm text-zinc-400 transition hover:text-zinc-100">
-        <ArrowLeft size={16} />Volver a partidos
-      </button>
-      <div className="mb-5">
-        <Scoreboard competition={other ? leagueTag(match) : match.league} detail={[match.blockName, match.bestOf ? `al mejor de ${match.bestOf}` : ''].filter(Boolean).join(', ')}
-          state={match.state === 'inProgress' ? 'live' : match.state === 'completed' ? 'post' : 'pre'}
-          a={{ name: a.name, short: a.code, logo: a.image, score: ev?.teams[0]?.wins ?? a.wins ?? 0 }}
-          b={{ name: b.name, short: b.code, logo: b.image, score: ev?.teams[1]?.wins ?? b.wins ?? 0 }}
-          center={fmtTime(match.startTime)}
-          centerSub={match.state === 'unstarted' ? fmtDay(match.startTime) : match.state === 'inProgress' ? 'En juego' : 'Final'}>
-          <SheetTabs value={tab} onChange={setTab} items={other ? [['odds', 'Cuotas']] : [['odds', 'Cuotas'], ['game', 'Partida en vivo']]} right={<>
-            {!other && [a, b].map(t => (
-              <Button key={t.name} variant="ghost" size="sm" onClick={() => go('players', `${t.name}|${t.code}`)}>
-                <BarChart3 size={14} />Stats {t.code}
-              </Button>
-            ))}
-            <Button size="sm" onClick={() => openBet({ league: other ? leagueTag(match) : match.league, event: eventName })}><Plus size={14} /><span className="max-sm:sr-only">Apuesta</span></Button>
-          </>} />
-        </Scoreboard>
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={onClose} className="flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap text-[15px] font-semibold text-zinc-300 transition hover:text-zinc-50"><ArrowLeft size={17} />Volver<span className="max-sm:sr-only"> a partidos</span></button>
+        <div className="ml-auto flex shrink-0 gap-2">
+          {!other && [a, b].map(t => (
+            <Button key={t.name} variant="ghost" size="sm" title={`Estadísticas de ${t.name}`} onClick={() => go('players', `${t.name}|${t.code}`)}>
+              <BarChart3 size={14} /><span className="max-sm:sr-only">Stats</span> {t.code}
+            </Button>
+          ))}
+          <Button size="sm" onClick={() => openBet({ league: other ? leagueTag(match) : match.league, event: eventName })}><Plus size={14} /><span className="max-sm:sr-only">Apuesta</span></Button>
+        </div>
       </div>
+      <h1 className="sr-only">{a.name} contra {b.name}</h1>
+      <div className="ec-ficha vt-partido">
+        <EsportsBoard sheet eager game={match.game ?? 'lol'}
+          m={{ ...match, teams: [{ ...a, wins: ev?.teams[0]?.wins ?? a.wins ?? 0 }, { ...b, wins: ev?.teams[1]?.wins ?? b.wins ?? 0 }] }}
+          top={<><b>{other ? leagueTag(match) : match.league}</b><small>{[match.blockName, match.bestOf ? `al mejor de ${match.bestOf}` : '', fmtDay(match.startTime)].filter(Boolean).join(' · ')}</small></>}
+          star={t => <FavStar name={t.name} logo={t.image} />} />
+      </div>
+      {!other && (
+        <div role="tablist" aria-label="Secciones del partido" className="no-scrollbar flex overflow-x-auto rounded-xl bg-surface p-[5px] sm:gap-1.5">
+          {([['odds', 'Cuotas'], ['game', 'Partida en vivo']] as const).map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+              className={cn('min-h-11 flex-auto cursor-pointer whitespace-nowrap rounded-[9px] px-[5px] text-[13px] font-semibold transition sm:px-4 sm:text-[15px]', tab === id ? 'bg-zinc-100 text-zinc-950' : 'text-zinc-400 hover:text-zinc-50')}>{label}</button>
+          ))}
+        </div>
+      )}
 
-      {other && <div className="mb-4"><PediaCredit game={other} /></div>}
+      {other && <PediaCredit game={other} />}
       {tab === 'odds' ? <OddsPanel match={match} eventName={eventName} /> : (
         // (sólo LoL llega aquí: los otros juegos no tienen la pestaña)
         isLoading ? <Loading /> : error ? <ErrorBox error={error} /> : !ev ? <Empty>Sin detalles para este partido</Empty> : (

@@ -1,0 +1,80 @@
+/* Aspecto general de Sharpex (29-12-2026, decisión de Hugo sobre su maqueta): fondo oscuro un punto azulado con dos luces suaves arriba,
+   cajas de cristal (translúcidas, con un filo claro) y el turquesa del logo (#40c8b0, un punto más azul: --acc-* de index.css) como único
+   acento de la interfaz: menú, barra de arriba, pestañas, filtros y botones. El verde sigue siendo lo que sale a cuenta, y cada deporte
+   conserva su color sólo en su icono del menú. Aquí van el fondo y las piezas de App.tsx (sh-*); los paneles, botones y pestañas cambian en
+   ui.tsx y, dentro de .bk-moderno, en views/basket/moderno.css. Va fuera de las capas de Tailwind: manda sobre sus clases */
+:root {
+  --fondo: #0a0d12;
+  --vidrio: rgb(255 255 255 / .045);
+  --vidrio-2: rgb(255 255 255 / .07);
+  --vidrio-borde: rgb(255 255 255 / .08);
+  --vidrio-luz: inset 0 1px 0 rgb(255 255 255 / .05);
+  --acento-fondo: color-mix(in srgb, var(--acc-500) 14%, transparent);
+  --acento-borde: color-mix(in srgb, var(--acc-400) 38%, transparent);
+}
+
+/* La caja de cristal (panelCls de ui.tsx, panel de viz.tsx): translúcida, con un brillo suave arriba y un filo claro. Va en la capa de
+   componentes para que una clase de Tailwind puesta en un panel concreto (bg-*, border-*) siga mandando. Sin desenfoque: hay listas con
+   cien tarjetas y lo que queda detrás es el fondo liso */
+@layer components {
+  .vidrio {
+    border: 1px solid var(--vidrio-borde);
+    background-color: var(--vidrio);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / .03), transparent 140px);
+    box-shadow: var(--vidrio-luz);
+  }
+}
+
+/* El fondo: casi negro azulado con una luz turquesa arriba a la izquierda y otra azul a la derecha, muy suaves. El que se desplaza es <main>,
+   así que el fondo del body se queda quieto y las cajas translúcidas lo dejan ver */
+body {
+  background:
+    radial-gradient(1100px 620px at 12% -12%, rgb(64 200 190 / .16), transparent 62%),
+    radial-gradient(900px 560px at 100% -8%, rgb(70 130 235 / .13), transparent 60%),
+    radial-gradient(1200px 700px at 50% 120%, rgb(64 200 190 / .06), transparent 70%),
+    var(--fondo);
+}
+
+/* Menú lateral, barra de arriba (y la cabecera del móvil) y barra de abajo del móvil: cristal oscuro que desenfoca lo que pasa por debajo */
+.sh-lateral { background: rgb(9 12 17 / .6); border-right: 1px solid rgb(255 255 255 / .06); -webkit-backdrop-filter: blur(20px) saturate(140%); backdrop-filter: blur(20px) saturate(140%); }
+.sh-barra { background: rgb(10 13 18 / .72); border-bottom: 1px solid rgb(255 255 255 / .06); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }
+.sh-abajo { background: rgb(10 13 18 / .82); border-top: 1px solid rgb(255 255 255 / .07); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }
+/* En el móvil, la barra fija de los filtros de cada lista (StateFilterBar de sport.tsx) pasa por encima de las tarjetas: también de cristal.
+   Desde lg no es fija y va sin fondo */
+@media (max-width: 1023px) {
+  [data-barra] { background-color: rgb(10 13 18 / .78); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); }
+}
+
+/* Rótulos del menú (Deportes, Análisis, Comunidad, Cuenta): en minúsculas normales, como todas las etiquetas */
+.sh-rotulo { margin-bottom: 6px; padding: 0 12px; font-size: 12px; font-weight: 500; color: #6b7383; }
+/* Cada entrada: la elegida teñida del acento, con su filo, el texto en blanco y el icono del acento */
+.sh-item { display: flex; align-items: center; gap: 12px; width: 100%; height: 37px; padding: 0 12px; border-radius: 10px; font-size: 14px; color: #a3aab8; text-align: left; cursor: pointer; transition: background-color .15s, color .15s; }
+.sh-item:hover { background: rgb(255 255 255 / .045); color: #eef1f6; }
+.sh-item.is-on { background: var(--acento-fondo); box-shadow: inset 0 0 0 1px var(--acento-borde); color: #fff; font-weight: 600; }
+.sh-item.is-on > svg { color: var(--acc-300); }
+/* El deporte elegido, en claro sin el acento (con su icono de su color): lo teñido es la sección en la que se está */
+.sh-item.is-dep { background: rgb(255 255 255 / .06); color: #fff; font-weight: 600; }
+
+/* El buscador de la barra de arriba, ancho, con el atajo al final */
+.sh-buscar { display: flex; align-items: center; gap: 10px; width: min(400px, 40%); height: 40px; padding: 0 8px 0 14px; border-radius: 12px; background: var(--vidrio); box-shadow: inset 0 0 0 1px var(--vidrio-borde); color: #7d8594; font-size: 14px; text-align: left; cursor: pointer; transition: background-color .15s, color .15s; }
+.sh-buscar:hover { background: var(--vidrio-2); color: #c9ced8; }
+.sh-tecla { margin-left: auto; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; color: #8a92a1; background: rgb(255 255 255 / .06); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); }
+
+/* Partidos / Recomendaciones / Noticias en la barra de arriba (ModeSwitch de sport.tsx lo pone aquí desde lg): la pista de cristal y el
+   elegido en claro con el texto del acento, como en la maqueta */
+.sh-barra .ui-modos-pista { display: inline-flex; gap: 4px; width: auto; padding: 4px; border-radius: 12px; background: var(--vidrio); box-shadow: inset 0 0 0 1px var(--vidrio-borde); }
+.sh-barra .ui-modo { height: 38px; min-height: 0; flex-direction: row; gap: 8px; padding: 0 14px; border-radius: 9px; font-size: 14px; font-weight: 600; }
+.sh-barra .ui-modo:not(.is-on):hover { background: rgb(255 255 255 / .06); }
+/* El elegido, en claro con el texto del acento oscuro: aquí y en la pantalla (también en el móvil y en el fútbol, que no lleva .bk-moderno) */
+.ui-modo.is-on { background: #eef6f6; color: #0d4744; font-weight: 600; }
+.ui-modo.is-on svg { color: var(--acc-600); }
+
+/* La cartera al pie del menú: en su caja de cristal, el saldo grande y lo que está en juego en una ficha */
+.sh-cartera { display: block; width: 100%; padding: 14px 16px; border-radius: 14px; background: var(--vidrio); box-shadow: inset 0 0 0 1px var(--vidrio-borde), var(--vidrio-luz); text-align: left; transition: background-color .15s; }
+button.sh-cartera { cursor: pointer; }
+button.sh-cartera:hover { background: var(--vidrio-2); }
+.sh-ficha { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; font-size: 12px; color: #a3aab8; background: rgb(255 255 255 / .05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07); }
+
+/* La barra de abajo del móvil: la sección elegida con el icono en su pastilla del acento */
+.sh-abajo-i { display: grid; place-items: center; height: 28px; width: 44px; border-radius: 99px; transition: background-color .15s, color .15s; }
+.sh-abajo [aria-current=true] .sh-abajo-i { background: var(--acento-fondo); color: var(--acc-300); }

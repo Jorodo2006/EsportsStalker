@@ -5,7 +5,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '@/lib/format';
 import { chip } from './ui';
 
-export const panel = 'ui-panel rounded-xl border border-zinc-800 bg-[var(--tv-bg)]';
+export const panel = 'ui-panel vidrio rounded-[14px]';
 export const tdc = 'px-3 py-1.5 text-fila';
 
 // Cabecera de sección: título y, a la derecha, un dato de contexto

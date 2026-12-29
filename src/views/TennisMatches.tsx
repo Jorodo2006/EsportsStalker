@@ -16,13 +16,17 @@ import { SportOdds } from '@/components/BasketOdds';
 import { targetOfMatch } from '@/lib/odds-targets';
 import { TennisPlayerSheet } from '@/components/TennisPlayerSheet';
 import { TennisDayPicks, TennisPicksPage, TennisPicksPanel, ChallengerMarkets } from '@/components/TennisPicks';
-import { TennisFace, TennisSpotlight, TournamentGroup, countriesOf, playersOf } from '@/components/TennisList';
+import { TennisFace, TennisSpotlight, TournamentGroup, circuitKey, playersOf, useSurface } from '@/components/TennisList';
+import { TennisPoster } from '@/components/TennisPoster';
+import { CircuitBadge } from '@/components/tennis-logos';
+import { FavStar } from '@/components/Favorites';
+import './basket/moderno.css';
 import { useTennisPhotos } from '@/components/Faces';
 import { ChallengerPicksPanel } from '@/components/ChallengerPicks';
 import { TennisCompare } from '@/components/TennisStats';
 import { TennisRecent } from '@/components/TennisRecent';
-import { SheetScroll, DayStrip, ModeSwitch, longDay, OddsLegend, NoGames, Scoreboard, SheetTabs, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
-import { Button, Empty, ErrorBox, td, th } from '@/components/ui';
+import { SheetScroll, DayStrip, ModeSwitch, longDay, OddsLegend, NoGames, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
+import { Button, Empty, ErrorBox, panelCls, td, th } from '@/components/ui';
 import { GamesSkeleton, MatchSkeleton } from '@/components/Skeletons';
 import { FavoritesStrip } from '@/components/Favorites';
 import { MyBetsLive } from '@/components/MyBetsLive';
@@ -32,11 +36,8 @@ import { TennisMatchStats } from '@/components/TennisMatchStats';
 const stateOf = (m: TennisMatch): MatchState => (m.state === 'in' ? 'live' : m.state);
 type Mode = 'games' | 'picks';
 export const esTime = (iso: string) => new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-const setsWon = (p: TennisPlayer) => p.setWins.filter(Boolean).length;
 const addWeekStart = (d: string) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 3); return x.toISOString().slice(0, 10); };
 const label = (p: TennisPlayer) => `${p.name}${p.seed ? ` (${p.seed})` : ''}`;
-// Una pareja en el marcador de la ficha: sus iniciales en el hueco de la bandera ("H/S" de "Harrison / Skupski") y sin favorito
-const pairSide = (p: TennisPlayer) => (p.players ? { badge: p.short.split(' / ').map(h => h.trim()[0] || '').join('/'), noFav: true } : {});
 // El partido que se enseña al lado si no se ha elegido ninguno: de la ATP o la WTA si hay, el primero en juego o, si no, el
 // siguiente en empezar
 const firstOf = (all: TennisMatch[]) => {
@@ -200,21 +201,27 @@ function MatchDetail({ m, date, initialTab, onClose }: { m: TennisMatch; date: s
   const [sheet, setSheet] = useState<string | null>(null);
   useBackLayer(!!sheet, () => setSheet(null));
   const photoOf = useTennisPhotos(playersOf([m]));
-  const face = (p: TennisPlayer) => (p.players ? {} : { person: true, photo: photoOf({ tour: m.tour, name: p.name, id: p.id }) });
+  const surface = useSurface(m);
+  const tabs: [Tab, string][] = [['score', 'Marcador'], ...(picks ? [['picks', 'Recomendaciones']] as [Tab, string][] : []), ...(st === 'post' ? [] : [['odds', 'Cuotas']] as [Tab, string][]), ...(form ? [['form', 'Forma']] as [Tab, string][] : [])];
   if (sheet) return <TennisPlayerSheet key={sheet} tour={sheetTour} id={sheet} backLabel="Partido" onBack={() => setSheet(null)} onPlayer={setSheet} />;
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-3">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
       <SheetScroll />
-      <button onClick={onClose} className="flex w-fit cursor-pointer items-center gap-1.5 text-sm text-zinc-400 transition hover:text-zinc-100"><ArrowLeft size={16} />Volver a partidos</button>
-      <Scoreboard competition={m.tournament} detail={[m.round, m.court].filter(Boolean).join(', ')} state={st}
-        a={{ name: label(m.a), short: countriesOf(m.a), logo: m.a.flag, score: setsWon(m.a), ...pairSide(m.a), ...face(m.a) }}
-        b={{ name: label(m.b), short: countriesOf(m.b), logo: m.b.flag, score: setsWon(m.b), ...pairSide(m.b), ...face(m.b) }}
-        center={esTime(m.date)}
-        centerSub={st === 'pre' ? new Date(m.date).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) : st === 'live' ? (m.points ? `${m.status} · ${m.points.a}-${m.points.b}` : m.status) : 'Final'}>
-        <SheetTabs value={tab} onChange={setTab} items={[
-          ['score', 'Marcador'], ...(picks ? [['picks', 'Recomendaciones']] as [Tab, string][] : []), ...(st === 'post' ? [] : [['odds', 'Cuotas']] as [Tab, string][]), ...(form ? [['form', 'Forma de los jugadores']] as [Tab, string][] : [])
-        ]} right={<Button size="sm" onClick={() => openBet({ sport: 'tennis', league: m.tournament, event: t.event })}><Plus size={14} /><span className="max-sm:sr-only">Apuesta</span></Button>} />
-      </Scoreboard>
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={onClose} className="flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap text-[15px] font-semibold text-zinc-300 transition hover:text-zinc-50"><ArrowLeft size={17} />Volver<span className="max-sm:sr-only"> a partidos</span></button>
+        <Button size="sm" className="ml-auto" onClick={() => openBet({ sport: 'tennis', league: m.tournament, event: t.event })}><Plus size={14} /><span className="max-sm:sr-only">Apuesta</span></Button>
+      </div>
+      <h1 className="sr-only">{m.a.name} contra {m.b.name}</h1>
+      <TennisPoster big m={m} surface={surface?.key ?? null} photoOf={photoOf} className="vt-partido"
+        top={<><b>{m.tournament}</b><small>{[m.round, m.court, surface?.label, m.level ? '' : m.city].filter(Boolean).join(' · ')}</small></>}
+        badge={<CircuitBadge circuit={circuitKey(m)} size="sm" />}
+        corner={k => !m[k].players && <FavStar name={m[k].name} logo={m[k].flag || undefined} className="text-white/70 hover:bg-white/10 hover:text-white" />} />
+      <div role="tablist" aria-label="Secciones del partido" className="no-scrollbar flex overflow-x-auto rounded-xl bg-surface p-[5px] sm:gap-1.5">
+        {tabs.map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+            className={cn('min-h-11 flex-auto cursor-pointer whitespace-nowrap rounded-[9px] px-[5px] text-[13px] font-semibold transition sm:px-4 sm:text-[15px]', tab === id ? 'bg-zinc-100 text-zinc-950' : 'text-zinc-400 hover:text-zinc-50')}>{label}</button>
+        ))}
+      </div>
       {m.fixed && <p className="flex items-center gap-2 text-xs text-amber-300"><AlertTriangle size={13} className="shrink-0" />{m.fixed}</p>}
       {tab === 'score' ? <><Sets m={m} />{!m.doubles && <TennisMatchStats m={m} onForm={form ? () => setTab('form') : undefined} />}</> : tab === 'odds' ? <SportOdds target={t} /> : tab === 'picks' ? (full ? <TennisPicksPanel m={m} date={date} onOdds={() => setTab('odds')} /> : <div className="flex flex-col gap-2.5"><ChallengerPicksPanel id={m.id} date={date} onOdds={() => setTab('odds')} />{!m.doubles && <ChallengerMarkets days={[date]} id={m.id} />}</div>) : <Form m={m} tour={sheetTour} onPlayer={setSheet} />}
     </div>
@@ -243,7 +250,7 @@ function Sets({ m }: { m: TennisMatch }) {
   );
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-hidden rounded-xl border border-zinc-800 bg-surface">
+      <div className={cn(panelCls, 'overflow-hidden')}>
         <table className="w-full">
           <thead className="bg-zinc-900/60"><tr><th className={th}>{m.doubles ? 'Pareja' : 'Jugador'}</th>{Array.from({ length: n }, (_, i) => <th key={i} className={th + ' text-center'}><span className="sm:hidden">{setHead(i)[0]}</span><span className="hidden sm:inline">{setHead(i)[1]}</span></th>)}{pts && <th className={th + ' text-center'}>{pts.tiebreak ? 'Tie-break' : 'Puntos'}</th>}</tr></thead>
           <tbody className="divide-y divide-zinc-800/60">{row(m.a, m.b, 'a')}{row(m.b, m.a, 'b')}</tbody>
