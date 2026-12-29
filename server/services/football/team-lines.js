@@ -182,6 +182,15 @@ function whyOf(m, l, ex, prof) {
   return `Hace ${es(mine.f)} por partido y a ${rival.short || rival.name} le hacen ${es(other.c)} (media de la liga, ${es(ex.avg)}): se esperan ${es(ex[l.side])}${S === STATS.cards ? '. Sin contar al árbitro' : ''}`;
 }
 
+const bare = (stat, side, line) => ({ key: `${side ? 'team_' : ''}${stat}|0|${side || ''}|${line}`, stat, side, line, over: {}, under: {}, src: { over: {}, under: {} } });
+// Las líneas que faltan en medio (Bet365 suspende una un rato y llegan 8,5 y 10,5 sin la 9,5): salen sin cuota, con lo que dice el modelo.
+// Sólo si la casa va de una en una; las escaleras a saltos (10+, 14+, 18+) se quedan como son
+function gapsOf(mine) {
+  const L = [...new Set(mine.map(l => l.line))].sort((x, y) => x - y), steps = L.slice(1).map((x, i) => x - L[i]);
+  if (steps.filter(d => d === 1).length * 2 < steps.length) return [];
+  return steps.flatMap((d, i) => (d > 1 && d <= 3 ? Array.from({ length: d - 1 }, (_, k) => L[i] + k + 1) : []));
+}
+
 // Todo lo de un partido para la pestaña: por estadística, lo de cada equipo, lo esperado y las líneas (las de las casas; si no hay, tres
 // típicas alrededor de lo esperado con lo que dice el modelo solo), y los picks. leagues: los partidos de cada liga, la suya primero (en
 // una copa vale la que comparten). w: lo que pesa el modelo frente a la casa
@@ -199,8 +208,8 @@ function teamBoard(m, leagues, odds, w) {
       let mine = all.filter(l => l.stat === stat && l.side === side);
       if (!mine.length) {
         const mu = side ? ex[side] : ex.a + ex.b, mid = Math.max(0, Math.round(mu) - 1) + 0.5, step = mu > 15 ? 2 : 1;
-        mine = [mid - step, mid, mid + step].filter(x => x > 0).map(line => ({ key: `${side ? 'team_' : ''}${stat}|0|${side || ''}|${line}`, stat, side, line, over: {}, under: {}, src: { over: {}, under: {} } }));
-      }
+        mine = [mid - step, mid, mid + step].filter(x => x > 0).map(line => bare(stat, side, line));
+      } else mine = [...mine, ...gapsOf(mine).map(line => bare(stat, side, line))];
       for (const l of mine.sort((x, y) => x.line - y.line)) {
         const P = probOf(ex, l);
         for (const dir of ['over', 'under']) {
