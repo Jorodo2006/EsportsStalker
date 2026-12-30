@@ -35,14 +35,22 @@ body {
     var(--fondo);
 }
 
-/* Menú lateral, barra de arriba (y la cabecera del móvil) y barra de abajo del móvil: cristal oscuro que desenfoca lo que pasa por debajo */
+/* Menú lateral: cristal oscuro que desenfoca lo que pasa por debajo */
 .sh-lateral { background: rgb(9 12 17 / .6); border-right: 1px solid rgb(255 255 255 / .06); -webkit-backdrop-filter: blur(20px) saturate(140%); backdrop-filter: blur(20px) saturate(140%); }
-.sh-barra { background: rgb(10 13 18 / .72); border-bottom: 1px solid rgb(255 255 255 / .06); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }
-.sh-abajo { background: rgb(10 13 18 / .82); border-top: 1px solid rgb(255 255 255 / .07); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }
-/* En el móvil, la barra fija de los filtros de cada lista (StateFilterBar de sport.tsx) pasa por encima de las tarjetas: también de cristal.
-   Desde lg no es fija y va sin fondo */
+/* La barra de arriba (y la cabecera del móvil): transparente y sin filtro arriba del todo, sobre el mismo degradado que el resto (oscura se veía
+   un corte con el turquesa de debajo, y con el desenfoque puesto, que satura, su franja salía más turquesa que la pantalla). En el móvil, de
+   cristal oscuro en cuanto algo pasa por debajo (is-pegada, de App.tsx); desde lg no es fija y se va con el scroll, así que sigue transparente */
+.sh-barra { background-color: transparent; border-bottom: 1px solid transparent; transition: transform .2s, background-color .2s, border-color .2s; }
 @media (max-width: 1023px) {
-  [data-barra] { background-color: rgb(10 13 18 / .78); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); }
+  .sh-barra.is-pegada { background-color: rgb(10 13 18 / .74); border-bottom-color: rgb(255 255 255 / .06); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }
+}
+/* La barra de abajo del móvil: una cápsula de cristal que flota sobre el fondo, separada de los bordes y por encima de la barra del iPhone */
+.sh-abajo { margin: 0 8px calc(env(safe-area-inset-bottom) + 6px); padding: 4px; border-radius: 22px; background: rgb(15 20 28 / .86); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08), 0 12px 32px -12px rgb(0 0 0 / .8); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }
+/* En el móvil, la barra fija de los días y los filtros de cada lista (StateFilterBar de sport.tsx): en su sitio, transparente como el fondo, y
+   de cristal sólo cuando se queda pegada bajo la cabecera y las tarjetas pasan por debajo (data-pegada). Desde lg no es fija y va sin fondo */
+@media (max-width: 1023px) {
+  [data-barra] { background-color: transparent; transition: top .2s, background-color .2s; }
+  [data-barra][data-pegada] { background-color: rgb(10 13 18 / .8); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); }
 }
 
 /* Rótulos del menú (Deportes, Análisis, Comunidad, Cuenta): en minúsculas normales, como todas las etiquetas */
@@ -75,6 +83,26 @@ button.sh-cartera { cursor: pointer; }
 button.sh-cartera:hover { background: var(--vidrio-2); }
 .sh-ficha { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; font-size: 12px; color: #a3aab8; background: rgb(255 255 255 / .05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07); }
 
-/* La barra de abajo del móvil: la sección elegida con el icono en su pastilla del acento */
-.sh-abajo-i { display: grid; place-items: center; height: 28px; width: 44px; border-radius: 99px; transition: background-color .15s, color .15s; }
-.sh-abajo [aria-current=true] .sh-abajo-i { background: var(--acento-fondo); color: var(--acc-300); }
+/* Cada entrada de la barra de abajo: el icono encima del nombre y, la elegida, entera en su pastilla del acento (como en el menú lateral) */
+.sh-abajo-b { display: flex; min-width: 44px; flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 52px; padding: 0 4px; border-radius: 18px; font-size: 10px; font-weight: 500; color: #7d8594; cursor: pointer; transition: background-color .15s, color .15s; }
+.sh-abajo-b[aria-current=true] { background: var(--acento-fondo); box-shadow: inset 0 0 0 1px var(--acento-borde); color: #fff; font-weight: 600; }
+.sh-abajo-b[aria-current=true] svg { color: var(--acc-300); }
+@media (max-width: 349px) { .sh-abajo-b { font-size: 9px; padding: 0 2px; } }
+@media (min-width: 420px) { .sh-abajo-b { font-size: 11px; } }
+
+/* Cabecera del móvil: los botones (buscar, avisos, cuenta) grandes y de cristal, y la cartera a su altura */
+.sh-boton { position: relative; display: grid; flex: none; place-items: center; width: 42px; height: 42px; border-radius: 12px; color: #c9cfd9; background: rgb(255 255 255 / .05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09); cursor: pointer; transition: background-color .15s, color .15s; }
+.sh-boton:hover { background: rgb(255 255 255 / .09); color: #fff; }
+.sh-boton > svg { width: 20px; height: 20px; }
+.sh-boton[aria-current=true] { background: var(--acento-fondo); box-shadow: inset 0 0 0 1px var(--acento-borde); color: var(--acc-300); }
+.sh-cartera-m { display: flex; min-width: 0; height: 42px; flex-shrink: 1; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px; background: rgb(255 255 255 / .05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09); cursor: pointer; transition: background-color .15s; }
+.sh-cartera-m:hover { background: rgb(255 255 255 / .09); }
+/* Por debajo de 350 px, con el centro de control de los administradores van cuatro botones: más estrechos, para que el saldo se lea */
+@media (max-width: 349px) { .sh-boton { width: 38px; height: 38px; } .sh-cartera-m { height: 38px; padding: 0 9px; } }
+
+/* El selector de deporte del móvil: cada uno con su icono (de su color) encima del nombre, el elegido en claro y los partidos en juego en
+   una burbuja roja en la esquina, que no quita sitio al nombre (antes, con el número al lado, «Basket» salía cortado) */
+.sh-deportes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: 15px; background: rgb(255 255 255 / .035); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07); }
+.sh-dep { position: relative; display: flex; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 46px; padding: 0 2px; border-radius: 12px; font-size: 11.5px; font-weight: 500; line-height: 14px; color: #8f97a5; cursor: pointer; transition: background-color .15s, color .15s; }
+.sh-dep.is-on { background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); color: #fff; font-weight: 600; }
+.sh-dep-n { position: absolute; top: 3px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; color: #fff; background: var(--color-directo); box-shadow: 0 0 0 2px #0e131a; font-variant-numeric: tabular-nums; }

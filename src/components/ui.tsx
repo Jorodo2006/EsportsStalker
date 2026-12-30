@@ -7,6 +7,7 @@
 // Esquinas: paneles a 10 px, cajas internas a 8 px y controles a 6 px (radios en index.css).
 // Las etiquetas van en minúsculas normales y gris; nada de letra de máquina ni mayúsculas espaciadas.
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type RefObject, type SelectHTMLAttributes } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Loader2, SlidersHorizontal, X } from 'lucide-react';
 import { cn } from '@/lib/format';
 import { sized, fallbackTo } from '@/lib/img';
@@ -106,7 +107,9 @@ export function Stat({ label, value, sub, valueClass, icon }: { label: string; v
   );
 }
 
-export function Dialog({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; wide?: boolean }) {
+// portal: se pinta en el body. Hace falta si la ventana está dentro de algo con backdrop-filter o transform (el menú lateral, la cabecera del
+// móvil), que encierran lo fixed en su caja: salía metida en el menú. Va con data-app para que el acento (las clases amber) siga siendo el turquesa
+export function Dialog({ open, onClose, title, children, wide, portal }: { open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; wide?: boolean; portal?: boolean }) {
   // Atrás del navegador la cierra, como Escape (en Android es lo que se espera de una ventana)
   useBackLayer(open, onClose);
   useEffect(() => {
@@ -116,7 +119,7 @@ export function Dialog({ open, onClose, title, children, wide }: { open: boolean
     return () => window.removeEventListener('keydown', h);
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  const box = (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#05070b]/70 p-2 pt-4 backdrop-blur-sm sm:p-6 sm:pt-14" onMouseDown={e => e.target === e.currentTarget && onClose()}>
       <div className={cn('relative w-full rounded-2xl border border-white/[.1] bg-[#121722] shadow-2xl shadow-black/60', wide ? 'max-w-5xl' : 'max-w-2xl')}>
         <div className="flex items-center justify-between gap-4 border-b border-white/[.07] px-4 py-3 sm:px-6">
@@ -127,6 +130,7 @@ export function Dialog({ open, onClose, title, children, wide }: { open: boolean
       </div>
     </div>
   );
+  return portal ? createPortal(<div data-app="">{box}</div>, document.body) : box;
 }
 
 export function Empty({ children, icon }: { children: ReactNode; icon?: ReactNode }) {
@@ -183,14 +187,15 @@ export function TeamLogo({ src, name, size = 32 }: { src?: string; name: string;
   );
 }
 
-export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children?: ReactNode }) {
+// Sin children no va la fila de botones: vacía y a todo el ancho, en el móvil bajaba a su propia línea y añadía un hueco
+export function PageHeader({ title, subtitle, children, className }: { title: string; subtitle?: ReactNode; children?: ReactNode; className?: string }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className={cn('mb-6 flex flex-wrap items-end justify-between gap-4', className)}>
       <div className="min-w-0">
         <h1 className="ui-h1 text-2xl font-semibold tracking-tight">{title}</h1>
         {subtitle && <p className="ui-h1-sub mt-1 text-sm text-zinc-400">{subtitle}</p>}
       </div>
-      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{children}</div>
+      {children && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{children}</div>}
     </div>
   );
 }

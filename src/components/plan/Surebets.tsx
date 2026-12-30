@@ -13,6 +13,7 @@ import { filterSurebets, SUREBET_SPORTS, type SurebetSport } from '@/lib/surebet
 import { MatchDuo, useMatchFaces } from '@/components/MatchFaces';
 import { PickAvatar } from '@/components/PickParts';
 import { BookTag } from '../BookIcon';
+import { useMedia } from '@/lib/use-media';
 
 // Surebets entre Winamax, Betway y Bet365 (server/services/odds/surebets.js): apostar a cada selección en la casa que mejor la paga y
 // ganar salga lo que salga. Con las cuotas ya leídas: no lanza lecturas solas (las casas pueden bloquear), sólo la del partido que
@@ -50,16 +51,30 @@ export function Surebets() {
   // Las del deporte elegido, de más a menos beneficio, y cuántas hay de cada uno para los filtros
   const { items, counts } = filterSurebets((data?.list ?? []).filter(m => !started.match(m.match)), sport);
   const faces = useMatchFaces(items.map(({ m, a }) => ({ match: m.match, keys: [a.key] })));
+  // En el teléfono la explicación y los avisos van debajo de la lista, y arriba sólo los filtros, el dinero y buscar, en una fila: así la
+  // primera surebet sale en la primera pantalla
+  const phone = !useMedia('(min-width: 640px)');
+  const about = (
+    <p className="text-[13px] leading-5 text-zinc-300">
+      Una surebet es un mercado en el que Winamax, Betway y Bet365 no están de acuerdo: apostando a cada opción en la casa que mejor la paga,
+      con el reparto de abajo, se cobra más de lo apostado salga lo que salga. Salen pocas y duran poco.
+      Se buscan solas tras cada lectura de cuotas y cada 15 minutos, y si sale una nueva te llega el aviso al momento
+      (actívalo o quítalo en <b>Tu cuenta</b>).
+    </p>
+  );
+  const warnings = (
+    <ul className="list-disc space-y-0.5 pl-4 text-xs text-zinc-500">
+      <li>Antes de apostar, comprueba las cuotas en cada casa: pueden haber cambiado desde la lectura. Si una ya no está, no apuestes las otras. Las de Bet365 sólo cuentan si se leyeron hace menos de una hora.</li>
+      <li>Las casas limitan las cuentas que hacen surebets a menudo.</li>
+      <li>Cada casa tiene sus reglas si el partido se suspende o un tenista se retira: en ese caso una apuesta puede anularse y la otra no.</li>
+    </ul>
+  );
+  const setAmount = (v: string) => { setTotal(v); try { localStorage.setItem(KEY, v); } catch { /* sin almacenamiento */ } };
 
   return (
     <div className="flex flex-col gap-4">
-      <section className={cn(panelCls, 'flex flex-col gap-3 p-4')}>
-        <p className="text-[13px] leading-5 text-zinc-300">
-          Una surebet es un mercado en el que Winamax, Betway y Bet365 no están de acuerdo: apostando a cada opción en la casa que mejor la paga,
-          con el reparto de abajo, se cobra más de lo apostado salga lo que salga. Salen pocas y duran poco.
-          Se buscan solas tras cada lectura de cuotas y cada 15 minutos, y si sale una nueva te llega el aviso al momento
-          (actívalo o quítalo en <b>Tu cuenta</b>).
-        </p>
+      <section className={cn('flex flex-col gap-3', !phone && cn(panelCls, 'p-4'))}>
+        {!phone && about}
         <ScrollRow className="gap-2" role="group" aria-label="Deporte">
           {SUREBET_SPORTS.filter(k => k === 'all' || ['basket', 'tennis', 'football'].includes(k) || counts[k]).map(k => (
             <button key={k} type="button" className={chip(sport === k)} aria-pressed={sport === k} onClick={() => setSport(k)}>
@@ -68,22 +83,31 @@ export function Surebets() {
             </button>
           ))}
         </ScrollRow>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="w-40">
-            <Field label="Dinero total">
-              <Input inputMode="decimal" value={total} onChange={e => { setTotal(e.target.value); try { localStorage.setItem(KEY, e.target.value); } catch { /* sin almacenamiento */ } }} />
-            </Field>
+        {phone ? (
+          <div className="flex items-center gap-2">
+            <label htmlFor="surebets-total" className="shrink-0 text-[13px] text-zinc-400">Dinero total</label>
+            <div className="relative w-28">
+              <Input id="surebets-total" inputMode="decimal" value={total} onChange={e => setAmount(e.target.value)} className="pr-8 tnum" />
+              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-zinc-500">{cur}</span>
+            </div>
+            <Button variant="secondary" className="ml-auto shrink-0" disabled={isFetching} onClick={() => refetch()}>
+              <RefreshCw size={15} className={cn(isFetching && 'animate-spin')} />Buscar
+            </Button>
           </div>
-          <Button variant="secondary" disabled={isFetching} onClick={() => refetch()}>
-            <RefreshCw size={15} className={cn(isFetching && 'animate-spin')} />Buscar otra vez
-          </Button>
-          {data && <span className="pb-2 text-xs text-zinc-500">Revisados {data.matches}{data.total != null ? ` de ${data.total}` : ''} partidos: los que tienen cuotas de al menos dos casas{data.total != null ? ` (${data.one ?? 0} tienen de una sola y ${Math.max(0, data.total - data.matches - (data.one ?? 0))} de ninguna todavía)` : ''} · {fmtTime(data.at)}</span>}
-        </div>
-        <ul className="list-disc space-y-0.5 pl-4 text-xs text-zinc-500">
-          <li>Antes de apostar, comprueba las cuotas en cada casa: pueden haber cambiado desde la lectura. Si una ya no está, no apuestes las otras. Las de Bet365 sólo cuentan si se leyeron hace menos de una hora.</li>
-          <li>Las casas limitan las cuentas que hacen surebets a menudo.</li>
-          <li>Cada casa tiene sus reglas si el partido se suspende o un tenista se retira: en ese caso una apuesta puede anularse y la otra no.</li>
-        </ul>
+        ) : (
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="w-40">
+              <Field label="Dinero total">
+                <Input inputMode="decimal" value={total} onChange={e => setAmount(e.target.value)} />
+              </Field>
+            </div>
+            <Button variant="secondary" disabled={isFetching} onClick={() => refetch()}>
+              <RefreshCw size={15} className={cn(isFetching && 'animate-spin')} />Buscar otra vez
+            </Button>
+            {data && <span className="pb-2 text-xs text-zinc-500">Revisados {data.matches}{data.total != null ? ` de ${data.total}` : ''} partidos: los que tienen cuotas de al menos dos casas{data.total != null ? ` (${data.one ?? 0} tienen de una sola y ${Math.max(0, data.total - data.matches - (data.one ?? 0))} de ninguna todavía)` : ''} · {fmtTime(data.at)}</span>}
+          </div>
+        )}
+        {!phone && warnings}
       </section>
 
       {isLoading ? <Loading label="Buscando surebets…" />
@@ -94,6 +118,13 @@ export function Surebets() {
             <span className="mt-1 block text-xs text-zinc-500">Se buscan en los partidos de las próximas 48 h con cuotas de al menos dos casas. Te avisamos en cuanto salga una.</span>
           </Empty>
         ) : items.map(({ m, a }) => <SurebetCard key={`${m.match.a.name}|${m.match.b.name}|${a.key}`} m={m} a={a} amount={amount} cur={cur} faces={faces} />)}
+      {phone && (
+        <section className={cn(panelCls, 'flex flex-col gap-3 p-4')}>
+          {about}
+          {warnings}
+          {data && <span className="text-xs text-zinc-500">Revisados {data.matches}{data.total != null ? ` de ${data.total}` : ''} partidos con cuotas de al menos dos casas · {fmtTime(data.at)}</span>}
+        </section>
+      )}
       <PlayNotice />
     </div>
   );

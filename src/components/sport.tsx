@@ -117,12 +117,15 @@ export function ModeSwitch<T extends 'games' | 'picks' | 'news'>({ value, onChan
   const desk = useMedia('(min-width: 1024px)');
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => { setSlot(desk ? document.getElementById('barra-modos') : null); }, [desk]);
-  // Con tres botones, en el móvil el icono va encima del texto y Recomendaciones lleva más ancho: en fila, a 375 px se cortaba
-  const base = cn('ui-modo flex min-w-0 cursor-pointer items-center justify-center rounded-lg font-medium transition',
-    news ? 'h-12 flex-col gap-0.5 whitespace-nowrap px-1 text-xs leading-4 sm:h-9 sm:flex-row sm:gap-2 sm:px-4 sm:text-sm' : 'h-10 gap-2 px-4 text-sm sm:h-9');
+  // En el móvil, sólo el texto y en una fila baja (con el icono encima, la pantalla perdía espacio para los partidos); con tres botones,
+  // Recomendaciones lleva más ancho para que quepa a 360 px
+  const base = cn('ui-modo flex min-w-0 cursor-pointer items-center justify-center rounded-lg font-medium transition max-sm:[&>svg]:hidden',
+    news ? 'h-10 gap-2 whitespace-nowrap px-1 text-[13px] sm:h-9 sm:px-4 sm:text-sm' : 'h-10 gap-2 px-4 text-sm sm:h-9');
   const tab = (on: boolean) => (on ? 'is-on' : 'text-zinc-400 hover:bg-white/[.06] hover:text-zinc-100');
   const picks = value === 'picks';
   const title = app === 'lol' ? 'Esports' : cap(SPORT_NAME[app]);
+  // En el móvil el título y el día sólo se leen con lector de pantalla (sr-only): el deporte ya sale elegido en la cabecera y el día en la tira
+  // de días, y así los partidos suben casi 100 px
   const tabs = (
     <div role="tablist" aria-label="Sección" className={cn('ui-modos-pista grid w-full shrink-0 gap-1 rounded-xl bg-white/[.04] p-1 ring-1 ring-inset ring-white/[.08] sm:inline-grid sm:w-auto', news ? 'grid-cols-[1fr_1.35fr_1fr] sm:grid-cols-[auto_auto_auto]' : 'grid-cols-2 sm:grid-cols-[auto_auto]')}>
         <button type="button" role="tab" aria-selected={value === 'games'} onClick={() => go('games' as T)} className={cn(base, tab(value === 'games'))}>
@@ -141,7 +144,7 @@ export function ModeSwitch<T extends 'games' | 'picks' | 'news'>({ value, onChan
   );
   return (
     <div ref={box} className="ui-modos flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
-      <div className="min-w-0">
+      <div className="min-w-0 max-sm:sr-only">
         <h1 className="ui-h1 text-2xl font-semibold tracking-tight">{title}</h1>
         <p className="ui-h1-sub mt-1 truncate text-sm text-zinc-400 first-letter:uppercase">{picks ? PICKS_SUB : sub}</p>
       </div>
@@ -226,10 +229,24 @@ export function StateFilterBar({ value, onChange, counts, above, inline, childre
   value: StateFilter; onChange: (v: StateFilter) => void; counts: Record<StateFilter, number>; above?: ReactNode; inline?: boolean; children?: ReactNode;
 }) {
   const items: [StateFilter, string][] = [['all', 'Todos'], ['live', 'En juego'], ['pre', 'Próximos'], ['post', 'Terminados']];
+  // En el móvil la barra sólo lleva fondo de cristal cuando se queda pegada bajo la cabecera (data-pegada, aspecto.css); en su sitio es
+  // transparente y se funde con el degradado del fondo. --head es el alto de la cabecera que publica App.tsx en <main>
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bar.current, main = el?.closest('main');
+    if (!el || !main) return;
+    const check = () => {
+      const head = parseFloat(main.style.getPropertyValue('--head')) || 0;
+      el.toggleAttribute('data-pegada', main.scrollTop > 0 && el.getBoundingClientRect().top - main.getBoundingClientRect().top <= head + 1);
+    };
+    check();
+    main.addEventListener('scroll', check, { passive: true });
+    return () => main.removeEventListener('scroll', check);
+  }, []);
   // En el móvil los filtros se deslizan de lado en vez de partirse en dos líneas
   return (
     <>
-      <div data-barra className="sticky top-[var(--head,0px)] z-20 -mx-3 flex flex-col gap-3 bg-zinc-950 px-3 pb-2 pt-2 transition-[top] duration-200 lg:static lg:mx-0 lg:gap-5 lg:bg-transparent lg:p-0">
+      <div ref={bar} data-barra className="sticky top-[var(--head,0px)] z-20 -mx-3 flex flex-col gap-3 bg-zinc-950 px-3 pb-2 pt-2 transition-[top] duration-200 lg:static lg:mx-0 lg:gap-5 lg:bg-transparent lg:p-0">
         {above}
         <div className={cn('flex items-center gap-2', inline ? 'lg:flex-wrap' : 'flex-wrap')}>
           <div className="fade-r -mx-3 flex min-w-0 max-w-[calc(100%+1.5rem)] gap-1.5 overflow-x-auto px-3 no-scrollbar sm:mx-0 sm:max-w-none sm:px-0">
@@ -408,12 +425,13 @@ export function MatchCard({ state, time, status, a, b, odds: read, noOdds, activ
 }
 
 // Leyenda de las cuotas de las tarjetas y las filas de tenis: qué pasa al pulsarlas y qué es la resaltada
-// once: en el móvil es una línea y sale sólo la primera vez, para que el primer partido quede más arriba; se recuerda con esa clave
+// once: en el móvil es una línea y sale sólo la primera vez, para que el primer partido quede más arriba; se recuerda con esa clave.
+// En el teléfono (por debajo de sm) no sale nunca: ocupaba sitio encima de los partidos y tocar la cuota se entiende solo
 export function OddsLegend({ once }: { once?: string }) {
   const [seen] = useState(() => { try { return !!once && localStorage.getItem(once) === '1'; } catch { return false; } });
   useEffect(() => { if (once) try { localStorage.setItem(once, '1'); } catch { /* sin almacenamiento */ } }, [once]);
   return (
-    <p className={cn(seen && 'max-lg:hidden', '-mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 px-1 text-xs text-zinc-500')}>
+    <p className={cn(seen && 'max-lg:hidden', 'max-sm:hidden -mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 px-1 text-xs text-zinc-500')}>
       <span>Pulsa una cuota para añadirla al cupón.</span>
       <span className={cn('inline-flex items-center gap-1.5', once && 'max-lg:hidden')}><span aria-hidden className="inline-block h-3 w-5 rounded-sm bg-amber-500/10 ring-1 ring-inset ring-amber-500/35" />La del favorito (la más baja).</span>
     </p>

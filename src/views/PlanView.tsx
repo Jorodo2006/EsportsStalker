@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useApp, useCurrency, useWallet } from '@/lib/app-context';
 import { buildPlan, leagueKey, MAX_LEGS, leaguesOf, MAX_OPTIONS, MORE_STEP, mixToggle, MAX_MIX, parseEuros, parseOdds, poolStats, targetOf, veryReliable, VERY_RELIABLE, WINDOWS, type Ticket, type Join, type PlanMode, type PlanPick, type PlanSport } from '@/lib/plan';
 import { money, odd, pct } from '@/lib/format';
@@ -10,6 +10,7 @@ import { BestCard, MixCard, MixContext, OptionCard, type Mix } from '@/component
 import { PICK_BOOKS } from '@/lib/basket-picks';
 import { useUser } from '@/components/AuthGate';
 import { ComboCheck } from '@/components/plan/ComboCheck';
+import { useMedia } from '@/lib/use-media';
 import '@/views/basket/moderno.css';
 import '@/views/paginas.css';
 
@@ -60,8 +61,10 @@ function saved(): PlanInputs {
 // (se pueden llevar al cupón, y allí se apuntan)
 export default function PlanView() {
   const wallet = useWallet();
-  const cur = useCurrency();
   const [inp, setInp] = useState(saved);
+  // Por debajo de xl va todo en una columna: los pasos, apretados y con lo menos usado plegado, y la mejor apuesta justo debajo
+  const wide = useMedia('(min-width: 1280px)');
+  const phone = !useMedia('(min-width: 640px)');
   const [custom, setCustom] = useState(() => !QUICK_ODDS.some(o => String(o) === inp.odds));
   const { pool, sports, updatedAt } = usePlanPool(inp.sports, inp.book);
   const [now] = useState(() => Date.now());
@@ -112,7 +115,6 @@ export default function PlanView() {
   const loading = Object.fromEntries(PLAN_SPORTS.map(s => [s.id, inp.sports.includes(s.id) && sports[s.id].loading])) as Record<PlanSport, boolean>;
   const anyLoading = Object.values(loading).some(Boolean);
   const mins = updatedAt ? Math.max(0, Math.round((now - updatedAt) / 60_000)) : null;
-  const best = plan?.options[0] ?? null;
   const errors = PLAN_SPORTS.filter(s => inp.sports.includes(s.id) && sports[s.id].error).map(s => s.label);
 
   const result = !plan ? (
@@ -145,32 +147,25 @@ export default function PlanView() {
     </Empty>
   );
 
+  const source = (
+    <p className="px-1 text-[11px] text-zinc-500">
+      Con las cuotas ya leídas{inp.book !== 'all' ? ` de ${inp.book}` : ''}{mins !== null ? `, de hace ${mins} min` : ''}. Esports no entra: no tiene recomendaciones.{errors.length ? ` No se pudo cargar: ${errors.join(', ')}.` : ''}
+    </p>
+  );
+
   return (
-    <div className="bk-moderno pg flex flex-col gap-5">
-      <PageHeader title="Plan" subtitle="Elige cuánto, a qué cuota y cuándo: te damos la apuesta más probable para llegar." />
-      {best && (
-        <button type="button" onClick={() => document.getElementById('plan-resultado')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-          className={`${panelCls} -mt-2 flex cursor-pointer items-center gap-3 px-4 py-3 text-left transition hover:bg-zinc-900 xl:hidden`}>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[11px] text-zinc-500">Tu mejor apuesta ahora</span>
-            <span className="block truncate text-sm font-semibold text-zinc-50">
-              <span className="text-[var(--tv-mark)] tnum">{pct(best.p)}</span> · cuota <span className="tnum">{odd(best.price)}</span> · cobras <span className="text-emerald-400 tnum">{money(best.toReturn, cur)}</span>
-            </span>
-          </span>
-          <ChevronDown size={18} className="shrink-0 text-zinc-400" />
-        </button>
-      )}
-      <div className="grid gap-5 xl:grid-cols-[340px_minmax(0,1fr)] xl:items-start">
-        <div className="flex flex-col gap-2">
-          <PlanSetup inp={inp} set={set} custom={custom} setCustom={setCustom} balance={wallet.balance}
+    <div className="bk-moderno pg flex flex-col gap-4 xl:gap-5">
+      <PageHeader title="Plan" subtitle={phone ? undefined : 'Elige cuánto, a qué cuota y cuándo: te damos la apuesta más probable para llegar.'} className="max-xl:mb-0" />
+      <div className="grid gap-4 xl:grid-cols-[340px_minmax(0,1fr)] xl:items-start xl:gap-5">
+        <div className="flex min-w-0 flex-col gap-2">
+          <PlanSetup inp={inp} set={set} custom={custom} setCustom={setCustom} balance={wallet.balance} compact={!wide}
             target={target} toReturn={budget && target !== null ? budget + target : null} counts={counts} leagues={leagues} loading={loading} />
-          <p className="px-1 text-[11px] text-zinc-500">
-            Con las cuotas ya leídas{inp.book !== 'all' ? ` de ${inp.book}` : ''}{mins !== null ? `, de hace ${mins} min` : ''}. Esports no entra: no tiene recomendaciones.{errors.length ? ` No se pudo cargar: ${errors.join(', ')}.` : ''}
-          </p>
+          {wide && source}
         </div>
-        <div id="plan-resultado" className="flex min-w-0 scroll-mt-24 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
           {mixed.length > 0 && <MixContext.Provider value={mix}><MixCard legs={mixed} budget={budget ?? 0} onClear={() => setMixed([])} /></MixContext.Provider>}
           <MixContext.Provider value={mix}>{result}</MixContext.Provider>
+          {!wide && source}
           <PlayNotice />
           {isAdmin && <ComboCheck />}
         </div>

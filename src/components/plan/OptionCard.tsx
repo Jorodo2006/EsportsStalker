@@ -116,12 +116,12 @@ export function BestCard({ plan, ticket, tag }: { plan: Plan; ticket: Ticket; ta
   const combo = ticket.legs.length > 1;
   return (
     <section className={cn(panelCls, 'flex flex-col gap-4 p-4 sm:p-5')} aria-label="La mejor opción">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[15px] font-semibold text-zinc-50">La más probable · {combo ? `combinada de ${ticket.legs.length}` : 'sencilla'}{ticket.legs[0]?.book ? ` en ${ticket.legs[0].book}` : ''}</h2>
-          {tag && <Badge tone="success">{tag}</Badge>}
+      <header className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-zinc-50">La más probable{tag && <Badge tone="success">{tag}</Badge>}</h2>
+          <p className="mt-0.5 text-xs text-zinc-400">{combo ? `Combinada de ${ticket.legs.length}` : 'Sencilla'}{ticket.legs[0]?.book ? ` en ${ticket.legs[0].book}` : ''}</p>
         </div>
-        <Badge tone={TONE[risk.level]}>Riesgo {risk.level}</Badge>
+        <Badge tone={TONE[risk.level]} className="shrink-0">Riesgo {risk.level}</Badge>
       </header>
       <Figures ticket={ticket} big />
       <Bar p={ticket.p} />

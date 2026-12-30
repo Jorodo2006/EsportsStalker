@@ -28,6 +28,7 @@ import { JoinPrompt } from '@/components/MemberOnly';
 import { Button, Card, PageHeader } from '@/components/ui';
 import { ScreenGuard } from '@/components/ScreenGuard';
 import { Notifier } from '@/components/Notifier';
+import { ControlCenter } from '@/components/ControlCenter';
 import { SearchDialog, useSearchShortcut } from '@/components/Search';
 import { AlertsBell, WatchSync } from './components/Alerts';
 import { countScreen, screenOf } from '@/lib/usage';
@@ -115,15 +116,18 @@ export default function App() {
     return () => ro.disconnect();
   }, []);
   const lastY = useRef(0);
+  // Arriba del todo la cabecera es transparente y se funde con el degradado del fondo; en cuanto algo pasa por debajo, lleva su cristal
+  const [scrolled, setScrolled] = useState(false);
   const onMainScroll = useCallback((e: React.UIEvent<HTMLElement>) => {
     const y = e.currentTarget.scrollTop;
     const dy = y - lastY.current;
+    setScrolled(y > 4);
     if (y < 60) setHideHead(false);
     else if (dy > 10) setHideHead(true);
     else if (dy < -10) setHideHead(false);
     if (Math.abs(dy) > 10 || y < 60) lastY.current = y;
   }, []);
-  useEffect(() => { setHideHead(false); lastY.current = 0; }, [app, view]);
+  useEffect(() => { setHideHead(false); setScrolled(false); lastY.current = 0; }, [app, view]);
 
   // Cada partido se abre en su dirección, con el día de España en el que lo lista su servicio; los de LoL, enteros
   const focus = (id: string, date: string) => openGame(id, madridDay(date));
@@ -152,16 +156,16 @@ export default function App() {
             info: [g.orgName, g.status].filter(Boolean).join(' · '), open: () => focus(g.id, g.date)
           }));
 
-  // Selector de app del móvil: control segmentado; la elegida en gris claro y cada una con el punto de su color
+  // Selector de deporte del móvil: cada uno con su icono de su color encima del nombre, el elegido en claro y los partidos en juego en una
+  // burbuja roja en la esquina (sh-deportes de aspecto.css)
   const appTabs = (
-    <div className="grid grid-cols-5 gap-0.5 rounded-xl bg-white/[.04] p-1 ring-1 ring-inset ring-white/[.08]" role="tablist" aria-label="App">
-      {APPS.map(({ id, label, color }) => (
+    <div className="sh-deportes" role="tablist" aria-label="Deporte">
+      {APPS.map(({ id, label, color, icon: Icon }) => (
         <button key={id} role="tab" aria-selected={app === id} onClick={() => switchApp(id)} onPointerEnter={() => preloadPage(view === 'players' || view === 'bets' ? view : 'matches', id)} data-app={id}
-          className={cn('flex h-8 min-w-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1 text-xs font-medium transition sm:gap-1.5 sm:px-2 sm:text-[13px]',
-            app === id ? 'bg-white/[.1] font-semibold text-zinc-50 ring-1 ring-inset ring-white/[.1]' : 'text-zinc-400 hover:text-zinc-100')}>
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />
-          <span className="truncate">{label}</span>
-          {!!live[id] && <span className="text-nota font-semibold text-directo tnum">{live[id]}</span>}
+          className={cn('sh-dep', app === id && 'is-on')}>
+          <span className="grid h-[18px] place-items-center" style={{ color }}><Icon size={17} /></span>
+          <span className="max-w-full truncate">{label}</span>
+          {!!live[id] && <span className="sh-dep-n" title={`${live[id]} en juego`}>{live[id]}</span>}
         </button>
       ))}
     </div>
@@ -180,27 +184,23 @@ export default function App() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* relative: los textos para lectores de pantalla (sr-only) son absolutos y, sin él, alargan el documento: salía un segundo scroll */}
         <main ref={mainRef} onScroll={onMainScroll} style={{ '--head': hideHead ? '0px' : `${headH}px` } as React.CSSProperties} className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-        <header ref={headRef} className={cn('sh-barra sticky top-0 z-30 shrink-0 px-3 pt-[env(safe-area-inset-top)] transition-transform duration-200 lg:static lg:px-5 lg:pt-0', hideHead && 'max-lg:-translate-y-full')}>
+        <header ref={headRef} className={cn('sh-barra sticky top-0 z-30 shrink-0 px-3 pt-[env(safe-area-inset-top)] lg:static lg:px-5 lg:pt-0', scrolled && 'is-pegada', hideHead && 'max-lg:-translate-y-full')}>
           <div className="mx-auto hidden h-16 max-w-[1680px] items-center gap-4 lg:flex">
             <button onClick={openSearch} title="Buscar equipos, jugadores y competiciones (Ctrl+K)" className="sh-buscar">
               <Search size={16} className="shrink-0" /><span className="min-w-0 flex-1 truncate">Buscar equipos, jugadores y competiciones</span><span className="sh-tecla">Ctrl K</span>
             </button>
             <div id="barra-modos" className="ml-auto flex min-w-0 items-center" />
           </div>
-          <div className="flex h-12 items-center gap-2 lg:hidden">
-            <Logo />
+          <div className="flex h-[58px] items-center gap-1.5 lg:hidden">
+            <Logo admin={isAdmin} />
             {member ? <WalletChip onClick={() => go('bets')} /> : (
-              <Button className="ml-auto" onClick={() => askLogin()}>Entrar</Button>
+              <Button className="ml-auto h-[42px] rounded-xl px-4" onClick={() => askLogin()}>Entrar</Button>
             )}
-            <button onClick={openSearch} title="Buscar" aria-label="Buscar"
-              className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-[10px] bg-white/[.04] text-zinc-300 ring-1 ring-inset ring-white/[.08] transition hover:bg-white/[.08] hover:text-zinc-50">
-              <Search size={16} />
-            </button>
-            <AlertsBell />
-            <button onClick={() => go('account')} title="Tu cuenta" aria-label="Tu cuenta" aria-current={view === 'account' || view === 'settings' || view === 'admin' || view === 'telegram'}
-              className={cn('grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-[10px] transition',
-                view === 'account' || view === 'settings' || view === 'admin' || view === 'telegram' ? 'bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-400/40' : 'bg-white/[.04] text-zinc-300 ring-1 ring-inset ring-white/[.08] hover:bg-white/[.08] hover:text-zinc-50')}>
-              <CircleUser size={16} />
+            <button onClick={openSearch} title="Buscar" aria-label="Buscar" className="sh-boton"><Search size={20} /></button>
+            <AlertsBell className="sh-boton" />
+            <ControlCenter className="sh-boton" />
+            <button onClick={() => go('account')} title="Tu cuenta" aria-label="Tu cuenta" aria-current={view === 'account' || (!isAdmin && (view === 'settings' || view === 'admin' || view === 'telegram'))} className="sh-boton">
+              <CircleUser size={20} />
             </button>
           </div>
           <div className="pb-2 lg:hidden">{appTabs}</div>
@@ -239,11 +239,11 @@ export default function App() {
           <FooterJuego className={cn('mt-6', !wide && slip.length > 0 && 'pb-16')} inner="max-w-[1680px] px-3 lg:px-5" />
         </main>
 
-        <nav className="sh-abajo flex shrink-0 justify-between px-0.5 pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <nav className="sh-abajo flex shrink-0 justify-between gap-0.5 lg:hidden">
           {NAV.map(({ view: v, label, icon: Icon }) => (
             <button key={v} onClick={() => go(v)} onPointerEnter={() => preloadPage(v, app)} aria-current={view === v}
-              className={cn('flex min-w-[44px] flex-auto cursor-pointer flex-col items-center gap-1 py-2 text-[10px] font-medium max-[349px]:text-[9px] min-[420px]:text-[11px]', view === v ? 'text-zinc-50' : 'text-zinc-500')}>
-              <span className="sh-abajo-i"><Icon size={19} /></span>
+              className="sh-abajo-b">
+              <Icon size={19} />
               <span className="flex items-center gap-1 whitespace-nowrap">{shortNav(navLabel(app, v, label))}{v === 'friends' && member && <FriendsBadge />}</span>
             </button>
           ))}
@@ -255,15 +255,24 @@ export default function App() {
       {!wide && <Coupon />}
       <Notifier />
       {toastMsg && (
-        <div className="fixed bottom-20 left-1/2 z-[60] w-max max-w-[90vw] -translate-x-1/2 rounded-xl border border-white/[.1] bg-[#141a24]/85 px-4 py-2.5 text-sm shadow-xl shadow-black/50 backdrop-blur-xl lg:bottom-5">{toastMsg}</div>
+        <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-[60] w-max max-w-[90vw] -translate-x-1/2 rounded-xl border border-white/[.1] bg-[#141a24]/85 px-4 py-2.5 text-sm shadow-xl shadow-black/50 backdrop-blur-xl lg:bottom-5">{toastMsg}</div>
       )}
     </div>
   );
 }
 
-// El logo (public/logo.png, con fondo transparente): el icono y el nombre
-function Logo({ big }: { big?: boolean }) {
-  return <img src="/logo.png" alt="Sharpex" className={cn('block w-auto shrink-0', big ? 'h-7' : 'h-6')} />;
+// El logo (public/logo.png, con fondo transparente): el icono y el nombre. En la cabecera de los móviles más estrechos (menos de 380 px), sólo el
+// icono (logo-mark.png): con el nombre, el saldo salía cortado
+// En la cabecera del móvil, por debajo de 380 px sólo el icono, para que el saldo quepa entero; a un administrador, que lleva un botón
+// más (el centro de control), ya por debajo de 430 px
+function Logo({ big, admin }: { big?: boolean; admin?: boolean }) {
+  if (big) return <img src="/logo.png" alt="Sharpex" className="block h-7 w-auto shrink-0" />;
+  return (
+    <>
+      <img src="/logo.png" alt="Sharpex" className={cn('block h-6 w-auto shrink-0', admin ? 'max-[429px]:hidden' : 'max-[379px]:hidden')} />
+      <img src="/logo-mark.png" alt="Sharpex" className={cn('hidden h-9 w-9 shrink-0', admin ? 'max-[429px]:block' : 'max-[379px]:block')} />
+    </>
+  );
 }
 
 // Cuántos pronósticos esperan en la bandeja de Telegram (sólo se pinta a un administrador)
@@ -288,7 +297,7 @@ function Sidebar({ live }: { live: Record<AppId, number> }) {
   const jump = (id: string) => { go('matches'); setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0); };
   return (
     <aside className="sh-lateral hidden w-[244px] shrink-0 flex-col overflow-hidden lg:flex">
-      <div className="flex h-16 shrink-0 items-center justify-between gap-2 pl-5 pr-3"><Logo big /><AlertsBell /></div>
+      <div className="flex h-16 shrink-0 items-center justify-between gap-2 pl-5 pr-3"><Logo big /><div className="flex items-center gap-1.5"><ControlCenter /><AlertsBell /></div></div>
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 pb-3 pt-2 no-scrollbar">
         <div>
           {label('Deportes')}
@@ -408,13 +417,13 @@ function WalletChip({ onClick }: { onClick: () => void }) {
   const noBank = !!settings && !settings.initialBankroll;
   return (
     <button onClick={noBank ? () => go('account') : onClick} title={`Beneficio total ${money(w.profit, cur, true)} · en juego ${money(w.inPlay, cur)}`}
-      className="ml-auto flex h-9 min-w-0 shrink cursor-pointer items-center gap-2 rounded-[10px] bg-white/[.04] px-2.5 ring-1 ring-inset ring-white/[.08] transition hover:bg-white/[.08]">
+      className="sh-cartera-m ml-auto">
       <Wallet size={15} className="hidden shrink-0 text-zinc-400 min-[400px]:block" />
       <span className="flex min-w-0 flex-col items-start leading-tight">
-        <span className="text-[11px] text-zinc-500">{noBank ? 'Cartera' : 'Saldo'}</span>
+        <span className="text-[11px] text-zinc-400">{noBank ? 'Cartera' : 'Saldo'}</span>
         {noBank
           ? <span className="max-w-full truncate text-[13px] font-medium text-amber-300">Pon tu banca</span>
-          : <span className="max-w-full truncate text-[13px] font-semibold text-zinc-50 tnum">{money(w.balance, cur)}</span>}
+          : <span className="max-w-full truncate text-[15px] font-bold leading-5 text-zinc-50 tnum">{money(w.balance, cur)}</span>}
       </span>
     </button>
   );

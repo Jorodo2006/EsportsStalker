@@ -116,8 +116,16 @@
   .bk-moderno .ui-lado-cab { padding: 12px 14px 10px; }
   .bk-moderno .ui-lado-cuerpo { padding: 2px 14px 14px; }
   .bk-moderno .ui-lado-p { font-size: 28px; }
-  .bk-moderno .ui-chip { height: 38px; padding: 0 12px; font-size: 13px; }
-  .bk-moderno .ui-seg { padding: 9px 12px; font-size: 13px; }
+  .bk-moderno .ui-chip { height: 36px; padding: 0 12px; font-size: 13px; }
+  .bk-moderno .ui-seg { padding: 8px 11px; font-size: 13px; }
+  /* Todo lo que va encima de los partidos, más bajo: el título de las pantallas, el selector de sección, la tira de días y los interruptores */
+  .bk-moderno .ui-h1 { font-size: 28px; }
+  .bk-moderno .ui-h1-sub { margin-top: 6px; font-size: 14px; }
+  .bk-moderno .ui-modo { min-height: 40px; font-size: 13px; }
+  .bk-moderno .ui-dia { height: 38px; padding: 0 11px; font-size: 14px; }
+  .bk-moderno .ui-flecha { width: 38px; height: 38px; }
+  .bk-moderno .ui-toggle { height: 36px; gap: 6px; padding: 0; font-size: 13px; }
+  .bk-moderno .ui-comp-t { font-size: 20px; line-height: 26px; }
   .bk-moderno .ui-tvtabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .bk-moderno .ui-tvtabs::-webkit-scrollbar { display: none; }
 }

@@ -12,6 +12,7 @@ import { Button, chip, Empty, ErrorBox, Loading, panelCls, PlayNotice, ScrollRow
 import { BookIcon, BookTag } from '@/components/BookIcon';
 import { MatchDuo, useMatchFaces } from '@/components/MatchFaces';
 import { PickAvatar } from '@/components/PickParts';
+import { useMedia } from '@/lib/use-media';
 
 const SPORT: Record<string, string> = { basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', lol: 'Esports' };
 const SPORTS = ['all', 'football', 'basket', 'tennis'] as const;
@@ -30,14 +31,19 @@ export function Bet365Edges() {
   const list = sport === 'all' ? all : all.filter(m => m.match.sport === sport);
   const count = (s: SportF) => (s === 'all' ? all.length : all.filter(m => m.match.sport === s).length);
   const faces = useMatchFaces(list.map(m => ({ match: m.match, keys: m.edges.map(e => e.key) })));
+  // En el teléfono, arriba sólo los filtros y la explicación debajo de la lista: así lo primero que se ve es la lista
+  const phone = !useMedia('(min-width: 640px)');
+  const about = (
+    <p className="text-[13px] leading-5 text-zinc-300">
+      Selecciones en las que <b>Bet365 paga un 8 % o más</b> que la mejor de Winamax y Betway. Bet365 se lee unas pocas veces al día y a
+      veces va tarde frente a las otras, que se leen cada pocos minutos: ahí puede haber valor. El <b>valor</b> se calcula con la
+      probabilidad de las otras casas sin su margen, no con el modelo de Sharpex.
+    </p>
+  );
   return (
     <div className="flex flex-col gap-4">
-      <section className={cn(panelCls, 'flex flex-col gap-3 p-4')}>
-        <p className="text-[13px] leading-5 text-zinc-300">
-          Selecciones en las que <b>Bet365 paga un 8 % o más</b> que la mejor de Winamax y Betway. Bet365 se lee unas pocas veces al día y a
-          veces va tarde frente a las otras, que se leen cada pocos minutos: ahí puede haber valor. El <b>valor</b> se calcula con la
-          probabilidad de las otras casas sin su margen, no con el modelo de Sharpex.
-        </p>
+      <section className={cn('flex flex-col gap-3', !phone && cn(panelCls, 'p-4'))}>
+        {!phone && about}
         <ScrollRow className="gap-2" role="group" aria-label="Deporte">
           {SPORTS.map(k => (
             <button key={k} type="button" className={chip(sport === k)} aria-pressed={sport === k} onClick={() => setSport(k)}>
@@ -52,6 +58,7 @@ export function Bet365Edges() {
           Sólo cuentan sus cuotas de menos de 3 h: se leen por la mañana y antes de cada partido.
         </Empty>
       ) : list.map(m => <MatchEdges key={`${m.match.a.name}|${m.match.b.name}|${m.match.start}`} m={m} faces={faces} />)}
+      {phone && <section className={cn(panelCls, 'p-4')}>{about}</section>}
       <p className="text-xs leading-5 text-zinc-500">
         Comprueba la cuota en Bet365 antes de apostar: puede haber cambiado desde la lectura. Una diferencia muy grande suele ser una línea mal
         emparejada, por eso no salen las de más de un 50 %. <PlayNotice />

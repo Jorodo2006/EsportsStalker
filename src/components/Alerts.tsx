@@ -136,7 +136,7 @@ export function AlertsBell({ className }: { className?: string }) {
         <Bell size={16} />
         {unread > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded bg-amber-500 px-1 text-center text-[10px] font-semibold leading-4 text-zinc-950 tnum">{unread > 9 ? '9+' : unread}</span>}
       </button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Avisos de cuotas">
+      <Dialog open={open} onClose={() => setOpen(false)} title="Avisos de cuotas" portal>
         {!q.data?.list.length ? (
           <Empty icon={<Bell size={20} />}>
             <p>

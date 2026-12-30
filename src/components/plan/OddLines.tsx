@@ -10,6 +10,7 @@ import type { OddLine, OddLineMatch } from '@/lib/types';
 import { Badge, chip, Empty, ErrorBox, Loading, panelCls, PlayNotice, ScrollRow } from '@/components/ui';
 import { BookIcon } from '@/components/BookIcon';
 import { CheckButtons } from '@/components/plan/CheckButtons';
+import { useMedia } from '@/lib/use-media';
 
 const SPORT: Record<string, string> = { basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol' };
 const LEAGUE: Record<string, string> = { nba: 'NBA', wnba: 'WNBA', nbl: 'NBL', euroleague: 'Euroliga', eurocup: 'EuroCup' };
@@ -27,13 +28,18 @@ export function OddLines() {
   const all = (data?.list ?? []).filter(m => !started.match(m.match));
   const list = sport === 'all' ? all : all.filter(m => m.match.sport === sport);
   const count = (s: SportF) => all.filter(m => s === 'all' || m.match.sport === s).reduce((n, m) => n + m.lines.length, 0);
+  // En el teléfono, arriba sólo los filtros y la explicación debajo de la lista: así lo primero que se ve es la lista
+  const phone = !useMedia('(min-width: 640px)');
+  const about = (
+    <p className="text-[13px] leading-5 text-zinc-300">
+      Sitios en los que una casa tiene una línea o una cuota <b>muy distinta</b> de las otras en lo mismo. Puede ser un error de la casa, una
+      noticia que las otras todavía no tienen o una lectura nuestra mal hecha. <b>No son recomendaciones:</b> ábrela en las casas antes de nada.
+    </p>
+  );
   return (
     <div className="flex flex-col gap-4">
-      <section className={cn(panelCls, 'flex flex-col gap-3 p-4')}>
-        <p className="text-[13px] leading-5 text-zinc-300">
-          Sitios en los que una casa tiene una línea o una cuota <b>muy distinta</b> de las otras en lo mismo. Puede ser un error de la casa, una
-          noticia que las otras todavía no tienen o una lectura nuestra mal hecha. <b>No son recomendaciones:</b> ábrela en las casas antes de nada.
-        </p>
+      <section className={cn('flex flex-col gap-3', !phone && cn(panelCls, 'p-4'))}>
+        {!phone && about}
         <ScrollRow className="gap-2" role="group" aria-label="Deporte">
           {SPORTS.map(k => (
             <button key={k} type="button" className={chip(sport === k)} aria-pressed={sport === k} onClick={() => setSport(k)}>
@@ -46,6 +52,7 @@ export function OddLines() {
       {isLoading ? <Loading label="Comparando las líneas de las casas…" /> : error ? <ErrorBox error={error} /> : !list.length ? (
         <Empty>Ahora mismo las casas coinciden{sport !== 'all' ? ` en ${SPORT[sport].toLowerCase()}` : ''}. Sólo se comparan lecturas de menos de 3 h y hechas con menos de hora y media entre ellas.</Empty>
       ) : list.flatMap(m => m.lines.map(x => <LineCard key={`${m.match.a.name}|${m.match.start}|${x.id}`} m={m} x={x} />))}
+      {phone && <section className={cn(panelCls, 'p-4')}>{about}</section>}
       <p className="text-xs leading-5 text-zinc-500">Las casas pueden anular una apuesta hecha en una cuota claramente equivocada. <PlayNotice /></p>
     </div>
   );

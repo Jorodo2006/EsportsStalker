@@ -71,10 +71,11 @@ export function GamesSkeleton({ app }: { app: Sport }) {
 }
 
 const SPORT: Record<Sport, string> = { basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', lol: 'Partidos' };
-const Title = ({ text, lines = 1 }: { text: string; lines?: number }) => (
+// noPhone: la explicación no sale en el teléfono (el Plan)
+const Title = ({ text, lines = 1, noPhone }: { text: string; lines?: number; noPhone?: boolean }) => (
   <div className="min-w-0">
     <p className="text-2xl font-semibold tracking-tight">{text}</p>
-    <span className="mt-1 block">{times(lines).map(i => <span key={i} className={cn('flex h-5 items-center', i > 0 && 'sm:hidden')}><Bar className={i && i === lines - 1 ? 'h-3 w-32' : 'h-3 w-52 max-w-full'} /></span>)}</span>
+    <span className={cn('mt-1 block', noPhone && 'max-sm:hidden')}>{times(lines).map(i => <span key={i} className={cn('flex h-5 items-center', i > 0 && 'sm:hidden')}><Bar className={i && i === lines - 1 ? 'h-3 w-32' : 'h-3 w-52 max-w-full'} /></span>)}</span>
   </div>
 );
 
@@ -133,15 +134,21 @@ export function PageSkeleton({ view, app, match, param }: { view: View; app: Spo
   const table = view === 'players' && app !== 'lol', narrow = view === 'players' && (app === 'tennis' || app === 'mma');
   return (
     <div className={cn(narrow && 'mx-auto max-w-4xl')}>
-      <div className="mb-6 flex flex-col gap-4">
-        <Title text={text as string} lines={lines as number} />
+      <div className={cn('mb-6 flex flex-col gap-4', view === 'plan' && 'max-xl:mb-4')}>
+        <Title text={text as string} lines={lines as number} noPhone={view === 'plan'} />
         {view === 'players' && app !== 'football' && <div className="flex flex-wrap gap-2"><Bar className="h-10 w-36 rounded-lg sm:h-9" /><Bar className="h-10 w-64 max-w-full sm:h-9" /></div>}
         {view === 'bets' && <Bar className="h-[124px] w-full sm:h-9 sm:w-[749px] sm:max-w-full" />}
       </div>
       {view === 'players' && app === 'football' && <div className="mb-4 flex flex-col gap-4 pt-4"><Bar className="h-9 rounded-lg sm:h-8" /><Bar className="h-[204px] opacity-60 sm:h-[70px]" /></div>}
       {!table && view !== 'account' && view !== 'settings' && view !== 'friends' && view !== 'plan' && view !== 'players' && <Bar className="-mt-2 mb-5 h-9 w-60 max-w-full rounded-lg sm:h-8" />}
       {table ? <RowsSkeleton height={app === 'football' ? 'h-[36.5px]' : undefined} /> : view === 'players' ? null
-        : view === 'plan' || view === 'friends' ? <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)]"><Panels heights={[420]} /><Panels heights={[260]} /></div>
+        : view === 'plan' ? (
+          <div className="grid gap-4 xl:grid-cols-[340px_minmax(0,1fr)] xl:gap-5">
+            <Wait className="flex flex-col"><div aria-hidden className="h-[325px] rounded-xl border border-zinc-800 bg-surface xl:h-[420px]"><div className="p-5"><Bar className="h-3.5 w-32 bg-zinc-800" /></div></div></Wait>
+            <Panels heights={[260]} />
+          </div>
+        )
+        : view === 'friends' ? <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)]"><Panels heights={[420]} /><Panels heights={[260]} /></div>
           : <Panels heights={view === 'legal' ? [900] : view === 'bets' ? [260, 300] : [190, 230, 260]} />}
     </div>
   );

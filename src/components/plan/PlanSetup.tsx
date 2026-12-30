@@ -1,7 +1,9 @@
 // Lo que elige el usuario para el plan, en pasos cortos: cuánto, cómo (combinada, sencilla o personalizada: cuántas selecciones y a
 // qué cuota cada una), a qué cuota, cuándo empiezan los partidos, qué deportes (y qué competiciones de cada uno) y en qué casa. Cada
-// paso enseña al momento qué supone lo elegido
+// paso enseña al momento qué supone lo elegido. En el móvil (compact) los tres primeros van apretados y los demás, plegados en «Más
+// ajustes», para que la mejor apuesta salga en la primera pantalla
 import { useState, type ReactNode } from 'react';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { useCurrency } from '@/lib/app-context';
 import { cn, money, odd } from '@/lib/format';
 import { leagueKey, MAX_LEGS, parseOdds, WINDOWS, type PlanMode, type PlanSport } from '@/lib/plan';
@@ -34,9 +36,9 @@ export const MIN_RELS = [{ value: 45, label: 'Cualquiera' }, { value: 60, label:
 const LEG_COUNTS = Array.from({ length: MAX_LEGS - 1 }, (_, i) => i + 2);
 const hoursLabel = (h: number) => (h === 48 ? '48 h' : h === 24 ? '24 h' : `${h} h`);
 
-function Step({ n, title, children, aside }: { n: number; title: string; children: ReactNode; aside?: ReactNode }) {
+function Step({ n, title, children, aside, tight }: { n: number; title: string; children: ReactNode; aside?: ReactNode; tight?: boolean }) {
   return (
-    <section className="flex flex-col gap-2.5 px-4 py-4">
+    <section className={cn('flex flex-col px-4', tight ? 'gap-2 py-3' : 'gap-2.5 py-4')}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-[13px] font-semibold text-zinc-100"><span className="mr-1.5 text-zinc-500 tnum">{n}</span>{title}</h2>
         {aside}
@@ -46,7 +48,7 @@ function Step({ n, title, children, aside }: { n: number; title: string; childre
   );
 }
 
-export function PlanSetup({ inp, set, custom, setCustom, balance, target, toReturn, counts, leagues, loading, className }: {
+export function PlanSetup({ inp, set, custom, setCustom, balance, target, toReturn, counts, leagues, loading, compact, className }: {
   inp: PlanInputs;
   set: (p: Partial<PlanInputs>) => void;
   custom: boolean; setCustom: (v: boolean) => void;
@@ -56,6 +58,7 @@ export function PlanSetup({ inp, set, custom, setCustom, balance, target, toRetu
   counts: Record<PlanSport, { matches: number; picks: number }>;
   leagues: Record<PlanSport, { league: string; picks: number; matches: number }[]>;
   loading: Record<PlanSport, boolean>;
+  compact?: boolean;
   className?: string;
 }) {
   const cur = useCurrency();
@@ -92,32 +95,42 @@ export function PlanSetup({ inp, set, custom, setCustom, balance, target, toRetu
   const chosen = PLAN_SPORTS.filter(s => inp.sports.includes(s.id));
   const anyLoading = chosen.some(s => loading[s.id]);
   const total = chosen.reduce((a, s) => a + counts[s.id].matches, 0);
+  const [more, setMore] = useState(false);
+  const moreSummary = [
+    `${hoursLabel(inp.hours)}${anyLoading ? '' : `, ${total} partido${total === 1 ? '' : 's'}`}`,
+    chosen.length === PLAN_SPORTS.length ? 'todos los deportes' : chosen.map(s => s.label).join(', '),
+    inp.book === 'all' ? 'todas las casas' : inp.book
+  ].join(' · ');
 
   return (
     <div className={cn(panelCls, 'pg-pasos flex flex-col divide-y divide-zinc-800/80', className)}>
-      <Step n={1} title="Cuánto apuestas">
-        <div className="relative">
-          <Input inputMode="decimal" value={inp.budget} onChange={e => set({ budget: e.target.value })} placeholder="20" autoComplete="off"
-            aria-label={`Dinero (${cur})`} aria-invalid={badBudget} className="pr-9 text-lg font-semibold tnum lg:text-base" />
-          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-zinc-500">{cur}</span>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {QUICK_MONEY.map(v => <button key={v} type="button" className={chip(budgetNum === v)} aria-pressed={budgetNum === v} onClick={() => set({ budget: String(v) })}>{v} {cur}</button>)}
-          {balance > 0 && <button type="button" className={chip(false)} onClick={() => set({ budget: String(Math.floor(balance * 100) / 100) })}>Mi cartera</button>}
+      <Step n={1} title="Cuánto apuestas" tight={compact} aside={compact && balance > 0 && (
+        <button type="button" className="cursor-pointer text-xs font-medium text-amber-300 hover:text-amber-200" onClick={() => set({ budget: String(Math.floor(balance * 100) / 100) })}>Mi cartera</button>
+      )}>
+        <div className={cn(compact && 'flex items-center gap-2')}>
+          <div className={cn('relative', compact && 'w-[7.5rem] shrink-0')}>
+            <Input inputMode="decimal" value={inp.budget} onChange={e => set({ budget: e.target.value })} placeholder="20" autoComplete="off"
+              aria-label={`Dinero (${cur})`} aria-invalid={badBudget} className="pr-9 text-lg font-semibold tnum lg:text-base" />
+            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-zinc-500">{cur}</span>
+          </div>
+          <div className={cn('flex gap-1.5', compact ? 'min-w-0 flex-1' : 'mt-2.5 flex-wrap')}>
+            {QUICK_MONEY.map(v => <button key={v} type="button" className={cn(chip(budgetNum === v), compact && 'flex-1 justify-center px-0')} aria-pressed={budgetNum === v} onClick={() => set({ budget: String(v) })}>{compact ? v : `${v} ${cur}`}</button>)}
+            {!compact && balance > 0 && <button type="button" className={chip(false)} onClick={() => set({ budget: String(Math.floor(balance * 100) / 100) })}>Mi cartera</button>}
+          </div>
         </div>
         {badBudget && <span className="text-xs text-rose-300" role="alert">Pon una cantidad mayor que 0, con 2 decimales como mucho.</span>}
         {budgetNum > 0 && balance > 0 && budgetNum > balance && <span className="text-xs text-amber-300">Es más de lo que tienes en la cartera ({money(balance, cur)}).</span>}
       </Step>
 
-      <Step n={2} title="Cómo">
+      <Step n={2} title="Cómo" tight={compact}>
         <div className={cn(segWrap, 'w-full')}>
           {MODES.map(m => <button key={m.value} type="button" aria-pressed={inp.mode === m.value} className={cn(seg(inp.mode === m.value), 'flex-1')} onClick={() => set({ mode: m.value })}>{m.label}</button>)}
         </div>
-        <p className="text-xs text-zinc-500">{MODES.find(m => m.value === inp.mode)!.hint}</p>
+        {!compact && <p className="text-xs text-zinc-500">{MODES.find(m => m.value === inp.mode)!.hint}</p>}
       </Step>
 
       {inp.mode === 'custom' ? (
-      <Step n={3} title="Selecciones y cuota de cada una">
+      <Step n={3} title="Selecciones y cuota de cada una" tight={compact}>
         <div className="flex flex-col gap-1.5">
           <span className="text-xs text-zinc-400">Cuántas selecciones</span>
           <div className={cn(segWrap, 'w-full')}>
@@ -153,7 +166,9 @@ export function PlanSetup({ inp, set, custom, setCustom, balance, target, toRetu
         )}
       </Step>
       ) : (
-      <Step n={3} title="A qué cuota quieres llegar">
+      <Step n={3} title="A qué cuota quieres llegar" tight={compact} aside={compact && toReturn !== null && (
+        <span className="text-xs text-zinc-400">cobras <span className="font-semibold text-emerald-400 tnum">{money(toReturn, cur)}</span></span>
+      )}>
         <div className={cn(segWrap, 'w-full')}>
           {QUICK_ODDS.map(o => {
             const on = !custom && oddsNum === o;
@@ -163,12 +178,23 @@ export function PlanSetup({ inp, set, custom, setCustom, balance, target, toRetu
         </div>
         {custom && <Input inputMode="decimal" value={inp.odds} onChange={e => set({ odds: e.target.value })} placeholder="2,50" autoComplete="off" aria-label="Cuota" aria-invalid={badOdds} />}
         {badOdds && <span className="text-xs text-rose-300" role="alert">Pon una cuota mayor que 1 (como mucho 50).</span>}
-        {target !== null && toReturn !== null && (
+        {!compact && target !== null && toReturn !== null && (
           <p className="text-xs text-zinc-400">Si sale, cobras <span className="font-semibold text-zinc-100 tnum">{money(toReturn, cur)}</span> <span className="text-emerald-400 tnum">(+{money(target, cur)})</span></p>
         )}
       </Step>
       )}
 
+      {compact && (
+        <button type="button" onClick={() => setMore(!more)} aria-expanded={more}
+          className="flex w-full cursor-pointer items-center gap-2.5 px-4 py-3 text-left text-[13px] transition hover:bg-white/[.03]">
+          <SlidersHorizontal size={15} className="shrink-0 text-zinc-400" />
+          <span className="shrink-0 font-semibold text-zinc-100">Más ajustes</span>
+          <span className="min-w-0 flex-1 truncate text-xs text-zinc-500">{moreSummary}</span>
+          <ChevronDown size={16} className={cn('shrink-0 text-zinc-500 transition', more && 'rotate-180')} />
+        </button>
+      )}
+
+      {(!compact || more) && <>
       <Step n={4} title="Cuándo empiezan" aside={<span className="text-[11px] text-zinc-500">{anyLoading ? 'buscando…' : `${total} partido${total === 1 ? '' : 's'}`}</span>}>
         <div className={cn(segWrap, 'w-full')}>
           {WINDOWS.map(h => <button key={h} type="button" aria-pressed={inp.hours === h} className={cn(seg(inp.hours === h), 'flex-1')} onClick={() => set({ hours: h })}>{hoursLabel(h)}</button>)}
@@ -214,6 +240,7 @@ export function PlanSetup({ inp, set, custom, setCustom, balance, target, toRetu
           ? 'Con la mejor cuota de cada casa. Una combinada sale entera de una sola casa: no se pueden mezclar casas en el mismo boleto.'
           : `Sólo con las cuotas de ${inp.book}, calculado con ellas: la probabilidad y el valor se pueden comprobar en su web.`}</p>
       </Step>
+      </>}
     </div>
   );
 }

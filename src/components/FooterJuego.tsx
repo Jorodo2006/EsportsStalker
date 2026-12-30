@@ -1,6 +1,7 @@
 // Pie con los avisos de juego, al final de la entrada y de cada pantalla de la app. Con los colores del tema, como el resto:
 // tiene que leerse, no gritar. Tres columnas (qué es Sharpex con el «+18», juego seguro y ayuda) y abajo que no es un operador.
-// El +18 (AgeBadge) es el único toque de rojo.
+// El +18 (AgeBadge) es el único toque de rojo. Sin fondo propio, sólo con una línea fina encima: va sobre el degradado del fondo, como
+// la cabecera (con fondo opaco se veía el corte con la pantalla).
 // Sin los sellos «Juego Seguro» ni «Juego Autorizado» de la DGOJ ni logos de medios de pago: son de operadores con licencia,
 // y Sharpex no lo es.
 import type { ReactNode } from 'react';
@@ -15,7 +16,7 @@ const FEJAR_URL = 'https://www.fejar.org';
 // inner: ancho y márgenes del contenido, los mismos que los de la pantalla en la que va, para que quede alineado con ella
 export function FooterJuego({ className, inner = 'max-w-6xl px-5 sm:px-10' }: { className?: string; inner?: string }) {
   return (
-    <footer className={cn('shrink-0 border-t border-zinc-800 bg-zinc-950', className)}>
+    <footer className={cn('shrink-0 border-t border-white/[.06]', className)}>
       <div className={cn('mx-auto w-full', inner)}>
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 py-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-12">
           <div className="col-span-2 lg:col-span-1">

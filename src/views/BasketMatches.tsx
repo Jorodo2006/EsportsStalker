@@ -37,8 +37,9 @@ import './basket/moderno.css';
 const ORDER: BasketLeagueId[] = ['nba', 'euroleague', 'eurocup', 'nbl', 'wnba'];
 const stateOf = (g: BasketGame): MatchState => (g.state === 'in' ? 'live' : g.state);
 type Mode = 'games' | 'picks' | 'news';
-const GROUPS: [GroupBy, string, string][] = [
-  ['league', 'Competición', 'Partidos agrupados por competición'], ['round', 'Jornada', 'Jornada completa de cada competición, con los partidos de madrugada'], ['hour', 'Horario', 'Todos los partidos por hora de inicio']
+// short: el nombre en el teléfono, para que la fila quepa con el interruptor de las cuotas
+const GROUPS: [GroupBy, string, string, string?][] = [
+  ['league', 'Competición', 'Partidos agrupados por competición', 'Liga'], ['round', 'Jornada', 'Jornada completa de cada competición, con los partidos de madrugada'], ['hour', 'Horario', 'Todos los partidos por hora de inicio']
 ];
 
 function loadSet(key: string) { try { return new Set<string>(JSON.parse(localStorage.getItem(key) || '[]')); } catch { return new Set<string>(); } }
@@ -139,13 +140,13 @@ export default function BasketMatches() {
       <FavoritesStrip />
       <StateFilterBar above={<DayStrip value={date} onChange={setDate} counts={round ? undefined : days.data} />} value={filter} onChange={setFilter} counts={counts}>
         <div role="group" aria-label="Agrupar los partidos" className={segWrap}>
-          {GROUPS.map(([k, label, title]) => (
-            <button key={k} type="button" title={title} aria-pressed={by === k} className={cn(seg(by === k), 'max-sm:px-2')} onClick={() => { setBy(k); try { localStorage.setItem('basket-group', k); } catch { /* sin almacenamiento */ } }}>{label}</button>
+          {GROUPS.map(([k, label, title, short]) => (
+            <button key={k} type="button" title={title} aria-pressed={by === k} className={cn(seg(by === k), 'max-sm:px-2')} onClick={() => { setBy(k); try { localStorage.setItem('basket-group', k); } catch { /* sin almacenamiento */ } }}>{short ? <><span className="sm:hidden">{short}</span><span className="max-sm:hidden">{label}</span></> : label}</button>
           ))}
         </div>
         <Toggle on={showOdds} onChange={v => { setShowOdds(v); try { localStorage.setItem('basket-odds', v ? '1' : '0'); } catch { /* sin almacenamiento */ } }} label="Cuotas" />
       </StateFilterBar>
-      {showOdds && (loading || !!all.length) && <p className="-mt-2 px-1 text-[13px] text-zinc-400">Cuotas de Winamax o, si no las tiene, de otra casa: pulsa una para añadirla al cupón. El porcentaje sale de esas cuotas, sin su margen.</p>}
+      {showOdds && (loading || !!all.length) && <p className="-mt-2 px-1 text-[13px] text-zinc-400 max-sm:hidden">Cuotas de Winamax o, si no las tiene, de otra casa: pulsa una para añadirla al cupón. El porcentaje sale de esas cuotas, sin su margen.</p>}
       {loading ? <GamesSkeleton app="basket" /> : failed ? <ErrorBox error={failed} />
         : !all.length ? <NoGames app="basket" text={`${noGamesText('basket', date)} Aquí salen la NBA, la Euroliga, la EuroCup, la NBL y la WNBA.`} next={nextDay} onDay={setDate} />
           : !shown.length ? <NoGames app="basket" text="Ningún partido de ese día con este filtro." onDay={setDate}><Button size="sm" variant="secondary" onClick={() => setFilter('all')}>Ver todos</Button></NoGames>
