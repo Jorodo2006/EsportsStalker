@@ -1,7 +1,7 @@
 // Cuotas de un partido de baloncesto, tenis o fútbol (Winamax y Betway, leídas por el lector de Docker, y Bet365 por OddsPapi): estado de cada casa,
 // botón para leerlas ya, y los mercados por periodo con la mejor cuota marcada. En hándicaps y totales se enseñan
 // primero las líneas más igualadas, que son las que se suelen apostar.
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
@@ -10,7 +10,8 @@ import type { AutoJob, BasketGame, EsportGame, MarketLine, MatchOdds, PriceHisto
 import { inSlip } from '@/lib/slip-has';
 import { BookHead, BookIcon, bookKey } from './BookIcon';
 import { LEAGUE_NAME } from '@/lib/basket-names';
-import { Button, Empty, ErrorBox, Loading, chip, oddBtn, panelCls } from './ui';
+import { Button, Empty, ErrorBox, Input, Loading, chip, oddBtn, panelCls } from './ui';
+import { GROUPS_STEP, groupMarkets, rowsOf, shortRows, type OddsRow } from '@/lib/odds-list';
 import { ODDS_FALLBACK, oddsMeta } from '@/lib/odds-live';
 import { oddsExplanation } from '@/lib/odds-window';
 import { askLogin, useMember } from './AuthGate';
@@ -94,6 +95,9 @@ export function SportOdds({ target, noNote }: { target: OddsTarget; noNote?: boo
   const member = useMember();
   const [job, setJob] = useState<AutoJob | null>(null);
   const [section, setSection] = useState('Partido');
+  // Los mercados se pintan de 15 en 15 (lib/odds-list.ts): todos a la vez congelaban el móvil
+  const [limit, setLimit] = useState(GROUPS_STEP), [query, setQuery] = useState(''), search = useDeferredValue(query);
+  const show = (n: string) => { setSection(n); setLimit(GROUPS_STEP); setQuery(''); };
   const m = target.match;
   // Cuando acaba cualquier lectura de este partido (también las automáticas), sus cuotas se vuelven a pedir. La nuestra se sigue
   // aparte, por su número (start)
@@ -106,11 +110,9 @@ export function SportOdds({ target, noNote }: { target: OddsTarget; noNote?: boo
   const stale = books.filter(b => isStale(data, b));
   const { pick, picked } = useOddsSlip(target, data), usable = useUsable(target, data);
 
-  const groups = useMemo(() => {
-    const out = new Map<string, MarketLine[]>();
-    for (const l of (data?.markets ?? []).filter(SECTIONS.find(s => s[0] === section)![1])) out.set(l.group, [...(out.get(l.group) ?? []), l]);
-    return [...out.entries()];
-  }, [data, section]);
+  const inSection = useMemo(() => (data?.markets ?? []).filter(SECTIONS.find(s => s[0] === section)![1]), [data, section]);
+  const total = useMemo(() => new Set(inSection.map(l => l.group)).size, [inSection]);
+  const groups = useMemo(() => groupMarkets(inSection, search), [inSection, search]);
   const counts = Object.fromEntries(SECTIONS.map(([n, f]) => [n, (data?.markets ?? []).filter(f).length]));
   // Cómo se han movido las cuotas: se vuelve a pedir cuando llegan cuotas nuevas (dataUpdatedAt)
   const hist = useQuery({
@@ -164,16 +166,22 @@ export function SportOdds({ target, noNote }: { target: OddsTarget; noNote?: boo
         {!noNote && <InPlayNote target={target} data={data} />}
         <div className="flex flex-wrap gap-1">
           {SECTIONS.filter(([n]) => counts[n]).map(([n]) => (
-            <button key={n} onClick={() => setSection(n)}
+            <button key={n} onClick={() => show(n)} aria-pressed={section === n}
               className={chip(section === n)}>
               {n} <span className={cn('font-mono tnum', section === n ? 'text-amber-200' : 'text-zinc-500')}>{counts[n]}</span>
             </button>
           ))}
         </div>
         {!target.started && !!stale.length && <p className="text-xs text-amber-300/90">Las cuotas de {stale.join(' y ')} son de {ageText(ageOf(data, stale[0])!)}: salen apagadas y no cuentan como la mejor, porque pueden haber cambiado. Bet365 se lee unas pocas veces al día.</p>}
+        {(total > GROUPS_STEP || inSection.some(l => l.outcomes.length > GROUPS_STEP)) && (
+          <Input type="search" value={query} onChange={e => { setQuery(e.target.value); setLimit(GROUPS_STEP); }} aria-label="Buscar en estas cuotas"
+            placeholder={section === 'Jugadores' ? 'Buscar jugador o mercado' : 'Buscar mercado'} className="sm:max-w-sm" />
+        )}
+        {!groups.length && <Empty>{search ? `No hay cuotas con «${search}» en este apartado.` : 'No hay cuotas en este apartado.'}</Empty>}
         <div className="grid grid-cols-1 gap-3 2xl:grid-cols-2">
-          {groups.map(([group, lines]) => <OddsCard key={group} group={group} lines={lines} books={books} stale={stale} moves={moves} onPick={pick} picked={picked} usable={usable} />)}
+          {groups.slice(0, limit).map(({ group, lines, rows }) => <OddsCard key={`${section}|${group}`} group={group} lines={lines} found={rows} books={books} stale={stale} moves={moves} onPick={pick} picked={picked} usable={usable} />)}
         </div>
+        {groups.length > limit && <Button variant="secondary" onClick={() => setLimit(limit + GROUPS_STEP)}>Ver {Math.min(GROUPS_STEP, groups.length - limit)} mercados más (quedan {groups.length - limit})</Button>}
       </>}
     </div>
   );
@@ -184,9 +192,10 @@ type PickOdd = (...x: OddArgs) => void;
 type IsPicked = (...x: OddArgs) => boolean;
 
 // Una tarjeta de mercado: filas de selecciones y una columna por casa. Clic: al cupón; las que ya están en él salen rellenas
+// found: con el buscador, sólo las filas que coinciden
 // usable: si la cuota de esa casa se puede añadir; si no, se ve pero no es un botón
-function OddsCard({ group, lines, books, stale, moves, onPick, picked, usable }: {
-  group: string; lines: MarketLine[]; books: string[]; stale: string[]; moves: Map<string, Move>; onPick: PickOdd; picked: IsPicked; usable: (book: string) => boolean;
+function OddsCard({ group, lines, found, books, stale, moves, onPick, picked, usable }: {
+  group: string; lines: MarketLine[]; found: OddsRow[] | null; books: string[]; stale: string[]; moves: Map<string, Move>; onPick: PickOdd; picked: IsPicked; usable: (book: string) => boolean;
 }) {
   // Las casas que cuentan para la mejor cuota y la probabilidad: sin las de lectura vieja
   const live = books.filter(b => !stale.includes(b));
@@ -199,18 +208,24 @@ function OddsCard({ group, lines, books, stale, moves, onPick, picked, usable }:
   const many = ['spread', 'total', 'team_total', 'corners', 'cards'].includes(typeOf(lines[0])) && lines.length > 3;
   const sorted = many ? lines.slice().sort((x, y) => gap(x) - gap(y)) : lines;
   const shown = all || !many ? (many ? sorted.slice().sort((x, y) => (x.line ?? 0) - (y.line ?? 0)) : sorted) : sorted.slice(0, 3).sort((x, y) => (x.line ?? 0) - (y.line ?? 0));
+  // Una lista larga (48 jugadores) empieza por las primeras filas. La probabilidad sale siempre del mercado entero
+  const full = found ?? rowsOf(shown), cut = all ? full : shortRows(full);
+  const calc = new Map([...new Set(cut.map(r => r.line))].map(l => {
+    const bests = l.outcomes.map(o => Math.max(0, ...live.map(b => o.prices[b] || 0)));
+    return [l, { bests, probs: fairProbs(l, bests) }] as const;
+  }));
+  const less = !many || !!found;
   return (
     <div className={cn(panelCls, 'overflow-hidden')}>
-      <div className="flex items-center gap-2 border-b border-zinc-800/70 px-4 py-2.5">
-        <h4 className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-zinc-50 lg:truncate" title={decEs(group)}>{decEs(group)}</h4>
+      <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-b border-zinc-800/70 px-3 py-2.5 sm:flex-nowrap">
+        <h4 className="min-w-0 basis-full text-[13px] font-semibold leading-snug text-zinc-50 sm:flex-1 sm:basis-0 lg:truncate" title={decEs(group)}>{decEs(group)}</h4>
         <span className="label-data w-11 text-right text-zinc-500" title="Probabilidad sin margen, con las mejores cuotas. Un guion: falta alguna opción del mercado y no se puede calcular">Prob.</span>
         {books.map(bk => <BookHead key={bk} name={bk} className="w-[72px]" />)}
       </div>
       <div className="divide-y divide-zinc-800">
-        {shown.map(l => {
-          const bests = l.outcomes.map(o => Math.max(0, ...live.map(b => o.prices[b] || 0)));
-          const probs = fairProbs(l, bests);
-          return l.outcomes.map((o, i) => (
+        {cut.map(({ line: l, i }) => {
+          const o = l.outcomes[i], { bests, probs } = calc.get(l)!;
+          return (
             <div key={l.key + o.id} className="flex items-center gap-2 px-3 py-1 hover:bg-zinc-900/70">
               <span className="min-w-0 flex-1 text-[13px] leading-snug text-zinc-200 lg:truncate" title={decEs(o.label)}>{decEs(o.label)}</span>
               <span className="w-11 text-right font-mono text-[11px] tnum text-zinc-400">{probs ? pct(probs[i]) : '–'}</span>
@@ -231,10 +246,11 @@ function OddsCard({ group, lines, books, stale, moves, onPick, picked, usable }:
                 );
               })}
             </div>
-          ));
+          );
         })}
       </div>
-      {many && <button onClick={() => setAll(!all)} className="w-full cursor-pointer border-t border-zinc-800 py-2 font-mono text-[11px] text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100">{all ? 'Ver sólo las líneas más igualadas' : `Ver las ${lines.length} líneas`}</button>}
+      {less && full.length > shortRows(full).length && <button onClick={() => setAll(!all)} className="min-h-10 w-full cursor-pointer border-t border-zinc-800 py-2 text-xs text-zinc-300 hover:bg-zinc-900 hover:text-zinc-100">{all ? 'Ver menos' : `Ver las ${full.length} opciones`}</button>}
+      {!less && <button onClick={() => setAll(!all)} className="w-full cursor-pointer border-t border-zinc-800 py-2 font-mono text-[11px] text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100">{all ? 'Ver sólo las líneas más igualadas' : `Ver las ${lines.length} líneas`}</button>}
     </div>
   );
 }
