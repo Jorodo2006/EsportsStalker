@@ -139,3 +139,12 @@ test('torneos de tenis: sin el WTA fuera de la primera lectura del día, y prime
   const lastRead = new Map([[5, Date.now() - 2 * 3600e3], [1, Date.now() - 1 * 3600e3]]);
   assert.deepEqual(tennisTournaments(list, { wta: false, lastRead }).map(t => t.tournamentId), [1, 10, 5]);
 });
+
+test('fútbol: si falta una de las tres opciones se apunta cuál y por qué, y el resto se guarda (Tottenham - Brighton, 29-12-2026)', () => {
+  const off = price => ({ players: { 0: { active: false, price } } });
+  const full = convert({ 101: { outcomes: { 101: one(3.1), 102: one(3.4), 103: one(2.25) } } }, dict, 'football');
+  assert.deepEqual(full.gaps, []);
+  const { std, gaps } = convert({ 101: { outcomes: { 101: one(3.1), 102: off(3.4), 103: one(2.25) } }, 1050: { outcomes: { 1050: one(1.57), 1052: one(1.36) } } }, dict, 'football');
+  assert.deepEqual(gaps, [{ type: '1x2', period: 0, out: 'X', why: 'desactivada' }, { type: 'doublechance', period: 0, out: '12', why: 'no viene' }]);
+  assert.deepEqual(std.find(s => s.type === 'moneyline').prices, { a: 3.1, b: 2.25 });
+});

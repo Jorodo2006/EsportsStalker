@@ -113,3 +113,20 @@ test('una ciudad con dos equipos no basta: Grizzlies–Clippers no es Grizzlies�
     assert.match(find([ev(17659556, 'Memphis Grizzlies', 'Los Angeles Clippers')], [MEM, { name: 'LA Clippers', code: 'LAC', alt: ['Clippers'] }]).r, /17659556/);
   } finally { delete OPTS.words; }
 });
+
+// Los 20 de la Premier como los da ESPN (nombre y los otros nombres) y como los suelen escribir las casas. Con «Tottenham Hotspur» y
+// «Spurs» no se encontraba «Tottenham» en Betway; el alias está en CLUBS de services/football/index.js
+test('Premier: encuentra a los 20 con el nombre corto de las casas y con el largo', () => {
+  const P = [['Hull City', ['Hull'], 'Hull'], ['Leeds United', ['Leeds'], 'Leeds'], ['Tottenham Hotspur', ['Spurs', 'Tottenham'], 'Tottenham'], ['Brighton & Hove Albion', ['Brighton'], 'Brighton'],
+    ['Everton', [], 'Everton'], ['Manchester City', ['Man City'], 'Man City'], ['Coventry City', ['Coventry'], 'Coventry'], ['Brentford', [], 'Brentford'],
+    ['Crystal Palace', ['C Palace'], 'Crystal Palace'], ['AFC Bournemouth', ['Bournemouth'], 'Bournemouth'], ['Fulham', [], 'Fulham'], ['Arsenal', [], 'Arsenal'],
+    ['Manchester United', ['Man Utd'], 'Man Utd'], ['Sunderland', [], 'Sunderland'], ['Newcastle United', ['Newcastle'], 'Newcastle'], ['Nottingham Forest', ['Nottm Forest'], 'Nottingham Forest'],
+    ['Aston Villa', [], 'Aston Villa'], ['Liverpool', [], 'Liverpool'], ['Ipswich Town', ['Ipswich'], 'Ipswich'], ['Chelsea', [], 'Chelsea']];
+  const team = p => ({ name: p[0], code: '', alt: p[1] });
+  for (const of of [p => p[2], p => p[0]]) {
+    const rows = () => Array.from({ length: 10 }, (_, i) => ev(i + 1, of(P[2 * i]), of(P[2 * i + 1])));
+    for (let i = 0; i < 10; i++) assert.match(String(find(rows(), [team(P[2 * i]), team(P[2 * i + 1])]).r), new RegExp(`event/${i + 1}$`), P[2 * i][0]);
+  }
+  const sin = { name: 'Tottenham Hotspur', code: '', alt: ['Spurs'] };
+  assert.equal(find([ev(1, 'Tottenham', 'Brighton')], [sin, team(P[3])]).r, null);
+});

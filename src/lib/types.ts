@@ -88,6 +88,12 @@ export interface FootballTeamLine {
 }
 export interface FootballTeamStatBoard { stat: FootballTeamStat; name: string; what: string; avg: number; a: number; b: number; games: number; prof: { a: FootballTeamProfile; b: FootballTeamProfile }; lines: FootballTeamLine[] }
 export interface FootballTeamBoard { ready: boolean; reason?: string; oddsAge?: number | null; stats: FootballTeamStatBoard[]; picks: string[] }
+// Lo de los equipos para el plan del partido (planOf de team-lines.js): lo que hace y lo que le hacen a cada uno, lo que se espera y todas
+// las líneas, con cuota o sin ella. usual: la probabilidad de esa línea en un partido normal de la liga
+export type FootballPlanProfile = Pick<FootballTeamProfile, 'games' | 'f' | 'c' | 'venue'>;
+export interface FootballPlanLine { key: string; out: 'over' | 'under'; side: 'a' | 'b' | null; line: number; title: string; market: string; selection: string; p: number; pModel: number; usual: number; price?: number; book?: string; rel?: number }
+export interface FootballPlanStat { stat: FootballTeamStat; name: string; what: string; avg: number; a: number; b: number; games: number; prof: { a: FootballPlanProfile; b: FootballPlanProfile }; lines: FootballPlanLine[] }
+export interface FootballPlanTeams { stats: FootballPlanStat[]; goals: { avg: number; prof: { a: FootballPlanProfile; b: FootballPlanProfile } } | null }
 // Una línea de jugador para las combinadas de jugadores (comboLegs de server/services/football/props.js): la probabilidad del modelo de
 // hacer n o más de stat, las veces que lo hizo en sus últimos partidos y la cuota de la casa si la tiene
 export interface FootballComboLeg {
@@ -119,7 +125,10 @@ export interface SourcesHealth {
   reader: { name: string; waiting: number; oldestWaiting: string | null; lastDone: string | null; status: HealthStatus } | null;
   bet365: { name: string; at?: string; sport?: string; fixtures?: number; matched?: number; error?: string | null; status: HealthStatus } | null;
   sources: SourceRow[];
+  missing: MissingBook[];
 }
+// Un partido a menos de 3 h sin una casa que debería estar, con el motivo (server/services/odds/faltan.js). solved_at: cuándo llegó
+export interface MissingBook { title: string; book: string; sport: Sport; league: string; start: string; kind: 'no_intentado' | 'caducada' | 'no_encontrado' | 'fallo' | 'sin_datos'; reason: string; first_at: string; last_at: string; solved_at: string | null }
 // Administración → Uso (server/services/bets/usage.js): contadores por día, pantalla, deporte y si había sesión
 export interface UsageReport { days: number; rows: { day: string; screen: string; sport: string; member: boolean; n: number }[] }
 export interface PublicConfig {
@@ -992,7 +1001,7 @@ export interface Api {
     picksDay(date: string, book?: string): Promise<FootballDayPick[]>;
     picksLines(date: string, book?: string, all?: boolean): Promise<FootballLineRow[]>; // all: también las que el escáner deja fuera
     picksPrice(legs: TicketLeg[]): Promise<FootballLineRow[]>; // las de esos partidos, con la cuota del ticket en lo que no está leído
-    picksMatch(id: string, date: string, book?: string): Promise<{ rows: FootballLineRow[]; players: FootballComboLeg[] }>; // las líneas de un partido, para su plan (pide cuenta)
+    picksMatch(id: string, date: string, book?: string, part?: 'players'): Promise<{ rows: FootballLineRow[]; players: FootballComboLeg[]; teams: FootballPlanTeams | null }>; // las líneas de un partido, para su plan (pide cuenta); part: sólo las de jugador, que tardan
     picksCombos(date: string, book?: string): Promise<FootballComboLeg[]>; // las líneas de jugador del día, para las combinadas (pide cuenta)
   };
   mma: {

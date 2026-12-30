@@ -3,6 +3,8 @@
 const { query } = require('../../shared/db');
 const client = require('../../shared/client');
 const bridge = require('./bridge');
+const faltan = require('./faltan');
+const { fill, lateness } = require('./cola');
 
 const TICK = 60e3;
 const FAR_HOURS = 48; // hasta dónde llegan las lecturas espaciadas
@@ -12,7 +14,6 @@ const TENNIS_NEAR_HOURS = 3;
 const TENNIS_FAR_HOURS = 48;
 const CROWDED_DAY_AFTER_MINUTES = 8 * 60;
 const CROWDED = ['tennis', 'football', 'mma'];
-const MAX_QUEUE = 10; // unos 10 min de trabajo (cada lectura tarda casi un minuto) y caducan a los 15: así no se pierden y uno cercano entra enseguida
 const clamp = (v, lo, hi, def) => Math.min(hi, Math.max(lo, Number(v) || def));
 const TBD = /^(tbd|tba|por determinar)$/i;
 // CS2, Valorant y Dota 2 (Liquipedia, servicio esports). Desde el 10-12-2026 se leen solos, pero sólo los partidos de los torneos
@@ -202,14 +203,6 @@ async function upcomingMma(hours) {
     .map(g => ({ id: g.id, league: g.org, event: g.event, start: g.date, sport: 'mma', a: fighter(g.a), b: fighter(g.b) }));
 }
 
-// Toca leerlo si no está ya en cola y no se ha leído hace menos de `minutes`. Un trabajo que caducó sin que el lector lo cogiera
-// no cuenta: si no, un partido de mañana se quedaba 8 horas sin cuotas por una lectura que no se hizo
-async function due(key, minutes) {
-  const { rowCount } = await query(`SELECT 1 FROM odds.jobs WHERE match_key = $1
-    AND (done_at IS NULL OR (picked_at IS NOT NULL AND created > now() - make_interval(mins => $2))) LIMIT 1`, [key, minutes]);
-  return rowCount === 0;
-}
-
 async function tick() {
   try {
     await bridge.cleanup();
@@ -232,30 +225,40 @@ async function tick() {
     ]);
     const matches = [...lol, ...basket, ...tennis, ...football, ...mma, ...pedia].sort((x, y) => new Date(x.start) - new Date(y.start));
     const chClose = chall.filter(challengerClose), chEarly = chall.filter(m => !challengerClose(m));
-    const { rows } = await query(`SELECT count(*)::int AS n FROM odds.jobs WHERE done_at IS NULL AND picked_at IS NULL AND source = 'auto'`);
-    let queued = rows[0].n;
+    // Cómo va cada partido en odds.jobs (guarda 2 días): read, si el lector ha hecho alguna lectura; last, cuándo se pidió la última que
+    // cogió; open, si tiene una sin acabar; waiting, si espera en la cola. Un trabajo que caducó sin que el lector lo cogiera no cuenta:
+    // si no, un partido de mañana se quedaba 8 horas sin cuotas por una lectura que no se hizo
+    const { rows } = await query(`SELECT match_key, bool_or(done_at IS NOT NULL AND picked_at IS NOT NULL) AS read, max(created) FILTER (WHERE picked_at IS NOT NULL) AS last,
+      bool_or(done_at IS NULL) AS open, count(*) FILTER (WHERE done_at IS NULL AND picked_at IS NULL AND source = 'auto')::int AS waiting FROM odds.jobs GROUP BY match_key`);
+    const jobs = new Map(rows.map(r => [r.match_key, r])), now = Date.now();
+    const jobOf = m => jobs.get(bridge.keyOf(m)), fresh = m => !jobOf(m)?.read;
+    const every = m => (m.turn === 'challenger' ? challengerEvery(m) : everyMinutes(m, minutes, hours));
+    const late = m => (jobOf(m)?.last ? lateness(+new Date(jobOf(m).last), every(m), now) : Infinity);
+    const due = m => !jobOf(m)?.open && late(m) >= 1;
     // Primero los partidos que todavía no se han leído nunca (cercanos y luego lejanos) y después volver a leer los que ya tienen
     // cuotas; en cada grupo, por turnos entre deportes. Si no, las relecturas cada pocos minutos de los cercanos (una noche de NBA)
     // llenaban la cola y los de mañana no entraban: en hora y media se leyeron 3 de 22 partidos de fútbol. La primera lectura
     // vale mucho más que la decimosexta. El cierre de un Challenger va siempre con lo primero (no puede esperar); su lectura de
-    // la mañana, con los lejanos. "Leído" es que el lector haya hecho una lectura (en odds.jobs, que guarda 2 días); las que
-    // caducaron en cola sin cogerse no cuentan
-    const { rows: done } = await query(`SELECT DISTINCT match_key FROM odds.jobs WHERE done_at IS NOT NULL AND picked_at IS NOT NULL`);
-    const read = new Set(done.map(r => r.match_key)), fresh = m => !read.has(bridge.keyOf(m));
+    // la mañana, con los lejanos. Volver a leer los lejanos tiene sus sitios en la cola (cola.js)
     const near = matches.filter(m => isNear(m, hours)), later = matches.filter(m => !isNear(m, hours));
-    const order = [
-      ...byTurns([...near.filter(fresh), ...chClose]),
-      ...byTurns([...later.filter(fresh), ...chEarly.filter(fresh)]),
-      ...byTurns(near.filter(m => !fresh(m))),
-      ...byTurns([...later.filter(m => !fresh(m)), ...chEarly.filter(m => !fresh(m))])
-    ];
-    for (const m of order) {
-      if (queued >= MAX_QUEUE) break;
-      if (!(await due(bridge.keyOf(m), m.turn === 'challenger' ? challengerEvery(m) : everyMinutes(m, minutes, hours)))) continue;
+    const again = [...later, ...chEarly].filter(m => !fresh(m));
+    const add = fill({
+      first: [...byTurns([...near.filter(fresh), ...chClose]), ...byTurns([...later.filter(fresh), ...chEarly.filter(fresh)])].filter(due),
+      near: byTurns(near.filter(m => !fresh(m))).filter(due),
+      far: again.filter(due).map(m => ({ m, late: late(m) })),
+      queued: rows.reduce((n, r) => n + r.waiting, 0),
+      queuedFar: again.reduce((n, m) => n + (jobOf(m)?.waiting || 0), 0)
+    });
+    // Los mismos equipos dos veces en 48 h (la NBA) comparten clave: una sola lectura
+    const asked = new Set();
+    for (const m of add) {
+      if (asked.has(bridge.keyOf(m))) continue;
+      asked.add(bridge.keyOf(m));
       await bridge.noteMatch(m);
       await bridge.newJob(m, 'auto');
-      queued++;
     }
+    // Los que empiezan pronto y no tienen una casa que debería estar, apuntados con el motivo (faltan.js)
+    await faltan.check(matches).catch(e => console.error('Casas que faltan:', e.message));
     last = { at: Date.now(), matches: [...near, ...chClose], far: matches.length - near.length + chEarly.length, challenger: chall.length, error: null };
   } catch (e) {
     console.error('Programador de cuotas:', e.message);

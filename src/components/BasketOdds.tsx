@@ -16,6 +16,7 @@ import { oddsExplanation } from '@/lib/odds-window';
 import { askLogin, useMember } from './AuthGate';
 import { jobFailed, jobStage, waitJob } from '@/lib/odds-read';
 import { matchOfGame } from '@/lib/basket-day';
+import { fairProbs } from '@/lib/fair-probs';
 import { realLive } from '@/lib/in-play';
 import { useNow } from '@/lib/use-started';
 import { SLOW_BOOKS, ageOf, ageText, isStale } from '@/lib/book-age';
@@ -202,17 +203,17 @@ function OddsCard({ group, lines, books, stale, moves, onPick, picked, usable }:
     <div className={cn(panelCls, 'overflow-hidden')}>
       <div className="flex items-center gap-2 border-b border-zinc-800/70 px-4 py-2.5">
         <h4 className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-zinc-50 lg:truncate" title={decEs(group)}>{decEs(group)}</h4>
-        <span className="label-data w-11 text-right text-zinc-500" title="Probabilidad sin margen, con las mejores cuotas">Prob.</span>
+        <span className="label-data w-11 text-right text-zinc-500" title="Probabilidad sin margen, con las mejores cuotas. Un guion: falta alguna opción del mercado y no se puede calcular">Prob.</span>
         {books.map(bk => <BookHead key={bk} name={bk} className="w-[72px]" />)}
       </div>
       <div className="divide-y divide-zinc-800">
         {shown.map(l => {
           const bests = l.outcomes.map(o => Math.max(0, ...live.map(b => o.prices[b] || 0)));
-          const inv = bests.map(p => (p ? 1 / p : 0)), sum = inv.reduce((s, x) => s + x, 0);
+          const probs = fairProbs(l, bests);
           return l.outcomes.map((o, i) => (
             <div key={l.key + o.id} className="flex items-center gap-2 px-3 py-1 hover:bg-zinc-900/70">
               <span className="min-w-0 flex-1 text-[13px] leading-snug text-zinc-200 lg:truncate" title={decEs(o.label)}>{decEs(o.label)}</span>
-              <span className="w-11 text-right font-mono text-[11px] tnum text-zinc-400">{sum && inv[i] ? pct(inv[i] / sum) : ''}</span>
+              <span className="w-11 text-right font-mono text-[11px] tnum text-zinc-400">{probs ? pct(probs[i]) : '–'}</span>
               {books.map(bk => {
                 const p = o.prices[bk];
                 // La flecha sólo si la cuota que se ve es la última del histórico (si no, el movimiento es de otra)

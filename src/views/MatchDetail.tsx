@@ -20,6 +20,7 @@ import { oddsMeta } from '@/lib/odds-live';
 import { useUser } from '@/components/AuthGate';
 import { askLogin, useMember } from '@/components/AuthGate';
 import { jobFailed, waitJob } from '@/lib/odds-read';
+import { fairProbs } from '@/lib/fair-probs';
 import { leagueTag } from '@/lib/esports';
 import { PediaCredit } from '@/components/PediaCredit';
 
@@ -366,7 +367,7 @@ function MarketCard({ usable, title, group, lines, books, moves, onPick, picked,
       <button onClick={onToggle} className={cn('flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left transition hover:bg-zinc-900/60', open && 'border-b border-zinc-800/70')}>
         <h4 className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-zinc-50 lg:truncate" title={group}>{title}</h4>
         {open ? <>
-          <span className="label-data hidden w-11 text-right text-zinc-500 sm:inline" title="Probabilidad sin margen, con las mejores cuotas">Prob.</span>
+          <span className="label-data hidden w-11 text-right text-zinc-500 sm:inline" title="Probabilidad sin margen, con las mejores cuotas. Un guion: falta alguna opción del mercado y no se puede calcular">Prob.</span>
           {books.map(bk => <BookHead key={bk} name={bk} className="w-16 sm:w-[72px]" />)}
         </> : <span className="font-mono text-[11px] text-zinc-500">{lines.length > 1 ? `${lines.length} líneas` : ''}{best ? ` · hasta ${odd(best)}` : ''}</span>}
         <ChevronDown size={14} className={cn('shrink-0 text-zinc-500 transition-transform', !open && '-rotate-90')} />
@@ -375,14 +376,13 @@ function MarketCard({ usable, title, group, lines, books, moves, onPick, picked,
         <div className="divide-y divide-zinc-800">
           {list.map(l => {
             const bests = l.outcomes.map(o => bestOf(o.prices, books));
-            const inv = bests.map(x => (x.p ? 1 / x.p : 0));
-            const sum = inv.reduce((s, x) => s + x, 0);
+            const probs = fairProbs(l, bests.map(x => x.p));
             return (
               <div key={l.key} className="py-1">
                 {l.outcomes.map((o, oi) => (
                   <div key={o.id} className="flex items-center gap-2 px-3 py-0.5 hover:bg-zinc-900/70">
                     <span className="min-w-0 flex-1 text-[13px] leading-snug text-zinc-200 sm:pl-3 lg:truncate" title={o.label}>{o.label}</span>
-                    <span className="hidden w-11 text-right font-mono text-[11px] tabular-nums text-zinc-400 sm:inline">{sum ? pct(inv[oi] / sum) : '–'}</span>
+                    <span className="hidden w-11 text-right font-mono text-[11px] tabular-nums text-zinc-400 sm:inline">{probs ? pct(probs[oi]) : '–'}</span>
                     {books.map(bk => (
                       <OddButton key={bk} off={!usable(bk)} className="w-16 sm:w-[72px]" price={o.prices[bk]} best={bests[oi].n > 1 && sameOdd(o.prices[bk], bests[oi].p)} on={picked(group, o.label, bk, { key: l.key, out: o.id })}
                         move={(() => { const mv = moves.get(`${bookKey(bk)}|${l.key}|${o.id}`); return mv && Math.abs(mv.now - o.prices[bk]) < 0.005 ? mv : null; })()}

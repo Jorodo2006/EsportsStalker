@@ -4,6 +4,7 @@
 // B es su rival de ese día (así "gana B" es "A perdió"); en los de B, A es su rival ("puntos de A" es "lo que encajó B").
 import type { ReactNode } from 'react';
 import { cn, pct } from '@/lib/format';
+import { fairProbs } from '@/lib/fair-probs';
 import type { BasketGame, BasketLeagueGames, FootballMatch, FootballPastGame, FootballTeamGame, MatchOdds } from '@/lib/types';
 import { TeamLogo } from './ui';
 import { Panel } from './viz';
@@ -19,10 +20,8 @@ const bestOf = (prices: Record<string, number>) => Math.max(0, ...Object.values(
 export function noVig(odds: MatchOdds | undefined, key: string): Record<string, number> | null {
   const m = odds?.markets.find(x => x.key === key);
   if (!m) return null;
-  const ps = m.outcomes.map(o => [o.id, bestOf(o.prices)] as const).filter(([, p]) => p > 1);
-  if (ps.length !== m.outcomes.length || ps.length < 2) return null;
-  const inv = ps.map(([, p]) => 1 / p), sum = inv.reduce((s, x) => s + x, 0);
-  return Object.fromEntries(ps.map(([id], i) => [id, inv[i] / sum]));
+  const probs = fairProbs(m, m.outcomes.map(o => bestOf(o.prices)));
+  return probs && Object.fromEntries(m.outcomes.map((o, i) => [o.id, probs[i]]));
 }
 // La línea más igualada de un tipo ("total|0||", "spread|0||", "team_total|0|a|"): la que suelen dar las casas como principal
 export function mainLine(odds: MatchOdds | undefined, prefix: string): { line: number; key: string } | null {

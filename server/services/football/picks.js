@@ -303,6 +303,13 @@ async function teamsFor(m, espn) {
   const [leagues, odds, W] = await Promise.all([leaguesOf(espn), oddsOfMatch(m).catch(() => null), weightsNow()]);
   return TL.teamBoard(m, leagues, odds, W.teams);
 }
+// Lo mismo para el plan del partido: con todas las líneas, haya cuota o no, y sólo con la casa elegida
+async function planFor(m, espn, book) {
+  const pool = H.poolOf(espn);
+  if (pool !== 'men' && pool !== 'aus') return { stats: [], goals: null };
+  const [leagues, odds, W] = await Promise.all([leaguesOf(espn), oddsOfMatch(m, book).catch(() => null), weightsNow()]);
+  return TL.planOf(m, leagues, odds, W.teams);
+}
 async function ticketStatPicks(m, espn, legs) {
   const mine = legs.filter(l => TS.readKey(l));
   if (!mine.length) return [];
@@ -461,4 +468,4 @@ async function picksFor(match, espn, opts = {}) {
 // fiabilidad de 40 o más, cuota de 1,15 o más y un EV de −12 % o más); la interfaz las filtra y las ordena
 const scannable = q => Math.abs(q.pModel - q.pMarket) <= MAX_DISAGREE && q.rel.score >= 40 && q.price >= MIN_PRICE && q.ev >= -0.12;
 
-module.exports = { teamsFor, listsOf, ticketStatPicks, ticketPlayerPicks, ticketCardPicks, weightsNow, picksFor, stateOf, scannable, samePlayer, oddsOfMatch, marketProb, COUNT_MARKETS };
+module.exports = { teamsFor, planFor, listsOf, ticketStatPicks, ticketPlayerPicks, ticketCardPicks, weightsNow, picksFor, stateOf, scannable, samePlayer, oddsOfMatch, marketProb, COUNT_MARKETS };

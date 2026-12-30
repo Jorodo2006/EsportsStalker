@@ -284,7 +284,7 @@ export const api: Api = {
     // (filtro «Casa»); ésas no se registran, que el registro es con la mejor cuota de todas
     picksLines: (date, book, all) => get('/api/football/picks/lines', { date, book, all: all ? '1' : undefined }),
     picksPrice: legs => call('POST', '/api/football/picks/price', { legs }),
-    picksMatch: (id, date, book) => get('/api/football/picks/match', { id, date, book }),
+    picksMatch: (id, date, book, part) => get('/api/football/picks/match', { id, date, book, part }),
     picksCombos: (date, book) => get('/api/football/picks/combos', { date, book }),
     picksDay: (date, book) => get('/api/football/picks/day', { date, book }).then((list: FootballDayPick[]) => {
       if (!book) logPredictions(list.flatMap(d => footballPredictions(d, [d.top, d.mid, d.hard])));

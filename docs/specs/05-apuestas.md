@@ -466,6 +466,24 @@ con probabilidad del 40 al 88 %, sin líneas enteras y sin dos que casi siempre 
 cuota leída y las más fiables; las tres primeras procuran no repetir selección. Es una elección, no una medida: que una combinada
 salga primera no quiere decir que gane más que las otras.
 
+**Fútbol: el plan sale de los equipos** (29-12-2026; `planOf` de `server/services/football/team-lines.js`, `src/components/MatchPlanTeams.tsx`).
+En las competiciones de hombres y la A-League:
+
+- *Cómo llegan los dos equipos*: goles, córners, remates, a puerta, faltas y tarjetas que hace y que le hacen a cada uno, lo que se espera en
+  este partido y lo normal de la liga, y en qué se sale de lo normal (un 7 % o más, `readsOf`).
+- Los planes llevan también esas líneas, con cuota o sin ella. Van primero las que más se apartan de un partido normal (`lean`), una por
+  estadística, y cada plan procura mirar cosas distintas. Se elige qué entra; los jugadores están apagados de entrada porque la primera vez
+  tardan (`part=players`).
+- *Monta la tuya*: hasta 8 líneas cualesquiera del partido y la probabilidad de que salgan todas (`joinLegs`), su cuota justa y, si se
+  escribe la de la casa, si compensa. «Cambiarle algo» lleva ahí un plan.
+- Sin cuota, fiabilidad 45 (tarjetas, 40, porque no se sabe el árbitro): nunca pasa de *Compensa, con dudas*.
+
+Medido con 947 partidos de la 2026-27, cada uno calculado sólo con los anteriores (`scripts/plan-partido.ts`; comprobación, los 379 desde el
+5-11). Las parejas de estadísticas: decía 39,7 % y pasó el 39,8 % (log-loss 0,6071, y 0,6089 multiplicando). Los planes, en uno de cada dos de
+esos partidos: con cuota de 2, decía 55,0 % y pasó el 54,9 %; de 3, 38,0 % y 35,8 % (± 3,9); de 5, 23,3 % y 24,6 %. Es si acierta la
+probabilidad, no si se gana dinero: con las cuotas de las casas no está medido, y los goles de la prueba son de un cálculo más sencillo que el
+modelo de goles de la app.
+
 **Baloncesto sin cuotas leídas** (`src/lib/basket-stat-lines.ts`). Si lo leído da para menos de seis cosas distintas (o la casa elegida no
 tiene nada), se completa con líneas del modelo solo; las leídas mandan y no se repite jugador y estadística:
 

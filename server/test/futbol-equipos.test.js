@@ -62,6 +62,15 @@ test('el tablero: sin cuotas enseña lo del modelo; con una cuota alta sale un p
   assert.match(pick.why, /Se esperan/);
 });
 
+test('la línea que la casa no manda en medio de las suyas sale con lo del modelo, sin cuota ni pick; en una escalera a saltos no se inventa ninguna', () => {
+  const ou = line => ({ key: `corners|0||${line}`, line, outcomes: [{ id: 'over', prices: { Bet365: 1.9 } }, { id: 'under', prices: { Bet365: 1.9 } }] });
+  const over = lines => TL.teamBoard(m, [league()], { markets: lines.map(ou), sources: {} }, 0.2);
+  const b = over([7.5, 8.5, 10.5, 11.5]), L = b.stats.find(s => s.stat === 'corners').lines.filter(l => !l.side && l.dir === 'over');
+  assert.deepEqual(L.map(l => l.line), [7.5, 8.5, 9.5, 10.5, 11.5]);
+  assert.ok(L[2].price === null && L[2].pMarket === null && L[2].p === L[2].pModel && !b.picks.includes(L[2].id));
+  assert.deepEqual(over([9.5, 11.5, 13.5]).stats.find(s => s.stat === 'corners').lines.filter(l => !l.side && l.dir === 'over').map(l => l.line), [9.5, 11.5, 13.5]);
+});
+
 test('las tarjetas nunca llegan a tener valor y lo que se aleja mucho de la casa no es un pick', () => {
   const base = { price: 2, stat: 'cards', side: null, rel: { score: 50 }, pModel: 0.55, pMarket: 0.5, ev: 0.05 };
   assert.equal(TL.reliability({ stat: 'cards', games: 20, pModel: 0.5, pMarket: 0.5, books: 3, age: 0 }).score, 50);

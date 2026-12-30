@@ -80,6 +80,10 @@ programadas, de LoL, baloncesto y tenis). Todo lo leído se guarda en PostgreSQL
 - Crea un trabajo `auto` para cada uno que no tenga un trabajo abierto ni uno (manual o programado) de hace menos de
   lo que le toque, sin pasar de **10 en cola**. Entran primero los cercanos y luego los lejanos, y en cada grupo por
   turnos entre deportes, para que el tenis no deje sin sitio al baloncesto, que suele jugarse de noche.
+- **Sitios reservados** (`cola.js`, 29-12-2026): 3 de los 10 son para volver a leer los lejanos, del más atrasado al menos. Antes iban siempre los
+  últimos y, con `oddsAutoHours` en 24 y 35 partidos de baloncesto cada 5 min, no entraban nunca: la Premier del día siguiente pasó más de 20 h
+  sin leerse. No son lecturas de más: salen de las repeticiones de los cercanos. En la simulación de un día así (`cola.test.js`, una lectura por
+  minuto), 10 partidos de fútbol pasan de 0 a 70 lecturas, nunca con más de 4 h entre dos, y el baloncesto, de 1.436 a 1.366 (un 5 % menos).
 - El lector hace **uno cada vez** (unos 35 s de media, unas 100 lecturas por hora): primero los manuales y luego el que
   empieza antes. Si no da abasto, lo que se retrasa son los partidos lejanos.
 - `GET /api/odds/auto/status` da el estado para *Ajustes → Cuotas automáticas*: partidos cercanos, cuántos hay más
@@ -175,6 +179,9 @@ programadas, de LoL, baloncesto y tenis). Todo lo leído se guarda en PostgreSQL
 - **Columnas**: una fija por casa destacada (`featuredBooks`), con su icono. Para usar iconos reales, deja
   `bet365.png`, `winamax.png` y `betway.png` en `src/assets/books/`; si no están, se pinta una insignia con los colores de la marca.
 - **Mejor cuota**: va en verde sólo si hay al menos 2 casas con precio. Se enseña también la probabilidad sin margen.
+  Sólo si están todas las opciones del mercado con cuota (`src/lib/fair-probs.ts`); si falta una (Bet365 sin el empate, 29-12-2026), un
+  guion. De los mercados de tres opciones de Bet365 a los que les falta alguna se guarda cuál y por qué en la lectura (`gaps`: `desactivada`
+  o `no viene`, `oddspapi-map.js`), y sale en el registro del servicio `odds`.
 - **Líneas de jugador** (`PlayerLines`): tabla jugador × línea × casa (Más/Menos), con pestañas por estadística y buscador.
 - **Valor de las líneas de jugador** (`src/lib/edge.ts`): columnas *Estimado* (probabilidad de Más / Menos) y *Valor*
   (valor esperado de la mejor cuota, `p × cuota − 1`). La cuota con valor de al menos un 3 % se marca en ámbar y hay un

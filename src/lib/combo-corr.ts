@@ -182,7 +182,7 @@ function corr(sport: string, x: Latent, y: Latent): number {
 // ---------- los goles que esperaría el modelo ----------
 const MAX = 12;
 const poisson = (l: number) => { const v = [Math.exp(-l)]; for (let i = 1; i <= MAX; i++) v.push(v[i - 1] * l / i); return v; };
-function chance(la: number, lb: number, ok: (a: number, b: number) => boolean) {
+export function chance(la: number, lb: number, ok: (a: number, b: number) => boolean) {
   const A = poisson(la), B = poisson(lb);
   let s = 0;
   for (let i = 0; i <= MAX; i++) for (let j = 0; j <= MAX; j++) if (ok(i, j)) s += A[i] * B[j];

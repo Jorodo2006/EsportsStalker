@@ -48,7 +48,7 @@ async function report() {
   const books = (odds?.books || []).map(b => ({ ...b, id: `book:${b.book}`, name: BOOK[b.book] || b.book, status: H.bookStatus(b) }));
   const reader = odds ? { ...odds.reader, id: 'reader', name: 'Lector de cuotas', status: H.readerStatus(odds.reader, now) } : null;
   const bet365 = odds ? { ...(odds.bet365 || {}), id: 'bet365', name: 'Bet365 (OddsPapi)', status: H.apiStatus(odds.bet365, now) } : null;
-  return { at: new Date(now).toISOString(), services, books, reader, bet365, sources };
+  return { at: new Date(now).toISOString(), services, books, reader, bet365, sources, missing: odds?.missing?.list || [], missingAlerts: odds?.missing?.alerts || [] };
 }
 
 // Lo que está mal, como avisos: uno por fuente, con su motivo. Pura
@@ -59,6 +59,8 @@ function problems(r) {
   if (r.reader?.status === 'bad') out.push({ id: r.reader.id, title: 'El lector de cuotas está parado', body: `Hay ${r.reader.waiting} lecturas esperando y no ha terminado ninguna en 20 min. Puede que haga falta reiniciar el contenedor lector.` });
   if (r.bet365?.status === 'bad') out.push({ id: r.bet365.id, title: 'Bet365: falló la última petición a OddsPapi', body: r.bet365.error || 'Sin detalle del error.' });
   for (const s of r.sources) if (s.status === 'bad') out.push({ id: s.id, title: `${s.name} no responde`, body: `${s.streak} fallos seguidos (${s.services.join(', ')})${s.error ? `: ${s.error}` : ''}.` });
+  // Partidos a punto de empezar sin una casa que debería estar (odds/faltan.js)
+  out.push(...(r.missingAlerts || []));
   return out;
 }
 

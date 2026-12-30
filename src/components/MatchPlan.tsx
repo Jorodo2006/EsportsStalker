@@ -1,58 +1,39 @@
 // Pestaña «Plan» de la ficha de un partido (fútbol y baloncesto): la app propone combinadas de ese partido para la cuota elegida y dice
-// desde qué cuota compensan; quien la usa las mira en «Crear apuesta» de su casa, escribe lo que le pagan y sale si compensa. La lógica
+// lo que sale cada una y desde qué cuota compensa; en fútbol salen de lo que hace y concede cada equipo (MatchPlanTeams.tsx). Quien la usa las mira en «Crear apuesta» de su casa, escribe lo que le pagan y sale si compensa. La lógica
 // es pura (lib/match-plan.ts). No lee cuotas ni apunta nada
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { ChevronDown, Pencil } from 'lucide-react';
-import { useApp } from '@/lib/app-context';
+import { ChevronDown } from 'lucide-react';
 import { parsePrice } from '@/lib/basket-ask';
 import { PICK_BOOKS, type PickBook } from '@/lib/basket-picks';
 import { onlyModel } from '@/lib/combo-check';
 import { cn, decEs, odd, pct } from '@/lib/format';
-import { draftOf, groupsIn, judge, matchCombos, MATCH_TARGETS, propPick, usable, type Judged, type MatchCombo } from '@/lib/match-plan';
+import { goalsExpected, groupsIn, kindOf, matchCombos, MATCH_TARGETS, PLAN_KINDS, propPick, readsOf, teamPicks, usable, withGoals, type MatchCombo, type PlanKind } from '@/lib/match-plan';
 import { bookQuery } from '@/lib/pick-book';
 import type { PlanPick } from '@/lib/plan';
 import { statLines } from '@/lib/basket-stat-lines';
 import { basketPlanPick, fromBasket, fromFootballLines } from '@/lib/plan-sources';
 import type { BasketGame, FootballMatch } from '@/lib/types';
 import { useBasketPicks } from '@/lib/use-basket-picks';
+import { Quote } from './MatchPlanQuote';
+import { Builder, TeamsPanel } from './MatchPlanTeams';
 import { memberOnly } from './MemberOnly';
 import { PickAvatar } from './PickParts';
-import { Badge, Button, Empty, ErrorBox, Input, Loading, panelCls, PlayNotice, seg, segWrap, Select } from './ui';
+import { Button, chip, Empty, ErrorBox, Input, Loading, panelCls, PlayNotice, seg, segWrap, Select } from './ui';
 
 const STEP = 3, MAX = 9;
 
-const SAY: Record<Judged['level'], { tone: 'success' | 'info' | 'danger'; label: string; cls: string }> = {
-  good: { tone: 'success', label: 'Compensa', cls: 'text-emerald-400' }, doubt: { tone: 'info', label: 'Compensa, con dudas', cls: 'text-emerald-400' },
-  fair: { tone: 'info', label: 'Justa', cls: 'text-zinc-100' }, bad: { tone: 'danger', label: 'No compensa', cls: 'text-rose-400' }
-};
-// Lo que dice la app con la cuota escrita
-function Verdict({ c, odds }: { c: MatchCombo; odds: number }) {
-  const j = judge(c, odds), say = SAY[j.level];
+// onEdit: llevarla a «Monta la tuya» para cambiarle algo (fútbol)
+function ComboCard({ c, index, onEdit }: { c: MatchCombo; index: number; onEdit?: (c: MatchCombo) => void }) {
+  const name = onEdit ? `Plan ${index + 1}` : `Combinada ${index + 1}`, kinds = onEdit ? PLAN_KINDS.filter(k => c.legs.some(l => kindOf(l) === k.value)).map(k => k.label.toLowerCase()) : [];
   return (
-    <div className="flex flex-col gap-1 text-[13px]" role="status">
-      <p className="flex flex-wrap items-center gap-2 text-zinc-300">
-        <Badge tone={say.tone}>{say.label}</Badge>
-        <span>valor <b className={cn('tnum', say.cls)}>{j.ev >= 0 ? '+' : ''}{pct(j.ev)}</b>{odds < c.need && <> · tendría que pagar {odd(c.need)} o más</>}</span>
-      </p>
-      {j.odd ? <p className="text-xs text-amber-300">Paga mucho más de lo que calcula el modelo. Comprueba que son las mismas selecciones y que juegan todos: lo normal es que la casa sepa algo.</p>
-        : j.level === 'doubt' && <p className="text-xs text-amber-300">Alguna selección sale sólo de la estadística o tiene poca fiabilidad: el valor puede ser un error del modelo.</p>}
-    </div>
-  );
-}
-
-function ComboCard({ c, index }: { c: MatchCombo; index: number }) {
-  const { openBet } = useApp();
-  const [text, setText] = useState('');
-  const price = parsePrice(text);
-  return (
-    <article className={cn(panelCls, 'flex min-w-0 flex-col gap-3 p-4')} aria-label={`Combinada ${index + 1}`}>
+    <article className={cn(panelCls, 'flex min-w-0 flex-col gap-3 p-4')} aria-label={name}>
       <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         <div>
-          <h3 className="text-xs text-zinc-400">Combinada {index + 1} · {c.legs.length} selecciones</h3>
-          <p className="text-[15px] font-semibold text-zinc-50">Compensa desde <span className="font-score text-xl tnum">{odd(c.need)}</span></p>
+          <h3 className="text-xs text-zinc-400">{name} · {kinds.length ? kinds.join(', ') : `${c.legs.length} selecciones`}</h3>
+          <p className="text-[15px] font-semibold text-zinc-50">Sale el <span className="font-score text-xl tnum">{pct(c.p)}</span> de las veces</p>
         </div>
-        <p className="text-xs text-zinc-400 tnum">sale el <b className="text-zinc-100">{pct(c.p)}</b> de las veces (entre {pct(c.range[0])} y {pct(c.range[1])})</p>
+        <p className="text-xs text-zinc-400 tnum">entre {pct(c.range[0])} y {pct(c.range[1])} · compensa desde <b className="text-zinc-100">{odd(c.need)}</b></p>
       </header>
       <ul className="flex flex-col divide-y divide-zinc-800/70 border-y border-zinc-800/70">
         {c.legs.map(l => (
@@ -66,18 +47,13 @@ function ComboCard({ c, index }: { c: MatchCombo; index: number }) {
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <label className="flex items-center gap-2 text-[13px] text-zinc-300">¿Qué cuota te da tu casa?
-          <Input inputMode="decimal" placeholder={odd(c.need)} value={text} onChange={e => setText(e.target.value)} className="h-9 w-[84px] text-center font-score font-semibold" aria-label={`Cuota de tu casa para la combinada ${index + 1}`} />
-        </label>
-        {price != null && <Button size="sm" variant="secondary" onClick={() => openBet(draftOf(c, price))}><Pencil size={13} />Apuntarla</Button>}
-      </div>
-      {price != null ? <Verdict c={c} odds={price} /> : text.trim() !== '' && <p className="text-xs text-zinc-400">Escribe la cuota en decimal, por ejemplo {odd(c.need)}.</p>}
+      <Quote c={c} label={name.toLowerCase()} />
+      {onEdit && <button type="button" onClick={() => onEdit(c)} className="self-start text-xs text-zinc-400 underline underline-offset-2 hover:text-zinc-100">Cambiarle algo</button>}
     </article>
   );
 }
 
-function Board({ pool, loading, error, book, onBook, none, info }: { info?: string; pool: PlanPick[]; loading: boolean; error: unknown; book: PickBook; onBook: (b: PickBook) => void; none: string }) {
+function Board({ pool, loading, error, book, onBook, none, info, filters, onEdit }: { info?: string; filters?: ReactNode; onEdit?: (c: MatchCombo) => void; pool: PlanPick[]; loading: boolean; error: unknown; book: PickBook; onBook: (b: PickBook) => void; none: string }) {
   const [target, setTarget] = useState<number>(3);
   const [other, setOther] = useState('');
   const [size, setSize] = useState(0);
@@ -89,7 +65,7 @@ function Board({ pool, loading, error, book, onBook, none, info }: { info?: stri
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <p className="max-w-2xl text-[13px] text-zinc-300">Combinadas de este partido para «Crear apuesta». Móntala en tu casa, mira qué cuota te da y escríbela aquí: si paga menos de la que pone, no la hagas.</p>
+        <p className="max-w-2xl text-[13px] text-zinc-300">Combinadas de este partido para «Crear apuesta»{onEdit ? ', sacadas de lo que hacen y conceden los dos equipos' : ''}. Móntala en tu casa, mira qué cuota te da y escríbela aquí: si paga menos de la que pone, no la hagas.</p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <fieldset className="flex items-center gap-2">
             <legend className="sr-only">Cuota que buscas</legend>
@@ -106,6 +82,7 @@ function Board({ pool, loading, error, book, onBook, none, info }: { info?: stri
             <Select className="h-8 w-28 text-xs" value={book} onChange={e => onBook(e.target.value as PickBook)}>{PICK_BOOKS.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}</Select>
           </label>
         </div>
+        {filters}
       </div>
       {info && !loading && !empty && <p className="text-xs text-amber-300">{info}</p>}
       {loading ? <Loading label="Calculando las líneas de este partido…" />
@@ -113,7 +90,7 @@ function Board({ pool, loading, error, book, onBook, none, info }: { info?: stri
         : empty ? <Empty>{none}</Empty>
         : !combos.length ? <Empty>No sale ninguna combinada para {odd(goal)} con las líneas de este partido. Prueba con otra cuota{size ? ' o con otro número de selecciones' : ''}.</Empty>
         : <>
-          <div className="grid gap-3 2xl:grid-cols-2">{combos.slice(0, max).map((c, i) => <ComboCard key={`${goal}|${c.legs.map(l => l.id).join()}`} c={c} index={i} />)}</div>
+          <div className="grid gap-3 2xl:grid-cols-2">{combos.slice(0, max).map((c, i) => <ComboCard key={`${goal}|${c.legs.map(l => l.id).join()}`} c={c} index={i} onEdit={onEdit} />)}</div>
           {combos.length > max && <Button variant="secondary" className="self-start" onClick={() => setMax(max + STEP)}><ChevronDown size={14} />Ver más combinadas</Button>}
         </>}
       <p className="text-xs text-zinc-500">Es una estimación del modelo, no una garantía. Cuenta con que las selecciones del mismo partido van ligadas. Casi siempre la casa pagará menos de lo que hace falta: entonces, lo mejor es no apostar.</p>
@@ -126,9 +103,43 @@ const madridDay = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { t
 
 function FootballInner({ m }: { m: FootballMatch }) {
   const [book, setBook] = useState<PickBook>('all');
-  const q = useQuery({ queryKey: ['football', 'picks-match', m.id, book], queryFn: () => window.api.football.picksMatch(m.id, madridDay(m.date), bookQuery(book)), staleTime: 3 * 60e3, retry: 1 });
-  const pool = useMemo(() => (q.data ? [...fromFootballLines(q.data.rows).map(onlyModel), ...q.data.players.map(propPick)] : []), [q.data]);
-  return <Board pool={pool} loading={q.isLoading} error={q.error} book={book} onBook={setBook} none="El modelo no tiene datos suficientes de estos equipos para montar una combinada." />;
+  // Los jugadores, sólo si se piden: la primera vez se miran hasta 20 partidos de cada equipo y tardan
+  const [kinds, setKinds] = useState<PlanKind[]>(() => PLAN_KINDS.map(k => k.value).filter(k => k !== 'players'));
+  const [asked, setAsked] = useState(false);
+  const [ids, setIds] = useState<string[]>([]);
+  const mine = useRef<HTMLDivElement>(null);
+  const day = madridDay(m.date), wantPlayers = asked || kinds.includes('players');
+  const q = useQuery({ queryKey: ['football', 'picks-match', m.id, book], queryFn: () => window.api.football.picksMatch(m.id, day, bookQuery(book)), staleTime: 3 * 60e3, retry: 1 });
+  const pl = useQuery({ queryKey: ['football', 'picks-match', m.id, book, 'players'], queryFn: () => window.api.football.picksMatch(m.id, day, bookQuery(book), 'players'), staleTime: 3 * 60e3, retry: 1, enabled: wantPlayers });
+  const pool = useMemo(() => {
+    if (!q.data) return [];
+    // Los córners del partido salen de las dos listas: manda la probabilidad de las recomendaciones, para no dar dos
+    const goals = withGoals(fromFootballLines(q.data.rows).map(onlyModel), q.data.teams, m), teams = teamPicks(q.data.teams, m), why = new Map(teams.map(l => [l.id, l])), have = new Set(goals.map(l => l.id));
+    return [...goals.map(l => { const t = why.get(l.id); return t ? { ...l, title: t.title, note: t.note, lean: t.lean } : l; }), ...teams.filter(l => !have.has(l.id)), ...(pl.data?.players ?? []).map(propPick)];
+  }, [q.data, pl.data, m]);
+  const chosen = useMemo(() => pool.filter(l => kinds.includes(kindOf(l))), [pool, kinds]);
+  const goals = useMemo(() => goalsExpected(pool), [pool]);
+  const reads = useMemo(() => readsOf(q.data?.teams, goals, m), [q.data, goals, m]);
+  const toggle = (k: PlanKind) => setKinds(kinds.includes(k) ? (kinds.length > 1 ? kinds.filter(x => x !== k) : kinds) : [...kinds, k]);
+  const teams = q.data?.teams, priced = pool.some(l => l.price > 1);
+  return (
+    <div className="flex flex-col gap-4">
+      {teams && <TeamsPanel m={m} teams={teams} goals={goals} reads={reads} />}
+      <Board pool={chosen} loading={q.isLoading} error={q.error} book={book} onBook={setBook} none="El modelo no tiene datos suficientes de estos equipos para montar una combinada."
+        info={!priced ? `Todavía no hay cuotas leídas${book === 'all' ? '' : ` de ${book}`}: todo sale de las estadísticas de los dos equipos.` : teams && !teams.stats.length ? 'En esta competición no tenemos córners, tarjetas, remates ni faltas de los equipos: el plan sale sólo de los goles.' : undefined}
+        onEdit={c => { setIds(c.legs.map(l => l.id)); mine.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }}
+        filters={
+          <fieldset className="flex flex-wrap items-center gap-1.5">
+            <legend className="sr-only">Qué puede llevar el plan</legend>
+            <span className="mr-1 text-xs text-zinc-400">Con</span>
+            {PLAN_KINDS.map(k => <button key={k.value} type="button" onClick={() => toggle(k.value)} aria-pressed={kinds.includes(k.value)} className={chip(kinds.includes(k.value))}>{k.label}</button>)}
+            {kinds.includes('players') && pl.isLoading && <span role="status" className="text-xs text-zinc-400">Mirando los partidos de cada jugador…</span>}
+            {kinds.includes('players') && pl.error && <span role="status" className="text-xs text-amber-300">No se han podido calcular los jugadores.</span>}
+          </fieldset>
+        } />
+      <div ref={mine} className="scroll-mt-24">{pool.length > 0 && <Builder m={m} pool={pool} ids={ids} onIds={setIds} playersLoading={pl.isLoading} onPlayers={() => setAsked(true)} />}</div>
+    </div>
+  );
 }
 
 const FEW = 6;
