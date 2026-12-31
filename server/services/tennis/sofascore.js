@@ -5,18 +5,13 @@
 // marcador (src/lib/sofascore-marcador.ts) recoge de la página de SofaScore abierta los enlaces de los jugadores
 // (/tennis/player/<nombre>/<número>) y se pegan en la app. Con el número, la foto sale de su servidor de imágenes
 // (img.sofascore.com), que sí responde: se descarga una vez, despacio, y se guarda. El equipo dice tener permiso de SofaScore para
-// usar las fotos (de palabra, diciembre de 2026); no hay nada por escrito.
-const crypto = require('crypto');
+// usar las fotos (de palabra, diciembre de 2026); no hay nada por escrito. Lo común con fútbol y MMA (descarga y cola) está en shared/sofascore.js.
 const { query } = require('../../shared/db');
 const { fail } = require('../../shared/service');
+const S = require('../../shared/sofascore');
 const { claveDe, norm } = require('./fotos');
 
-const IMG = id => `https://img.sofascore.com/api/v1/team/${id}/image`;
-const UA = 'Sharpex/0.3 (fotos de jugadores)';
-const PAUSA = 1500; // entre dos descargas
 const MAX_JUGADORES = 3000;
-const MAX_BYTES = 600e3;
-const pausa = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- Puro (pruebas en server/test/sofascore.test.js) ----------
 
@@ -84,18 +79,7 @@ const siluetas = list => {
   return new Set([...n].filter(([, c]) => c >= 3).map(([h]) => h));
 };
 
-// ---------- Con red y base de datos ----------
-
-async function descargar(id) {
-  const r = await fetch(IMG(id), { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(15e3) });
-  const tipo = (r.headers.get('content-type') || '').split(';')[0];
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error(`SofaScore respondió ${r.status}`);
-  if (!/^image\/(png|jpeg|webp)$/.test(tipo)) return null;
-  const buf = Buffer.from(await r.arrayBuffer());
-  if (!buf.length || buf.length > MAX_BYTES) return null;
-  return { buf, mime: tipo, huella: crypto.createHash('sha1').update(buf).digest('hex') };
-}
+// ---------- Con base de datos (la descarga y la cola son las comunes, shared/sofascore.js) ----------
 
 // Siluetas ya vistas en importaciones anteriores (tennis.sofascore_siluetas), para reconocerlas también al pegar uno suelto
 async function siluetasGuardadas() {
@@ -103,56 +87,37 @@ async function siluetasGuardadas() {
   return new Set(rows.map(r => r.huella));
 }
 
-// Guarda la foto de SofaScore de un jugador. No pisa la subida a mano ni la que un administrador quitó
+// Guarda la foto de SofaScore de un jugador ({ tour, name, sofa }). No pisa la subida a mano ni la que un administrador quitó
 async function guardar(p, d, por) {
   await query(`INSERT INTO tennis.fotos (clave, nombre, origen, url, imagen, mime, por, sofa, huella) VALUES ($1, $2, 'sofascore', NULL, $3, $4, $5, $6, $7)
     ON CONFLICT (clave) DO UPDATE SET nombre = EXCLUDED.nombre, origen = 'sofascore', url = NULL, imagen = EXCLUDED.imagen, mime = EXCLUDED.mime,
       por = EXCLUDED.por, sofa = EXCLUDED.sofa, huella = EXCLUDED.huella, updated_at = now()
     WHERE tennis.fotos.origen <> 'subida' AND NOT (tennis.fotos.origen = 'ninguna' AND tennis.fotos.por IS NOT NULL)`,
-  [claveDe(p.tour, p.name), p.name, d.buf, d.mime, String(por), p.id, d.huella]);
+  [claveDe(p.tour, p.name), p.name, d.buf, d.mime, String(por), p.sofa, d.huella]);
 }
 // Apunta la silueta para reconocerla después; la foto que tuviera el jugador (ESPN, Wikipedia) no se toca
 const apuntarSilueta = huella => query('INSERT INTO tennis.sofascore_siluetas (huella) VALUES ($1) ON CONFLICT (huella) DO UPDATE SET vista = now()', [huella]);
 
-// La importación en curso (una a la vez): se descargan todas, se reconoce la silueta y se guardan las buenas
-let estado = { activa: false, total: 0, hechas: 0, guardadas: 0, sinFoto: 0, errores: 0, empezada: null, acabada: null };
-
-async function procesar(found, por) {
-  const bajadas = [];
-  for (const p of found) {
-    try {
-      const d = await descargar(p.id);
-      if (d) bajadas.push({ p, ...d }); else estado.sinFoto++;
-    } catch (e) {
-      estado.errores++;
-      console.error('[tennis] SofaScore', p.name, e.message);
-      if (/429|403/.test(e.message)) await pausa(60e3);
-    }
-    estado.hechas++;
-    await pausa(PAUSA);
+// La cola de importaciones: cada jugador va con su clave (id), su número de SofaScore (sofa) y kind «team», que en SofaScore un tenista
+// es un equipo. No se baja la que ya tiene con ese mismo número, ni la de quien tiene una subida a mano o una quitada
+const imp = S.importador({
+  nombre: 'tennis', guardar, siluetasGuardadas, apuntarSilueta,
+  async omitir(found) {
+    const { rows } = await query('SELECT clave, origen, por, sofa FROM tennis.fotos WHERE clave = ANY($1::text[])', [found.map(p => p.id)]);
+    const de = new Map(rows.map(r => [r.clave, r]));
+    return new Set(found.filter(p => {
+      const r = de.get(p.id);
+      return r && (r.origen === 'subida' || (r.origen === 'ninguna' && r.por != null) || (r.origen === 'sofascore' && r.sofa === p.sofa));
+    }).map(p => p.id));
   }
-  const nuevas = siluetas(bajadas);
-  for (const h of nuevas) await apuntarSilueta(h);
-  const sil = new Set([...nuevas, ...(await siluetasGuardadas())]);
-  for (const x of bajadas) {
-    if (sil.has(x.huella)) { estado.sinFoto++; continue; }
-    await guardar(x.p, x, por);
-    estado.guardadas++;
-  }
-}
+});
 
-// Importar lo pegado: empareja con los rankings y descarga por detrás. Devuelve el emparejamiento al momento
+// Importar lo pegado: empareja con los rankings y lo pone a la cola. Devuelve el emparejamiento al momento
 function importar(texto, rankings, por) {
-  if (estado.activa) throw fail('Ya hay una importación de SofaScore en marcha: espera a que acabe', 409);
   const entries = parseImport(texto);
   if (!entries.length) throw fail('No hay jugadores de SofaScore en lo pegado: usa el marcador en una página de SofaScore con jugadores de tenis');
   const { found, missing } = emparejar(entries, rankings);
-  estado = { activa: !!found.length, total: found.length, hechas: 0, guardadas: 0, sinFoto: 0, errores: 0, empezada: new Date().toISOString(), acabada: null };
-  if (found.length) {
-    procesar(found, por).catch(e => console.error('[tennis] SofaScore:', e.message))
-      .finally(() => { estado = { ...estado, activa: false, acabada: new Date().toISOString() }; });
-  }
-  return { recibidos: entries.length, emparejados: found.length, sinEmparejar: missing.length, ejemplosSinEmparejar: missing.slice(0, 20), segundos: Math.round(found.length * PAUSA / 1000) };
+  return imp.empezar(entries.length, { found: found.map(p => ({ id: claveDe(p.tour, p.name), tour: p.tour, name: p.name, sofa: p.id, kind: 'team' })), missing }, por);
 }
 
 // Un jugador suelto por su enlace de SofaScore (la fila del ranking): se descarga al momento
@@ -161,9 +126,9 @@ async function porEnlace({ tour, name, url }, por) {
   const s = idFromUrl(url);
   if (!nombre) throw fail('Falta el jugador');
   if (!s) throw fail('Pega el enlace de su página en SofaScore (sofascore.com/…/tennis/player/nombre/número)');
-  const d = await descargar(s.id).catch(e => { throw fail(`No se pudo descargar la foto (${e.message})`, 502); });
+  const d = await S.descargar('team', s.id).catch(e => { throw fail(`No se pudo descargar la foto (${e.message})`, 502); });
   if (!d || (await siluetasGuardadas()).has(d.huella)) throw fail('SofaScore no tiene foto de este jugador');
-  const p = { tour: tour === 'wta' ? 'wta' : 'atp', name: nombre, id: s.id };
+  const p = { tour: tour === 'wta' ? 'wta' : 'atp', name: nombre, sofa: s.id };
   await guardar(p, d, por);
   const { rows } = await query('SELECT clave, origen, updated_at FROM tennis.fotos WHERE clave = $1', [claveDe(p.tour, p.name)]);
   const r = rows[0];
@@ -171,6 +136,6 @@ async function porEnlace({ tour, name, url }, por) {
   return { clave: r.clave, photo: `/api/tennis/foto/${encodeURIComponent(r.clave)}?v=${new Date(r.updated_at).getTime()}`, photoFrom: 'sofascore' };
 }
 
-const estadoImportacion = () => estado;
+const estadoImportacion = () => imp.estado();
 
 module.exports = { importar, porEnlace, estadoImportacion, idFromUrl, parseImport, emparejar, parecido, siluetas };

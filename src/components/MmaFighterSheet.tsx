@@ -24,7 +24,7 @@ const CHIP: Record<string, { tone: 'success' | 'danger' | 'neutral'; text: strin
 };
 
 function Hero({ c, side }: { c: MmaFighterCard; side?: MmaSide }) {
-  const color = mmaColor(side), photo = mmaPhoto({ id: c.id }), [broken, setBroken] = useState(false), face = !!photo && !broken;
+  const color = mmaColor(side), photo = mmaPhoto(c), [broken, setBroken] = useState(false), face = !!photo && !broken;
   const m = c.stats.methods;
   const stats = [
     { label: 'Elo del modelo', value: c.rating ? Math.round(c.rating.elo) : '–', sub: c.rating ? `${c.rating.fights} combates` : 'sin historial', title: 'Calculado con los combates de UFC, PFL y WOW desde 2016. 1500 es el punto de partida.' },

@@ -16,6 +16,8 @@ const { rules } = require('../../shared/focus');
 const { ticketLegs, byMatch } = require('../../shared/ticket-lines');
 const { mmaNews } = require('./news');
 const { cardsOf } = require('./cards');
+const sofascore = require('./sofascore');
+const { adminOf } = require('../../shared/admin');
 
 const getJSON = cachedJSON({ table: 'mma.cache', saveEvery: 60e3 });
 
@@ -117,6 +119,23 @@ const routes = [
   ['GET', '/api/mma/live', () => live()],
   ['GET', '/api/mma/match', ({ query: q }) => detail(q.id, q.date)],
   ['GET', '/api/mma/ranking', () => hist.ranking()],
+  // Las fotos de SofaScore que trajo un administrador (sofascore.js): la imagen tal cual, y lo que pega del marcador y cómo va la descarga
+  ['GET', '/api/mma/foto/:id', async ({ params, res }) => {
+    if (!/^[A-Za-z0-9:-]{1,80}$/.test(params.id)) throw fail('Luchador desconocido');
+    const r = await sofascore.imagen(params.id);
+    if (!r) throw fail('Sin foto', 404);
+    res.writeHead(200, { 'Content-Type': r.mime, 'Cache-Control': 'public, max-age=604800, immutable' });
+    res.end(r.imagen);
+  }],
+  ['POST', '/api/mma/fotos/sofascore', async ({ req, body }) => { const por = adminOf(req); return sofascore.importar(body?.texto, await todosLosLuchadores(), por); }],
+  ['GET', '/api/mma/fotos/sofascore', ({ req }) => { adminOf(req); return sofascore.estadoImportacion(); }],
+  // Revisarlas y quitar la que esté mal (sólo administradores): vuelve la de ESPN o WOW
+  ['GET', '/api/mma/fotos/lista', ({ req, query: q }) => { adminOf(req); return sofascore.lista(String(q.q || '').slice(0, 60)); }],
+  ['DELETE', '/api/mma/foto/:id', ({ req, params }) => {
+    const por = adminOf(req);
+    if (!/^[A-Za-z0-9:-]{1,80}$/.test(params.id)) throw fail('Luchador desconocido');
+    return sofascore.quitar(params.id, por);
+  }],
   // Noticias de unos luchadores (news.js), por su id: ?teams=4350812,wow:… (los dos de un combate, o los de un día)
   ['GET', '/api/mma/news', ({ query: q }) => news.newsFor(String(q.teams || '').split(',').filter(x => /^(\d{1,12}|wow:[a-z0-9-]{1,80})$/.test(x)).slice(0, 40))],
   // Edad, altura, alcance, KO y sumisiones de un luchador de ESPN (los de WOW traen sus datos en el propio combate)
@@ -196,6 +215,19 @@ async function upcomingFighters() {
 }
 const news = mmaNews({ upcoming: upcomingFighters });
 
+// Todos los luchadores que conocemos (los del historial del Elo y los de las carteleras de los próximos 14 días), para emparejar los de
+// SofaScore por el nombre (sofascore.js)
+async function todosLosLuchadores() {
+  const { fights } = await hist.all();
+  const vistos = new Map();
+  for (const x of [...fights.flatMap(f => [f.a, f.b]), ...(await upcomingFighters().catch(() => []))]) {
+    if (x?.id && x.name && !vistos.has(String(x.id))) vistos.set(String(x.id), { id: String(x.id), name: x.name });
+  }
+  return [...vistos.values()];
+}
+// Lo que devuelve el servicio lleva la foto de SofaScore de cada luchador que la tenga (conFotos), menos la propia imagen y la importación
+const conLasFotos = routes.map(([m, p, h]) => (m === 'GET' && !/\/fotos?(\/|$)/.test(p) ? [m, p, async ctx => sofascore.conFotos(await h(ctx))] : [m, p, h]));
+
 // Combates de ayer a mañana y directos siempre preparados: el primero que entra no espera a ESPN
 warmEvery('mma', 4 * 60e3, () => { const t = madridDay(Date.now()); return Promise.all([between(addDays(t, -1), addDays(t, 1)), live()]); });
 
@@ -204,6 +236,7 @@ warmEvery('mma-historial', 5 * 3600e3, () => hist.all(), 15000);
 
 migrate('mma', path.join(__dirname, 'migrations'))
   .then(() => query(`DELETE FROM mma.cache WHERE key NOT LIKE 'hist:%' AND key NOT LIKE 'bio:%' AND t < now() - interval '30 days'`))
-  .then(() => start({ name: 'mma', port: Number(process.env.PORT) || 4007, routes, health: async () => (await query('SELECT 1'), true) }))
+  .then(() => sofascore.cargarIndice().catch(e => console.error('[mma] fotos de SofaScore:', e.message)))
+  .then(() => start({ name: 'mma', port: Number(process.env.PORT) || 4007, routes: conLasFotos, health: async () => (await query('SELECT 1'), true) }))
   .then(() => news.start())
   .catch(e => { console.error(e); process.exit(1); });

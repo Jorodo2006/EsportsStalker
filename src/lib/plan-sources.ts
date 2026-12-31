@@ -35,8 +35,10 @@ export const footballFace = (r: { home: Pick<FootballTeam, 'logo'>; away: Pick<F
 };
 export const mmaFace = (r: { a: Pick<MmaFighter, 'name' | 'photo' | 'flag'>; b: Pick<MmaFighter, 'name' | 'photo' | 'flag'> }, pk: TennisPick & { who?: Side }): PickFaceData => {
   const s = sideOf(pk);
-  return s ? { photo: https(r[s].photo), name: r[s].name, badge: https(r[s].flag) } : pair(r.a.flag, r.b.flag);
+  return s ? { photo: fotoMma(r[s].photo), name: r[s].name, badge: https(r[s].flag) } : pair(r.a.flag, r.b.flag);
 };
+// La del luchador: la de ESPN o wowmma.com, o la de SofaScore que da nuestro servidor (mma/sofascore.js), sin dominio
+const fotoMma = (u?: string | null) => (u && /^\/api\/mma\/foto\/[A-Za-z0-9%:-]+(\?v=\d+)?$/.test(u) ? u : https(u));
 export const basketFace = (pk: BasketPick): PickFaceData => {
   const g = pk.game;
   if (pk.who) {

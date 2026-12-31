@@ -20,6 +20,8 @@ const store = require('../store');
 const textos = require('./textos');
 const est = require('./estadisticas');
 const tarjetas = require('./tarjetas');
+const bloque = require('./bloque');
+const recorte = require('./recorte');
 const telegram = require('./telegram');
 const caras = require('./caras');
 const fotos = require('./fotos');
@@ -32,7 +34,9 @@ const FLYER_NOMBRES = fs.readdirSync(FLYERS).filter(f => f.endsWith('.mp4')).map
 const IMAGEN = /^https:\/\/(?:a\.espncdn\.com|media-cdn\.incrowdsports\.com|media-cdn\.cortextech\.io|(?:upload|thumb)\.wikimedia\.org)\/[^\s?#]{1,300}(?:\?[^\s#]{1,300})?$/i;
 // Las fotos de tenistas subidas por un administrador (tennis/fotos.js), del servicio de tenis por la red de Docker
 const SUBIDA = new RegExp(`^${client.URLS.tennis.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/api/tennis/foto/[^\\s/#?&]{1,120}(\\?v=\\d+)?$`);
-const imagenPermitida = url => IMAGEN.test(url) || SUBIDA.test(url);
+// Las de SofaScore de los luchadores (mma/sofascore.js), del servicio de MMA
+const SOFA_MMA = new RegExp(`^${client.URLS.mma.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/api/mma/foto/[A-Za-z0-9%:-]{1,120}(\\?v=\\d+)?$`);
+const imagenPermitida = url => IMAGEN.test(url) || SUBIDA.test(url) || SOFA_MMA.test(url);
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 // Si el servicio estuvo parado, una publicación programada sale como mucho 3 h tarde; más, se salta (unos buenos días a
 // las seis de la tarde quedan peor que no ponerlos)
@@ -197,19 +201,34 @@ async function fiabDe(ref) {
     WHERE match = $1 AND rel IS NOT NULL AND key !~ '^(player|fprop|wmx)[|]'`, [ref.match]);
   return m.rows[0] && m.rows[0].rel != null ? Number(m.rows[0].rel) : null;
 }
-// La de la apuesta de un pronóstico: sólo de las marcadas para el canal (regla 7: siempre a través de bets.canal_posts)
-async function fiabDeApuesta(betId) {
+// El partido enlazado de la apuesta de un pronóstico: sólo de las marcadas para el canal (regla 7: siempre a través de bets.canal_posts)
+async function refDeApuesta(betId) {
   if (!betId) return null;
   const { rows } = await query(`SELECT b.ref FROM bets.bets b JOIN bets.canal_posts p ON p.bet_id = b.id AND p.kind = 'pronostico' WHERE b.id = $1`, [betId]);
-  return rows[0] ? fiabDe(rows[0].ref) : null;
+  return rows[0] ? rows[0].ref : null;
 }
 
 // betId: el de un pronóstico. Una tarjeta guardada sin fiabilidad (de antes, o porque la recomendación se registró después de
-// apuntar la apuesta) la busca al pintarse
+// apuntar la apuesta) la busca al pintarse. El bloque de color (el del equipo, su escudo de fondo y los «Últimos 10») se busca
+// siempre al pintar (bloque.js), también en las que ya estaban en la bandeja; una combinada no lo lleva
 async function pintar(tarjeta, betId = null) {
   const d = { ...tarjeta.datos };
-  if (tarjeta.tipo === 'pronostico' && d.fiab == null && betId) d.fiab = await fiabDeApuesta(betId).catch(() => null);
-  if (d.foto) d.foto = await imagen(d.foto);
+  const sola = tarjeta.tipo === 'pronostico' && !(d.piernas && d.piernas.length > 1);
+  const ref = sola && betId ? await refDeApuesta(betId).catch(() => null) : null;
+  if (sola && d.fiab == null && ref) d.fiab = await fiabDe(ref).catch(() => null);
+  const b = ref ? await bloque.bloqueDe(ref) : null;
+  if (b) Object.assign(d, { color: b.color, color2: b.color2 || null, barra: b.barra, fantasma: b.fantasma || null, ultimos: b.ultimos || null, suelo: b.suelo || null, pista: b.pista || null });
+  if (d.fantasma) d.fantasma = await imagen(d.fantasma);
+  // las fotos de perfil, sin su fondo blanco: van sobre oscuro. En el cartel del tenis van las de los dos y no la de la apuesta
+  const cara = async url => (url ? recorte.sinFondo(await imagen(url)) : null);
+  if (d.pista) {
+    const lado = async p => ({ ...p, foto: await cara(p.foto), bandera: p.bandera ? await imagen(p.bandera) : null });
+    const [a, bb] = await Promise.all([lado(d.pista.a), lado(d.pista.b)]);
+    d.pista = { ...d.pista, a, b: bb };
+    d.foto = null;
+    d.escudos = null;
+  }
+  if (d.foto) d.foto = await cara(d.foto);
   if (d.escudos) {
     const e = await Promise.all(d.escudos.map(imagen));
     d.escudos = e.every(Boolean) ? e : null;
@@ -217,7 +236,7 @@ async function pintar(tarjeta, betId = null) {
   if (d.piernas) {
     d.piernas = await Promise.all(d.piernas.map(async p => {
       const e = p.escudos ? await Promise.all(p.escudos.map(imagen)) : null;
-      return { ...p, foto: p.foto ? await imagen(p.foto) : null, escudos: e && e.every(Boolean) ? e : null };
+      return { ...p, foto: await cara(p.foto), escudos: e && e.every(Boolean) ? e : null };
     }));
   }
   return tarjetas.render(tarjeta.tipo, d);

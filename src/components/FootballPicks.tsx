@@ -3,16 +3,14 @@
 // se manda al cupón. Las piezas de cada fila son las de tenis.
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ChevronRight, Plus } from 'lucide-react';
+import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import type { PickBook } from '@/lib/basket-picks';
-import { cn, odd } from '@/lib/format';
 import { useStarted } from '@/lib/use-started';
 import { footballPredictions, logPredictions } from '@/lib/predictions';
 import { verdictOf } from '@/lib/value';
 import type { FootballDayPick, FootballLineRow, FootballMatch, FootballPick } from '@/lib/types';
-import { PickRow, ValueChip } from './TennisPicks';
-import { ReliabilityMeter } from './ValuePanel';
+import { PickRow } from './TennisPicks';
 import { Empty, ErrorBox, Loading, Select, chip, seg, segWrap } from './ui';
 import { SaveStar } from './SavedPicks';
 import { footballFace, footballPlanPick, modeloOf } from '@/lib/plan-sources';
@@ -21,8 +19,8 @@ import { PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
 import { targetOfFootball } from '@/lib/odds-targets';
 import { RefreshOdds } from './RefreshOdds';
-import { NoValueToday, BookSelect, FromAlert, PickLine, PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, PickAvatar, type TierDef } from './PickParts';
-import { BookTag } from './BookIcon';
+import { NoValueToday, BookSelect, FromAlert, PickLine, PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, PickAvatar, SMALL_LIST, type TierDef } from './PickParts';
+import { FootballPickCard, FootballTopPick } from './FootballPickCard';
 import { bookQuery, usePickBook } from '@/lib/pick-book';
 import { useAlertFocus } from '@/lib/alert-focus';
 import { NewsHint, useTeamNews } from './MatchNews';
@@ -94,7 +92,7 @@ function FootballPicksPanelInner({ m, onOdds }: { m: FootballMatch; onOdds: () =
   const T = r.top ? pickNews(r.top, m, news) : null, top = T?.p;
   const sub = [`${g1(f.goalsHome)} - ${g1(f.goalsAway)} goles esperados`, r.oddsAge != null ? `cuotas ${ago(r.oddsAge)}` : ''].filter(Boolean).join(' · ');
   return (
-    <TvFrame>
+    <div className="bk-moderno"><TvFrame>
       <TvHeader title={<PicksTitle />} sub={sub}>
         <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:flex sm:flex-wrap sm:gap-y-1">
           <TvStat label={m.home.short || m.home.name} value={p0(f.home)} sub="modelo" />
@@ -107,57 +105,46 @@ function FootballPicksPanelInner({ m, onOdds }: { m: FootballMatch; onOdds: () =
       {(() => { const raw = af ? r.all?.find(p => p.id === `${af.key}#${af.out}`) : null; if (!raw) return null; const x = pickNews(raw, m, news); return <FromAlert><PickRow pick={x.p} onAdd={add} match={targetOfFootball(m).match} note={<NewsHint k={x.k?.player ? x.k : null} />} save={footballPlanPick(m, x.p)} /></FromAlert>; })()}
       <TvBand>La más fiable</TvBand>
       {top ? (
-        <div className="grid grid-cols-1 items-center gap-x-6 gap-y-3 px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
-          <div className="min-w-0">
-            <div className="text-[24px] font-bold leading-tight tracking-tight text-zinc-50">{top.title}</div>
-            <div className="mt-1.5 text-[13px] text-zinc-300">{top.why}</div>
-          </div>
-          <div className="text-center" title={`Modelo ${p0(top.pModel)}, casa ${p0(top.pMarket)}`}>
-            <div className="font-mono text-[44px] font-bold leading-[46px] text-[var(--tv-mark)] tnum">{p0(top.p)}</div>
-            <div className="font-mono text-xs font-medium text-zinc-400">Probabilidad</div>
-          </div>
-          <div className="min-w-32">
-            <div className="mb-1 flex justify-between font-mono text-xs font-medium text-zinc-400"><span>Fiabilidad del cálculo</span><span>{top.rel.label}</span></div>
-            <ReliabilityMeter rel={top.rel} />
-            <div className="mt-1 flex justify-between gap-3 text-[11px] text-zinc-400"><span>Justa <span className="tnum text-zinc-200">{odd(top.fair)}</span></span><ValueChip pick={top} /></div>
-          </div>
-          <div className="flex items-center gap-1">
-            <RefreshOdds match={targetOfFootball(m).match} focus={top.id.split('#')[0]} />
-            <button onClick={() => add(top)} title="Añadir al cupón" className="flex h-[58px] w-[96px] cursor-pointer flex-col items-center justify-center rounded-lg bg-[var(--tv-mark)] text-zinc-950 transition hover:opacity-90">
-              <span className="flex items-center gap-1 font-score text-[24px] font-bold leading-none tnum"><Plus size={15} />{odd(top.price)}</span>
-              <BookTag name={top.book} size={12} className="text-nota font-medium" />
-            </button>
-            <SaveStar pick={footballPlanPick(m, top)} className="h-[58px]" />
-          </div>
-          <PickWhy p={top.p} ev={top.ev} rel={top.rel.score} by="reliability" className="md:col-span-4" />
-          <NewsHint k={T!.k} className="md:col-span-4" />
-        </div>
+        <FootballTopPick m={m} p={top} onAdd={() => add(top)} save={footballPlanPick(m, top)} tools={<RefreshOdds match={targetOfFootball(m).match} focus={top.id.split('#')[0]} />}
+          below={<><PickWhy p={top.p} ev={top.ev} rel={top.rel.score} by="reliability" className="px-1" /><NewsHint k={T!.k} className="px-1" /></>} />
       ) : (
         <p className="px-4 py-3 text-[13px] text-zinc-300">
           Ninguna llega al nivel en este partido{f.pMarketHome != null && Math.abs(f.home - f.pMarketHome) >= 0.1 ? `: el modelo da al ${m.home.name} un ${p0(f.home)} y las casas, un ${p0(f.pMarketHome)}, y con esa diferencia no hay en qué fiarse.` : '.'}
         </p>
       )}
 
-      <TierTabs tiers={MATCH_TIERS} lists={{ easy: r.easy ?? [], mid: r.mid ?? [], hard: r.hard ?? [] }} remember="football-picks-tier" empty="Ninguna que merezca la pena."
-        keyOf={p => p.id} row={raw => { const x = pickNews(raw, m, news); return <PickRow pick={x.p} onAdd={add} match={targetOfFootball(m).match} note={<NewsHint k={x.k?.player ? x.k : null} />} save={footballPlanPick(m, x.p)} />; }} />
+      <TierTabs tiers={MATCH_TIERS} lists={{ easy: r.easy ?? [], mid: r.mid ?? [], hard: r.hard ?? [] }} remember="football-picks-tier" empty="Ninguna que merezca la pena." cards={SMALL_LIST}
+        keyOf={p => p.id} row={raw => {
+          const x = pickNews(raw, m, news);
+          return <FootballPickCard m={m} p={x.p} onAdd={() => add(x.p)} tools={<RefreshOdds match={targetOfFootball(m).match} focus={x.p.id.split('#')[0]} className="h-10 w-7" />} save={footballPlanPick(m, x.p)} note={x.k?.player ? <NewsHint k={x.k} /> : undefined} />;
+        }} />
 
       {!!r.warnings?.length && <div className="flex flex-col gap-1 border-t border-white/10 px-3 py-1.5">{r.warnings.map(w => <div key={w} className="flex items-center gap-2 text-xs text-amber-300"><AlertTriangle size={12} />{w}</div>)}</div>}
       <p className="border-t border-white/10 px-3 py-1.5 text-[11px] text-zinc-400">
         Es una estimación, no una garantía: mezcla un modelo de goles (ataque y defensa de cada equipo) con las casas, y las casas pesan más. Probado con unos 2.800 partidos de 2025 y 2026: en el 1X2 sale bien calibrado; en los goles acierta poco más que la casa. Sin cuotas históricas no se ha podido comprobar si a la larga da dinero.
       </p>
-    </TvFrame>
+    </TvFrame></div>
   );
 }
+
+// La cara de una fila, como en el baloncesto: el escudo del equipo de la apuesta, o los dos en las del partido
+const faceOf = (d: Pick<FootballDayPick, 'home' | 'away'>, p: FootballPick) => {
+  const side = p.side ?? p.who ?? null, team = side === 'a' ? d.home : side === 'b' ? d.away : null;
+  return team ? <PickAvatar logo={team.logo} /> : <PickAvatar pair={[d.home.logo, d.away.logo]} />;
+};
+// Lo que va bajo el nombre en la tarjeta de un partido de la lista: la hora, el rival (si la apuesta es de un equipo) y la competición
+const contextOf = (d: FootballDayPick, p: FootballPick) => {
+  const side = p.side ?? p.who ?? null, rival = side === 'a' ? d.away : side === 'b' ? d.home : null;
+  return <><span className="tnum">{esTime(d.date)}</span>{rival ? ` · contra ${rival.short || rival.name}` : ''} · {d.leagueName}</>;
+};
 
 // ---------- Pantalla Recomendaciones ----------
 // Los partidos de un día con cuotas: la más fiable de cada uno (de la más probable a la menos) y, aparte, la mejor equilibrada y la más complicada
 // de cada uno (de la de más valor a la de menos). Al pulsar una, se abre su partido; la cuota la manda al cupón
 function BoardRow({ d, p: raw, onOpen, onAdd, news }: { d: FootballDayPick; p: FootballPick; onOpen: (id: string) => void; onAdd: (d: FootballDayPick, p: FootballPick) => void; news?: NewsItem[] }) {
   const { p, k } = pickNews(raw, d, news);
-  // La cara, como en el baloncesto: el escudo del equipo de la apuesta, o los dos en las del partido
-  const side = p.side ?? p.who ?? null, team = side === 'a' ? d.home : side === 'b' ? d.away : null;
   return (
-    <PickLine face={team ? <PickAvatar logo={team.logo} /> : <PickAvatar pair={[d.home.logo, d.away.logo]} />} title={p.title} tip={`${p.market}: ${p.selection}. ${p.why}`}
+    <PickLine face={faceOf(d, p)} title={p.title} tip={`${p.market}: ${p.selection}. ${p.why}`}
       context={<><span className="tnum text-zinc-300">{esTime(d.date)}</span><span className="text-zinc-300"> · {d.home.short || d.home.name} - {d.away.short || d.away.name}</span> · {d.leagueName}</>}
       onOpen={() => onOpen(d.id)}
       nums={<PickNums p={p.p} ev={p.ev} good={verdictOf(p.ev, p.rel.score) === 'BET'} />}
@@ -237,12 +224,18 @@ function FootballPicksPageInner({ days, onOpen }: { days: { value: string; label
   const hard = data.filter(d => d.hard).sort((x, y) => y.hard!.ev - x.hard!.ev);
   const add = (d: FootballDayPick, p: FootballPick) => addPick(d, p);
   const news = useTeamNews('football', data.flatMap(newsKeys)).data;
+  // La más fiable del día va en grande, arriba, y no se repite en su lista
+  const best = tops[0] ? pickNews(tops[0].top!, tops[0], news) : null;
+  const card = (x: { d: FootballDayPick; p: FootballPick }) => {
+    const { p, k } = pickNews(x.p, x.d, news);
+    return <FootballPickCard m={x.d} p={p} onAdd={() => add(x.d, x.p)} onOpen={() => onOpen(x.d.id)} context={contextOf(x.d, p)} save={footballPlanPick(x.d, p)} note={k?.player ? <NewsHint k={k} /> : undefined}
+      tools={<RefreshOdds match={targetOfFootball(x.d).match} focus={p.id.split('#')[0]} className="h-10 w-7" />} />;
+  };
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-wrap gap-2">
         {days.map(d => (
-          <button key={d.value} onClick={() => setDate(d.value)} aria-pressed={date === d.value}
-            className={cn('h-8 cursor-pointer rounded-md px-3 text-[13px] font-medium transition', date === d.value ? 'bg-zinc-800 text-zinc-50' : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100')}>
+          <button key={d.value} onClick={() => setDate(d.value)} aria-pressed={date === d.value} className={chip(date === d.value)}>
             {d.label}
           </button>
         ))}
@@ -264,8 +257,14 @@ function FootballPicksPageInner({ days, onOpen }: { days: { value: string; label
                 <TvStat label="Con valor" value={[...tops.map(d => d.top!), ...mid.map(d => d.mid!), ...hard.map(d => d.hard!)].filter(p => verdictOf(p.ev, p.rel.score) === 'BET').length} sub="valor 2 % o más" />
               </div>
             </TvHeader>
-            <TierTabs tiers={DAY_TIERS} lists={{ top: tops.map(d => ({ d, p: d.top! })), mid: mid.map(d => ({ d, p: d.mid! })), hard: hard.map(d => ({ d, p: d.hard! })) }} remember="football-picks-day-tier" empty="Ninguna que merezca la pena."
-              keyOf={x => `${x.d.id}|${x.p.id}`} row={x => <BoardRow d={x.d} p={x.p} onOpen={onOpen} onAdd={add} news={news} />} />
+            {best && <>
+              <TvBand>La más fiable del día</TvBand>
+              <FootballTopPick m={tops[0]} p={best.p} sub={<>{tops[0].home.short || tops[0].home.name} - {tops[0].away.short || tops[0].away.name} · {tops[0].leagueName}, {esTime(tops[0].date)} · </>}
+                onOpen={() => onOpen(tops[0].id)} onAdd={() => add(tops[0], tops[0].top!)} save={footballPlanPick(tops[0], best.p)} tools={<RefreshOdds match={targetOfFootball(tops[0]).match} focus={best.p.id.split('#')[0]} />}
+                below={<><PickWhy p={best.p.p} ev={best.p.ev} rel={best.p.rel.score} by="reliability" className="px-1" /><NewsHint k={best.k} className="px-1" /></>} />
+            </>}
+            <TierTabs tiers={DAY_TIERS} lists={{ top: tops.slice(1).map(d => ({ d, p: d.top! })), mid: mid.map(d => ({ d, p: d.mid! })), hard: hard.map(d => ({ d, p: d.hard! })) }} remember="football-picks-day-tier" empty="Ninguna que merezca la pena." cards={SMALL_LIST} page={12}
+              keyOf={x => `${x.d.id}|${x.p.id}`} row={card} />
             <p className="border-t border-white/10 px-3 py-1.5 text-[11px] text-zinc-400">
               Es una estimación, no una garantía: mezcla un modelo de goles con las casas, y las casas pesan más. En la ficha de cada partido están todas sus recomendaciones.
             </p>
@@ -292,6 +291,7 @@ function FootballDayPicksInner({ date, onOpen, onAll }: { date: string; onOpen: 
   const list = all ? good : good.slice(0, 5);
   const row = (d: FootballDayPick & { top: FootballPick }) => (
     <button key={d.id} onClick={() => onOpen(d.id)} title={`${d.top.market}: ${d.top.selection}. ${d.top.why}`} className="flex w-full cursor-pointer items-center gap-3 border-b border-zinc-800 px-4 py-2.5 text-left transition last:border-0 hover:bg-zinc-800/40">
+      {faceOf(d, d.top)}
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[13px] font-semibold leading-[17px] text-zinc-50">{d.top.title}</span>
         <span className="block truncate text-xs text-zinc-500"><span className="tnum">{esTime(d.date)}</span> · {d.home.short || d.home.name} - {d.away.short || d.away.name} · {d.leagueName}</span>

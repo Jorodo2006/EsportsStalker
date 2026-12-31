@@ -77,7 +77,9 @@ async function tennis(ref, cargable) {
   const ok = valida(cargable);
   const [fa, fb] = await Promise.all([m.a, m.b].map(async p => ok(await fotoTenista(m.tour, p))));
   const foto = p => (p === m.a ? fa : p === m.b ? fb : null);
-  const { cara, faltan } = dosLados(m.a, m.b, ref.out, foto);
+  const { cara } = dosLados(m.a, m.b, ref.out, foto);
+  // en la tarjeta (el cartel de la pista, tarjetas.js) salen los dos jugadores: faltan las fotos de los dos (los dobles no cuentan)
+  const faltan = [m.a, m.b].filter(x => x && x.name && !/\//.test(x.name) && !foto(x));
   const tour = m.tour === 'wta' ? 'wta' : 'atp';
   const c = cara || (m.a.flag && m.b.flag ? { escudos: [m.a.flag, m.b.flag], equipos: [m.a.name, m.b.name] } : {});
   return { ...c, faltan: faltan.map(p => ({ deporte: 'tennis', tour, nombre: p.name })) };
@@ -90,7 +92,9 @@ async function mma(ref, cargable) {
   if (!f) return null;
   // La puesta desde la bandeja manda sobre la de ESPN
   const ok = valida(cargable);
-  const [pa, pb] = await Promise.all([f.a, f.b].map(async p => (await ok(await fotos.fotoDe('mma', p && p.name).catch(() => null))) || ok(p && p.photo)));
+  // la de SofaScore (mma/sofascore.js) llega con su camino: se baja del servicio de MMA por la red de Docker
+  const deMma = u => (u && u.startsWith('/') ? `${client.URLS.mma}${u}` : u);
+  const [pa, pb] = await Promise.all([f.a, f.b].map(async p => (await ok(await fotos.fotoDe('mma', p && p.name).catch(() => null))) || ok(deMma(p && p.photo))));
   const foto = p => (p === f.a ? pa : p === f.b ? pb : null);
   const { cara, faltan } = dosLados(f.a, f.b, ref.out, foto);
   return { ...(cara || {}), faltan: faltan.map(p => ({ deporte: 'mma', nombre: p.name })) };
@@ -139,4 +143,5 @@ async function carasCombinada(bet, cargable) {
   return { piernas: res.map(r => (r && (r.foto || r.escudos) ? { foto: r.foto || null, escudos: r.escudos || null } : null)), faltan };
 }
 
-module.exports = { caraDe, desdeModelo };
+// partidoDe y norm también los usa el bloque de color de la tarjeta (bloque.js)
+module.exports = { caraDe, desdeModelo, partidoDe, norm, fotoTenista };

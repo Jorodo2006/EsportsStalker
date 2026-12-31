@@ -97,7 +97,7 @@ async function fighterCard(id) {
   const last = mine[mine.length - 1];
   const me = last ? (last.a.id === id ? last.a : last.b) : { id, name: '' };
   return {
-    id, name: me.name, record: me.record || '', rating: ratings.get(id) || null,
+    id, name: me.name, record: me.record || '', photo: me.photo || '', rating: ratings.get(id) || null,
     stats: { fights: rows.length, wins: decided.filter(r => r.result === 'G').length, losses: decided.filter(r => r.result === 'P').length, streak,
       // El marcador de ESPN no trae el método: sólo se conoce en los de WOW. Sin datos, null (no un 0 que engañe)
       methods: methods.ko + methods.sub + methods.dec ? methods : null },

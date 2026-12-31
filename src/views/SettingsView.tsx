@@ -193,7 +193,7 @@ function MarcadorCard() {
           Marcador de cuotas (Winamax, Betway) <ChevronDown size={16} className="text-zinc-500 transition group-open:rotate-180" />
         </summary>
       <ol className="mt-4 list-decimal space-y-1.5 pl-5 text-sm text-zinc-400">
-        <li>Instálalo una vez: pulsa <b>Copiar marcador</b>. En Chrome, Ctrl+Shift+B → clic derecho en la barra de favoritos → <b>Añadir página…</b> → pega en <b>URL</b> y guarda.</li>
+        <li>Instálalo una vez: pulsa <b>Copiar marcador</b>. En Chrome, abre el gestor de marcadores (Ctrl+Shift+O), menú ⋮ de arriba a la derecha, <b>Añadir nuevo marcador</b>, pégalo en <b>URL</b> y guarda.</li>
         <li>Abre el partido en la app y déjalo abierto.</li>
         <li>En Chrome abre ese partido en la casa. En Betway abre la pestaña <b>Mapa N - Especiales de Jugadores</b> (el marcador despliega solo los mercados). En Winamax basta con la página del partido.</li>
         <li>Pulsa el favorito. Las cuotas llegan solas a la app. Si Chrome pide permiso de red local, acéptalo; si dice que las ha copiado, pulsa <b>Pegar cuotas del marcador</b> en el partido.</li>

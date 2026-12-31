@@ -341,6 +341,14 @@ número de SofaScore), `huella` (sha1 de la imagen de SofaScore) y `updated_at` 
 pueden recuperar: no la vacíes. No va en `tennis.cache`, que se limpia al arrancar. `tennis.sofascore_siluetas` guarda las huellas de
 la silueta de «sin foto» de SofaScore, para no guardarla como foto.
 
+Igual, desde el 30-12-2026, `football.fotos` (migración `football/005_fotos_sofascore.sql`, `server/services/football/sofascore.js`): la
+foto de SofaScore de un futbolista por `espn` (su id de ESPN, clave), con `nombre`, `equipo` (id de ESPN), `sofa` (su número de
+SofaScore), `imagen` (bytea), `mime`, `huella`, `por` (el administrador que la trajo) y `updated_at`; y `mma.fotos` (migración
+`mma/003_fotos_sofascore.sql`, `server/services/mma/sofascore.js`), la de un luchador por `id` (el de ESPN o `wow:<slug>`), con las mismas
+columnas salvo `equipo`. Cada una con su `sofascore_siluetas` (`huella`, `vista`) y su `fotos_quitadas` (migraciones `football/006` y
+`mma/004`: `espn` o `id`, `sofa`, `por` y `t`, con clave en el jugador y el número): las que quitó un administrador, que no se vuelven a
+poner a ese jugador con ese número. Se pueden volver a traer con el marcador, pero no solas: no las vacíes sin motivo.
+
 ## Esquema `challenger` (servicio challenger)
 
 ### `challenger.historial`

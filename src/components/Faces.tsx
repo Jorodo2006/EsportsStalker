@@ -88,5 +88,6 @@ export function useLolPhotos(names: string[]) {
   return (name: string) => https(map.get(name.trim()));
 }
 
-// MMA: la foto del luchador o, en los de ESPN sin ella, su retrato por el id
-export const mmaPhoto = (p: { id?: string; photo?: string | null }) => https(p.photo) ?? (/^\d+$/.test(p.id ?? '') ? `https://a.espncdn.com/i/headshots/mma/players/full/${p.id}.png` : undefined);
+// MMA: la foto del luchador (la de SofaScore, que da nuestro servidor, o la de wowmma.com) o, en los de ESPN sin ella, su retrato por el id
+const propiaMma = (u?: string | null) => (u && /^\/api\/mma\/foto\/[A-Za-z0-9%:-]+(\?v=\d+)?$/.test(u) ? u : undefined);
+export const mmaPhoto = (p: { id?: string; photo?: string | null }) => propiaMma(p.photo) ?? https(p.photo) ?? (/^\d+$/.test(p.id ?? '') ? `https://a.espncdn.com/i/headshots/mma/players/full/${p.id}.png` : undefined);

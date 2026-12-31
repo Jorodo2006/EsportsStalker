@@ -13,6 +13,8 @@ import { SportOdds } from '@/components/BasketOdds';
 import { targetOfFootball } from '@/lib/odds-targets';
 import { FootballDayPicks, FootballPicksPage, FootballPicksPanel, footballDayQuery } from '@/components/FootballPicks';
 import { FootballProps } from '@/components/FootballProps';
+import { FootballNewsHead } from '@/components/FootballPickCard';
+import './basket/moderno.css';
 import { useMember } from '@/components/AuthGate';
 import { AdSlot } from '@/components/AdSlot';
 import { useMedia } from '@/lib/use-media';
@@ -36,6 +38,7 @@ import { FootballTrends, Form, Table } from './football/Form';
 import { cardNote } from '@/lib/odds-window';
 
 type Mode = 'games' | 'picks' | 'news';
+const hhmm = (d: string) => new Date(d).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
 const addWeekStart = (d: string) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 3); return x.toISOString().slice(0, 10); };
 
 function loadList(key: string): string[] { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; } }
@@ -110,10 +113,16 @@ export default function FootballMatches() {
     return (
       <div className="flex min-w-0 flex-col gap-5">{modes}
         <DayStrip value={date} onChange={setDate} />
-        <NewsDay sport="football" games={all.map(g => ({
-          id: g.id, title: `${g.home.name} - ${g.away.name}`, when: `${g.leagueName} · ${new Date(g.date).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`,
-          teams: [g.home, g.away].map(t => ({ key: String(t.id), name: t.name, logo: t.logo }))
-        }))} />
+        <div className="bk-moderno min-w-0">
+          <NewsDay sport="football" cards games={all.map(g => ({
+            id: g.id, title: `${g.home.name} - ${g.away.name}`, when: `${g.leagueName} · ${hhmm(g.date)}`,
+            teams: [g.home, g.away].map(t => ({ key: String(t.id), name: t.name, logo: t.logo }))
+          }))} head={id => {
+            // Como en baloncesto y MMA: la cabecera de cada partido con el color y el escudo de los dos equipos; en medio, la hora o el marcador
+            const g = all.find(x => x.id === id);
+            return g ? <FootballNewsHead m={g} middle={g.state === 'pre' || g.home.score == null ? hhmm(g.date) : `${g.home.score}-${g.away.score}`} /> : null;
+          }} />
+        </div>
       </div>
     );
   }
@@ -121,7 +130,7 @@ export default function FootballMatches() {
   const openPick = (id: string) => { setOpenTab({ id, tab: 'picks' }); openGame(id, date); };
   if (mode === 'picks') {
     const next = [0, 1, 2].map(n => addDays(today(), n)).map(d => ({ value: d, label: dayName(d) }));
-    return <div className="flex min-w-0 flex-col gap-5">{modes}<FootballPicksPage days={next} onOpen={openPick} /></div>;
+    return <div className="flex min-w-0 flex-col gap-5">{modes}<div className="bk-moderno min-w-0"><FootballPicksPage days={next} onOpen={openPick} /></div></div>;
   }
 
   const toggle = (k: string) => { const n = closed.includes(k) ? closed.filter(x => x !== k) : [...closed, k]; setClosed(n); saveList('football-closed', n); };

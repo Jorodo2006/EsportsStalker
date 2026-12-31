@@ -261,7 +261,12 @@ function photoOf(sport, d, pick) {
   const s = pick?.who === 'a' || pick?.who === 'b' ? pick.who : pick?.side === 'a' || pick?.side === 'b' ? pick.side : null;
   if (!s || !d) return null;
   if (sport === 'tennis') return espnTennis(d[s]?.id);
-  if (sport === 'mma') return d[s]?.photo || d[s]?.flag || null;
+  if (sport === 'mma') {
+    // la de SofaScore (mma/sofascore.js) llega con su camino en nuestra web: la notificación necesita la dirección entera
+    const p = d[s]?.photo || '', base = String(process.env.PUBLIC_URL || '').replace(/\/+$/, '');
+    if (p.startsWith('/')) return /^https:\/\//.test(base) ? base + p : /^\d+$/.test(String(d[s]?.id || '')) ? `https://a.espncdn.com/i/headshots/mma/players/full/${d[s].id}.png` : d[s]?.flag || null;
+    return p || d[s]?.flag || null;
+  }
   if (sport === 'football') return (s === 'a' ? d.home : d.away)?.logo || null;
   return null;
 }

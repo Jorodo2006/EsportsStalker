@@ -99,6 +99,28 @@ descalificación o decisión técnica (`other`) se quedan pendientes** para hace
 `MmaSpotlight` (el cara a cara de la ficha: fotos a los lados y tabla central con edad, récord, altura, alcance, KO/TKO, sumisiones, decisiones, golpes/min, derribos y Elo; ESPN trae las medidas y el estilo de su ficha y WOW lo que da su web; el que va por delante, con el acento), `MmaFighters` (ranking por Elo del modelo, no oficial: activos con ≥5 combates en los últimos 18 meses), `MmaFighterSheet`,
 `MmaPicks`, `mma.tsx`. Mercados para el formulario de apuesta: `MMA_MARKETS`.
 
+## Fotos de SofaScore (30-12-2026)
+
+`server/services/mma/sofascore.js` (lo común en `server/shared/sofascore.js`; tabla `mma.fotos`, migración `003`). Como en el tenis y
+el fútbol, sólo las que trae un administrador con el marcador «Fotos de SofaScore» (`src/lib/sofascore-marcador.ts`, el mismo para los
+tres deportes) desde una página de MMA de SofaScore abierta en su navegador (una cartelera, el ranking de una organización, un combate);
+SofaScore no se pide nunca desde el servidor (regla 1). El panel (`src/components/SofascorePanel.tsx`) está en *Luchadores* para los
+administradores (`POST` y `GET /api/mma/fotos/sofascore`). Los enlaces (`/mma/fighter/<nombre>/<número>`) se emparejan por el nombre
+entero con todos los luchadores del historial y de las próximas carteleras (`todosLosLuchadores` de `index.js`), nunca por un apellido
+suelto («Silva»); si dos se parecen igual, ninguno. En SofaScore un luchador es `team`, como un tenista
+(`img.sofascore.com/api/v1/team/<n>/image`), y el marcador lo confirma con la imagen de la página. Se descargan una cada 1,5 s, una sola
+vez, y la silueta de «sin foto» (`mma.sofascore_siluetas`) no se guarda. Lo pegado va a una cola (se puede pegar cartelera tras cartelera
+sin esperar) y no se baja lo que ya tiene esa misma foto ni lo que se quitó. Debajo del panel, las guardadas (`GET /api/mma/fotos/lista?q=`)
+con la ✕ para quitar la que esté mal (`DELETE /api/mma/foto/<id>`): vuelve la de ESPN o WOW (`conFotos` guarda la de antes fuera del JSON
+y se la devuelve) y ese número de SofaScore no se le vuelve a poner a ese luchador (`mma.fotos_quitadas`, migración `004`).
+
+Mandan sobre las de ESPN y wowmma.com: `conFotos` pone la suya (`/api/mma/foto/<id>?v=<cuándo se guardó>`, sin dominio) en todo lo que
+devuelve una ruta `GET` del servicio, a cualquier objeto con `id`, `name` y `photo` (`conLasFotos` de `index.js`; la ficha del luchador
+lleva `photo` desde entonces). Las direcciones sin dominio las admiten `mmaPhoto` de `Faces.tsx`, `mmaFace` de `plan-sources.ts`,
+`cleanFace` de `bets/store.js` (apuestas favoritas), `SOFA_MMA` de `bets/canal/canal.js` y `deMma` de `canal/caras.js` (tarjetas del
+canal) y `photoOf` de `bets/alerts.js` (con `PUBLIC_URL` en https; si no, el retrato de ESPN). Pruebas en
+`server/test/sofascore-futbol-mma.test.js`.
+
 ## Revisión final
 
 Un revisor independiente encontró y se corrigió (con test): resolución contra el combate equivocado (ids de WOW por posición), combates de WOW sin

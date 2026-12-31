@@ -67,10 +67,12 @@ const MAX_SAVED = 40, SAVED_KEEP = 36 * 3600e3;
 const txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const https = v => (typeof v === 'string' && /^https:\/\/[^\s"'<>]{1,300}$/.test(v) ? v : undefined);
 const num = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null; };
+// Las fotos de SofaScore de luchadores y futbolistas las da nuestro servidor (mma/ y football/sofascore.js): dirección propia, sin dominio
+const FOTO_PROPIA = /^\/api\/(mma\/foto\/[A-Za-z0-9%:-]{1,120}|football\/foto\/\d{1,12})(\?v=\d{1,15})?$/;
 function cleanFace(f) {
   if (!f || typeof f !== 'object') return undefined;
   const out = {};
-  for (const k of ['photo', 'badge', 'logo']) if (https(f[k])) out[k] = f[k];
+  for (const k of ['photo', 'badge', 'logo']) if (https(f[k]) || (k === 'photo' && typeof f[k] === 'string' && FOTO_PROPIA.test(f[k]))) out[k] = f[k];
   if (txt(f.name, 80)) out.name = txt(f.name, 80);
   const pair = Array.isArray(f.pair) ? f.pair.map(https).filter(Boolean).slice(0, 2) : [];
   if (pair.length) out.pair = pair;

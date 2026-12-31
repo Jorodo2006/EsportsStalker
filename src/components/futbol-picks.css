@@ -1,0 +1,39 @@
+/* Las recomendaciones y las noticias de fútbol con el aspecto del baloncesto (FootballPickCard.tsx, desde el 30-12-2026): parte de la misma
+   excepción a «sin degradados ni brillos» de AGENTS.md. Con el color claro de un equipo (claro y fp-claro: blanco, amarillo, celeste), la
+   letra va oscura, la de las tarjetas de la lista (DARK_INK de football-colors.ts) */
+
+/* La tarjeta pequeña: la cabecera del color de su equipo, con su escudo gigante y apagado de fondo y el escudo a la derecha */
+.fp-cab { position: relative; display: flex; width: 100%; min-height: 88px; flex-shrink: 0; overflow: hidden; isolation: isolate; text-align: left; color: #fff; }
+button.fp-cab { cursor: pointer; }
+button.fp-cab:hover .fp-nom { text-decoration: underline; }
+button.fp-cab:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.fp-cab.claro { color: #10152b; }
+.fp-gig { position: absolute; top: 50%; right: -46px; z-index: -1; width: 172px; height: 172px; transform: translateY(-50%); opacity: .16; }
+.fp-gig img { width: 100%; height: 100%; object-fit: contain; }
+.fp-esc { position: absolute; top: 50%; right: 12px; display: flex; gap: 6px; transform: translateY(-50%); }
+.fp-esc img, .fp-esc i { width: 54px; height: 54px; object-fit: contain; filter: drop-shadow(0 3px 8px #0006); }
+.fp-par .fp-esc img, .fp-par .fp-esc i { width: 40px; height: 40px; }
+.fp-txt { position: relative; display: flex; max-width: 66%; flex-direction: column; justify-content: space-between; gap: 4px; padding: 8px 12px; }
+.fp-par .fp-txt { max-width: 52%; }
+.fp-nom, .fp-ctx { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-nom { font-size: 14px; font-weight: 600; line-height: 1.25; }
+.fp-ctx { font-size: 12px; line-height: 1.25; opacity: .8; }
+.fp-tit { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 16px; font-weight: 800; line-height: 1.1; letter-spacing: -.01em; }
+.fp-ini { display: grid; place-items: center; border: 2px solid currentColor; border-radius: 50%; font-size: 13px; font-style: normal; font-weight: 800; opacity: .8; }
+img.fp-blanco { filter: brightness(0) invert(1); }
+
+/* Los escudos dentro de la mejor opción (pick-hero.css) y de la cabecera de Noticias (bk-nh): llenan su caja */
+.ph-gig .fp-gig-img, .bk-nh-gig .fp-gig-img { inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.fp-esc-img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 12px #0007); }
+.bk-nh-esc .fp-ini { width: 100%; height: 100%; font-size: 12px; }
+.ph-abre.fp-quieto { cursor: default; }
+.fp-claro { color: #10152b; }
+.fp-claro .ph-tit, .fp-claro .ph-sub { text-shadow: none; }
+.fp-claro .ph-sub { color: #10152bcc; }
+.fp-claro .ph-ver { color: #10152bcc; }
+.fp-claro .ph-base { background: #10152b14; }
+.fp-claro .ph-prob small { color: #10152bb3; }
+.fp-claro .ph-cap { color: #10152b; background: #ffffff8c; box-shadow: inset 0 0 0 1px #10152b33, 0 8px 24px #0003; }
+.fp-claro .ph-cap:hover { background: #ffffffcc; }
+.fp-claro .ph-casa { color: #10152bb3; }
+.fp-claro .ph-fav { color: #10152b99; } .fp-claro .ph-fav:hover { background: #10152b1a; color: #10152b; }

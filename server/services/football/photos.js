@@ -3,6 +3,7 @@
 // así que para el resto se usa la imagen de su artículo de Wikipedia (Wikimedia Commons, licencias libres). Se busca sólo
 // al abrir la ficha de un jugador, de una en una y guardando el resultado: Wikipedia corta (429) si se le piden muchas seguidas.
 const { query } = require('../../shared/db');
+const { fotoPropia } = require('./sofascore');
 
 const UA = 'Sharpex/0.3 (uso personal)';
 const espnUrl = id => `https://a.espncdn.com/i/headshots/soccer/players/full/${id}.png`;
@@ -50,7 +51,12 @@ async function resolve(id, name, team) {
 
 const keyOf = (id, name) => `photo:${id || norm(name)}`;
 
+// La de SofaScore, si un administrador la trajo con el marcador (sofascore.js), manda sobre ESPN y Wikipedia
+const propia = id => { const url = fotoPropia(id); return url ? { url, from: 'SofaScore' } : null; };
+
 async function photoOf(id, name, team) {
+  const mia = propia(id);
+  if (mia) return mia;
   const key = keyOf(id, name);
   if (mem.has(key)) return mem.get(key);
   const saved = (await query('SELECT value FROM football.cache WHERE key = $1', [key]).catch(() => ({ rows: [] }))).rows[0]?.value;
@@ -82,6 +88,8 @@ async function photosOf(list) {
   }
   const out = {};
   players.forEach((p, i) => {
+    const mia = propia(p.id);
+    if (mia) { out[p.id || p.name] = mia; return; }
     const k = keys[i];
     if (mem.has(k)) { out[p.id || p.name] = mem.get(k); return; }
     out[p.id || p.name] = null;

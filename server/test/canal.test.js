@@ -182,11 +182,12 @@ test('canal: fotos con parámetros y fotos que no se descargan', async () => {
     const bet = { ref: { sport: 'tennis', match: 'ch:1', out: 'a', start: '2026-12-16T16:00:00Z' } };
     const bien = await caras.caraDe(bet, async () => true);
     assert.equal(bien.foto, wiki);
-    assert.deepEqual(bien.faltan, []);
+    // en la tarjeta (el cartel de la pista) salen los dos: también falta la del rival
+    assert.deepEqual(bien.faltan, [{ deporte: 'tennis', tour: 'atp', nombre: 'Lorenzo Claverie' }]);
     const sinBajar = await caras.caraDe(bet, async () => false);
     assert.equal(sinBajar.foto, undefined);
     assert.deepEqual(sinBajar.escudos, [m.a.flag, m.b.flag]);
-    assert.deepEqual(sinBajar.faltan, [{ deporte: 'tennis', tour: 'atp', nombre: 'Juan Pablo Ficovich' }]);
+    assert.deepEqual(sinBajar.faltan, [{ deporte: 'tennis', tour: 'atp', nombre: 'Juan Pablo Ficovich' }, { deporte: 'tennis', tour: 'atp', nombre: 'Lorenzo Claverie' }]);
     // La foto de la recomendación que no se descarga tampoco vale: se queda con sus escudos
     const modelo = await caras.caraDe({ ref: { sport: 'esports', modelo: { cara: { photo: wiki, name: 'X', pair: ['https://a.espncdn.com/1.png', 'https://a.espncdn.com/2.png'] } } } }, async () => false);
     assert.deepEqual(modelo, { escudos: ['https://a.espncdn.com/1.png', 'https://a.espncdn.com/2.png'], faltan: [] });

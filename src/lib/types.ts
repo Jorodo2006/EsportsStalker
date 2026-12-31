@@ -541,8 +541,16 @@ export interface TennisRank {
   approx?: string; profile?: 'atp' | 'wta' | 'challenger' | null; clave?: string; photo?: string | null; photoFrom?: 'subida' | 'sofascore' | 'espn' | 'wikipedia' | null;
 }
 export interface TennisPhotoResult { clave: string; photo: string | null; photoFrom: 'subida' | 'sofascore' | null }
-export interface SofascoreImport { recibidos: number; emparejados: number; sinEmparejar: number; ejemplosSinEmparejar: string[]; segundos: number }
-export interface SofascoreStatus { activa: boolean; total: number; hechas: number; guardadas: number; sinFoto: number; errores: number; empezada: string | null; acabada: string | null }
+// equipos: los de fútbol que se reconocieron en la página. yaEstaban: emparejados que no se bajan (ya tenían esa foto, o se quitó o se
+// subió otra); nuevos: los que se ponen a la cola; segundos: lo que tardan; espera: lo que falta para que empiecen (la cola de antes)
+export interface SofascoreImport {
+  recibidos: number; emparejados: number; sinEmparejar: number; ejemplosSinEmparejar: string[]; segundos: number; equipos?: string[];
+  yaEstaban?: number; nuevos?: number; espera?: number;
+}
+// enCola: tandas pegadas que esperan detrás de la que se descarga
+export interface SofascoreStatus { activa: boolean; total: number; hechas: number; guardadas: number; sinFoto: number; errores: number; enCola?: number; empezada: string | null; acabada: string | null }
+// Las fotos de SofaScore guardadas de fútbol o MMA, para revisarlas (las 60 más nuevas, o las que buscas)
+export interface SofascoreFotos { total: number; fotos: { id: string; nombre: string; equipo: string; url: string }[] }
 
 // Recomendaciones de un partido (modelo + cuotas). p, pModel y pMarket van de 0 a 1; ev es el valor esperado por unidad
 export interface TennisPick {
@@ -628,6 +636,7 @@ export interface MmaProfile {
 export interface MmaRank { id: string; rank: number; name: string; record: string; org: MmaOrg; photo?: string; elo: number; fights: number; lastDate: string }
 export interface MmaFighterCard {
   id: string; name: string; record: string; rating: { elo: number; fights: number; lastDate: string } | null;
+  photo?: string; // la de SofaScore (/api/mma/foto/…), la de wowmma.com o vacía (la de ESPN sale del id)
   stats: { fights: number; wins: number; losses: number; streak: number; methods: { ko: number; sub: number; dec: number } | null };
   history: MmaHistoryRow[];
 }
@@ -1003,6 +1012,12 @@ export interface Api {
     picksPrice(legs: TicketLeg[]): Promise<FootballLineRow[]>; // las de esos partidos, con la cuota del ticket en lo que no está leído
     picksMatch(id: string, date: string, book?: string, part?: 'players'): Promise<{ rows: FootballLineRow[]; players: FootballComboLeg[]; teams: FootballPlanTeams | null }>; // las líneas de un partido, para su plan (pide cuenta); part: sólo las de jugador, que tardan
     picksCombos(date: string, book?: string): Promise<FootballComboLeg[]>; // las líneas de jugador del día, para las combinadas (pide cuenta)
+    // Fotos de SofaScore (sólo administradores): lo que copia el marcador en la página de un equipo (server/services/football/sofascore.js),
+    // las guardadas y quitar una (vuelve la de ESPN o Wikipedia)
+    sofascoreImport(texto: string): Promise<SofascoreImport>;
+    sofascoreStatus(): Promise<SofascoreStatus>;
+    sofascoreFotos(q: string): Promise<SofascoreFotos>;
+    sofascoreQuitar(id: string): Promise<{ quitada: boolean }>;
   };
   mma: {
     games(date: string): Promise<MmaFight[]>;
@@ -1017,6 +1032,12 @@ export interface Api {
     picksLines(date: string, book?: string, all?: boolean): Promise<MmaLineRow[]>;
     picksPrice(legs: TicketLeg[]): Promise<MmaLineRow[]>;
     news(teams: string[]): Promise<NewsItem[]>;
+    // Fotos de SofaScore (sólo administradores): lo que copia el marcador en una cartelera o un ranking (server/services/mma/sofascore.js),
+    // las guardadas y quitar una (vuelve la de ESPN o WOW)
+    sofascoreImport(texto: string): Promise<SofascoreImport>;
+    sofascoreStatus(): Promise<SofascoreStatus>;
+    sofascoreFotos(q: string): Promise<SofascoreFotos>;
+    sofascoreQuitar(id: string): Promise<{ quitada: boolean }>;
   };
   tennis: {
     games(date: string): Promise<TennisMatch[]>;

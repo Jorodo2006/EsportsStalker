@@ -261,7 +261,9 @@ No cuestan ninguna petición nueva.
     de SofaScore abierta (`/tennis/player/<nombre>/<número>`) y se pegan en la app (`POST /api/tennis/fotos/sofascore`; uno suelto con
     `PUT /api/tennis/foto/sofascore`). Se emparejan por nombre con los dos rankings (`emparejar`: los mismos nombres en cualquier orden, o
     uno dentro del otro con dos en común; si dos se parecen igual, no se asigna) y las fotos se bajan de `img.sofascore.com`, que sí
-    responde, de una en una cada 1,5 s, y se guardan. La imagen que sale igual para tres jugadores o más es la silueta de «sin foto»
+    responde, de una en una cada 1,5 s, y se guardan. Desde el 31-12-2026 lo pegado va a la cola común con fútbol y MMA
+    (`importador` de `server/shared/sofascore.js`): se puede pegar página tras página, y no se baja la de quien ya la tiene con el mismo
+    número ni la de quien tiene una subida o una quitada. La imagen que sale igual para tres jugadores o más es la silueta de «sin foto»
     (`tennis.sofascore_siluetas`) y no se guarda. Su número de SofaScore va en `sofa`. El equipo dice tener permiso de SofaScore de
     palabra (diciembre de 2026). La web de la ATP no se usa: responde 403.
 

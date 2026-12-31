@@ -1,4 +1,5 @@
-// Fútbol · Clasificaciones: la tabla de cada liga y la fase de liga de las competiciones europeas (la Copa no tiene)
+// Fútbol · Clasificaciones: la tabla de cada liga y la fase de liga de las competiciones europeas (la Copa no tiene). Los administradores
+// traen aquí las fotos de SofaScore de los futbolistas (SofascorePanel, football/sofascore.js)
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { FootballLeagueId } from '@/lib/types';
@@ -7,6 +8,8 @@ import { StandingsTable } from '@/components/football';
 import { ErrorBox, PageHeader, Tabs } from '@/components/ui';
 import { SeasonStats } from '@/views/football/SeasonStats';
 import { TvTabs } from '@/components/viz';
+import { useUser } from '@/components/AuthGate';
+import { SofascorePanel } from '@/components/SofascorePanel';
 
 const LEAGUES: { value: FootballLeagueId; label: string }[] = [
   { value: 'laliga', label: 'LaLiga' }, { value: 'premier', label: 'Premier' }, { value: 'seriea', label: 'Serie A' },
@@ -30,10 +33,12 @@ export default function FootballStandings() {
   const setMode = (v: 'table' | 'players' | 'teams') => { setModeState(v); try { localStorage.setItem('football-table-mode', v); } catch { /* sin almacenamiento */ } };
   // La Copa y los amistosos no tienen tabla: en Clasificación, la primera liga
   const shown = mode === 'table' && !LEAGUES.some(l => l.value === league) ? 'laliga' : league;
+  const isAdmin = !!useUser().data?.isAdmin;
   const q = useQuery({ queryKey: ['football', 'standings', shown], queryFn: () => window.api.football.standings(shown), staleTime: 15 * 60e3, enabled: mode === 'table' });
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <PageHeader title="Clasificaciones" subtitle="Tabla de cada liga y estadísticas de la temporada: tiros, tarjetas y córneres" />
+      {isAdmin && <div className="-mb-3"><SofascorePanel sport="football" /></div>}
       <Tabs value={mode} onChange={setMode} items={[{ value: 'table', label: 'Clasificación' }, { value: 'players', label: 'Jugadores' }, { value: 'teams', label: 'Equipos' }]} />
       <TvTabs value={shown} onChange={pick} items={mode === 'table' ? LEAGUES : [...LEAGUES, ...STATS_ONLY]} />
       {mode !== 'table' ? <SeasonStats league={league} kind={mode} />

@@ -286,6 +286,10 @@ export const api: Api = {
     picksPrice: legs => call('POST', '/api/football/picks/price', { legs }),
     picksMatch: (id, date, book, part) => get('/api/football/picks/match', { id, date, book, part }),
     picksCombos: (date, book) => get('/api/football/picks/combos', { date, book }),
+    sofascoreImport: texto => call('POST', '/api/football/fotos/sofascore', { texto }),
+    sofascoreStatus: () => get('/api/football/fotos/sofascore'),
+    sofascoreFotos: q => get('/api/football/fotos/lista', { q }),
+    sofascoreQuitar: id => call('DELETE', `/api/football/foto/${part(id)}`),
     picksDay: (date, book) => get('/api/football/picks/day', { date, book }).then((list: FootballDayPick[]) => {
       if (!book) logPredictions(list.flatMap(d => footballPredictions(d, [d.top, d.mid, d.hard])));
       return list;
@@ -305,6 +309,10 @@ export const api: Api = {
     picksLines: (date, book, all) => get('/api/mma/picks/lines', { date, book, all: all ? '1' : undefined }),
     picksPrice: legs => call('POST', '/api/mma/picks/price', { legs }),
     news: teams => get('/api/mma/news', { teams: teams.join(',') }),
+    sofascoreImport: texto => call('POST', '/api/mma/fotos/sofascore', { texto }),
+    sofascoreStatus: () => get('/api/mma/fotos/sofascore'),
+    sofascoreFotos: q => get('/api/mma/fotos/lista', { q }),
+    sofascoreQuitar: id => call('DELETE', `/api/mma/foto/${part(id)}`),
     picksDay: (date, book) => get('/api/mma/picks/day', { date, book }).then((list: MmaDayPick[]) => {
       if (!book) logPredictions(list.flatMap(d => mmaPredictions(d, [d.top, d.mid, d.hard])));
       return list;

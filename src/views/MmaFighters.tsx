@@ -1,5 +1,5 @@
 // MMA · Luchadores: ranking por Elo del modelo (no es el oficial de ninguna organización) de los luchadores activos de UFC, PFL y
-// WOW, con buscador. Al pulsar uno se abre su ficha.
+// WOW, con buscador. Al pulsar uno se abre su ficha. Los administradores traen aquí las fotos de SofaScore (SofascorePanel, mma/sofascore.js).
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RowsSkeleton } from '@/components/Skeletons';
@@ -11,6 +11,8 @@ import { OrgLogo } from '@/components/mma-logos';
 import { Empty, ErrorBox, Input, PageHeader, Tabs, td, th } from '@/components/ui';
 import type { MmaOrg } from '@/lib/types';
 import { useBackLayer } from '@/lib/history';
+import { useUser } from '@/components/AuthGate';
+import { SofascorePanel } from '@/components/SofascorePanel';
 import './basket/moderno.css';
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -22,6 +24,7 @@ export default function MmaFighters() {
   const [open, setOpen] = useState<string | null>(null);
   useBackLayer(!!open, () => setOpen(null));
   const ok = !!window.api.mma;
+  const isAdmin = !!useUser().data?.isAdmin;
   const r = useQuery({ queryKey: ['mma', 'ranking'], queryFn: () => window.api.mma.ranking(), staleTime: 3600e3, enabled: ok, retry: false });
   const list = (r.data ?? []).filter(p => (org === 'all' || p.org === org) && (!q || norm(p.name).includes(norm(q))));
   if (!ok) return <ErrorBox error="Falta reiniciar la app">Para MMA hay que parar <code>npm run dev</code> y volver a lanzarlo.</ErrorBox>;
@@ -35,6 +38,7 @@ export default function MmaFighters() {
           <Input className="w-64 pl-9" placeholder="Luchador" value={q} onChange={e => setQ(e.target.value)} />
         </div>
       </PageHeader>
+      {isAdmin && <SofascorePanel sport="mma" />}
       {r.isLoading ? <RowsSkeleton /> : r.error ? <ErrorBox error={r.error} />
         : !list.length ? <Empty>No hay luchadores con ese filtro.</Empty> : (
           <div className="ui-panel vidrio overflow-x-auto rounded-[14px]">

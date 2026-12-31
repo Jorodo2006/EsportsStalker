@@ -11,6 +11,8 @@ const { migrate, query } = require('../../shared/db');
 const { cachedJSON, warmEvery } = require('../../shared/cached');
 const { bookParam } = require('../../shared/books');
 const { photoOf, photosOf } = require('./photos');
+const sofascore = require('./sofascore');
+const { adminOf } = require('../../shared/admin');
 const { teamsFor, planFor, picksFor, scannable, oddsOfMatch, COUNT_MARKETS, ticketPlayerPicks, ticketCardPicks, ticketStatPicks, samePlayer, weightsNow } = require('./picks');
 const { rules } = require('../../shared/focus');
 const { MENU, menuText } = require('./menu');
@@ -410,6 +412,23 @@ const routes = [
     if (!name || name.length > 80 || !/^\d*$/.test(String(q.id || ''))) throw fail('Jugador desconocido');
     return photoOf(String(q.id || ''), name, String(q.team || '').slice(0, 60));
   }],
+  // Las fotos de SofaScore que trajo un administrador (sofascore.js): la imagen tal cual, y lo que pega del marcador y cómo va la descarga
+  ['GET', '/api/football/foto/:id', async ({ params, res }) => {
+    if (!/^\d{1,12}$/.test(params.id)) throw fail('Jugador desconocido');
+    const r = await sofascore.imagen(params.id);
+    if (!r) throw fail('Sin foto', 404);
+    res.writeHead(200, { 'Content-Type': r.mime, 'Cache-Control': 'public, max-age=604800, immutable' });
+    res.end(r.imagen);
+  }],
+  ['POST', '/api/football/fotos/sofascore', ({ req, body }) => sofascore.importar(body?.texto, { equipos: todosLosEquipos, plantillaDe }, adminOf(req))],
+  ['GET', '/api/football/fotos/sofascore', ({ req }) => { adminOf(req); return sofascore.estadoImportacion(); }],
+  // Revisarlas y quitar la que esté mal (sólo administradores): vuelve la de ESPN o Wikipedia
+  ['GET', '/api/football/fotos/lista', async ({ req, query: q }) => { adminOf(req); return sofascore.lista(String(q.q || '').slice(0, 60), await todosLosEquipos().catch(() => [])); }],
+  ['DELETE', '/api/football/foto/:id', ({ req, params }) => {
+    const por = adminOf(req);
+    if (!/^\d{1,12}$/.test(params.id)) throw fail('Jugador desconocido');
+    return sofascore.quitar(params.id, por);
+  }],
   // Las de una alineación entera: { players: [{ id, name, team }] } → { id: { url, from } | null (aún buscándola) }
   ['POST', '/api/football/photos', ({ body }) => photosOf(body?.players)],
   ['GET', '/api/football/standings/:league', ({ params }) => standings(params.league)],
@@ -572,6 +591,35 @@ async function upcomingTeams() {
   return [...seen.values()];
 }
 
+// Los equipos de todas nuestras competiciones, con los nombres con los que pueden salir en una página de SofaScore (sofascore.js): los de
+// ESPN, su slug («esp.atletico_madrid»), los otros de cada club (CLUBS) y, de las selecciones, en inglés y en español (SofaScore va en
+// el idioma de quien la abre). Una petición por competición, un día en caché
+async function todosLosEquipos() {
+  const out = new Map();
+  for (const lg of LEAGUES) {
+    for (const extra of lg.national ? ['', '?lang=es&region=es'] : ['']) {
+      const j = await getJSON(`${site(lg.espn)}/teams${extra}`, 24 * 3600e3).catch(() => null);
+      for (const x of j?.sports?.[0]?.leagues?.[0]?.teams || []) {
+        const t = x?.team;
+        if (!t?.id) continue;
+        const id = String(t.id), nat = lg.national ? NATIONAL[t.displayName] : null;
+        const nombres = [...(nat || []), t.displayName, t.shortDisplayName, t.name, t.nickname, t.location, String(t.slug || '').replace(/^[^.]*\./, '').replace(/_/g, ' '), ...(lg.national ? [] : clubAlts(t))].filter(Boolean);
+        // El femenino suele llamarse igual que el masculino («Real Madrid»): en los mensajes, con su apellido
+        const name = (nat && nat[0]) || t.displayName || '', prev = out.get(id);
+        if (prev) prev.nombres = [...new Set([...prev.nombres, ...nombres])];
+        else out.set(id, { id, name: lg.women && !/femen|women|\bw$/i.test(name) ? `${name} (femenino)` : name, espn: lg.espn, nombres: [...new Set(nombres)] });
+      }
+    }
+  }
+  return [...out.values()];
+}
+// La plantilla de ESPN de un equipo, con el id de cada jugador (la de las fotos): un día en caché. Unas ligas la dan agrupada por puesto
+async function plantillaDe(t) {
+  const j = await getJSON(`${site(t.espn)}/teams/${encodeURIComponent(t.id)}/roster`, 24 * 3600e3);
+  const lista = (j?.athletes || []).flatMap(a => (Array.isArray(a?.items) ? a.items : [a]));
+  return lista.filter(a => a?.id && (a.displayName || a.fullName)).map(a => ({ id: String(a.id), name: a.displayName || a.fullName }));
+}
+
 // Los terminados de los últimos 5 días (lo que miran las noticias), sin los aplazados
 async function finishedMatches() {
   const t = madridDay(Date.now());
@@ -598,6 +646,7 @@ migrate('football', path.join(__dirname, 'migrations'))
   // no cambian: se quedan
   .then(() => query(`DELETE FROM football.cache WHERE key NOT LIKE 'hist:%' AND key NOT LIKE 'pst:%' AND t < now() - CASE WHEN key LIKE 'photo:%' THEN interval '60 days' ELSE interval '7 days' END`))
   .then(() => { news.start(); players.start(); lines.start(); })
+  .then(() => sofascore.cargarIndice().catch(e => console.error('[football] fotos de SofaScore:', e.message)))
   // Estadísticas de la temporada: lo que falte, en segundo plano, al arrancar y cada 30 min
   .then(() => { const go = () => season.fill(LEAGUES).catch(e => console.warn('[football] temporada:', e.message)); setTimeout(go, 60e3); setInterval(go, 30 * 60e3); })
   .then(() => start({ name: 'football', port: Number(process.env.PORT) || 4006, routes, health: async () => (await query('SELECT 1'), true) }))

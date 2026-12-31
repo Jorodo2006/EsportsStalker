@@ -130,6 +130,27 @@ ahí cada liga nueva). Ninguna de las dos se ha podido comprobar con la casa: si
   sale el dorsal. Para pedir las de una alineación entera (ahora no se usa), `POST /api/football/photos`: devuelve al momento
   las que ya tiene y `null` en las que faltan, que busca por detrás; la interfaz vuelve a preguntar cada 3 s mientras falte
   alguna. Si Wikipedia responde 429, su cola se para 2 minutos (reintentar enseguida sólo alarga el corte).
+- **Fotos de SofaScore** (desde el 30-12-2026; `server/services/football/sofascore.js`, lo común en `server/shared/sofascore.js`; tabla
+  `football.fotos`, migración `005`): mandan sobre las de ESPN y Wikipedia (`propia` de `photos.js`, en `photo` y en `photos`) y las
+  da nuestro servidor (`GET /api/football/foto/<id de ESPN>?v=<cuándo se guardó>`, sin dominio). Como en el tenis, sólo las que trae
+  un administrador con el marcador «Fotos de SofaScore» (`src/lib/sofascore-marcador.ts`, el mismo para los tres deportes) desde una
+  página de SofaScore abierta en su navegador; SofaScore no se pide nunca desde el servidor (regla 1). El panel
+  (`src/components/SofascorePanel.tsx`) está en *Clasificaciones* para los administradores (`POST` y `GET /api/football/fotos/sofascore`).
+  El marcador se pulsa en la página de un equipo (la pestaña de su plantilla) o de un partido y copia, con los enlaces de los jugadores
+  (`/football/player/<nombre>/<número>`), la dirección, el título y el h1 de la página. Con eso, `equiposDePagina` busca de qué
+  equipo es entre los de todas nuestras competiciones (`todosLosEquipos` de `index.js`: los nombres de ESPN, su slug, los de
+  `CLUBS` y, de las selecciones, en inglés y en español; un día en caché): cuenta el nombre más largo que sale entero, de 5 letras o
+  más, y no uno que sólo sale dentro del de otro («Madrid» en «Real Madrid»). El femenino suele llamarse igual que el masculino, así
+  que entran los dos y deciden las plantillas de ESPN (`emparejarConPlantillas`): primero sólo cuenta un equipo con dos jugadores
+  emparejados con nombre y apellido (o uno, si sólo se pegó uno); luego, con uno o dos equipos, basta un nombre de 4 letras o más
+  («rodrygo» y «Rodrygo Goes»), que en una plantilla no hay dos Rodrygo. Si dos jugadores se parecen igual, ninguno. En SofaScore
+  un futbolista es `player` (`img.sofascore.com/api/v1/player/<n>/image`); el marcador lo confirma con la imagen que se ve en la página.
+  Se descargan una cada 1,5 s, una sola vez; la imagen que sale igual para tres jugadores o más es la silueta de «sin foto»
+  (`football.sofascore_siluetas`) y no se guarda. Lo pegado va a una cola (se puede pegar equipo tras equipo sin esperar) y no se baja
+  lo que ya tiene esa misma foto ni lo que se quitó. Debajo del panel, las guardadas (`GET /api/football/fotos/lista?q=`, las 60 más
+  nuevas o las que se buscan) con la ✕ para quitar la que esté mal (`DELETE /api/football/foto/<id>`): vuelve la de ESPN o Wikipedia
+  y ese número de SofaScore no se le vuelve a poner a ese jugador (`football.fotos_quitadas`, migración `006`); otro número sí. Pruebas
+  en `server/test/sofascore-futbol-mma.test.js`.
 - `src/views/FootballStandings.tsx`: la segunda sección de la app ("Clasificación" en vez de "Jugadores").
 - `src/components/football.tsx`: el balón del selector, `themeOf`, `esTime` y la tabla de clasificación.
 
