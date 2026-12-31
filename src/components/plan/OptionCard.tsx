@@ -1,11 +1,14 @@
 // Una opción del plan (combinada o sencilla): sus selecciones con la cara de cada una (el jugador, el luchador o el escudo, como en las
 // recomendaciones), cuándo empieza cada partido y la estrella para guardarla en las favoritas; la cuota total, lo que se cobra y la
-// probabilidad, y un botón para llevarla al cupón. La primera va destacada y con el riesgo (BestCard); las demás, más compactas
+// probabilidad, y un botón para llevarla al cupón. La primera va destacada y con el riesgo (BestCard); las demás, más compactas.
+// Pulsar la selección abre su partido en su análisis (useOpenPick)
 import { createContext, useContext, type ReactNode } from 'react';
-import { Check, Layers, Plus, Trash2, TrendingDown } from 'lucide-react';
+import { Check, ChevronRight, Layers, Plus, Trash2, TrendingDown } from 'lucide-react';
 import { useApp, useCurrency } from '@/lib/app-context';
 import { cn, money, odd, pct } from '@/lib/format';
 import { mixBooks, ticketOf, type Plan, type PlanPick, type PlanSport, type RiskLevel, type Ticket } from '@/lib/plan';
+import { setAlertFocus } from '@/lib/alert-focus';
+import { madridDay } from '@/lib/route';
 import { Badge, Button, panelCls } from '@/components/ui';
 import { PickAvatar } from '@/components/PickParts';
 import { SaveStar } from '@/components/SavedPicks';
@@ -60,21 +63,36 @@ function MixButton({ pick }: { pick: PlanPick }) {
   );
 }
 
+// El partido de la selección abierto en su análisis, como un aviso de valor (lib/alert-focus.ts): en baloncesto, una línea de jugador
+// va a Valor de jugador con ese jugador, mercado y línea, y las de equipo a las recomendaciones del partido; en tenis, fútbol y MMA, a
+// las recomendaciones del partido con esa arriba. Se vuelve al plan con el atrás del navegador
+function useOpenPick() {
+  const { openGame } = useApp();
+  return (l: PlanPick) => {
+    const id = l.ref?.match ?? l.match.slice(l.sport.length + 1);
+    if (l.ref) setAlertFocus(id, { key: l.ref.key, out: l.ref.out, via: 'plan' });
+    openGame(id, madridDay(l.start), l.sport);
+  };
+}
+
 function Legs({ ticket }: { ticket: Ticket }) {
+  const open = useOpenPick();
   return (
     <ul className="flex flex-col divide-y divide-zinc-800/70">
       {ticket.legs.map(l => (
         <li key={l.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-          <PickAvatar {...l.face} />
-          <div className="min-w-0 flex-1">
-            <div className="text-[14px] font-medium text-zinc-50">{l.title}</div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-zinc-400">
-              <Badge>{SPORT[l.sport]}</Badge>
-              <span className="truncate text-zinc-300">{l.event}</span>
+          <button type="button" onClick={() => open(l)} title="Ver el análisis en su partido" className="group flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left">
+            <PickAvatar {...l.face} />
+            <div className="min-w-0 flex-1">
+              <div className="text-[14px] font-medium text-zinc-50 transition group-hover:text-amber-300">{l.title}<ChevronRight size={15} aria-hidden className="ml-0.5 inline align-[-3px] text-zinc-500 transition group-hover:text-amber-400" /></div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-zinc-400">
+                <Badge>{SPORT[l.sport]}</Badge>
+                <span className="truncate text-zinc-300">{l.event}</span>
+              </div>
+              {l.note && <div className="mt-0.5 text-[11px] text-zinc-400">{l.note}</div>}
+              <div className="mt-0.5 text-[11px] text-zinc-500">{whenOf(l.start)}{l.league ? ` · ${l.league}` : ''}{l.book ? <> · <BookTag name={l.book} size={11} className="align-middle" /></> : ' · cuota justa'}</div>
             </div>
-            {l.note && <div className="mt-0.5 text-[11px] text-zinc-400">{l.note}</div>}
-            <div className="mt-0.5 text-[11px] text-zinc-500">{whenOf(l.start)}{l.league ? ` · ${l.league}` : ''}{l.book ? <> · <BookTag name={l.book} size={11} className="align-middle" /></> : ' · cuota justa'}</div>
-          </div>
+          </button>
           <span className="shrink-0 text-right" title="Cuota y probabilidad de esta selección según el modelo">
             <span className="block font-score text-base font-semibold text-zinc-100 tnum">{odd(l.price)}</span>
             <span className="block text-[11px] text-zinc-500 tnum">{pct(l.p)}</span>

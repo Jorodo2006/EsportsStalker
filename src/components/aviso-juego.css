@@ -1,0 +1,30 @@
+/* El aviso obligatorio sobre el riesgo del juego, como el modelo del anexo II (webs y apps) de la Resolución de la DGOJ de 18-9-2026
+   (BOE-A-2026-20745, anexo I, séptima): fondo blanco, Helvética negrita negra, marco negro de 18 px con un borde blanco de 2 px por
+   fuera, el mensaje aprovechando el espacio y a unos 10 px del marco, y lo de debajo a un 60 % de su tamaño. Las proporciones son
+   las de los modelos del BOE. Fuera de las capas de Tailwind a propósito: nada de la app puede cambiarle el color ni la letra. */
+.aviso-juego-caja { container-type: inline-size; }
+.aviso-juego {
+  display: flex;
+  width: 100%;
+  aspect-ratio: 1.44;
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  border: 2px solid #fff;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: inset 0 0 0 18px #000;
+  color: #000;
+  font-family: Helvetica, "Helvetica Neue", Arial, sans-serif;
+  font-weight: 700;
+  font-variant-numeric: normal;
+  letter-spacing: 0;
+  text-align: center;
+  text-decoration: none;
+  text-transform: none;
+}
+.aviso-juego:focus-visible { outline: 3px solid #40c8b0; outline-offset: 2px; }
+.aviso-juego-msg { display: flex; flex-direction: column; margin-bottom: .9em; font-size: 5.2cqw; line-height: 1.32; }
+.aviso-juego-sec { font-size: 3.12cqw; line-height: 1.9; }

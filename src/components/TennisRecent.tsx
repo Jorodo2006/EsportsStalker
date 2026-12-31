@@ -42,8 +42,9 @@ const setsOf = (score: string): SetScore[] => score.split(/\s+/).flatMap(t => {
 const finished = (w: number, l: number) => w > l && w >= 6 && (w - l >= 2 || w === 7);
 const setsWon = (r: Row, side: 'top' | 'bottom') => r.sets.filter(s => (side === 'top' ? finished(s.top, s.bottom) : finished(s.bottom, s.top))).length;
 
-// TennisMyLife da el nivel de cada torneo: en la ficha de un Challenger también salen los de la ATP que jugó
-const circuitOf = (x: TennisResult, tour: SheetTour): Circuit => (tour !== 'challenger' ? tour : !x.level || x.level === 'C' ? 'challenger' : 'atp');
+// TennisMyLife da el nivel de cada torneo: en la ficha de un Challenger también salen los de la ATP que jugó, y en la de uno de la ATP
+// que no está en ESPN (United Cup) y en el cara a cara, sus Challenger
+const circuitOf = (x: TennisResult, tour: SheetTour): Circuit => (tour === 'wta' ? 'wta' : x.level === 'C' || (!x.level && tour === 'challenger') ? 'challenger' : 'atp');
 const rowOf = (x: TennisResult, me: Who, tour: SheetTour): Row => ({
   id: x.id, date: x.date, tournament: x.tournament, round: x.round, city: x.city, note: x.note, circuit: circuitOf(x, tour), major: x.major,
   surface: x.surface ?? null, top: me, bottom: { id: x.opponent.id, name: x.opponent.name, flag: x.opponent.flag }, topWon: x.win, sets: setsOf(x.score)

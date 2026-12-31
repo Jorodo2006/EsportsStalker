@@ -9,7 +9,7 @@
 // Las dos se registran para medir su acierto por tipo y tramo (Administración → Acierto del modelo).
 import { useEffect, useMemo } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { ChevronRight, Plus } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import { useStarted } from '@/lib/use-started';
 import { cn, odd } from '@/lib/format';
@@ -22,7 +22,9 @@ import { Empty, ErrorBox, Loading } from './ui';
 import { TvBand, TvFrame, TvHeader, TvStat, surname } from './viz';
 import { CircuitBadge, CircuitMark } from './tennis-logos';
 import { useTennisPhotos } from './Faces';
-import { PickAvatar } from './PickParts';
+import { PickAvatar, SMALL_LIST } from './PickParts';
+import { TennisPickCard } from './TennisPickCard';
+import { MIN_PRICE } from '@/lib/tennis-picks';
 
 // La cara del jugador de la recomendación: su foto por el nombre (los de los Challenger no traen id; tennis/fotos.js los guarda como ATP)
 function ChallengerFace({ name }: { name: string }) {
@@ -31,7 +33,6 @@ function ChallengerFace({ name }: { name: string }) {
 }
 
 const p0 = (v: number) => `${Math.round(v * 100)} %`;
-const signed = (v: number) => `${v > 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1).replace('.', ',')} %`;
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const SURFACE: Record<TennisSurface, string> = { Hard: 'Pista dura', Clay: 'Tierra batida', Grass: 'Hierba' };
 const TRAMO: Record<ChallengerPick['tramo'], string> = { baja: 'cuota baja', media: 'cuota media', alta: 'cuota alta' };
@@ -44,8 +45,11 @@ const WHY: Record<NonNullable<ChallengerMatchPicks['descartado']>, string> = {
   sin_cuotas: 'Todavía no hay cuotas de este partido. El lector las trae el día del partido.',
   pocos_datos: 'Uno de los dos tiene muy pocos partidos en el histórico: el modelo no tiene en qué apoyarse.',
   discrepancia: 'El modelo y las casas no coinciden en quién gana, y con tanta diferencia lo normal es que falte algo (una lesión, una cuota mal leída).',
-  ninguna: 'Ninguna llega al nivel: hace falta un 72 % o más en cuotas de hasta 1,50 o un 58 % hasta 2,00, estar de acuerdo con la casa y no regalar su margen.'
+  ninguna: 'Ninguna llega al nivel: hace falta una cuota de 1,50 a 2,00 con un 50 % o más, estar de acuerdo con la casa y no regalar su margen. Si el favorito paga menos de 1,50, no se recomienda.'
 };
+// Lo que se enseña: nada que pague menos de 1,50 (MIN_PRICE, decisión de Hugo del 31-12-2026). El motor las sigue calculando y se registran
+// igual, para seguir midiendo ese tramo
+export const shownChallenger = (p: ChallengerPick) => p.visible && p.cuota >= MIN_PRICE;
 const PHYSICAL: ChallengerAviso[] = ['retirada_reciente', 'ranking_protegido', 'tmo_reciente'];
 // Fuera de «Más probables» por un aviso físico del favorito: el del rival no la quita (su riesgo ya está en el valor esperado)
 function physicalWhy(m: ChallengerMatchPicks) {
@@ -77,8 +81,8 @@ function useLogChallenger(days: (ChallengerDay | undefined)[]) {
   useEffect(() => {
     const list = days.flatMap(d => d?.partidos ?? []);
     if (!list.length) return;
-    logPredictions(list.flatMap(m => challengerPredictions(m, p => p.visible)));
-    logPredictions(list.flatMap(m => challengerPredictions(m, p => !p.visible)), { alert: false });
+    logPredictions(list.flatMap(m => challengerPredictions(m, shownChallenger)));
+    logPredictions(list.flatMap(m => challengerPredictions(m, p => !shownChallenger(p))), { alert: false });
   }, [stamp]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
@@ -96,31 +100,27 @@ const usePickAdd = () => {
 
 
 // ---------- Una recomendación ----------
-function PickRow({ m, p, withMatch, onOpen, onAdd }: { m: ChallengerMatchPicks; p: ChallengerPick; withMatch?: boolean; onOpen?: () => void; onAdd: () => void }) {
-  const text = <>
-    <span className="block truncate text-[14px] font-semibold text-zinc-50">Gana {p.jugador}</span>
-    <span className="block truncate text-[11px] text-zinc-400">
-      {withMatch && <span className="text-zinc-300"><CircuitMark circuit="challenger" className="mr-1.5" /><span className="tnum">{hhmm(m.fecha)}</span> · {surname(m.a)} - {surname(m.b)} · </span>}
-      {p.tipo === 'probabilidad' ? `Más probables · ${TRAMO[p.tramo]} · sin ventaja sobre la casa` : `Valor · ${TRAMO[p.tramo]}`}
-    </span>
-  </>;
-  const tip = `Modelo ${p0(p.pModelo)}, casa ${p0(p.pCasa)} sin margen. Fiabilidad ${p.fiabilidad}/100`;
+// En tarjeta, como las del circuito (TennisPickCard.tsx, desde el 31-12-2026). day: con él se abre el partido (la pantalla Recomendaciones)
+type Shown = { m: ChallengerMatchPicks; p: ChallengerPick; day?: string };
+const relLabel = (n: number) => (n >= 70 ? 'alta' : n >= 50 ? 'media' : 'baja');
+function PickCards({ list, onOpen, onAdd }: { list: Shown[]; onOpen?: (id: string, day: string) => void; onAdd: (m: ChallengerMatchPicks, p: ChallengerPick) => void }) {
+  const photoOf = useTennisPhotos(list.flatMap(x => [x.m.a, x.m.b].map(name => ({ tour: 'atp', name }))));
   return (
-    <div className="flex items-center gap-3 px-3 py-2 transition hover:bg-zinc-800/30">
-      <ChallengerFace name={p.jugador} />
-      {onOpen
-        ? <button onClick={onOpen} title={`${tip}. Pulsa para abrir el partido`} className="min-w-0 flex-1 cursor-pointer text-left">{text}</button>
-        : <div title={tip} className="min-w-0 flex-1">{text}</div>}
-      {!!p.avisos.length && <span className="hidden shrink-0 gap-1 sm:flex">{p.avisos.map(a => <Tag key={a} m={m} a={a} />)}</span>}
-      <span className="w-16 shrink-0 text-right">
-        <span className="block font-score text-[18px] font-bold leading-5 text-zinc-50 tnum">{p0(p.p)}</span>
-        <span className={cn('block font-score text-[11px] tnum', p.valor >= 0.02 ? 'text-[var(--tv-mark)]' : 'text-zinc-400')} title="Valor esperado por cada euro con esta probabilidad y esta cuota">{signed(p.valor)}</span>
-      </span>
-      <button onClick={onAdd} title={`Añadir al cupón: ${p.casa}`}
-        className="flex h-10 w-[60px] shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg bg-zinc-800 text-zinc-50 transition hover:bg-zinc-700 hover:text-[var(--tv-mark)]">
-        <span className="flex items-center gap-0.5 font-score text-[16px] font-bold leading-none tnum"><Plus size={11} />{odd(p.cuota)}</span>
-        <span className="text-[9px] leading-tight opacity-75">{p.casa}</span>
-      </button>
+    <div className={cn(SMALL_LIST.list, 'border-t-0')}>
+      {list.map(({ m, p, day }) => {
+        const face = (name: string) => ({ name, photo: photoOf({ tour: 'atp', name }) });
+        return (
+          <div key={m.id + p.lado + p.tipo} className={SMALL_LIST.item}>
+            <TennisPickCard onAdd={() => onAdd(m, p)} onOpen={day && onOpen ? () => onOpen(m.id, day) : undefined} context={`${hhmm(m.fecha)} · contra ${surname(m[p.lado === 'a' ? 'b' : 'a'])}`}
+              note={p.avisos.length ? <span className="flex flex-wrap gap-1 pt-0.5">{p.avisos.map(a => <Tag key={a} m={m} a={a} />)}</span> : undefined}
+              x={{
+                circuit: 'challenger', surface: m.superficieConocida ? m.superficie : null, a: face(m.a), b: face(m.b), side: p.lado, title: `Gana ${p.jugador}`,
+                tip: `Modelo ${p0(p.pModelo)}, casa ${p0(p.pCasa)} sin margen. Fiabilidad ${p.fiabilidad}/100`, p: p.p, ev: p.valor, good: p.tipo === 'valor', price: p.cuota, book: p.casa,
+                why: `Fiabilidad ${relLabel(p.fiabilidad)} · ${p.tipo === 'probabilidad' ? 'sin ventaja sobre la casa' : TRAMO[p.tramo]}`
+              }} />
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -135,7 +135,7 @@ function ChallengerPicksPanelInner({ id, date, onOdds }: { id: string; date: str
   const day = q.data;
   const m = day?.partidos.find(x => x.id === id);
   if (!day || !m) return <Empty>El motor de los Challenger sólo recomienda partidos que aún no han empezado, con cuotas y con los dos jugadores en su histórico.</Empty>;
-  const shown = m.picks.filter(p => p.visible && (p.tipo === 'probabilidad' || day.valorVisible));
+  const shown = m.picks.filter(p => shownChallenger(p) && (p.tipo === 'probabilidad' || day.valorVisible));
   const alta = shown.filter(p => p.tipo === 'probabilidad'), valor = shown.filter(p => p.tipo === 'valor');
   const aFav = (m.final ?? m.modelo ?? 0.5) >= 0.5;
   const side = (v: number) => (aFav ? v : 1 - v);
@@ -159,7 +159,7 @@ function ChallengerPicksPanelInner({ id, date, onOdds }: { id: string; date: str
       )}
 
       <TvBand>Más probables</TvBand>
-      {alta.length ? alta.map(p => <PickRow key={p.lado + p.tipo} m={m} p={p} onAdd={() => add(m, p)} />) : (
+      {alta.length ? <PickCards list={alta.map(p => ({ m, p }))} onAdd={add} /> : (
         <div className="px-4 py-3 text-[13px] text-zinc-300">
           {m.descartado && m.descartado !== 'ninguna' ? WHY[m.descartado] : physicalWhy(m) ?? WHY.ninguna}
           {m.descartado === 'sin_cuotas' && <button onClick={onOdds} className="ml-2 cursor-pointer text-amber-400 hover:underline">Ir a Cuotas</button>}
@@ -169,7 +169,7 @@ function ChallengerPicksPanelInner({ id, date, onOdds }: { id: string; date: str
       <TvBand>Valor</TvBand>
       {day.valorVisible && <p className="px-4 pt-2 text-[11px] text-amber-300">{VALUE_WARN}</p>}
       {day.valorVisible
-        ? (valor.length ? valor.map(p => <PickRow key={p.lado + p.tipo} m={m} p={p} onAdd={() => add(m, p)} />) : <p className="px-4 py-3 text-[13px] text-zinc-300">Ninguna con valor en este partido.</p>)
+        ? (valor.length ? <PickCards list={valor.map(p => ({ m, p }))} onAdd={add} /> : <p className="px-4 py-3 text-[13px] text-zinc-300">Ninguna con valor en este partido.</p>)
         : <p className="px-4 py-3 text-[13px] text-zinc-400">{VALUE_NOTE}</p>}
 
       <p className="border-t border-zinc-800 px-3 py-1.5 text-[11px] text-zinc-400">{DISCLAIMER} {RETIRE_NOTE}</p>
@@ -188,7 +188,7 @@ export function ChallengerBoard({ days, until, onOpen }: { days: string[]; until
   const stamp = qs.map(q => q.dataUpdatedAt).join();
   const r = useMemo(() => {
     const list = data.flatMap(d => (d?.partidos ?? []).map(m => ({ m, day: d!.fecha }))).filter(x => (!until || +new Date(x.m.fecha) < until) && !started.has(x.m.id));
-    const visible = (p: ChallengerPick) => p.visible && (p.tipo === 'probabilidad' || data.some(d => d?.valorVisible));
+    const visible = (p: ChallengerPick) => shownChallenger(p) && (p.tipo === 'probabilidad' || data.some(d => d?.valorVisible));
     const picks = list.flatMap(x => x.m.picks.filter(visible).map(p => ({ ...x, p }))).sort((a, b) => b.p.p - a.p.p);
     return { list, alta: picks.filter(x => x.p.tipo === 'probabilidad'), valor: picks.filter(x => x.p.tipo === 'valor'), conCuotas: list.filter(x => x.m.casa != null).length };
   }, [stamp, until]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -205,14 +205,14 @@ export function ChallengerBoard({ days, until, onOpen }: { days: string[]; until
       </TvHeader>
       <TvBand aside={r.alta.length || undefined}>Más probables</TvBand>
       {r.alta.length
-        ? r.alta.map(x => <PickRow key={x.m.id + x.p.lado} m={x.m} p={x.p} withMatch onOpen={() => onOpen(x.m.id, x.day)} onAdd={() => add(x.m, x.p)} />)
+        ? <PickCards list={r.alta} onOpen={onOpen} onAdd={add} />
         : <p className="px-4 py-3 text-[13px] text-zinc-300">{!r.list.length
           ? 'No quedan Challenger por empezar en estos días. Los partidos salen la víspera, con el orden de juego.'
-          : r.conCuotas ? 'Ninguna llega al nivel: hace falta un 72 % o más en cuotas de hasta 1,50 o un 58 % hasta 2,00, estar de acuerdo con la casa y no regalar su margen.' : 'Todavía no hay cuotas de los Challenger de estos días. El lector las trae el día del partido.'}</p>}
+          : r.conCuotas ? WHY.ninguna : 'Todavía no hay cuotas de los Challenger de estos días. El lector las trae el día del partido.'}</p>}
       <TvBand aside={valorVisible ? r.valor.length || undefined : undefined}>Valor</TvBand>
       {valorVisible && <p className="px-4 pt-2 text-[11px] text-amber-300">{VALUE_WARN}</p>}
       {valorVisible
-        ? (r.valor.length ? r.valor.map(x => <PickRow key={x.m.id + x.p.lado + 'v'} m={x.m} p={x.p} withMatch onOpen={() => onOpen(x.m.id, x.day)} onAdd={() => add(x.m, x.p)} />) : <p className="px-4 py-3 text-[13px] text-zinc-300">Ninguna con valor.</p>)
+        ? (r.valor.length ? <PickCards list={r.valor} onOpen={onOpen} onAdd={add} /> : <p className="px-4 py-3 text-[13px] text-zinc-300">Ninguna con valor.</p>)
         : <p className="px-4 py-3 text-[13px] text-zinc-400">{VALUE_NOTE}</p>}
       <p className="border-t border-zinc-800 px-3 py-1.5 text-[11px] text-zinc-400">{DISCLAIMER}</p>
     </TvFrame>
@@ -225,7 +225,7 @@ export function ChallengerBestRows({ date, max = 3, onOpen }: { date: string; ma
   const q = useQuery(challengerQuery(date));
   useLogChallenger([q.data]);
   const started = useStarted();
-  const best = (q.data?.partidos ?? []).filter(m => !started.has(m.id)).flatMap(m => m.picks.filter(p => p.visible && p.tipo === 'probabilidad').map(p => ({ m, p })))
+  const best = (q.data?.partidos ?? []).filter(m => !started.has(m.id)).flatMap(m => m.picks.filter(p => shownChallenger(p) && p.tipo === 'probabilidad').map(p => ({ m, p })))
     .sort((a, b) => b.p.p - a.p.p).slice(0, max);
   if (!best.length) return null;
   return <>
@@ -253,6 +253,6 @@ export const ChallengerPicksPanel = memberOnly(ChallengerPicksPanelInner, 'las r
 export function useChallengerTop(id: string, date: string, enabled: boolean) {
   const q = useQuery({ ...challengerQuery(date), enabled: enabled && date >= today() && !!window.api.challenger });
   const m = q.data?.partidos.find(x => x.id === id);
-  const p = m?.picks.filter(x => x.visible && x.tipo === 'probabilidad').sort((a, b) => b.p - a.p)[0] ?? null;
+  const p = m?.picks.filter(x => shownChallenger(x) && x.tipo === 'probabilidad').sort((a, b) => b.p - a.p)[0] ?? null;
   return p;
 }

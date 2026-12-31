@@ -34,8 +34,22 @@ const PARAMS = {
 // modelo se queda corto de confianza (dice 65 % y gana el 69 %) y pone 0,4 juegos de más. kWin y serveShift, ajustados con los
 // Challengers de 2023 y comprobados con los de 2024-2026 (13.690, Sackmann): log-loss del total de juegos 0,6695 → 0,6688, del hándicap
 // 0,6348 → 0,6340 y del resultado en sets 0,6664 → 0,6655 (docs/specs/09-tenis.md)
-const paramsOf = tour => (tour === 'wta' ? { ...PARAMS, wElo: 0.33, wStats: 0.73, aceScale: 1.035, wL: 0.91, wPts: 0.146, wAge: -0.033 }
+const MAIN_ONLY = tour => (tour === 'wta' ? { ...PARAMS, wElo: 0.33, wStats: 0.73, aceScale: 1.035, wL: 0.91, wPts: 0.146, wAge: -0.033 }
   : tour === 'challenger' ? { ...PARAMS, kWin: 1.131, serveShift: -0.005 } : PARAMS);
+
+// Con el historial de todos los niveles (niveles.js, desde el 31-12-2026) el Elo dice mucho más y pesa el doble; los puntos del ranking y la
+// edad, casi nada, porque suplían lo que faltaba. Ajustados con 2022-2024 y comprobados con 2025-2026 (docs/specs/09-tenis.md): log-loss
+// 0,6101 → 0,5944 en la ATP (5.527 partidos) y 0,6033 → 0,5930 en la WTA (4.965).
+// wWk y wRest, la actividad: cada torneo jugado de más en las cinco últimas semanas suma, y llevar más de 45 días sin jugar resta. En la ATP
+// baja la log-loss 0,0027 (4,9 veces su margen de error); en la WTA y en los Challenger no aporta, así que no entra
+const LEVELS = {
+  // aceScale: con los Challenger la media de aces baja y se quedaba corto; medido con 2023-2024
+  atp: { ...PARAMS, aceScale: 1.063, eloSurface: 0.349, wElo: 0.5715, wStats: 0.58, wL: 1, wPts: 0.02, wAge: -0.015, wWk: 0.052, wRest: -0.206 },
+  wta: { ...PARAMS, aceScale: 1.035, eloSurface: 0.253, wElo: 0.666, wStats: 0.516, wL: 1, wPts: 0.059, wAge: -0.013 },
+  challenger: { ...PARAMS, serveShift: -0.005, eloSurface: 0.281, wElo: 0.6123, wStats: 0.49, wL: 1, wPts: 0.081, wAge: -0.014 }
+};
+// levels: el estado de los jugadores cuenta todos los niveles. Sin él (la primera vez, mientras se prepara), los pesos de antes
+const paramsOf = (tour, levels = false) => (levels ? LEVELS[tour] ?? LEVELS.atp : MAIN_ONLY(tour));
 
 // Cuadratura de Gauss-Hermite: promedia sobre el estado de forma del día con cinco valores en vez de simular
 const FORM = [[0, 0.5333], [0.9586, 0.2221], [-0.9586, 0.2221], [2.0202, 0.01126], [-2.0202, 0.01126]];
@@ -240,7 +254,8 @@ const eloExpect = (a, b) => 1 / (1 + 10 ** ((b - a) / 400));
 const eloK = n => 250 / (n + 5) ** 0.4;
 const startElo = rank => (rank > 0 ? clamp(2400 - 190 * Math.log(rank), 1150, 2300) : 1300);
 
-const newPlayer = rank => ({ elo: startElo(rank), n: 0, surf: {}, hist: [], last: null });
+const LOG_MAX = 14; // torneos que se recuerdan de cada uno, para la actividad
+const newPlayer = rank => ({ elo: startElo(rank), n: 0, surf: {}, hist: [], last: null, log: [] });
 const surfElo = (pl, s) => (pl.surf[s] ??= { elo: pl.elo, n: 0 });
 
 // Lo que un jugador gana al saque y al resto POR ENCIMA de la media de cada condición, en una fecha: con los partidos recientes
@@ -279,10 +294,11 @@ function aceRates(pl, day, P = PARAMS) {
 const conditionOf = (surface, indoor) => (surface === 'Hard' && String(indoor).toUpperCase() === 'I' ? 'HardI' : surface);
 
 // Reproduce los partidos en orden, sin mirar nunca al futuro. onMatch recibe cada partido justo antes de contarlo:
-// así la comprobación con partidos pasados usa lo mismo que se sabría ese día.
-function replay(rows, onMatch, P = PARAMS) {
-  const players = new Map();
-  const totals = {}; // media del circuito por superficie, también acumulada
+// así la comprobación con partidos pasados usa lo mismo que se sabría ese día. from: el estado del que se parte (el que devolvió otro
+// replay; se modifica), para añadir sólo los partidos nuevos.
+function replay(rows, onMatch, P = PARAMS, from = null) {
+  const players = from?.players ?? new Map();
+  const totals = from?.totals ?? {}; // media del circuito por superficie, también acumulada
   const avgOf = c => {
     const t = totals[c]?.pts > 2000 ? totals[c] : totals.all;
     if (!t || t.pts <= 2000) return { sv: 0.635, ace: 0.07 };
@@ -337,13 +353,23 @@ function replay(rows, onMatch, P = PARAMS) {
     for (const [pl, pts, age] of [[w, num(m.winner_rank_points), num(m.winner_age)], [l, num(m.loser_rank_points), num(m.loser_age)]]) {
       if (pts > 0) pl.pts = pts;
       if (age > 0) { pl.age = age; pl.ageDay = day; }
+      // El día en que empezó cada torneo que ha jugado
+      if (pl.log.at(-1) !== day) { pl.log.push(day); if (pl.log.length > LOG_MAX) pl.log.shift(); }
     }
   }
-  return { players, avgOf };
+  return { players, totals, avgOf };
+}
+
+// La actividad antes de un torneo que empieza el día start: cuántos jugó en las cinco semanas de antes (cuatro como mucho) y si lleva más de
+// 45 días sin competir. El propio torneo, que en TennisMyLife puede empezar un día o dos antes que en ESPN, no cuenta
+function activity(pl, start) {
+  const before = (pl.log || []).filter(d => start - d > 2);
+  return { weeks: Math.min(4, before.filter(d => start - d <= 35).length), away: !before.length || start - before.at(-1) > 45 };
 }
 
 // Probabilidad y estilo de un partido, con lo que se sabe de los dos jugadores ese día
-function predict(a, b, surface, day, avg, bestOf = 3, P = PARAMS) {
+// start: el día en que empieza el torneo (los partidos pasados llevan ésa), para la actividad
+function predict(a, b, surface, day, avg, bestOf = 3, P = PARAMS, start = day) {
   const ea = a.elo * (1 - P.eloSurface) + surfElo(a, surface).elo * P.eloSurface;
   const eb = b.elo * (1 - P.eloSurface) + surfElo(b, surface).elo * P.eloSurface;
   const pElo = eloExpect(ea, eb);
@@ -358,7 +384,8 @@ function predict(a, b, surface, day, avg, bestOf = 3, P = PARAMS) {
   // de la WTA 0,6054 → 0,6029, unas cinco veces lo que daba la forma (FORM_BETA de picks.js). Sin ninguno de los dos datos, como antes
   const lp = a.pts > 0 && b.pts > 0 ? Math.log(a.pts / b.pts) : 0;
   const da = a.age > 0 && b.age > 0 ? (a.age + (day - a.ageDay) / 365.25) - (b.age + (day - b.ageDay) / 365.25) : 0;
-  const pAdj = lp || da ? sigmoid((P.wL ?? 1) * logit(clamp(p0, 0.005, 0.995)) + (P.wPts ?? 0) * lp + (P.wAge ?? 0) * da) : p0;
+  const ta = activity(a, start), tb = activity(b, start), dw = P.wWk ? P.wWk * (ta.weeks - tb.weeks) + (P.wRest ?? 0) * (ta.away - tb.away) : 0;
+  const pAdj = lp || da || dw ? sigmoid((P.wL ?? 1) * logit(clamp(p0, 0.005, 0.995)) + (P.wPts ?? 0) * lp + (P.wAge ?? 0) * da + dw) : p0;
   // kWin: más confianza en el favorito donde el modelo se queda corto (los Challenger, paramsOf)
   const p3 = (P.kWin ?? 1) === 1 ? pAdj : sigmoid(P.kWin * logit(clamp(pAdj, 0.005, 0.995)));
   const [xa, xb] = anchor(sa, sb, p3, 3, P);
@@ -372,5 +399,5 @@ function predict(a, b, surface, day, avg, bestOf = 3, P = PARAMS) {
 
 module.exports = {
   PARAMS, paramsOf, conditionOf, holdProb, tiebreakA, setOutcomes, matchWin, matchWinMix, matchDist, matchDistMix, firstSetDist, anchor, replay, predict, rates,
-  forms, aceRates, pointsPerGame, gameScores, afterGames, firstBreakA, acesTail, clamp, logit, sigmoid, norm, num, finishedClean
+  activity, daysOf, forms, aceRates, pointsPerGame, gameScores, afterGames, firstBreakA, acesTail, clamp, logit, sigmoid, norm, num, finishedClean
 };

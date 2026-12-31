@@ -4,28 +4,58 @@ const { withTicketLines } = require('../../shared/ticket-lines');
 // calcular estima la probabilidad y la mezcla con la de la casa sin margen. La interfaz (src/lib/tennis-picks.ts) elige la más fiable y
 // separa las demás por riesgo, como en el baloncesto. Es una estimación: no hay cuotas históricas gratuitas con las que comprobar si a la larga se gana dinero.
 const client = require('../../shared/client');
+const { query } = require('../../shared/db');
 const M = require('./model');
 const tml = require('./tml');
+const { createLevels } = require('./niveles');
 
 const { clamp, logit, sigmoid, norm } = M;
 const W_MODEL = 0.25; // las casas aciertan más que cualquier modelo público: el modelo matiza, no manda
 const W_THIN = 0.1; // con poca muestra de alguno de los dos, todavía menos
+// En los Challenger la casa sabe mucho más: en 454 partidos, log-loss 0,545 la casa y 0,571 el modelo, y lo mejor era darle un 10 %
+const W_CHALLENGER = 0.1;
 const THIN_POINTS = 2500; // puntos ponderados, unos 20-25 partidos recientes
 const ASSUMED_MARGIN = 0.07; // margen supuesto cuando la casa sólo da un lado de la línea
 const STALE_MS = 6 * 3600e3;
 const MAX_DISAGREE = 0.2; // tanta diferencia con la casa suele ser que falta algo (lesión, retirada) o un mercado mal leído
 const MIN_PRICE = 1.15; // por debajo se arriesga mucho para ganar casi nada
+const MIN_PICK = 1.5; // cuota mínima de lo que se recomienda (decisión de Hugo, 31-12-2026); igual que MIN_PRICE de src/lib/tennis-picks.ts. Las demás se calculan para el plan
 const MAX_PRICE = 15;
 const MIN_P = 0.15, MIN_EV = -0.12, MIN_REL = 35;
 
 // ---------- Estado del modelo por circuito: se recalcula sólo cuando cambian los CSV ----------
-// tour: 'atp' o 'wta'. Los Challenger no pasan por aquí: tienen su propio motor (servicio challenger)
+// El historial de todos los niveles (niveles.js). Se prepara por detrás la primera vez (unos minutos); hasta entonces, sólo el circuito principal
+const levels = createLevels({
+  fetchText: async url => {
+    const res = await fetch(url, { headers: { 'User-Agent': 'Sharpex/0.3 (uso personal)' }, signal: AbortSignal.timeout(90e3) });
+    if (!res.ok) throw new Error(`${url} respondió ${res.status}`);
+    return res.text();
+  },
+  load: async key => (await query('SELECT value FROM tennis.cache WHERE key = $1', [key])).rows[0]?.value,
+  save: (key, value) => query('INSERT INTO tennis.cache (key, value, t) VALUES ($1, $2::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, t = EXCLUDED.t', [key, JSON.stringify(value)])
+});
+const prepareLevels = async () => { for (const tour of ['atp', 'wta']) await levels.prepare(tour); };
+
+// Los jugadores de la ATP y de los Challenger son los mismos: comparten estado, y cada circuito tiene sus pesos
+const shared = new Map();
+async function levelState(base) {
+  const cut = levels.readyTo(base);
+  if (!cut) return null;
+  const { parts, lists } = await tml.recent(base, +cut.slice(0, 4));
+  const cur = shared.get(base);
+  if (cur?.cut === cut && cur.parts.length === parts.length && cur.parts.every((p, i) => p === parts[i])) return cur.v;
+  const v = levels.stateOf(base, lists).catch(e => { console.error('[tennis] historial de todos los niveles:', e.message); shared.delete(base); return null; });
+  shared.set(base, { cut, parts, v });
+  return v;
+}
+
+// tour: 'atp', 'wta' o 'challenger' (sólo sets, juegos y hándicap: el ganador es del motor de los Challenger, servicio challenger)
 const states = new Map();
 async function stateOf(tour) {
-  const data = await tml.dataset(tour);
+  const data = await tml.dataset(tour), all = await levelState(tour === 'wta' ? 'wta' : 'atp');
   const cur = states.get(tour);
-  if (cur?.data === data) return cur;
-  const next = { data, ...M.replay(data.rows, null, M.paramsOf(tour)) };
+  if (cur?.data === data && cur.all === all) return cur;
+  const next = { data, all, levels: !!all, ...(all ?? M.replay(data.rows, null, M.paramsOf(tour))) };
   states.set(tour, next);
   return next;
 }
@@ -206,15 +236,30 @@ function titleOf(line, o, r, m) {
   return o.label;
 }
 
-// Probabilidad de la casa sin margen: la media de cada casa que da la línea completa
+// Quitar el margen. La casa cobra más en las cuotas altas: en 507 partidos, apostar siempre por debajo de 1,50 perdía un 0,3 % y por encima de
+// 3,00, un 38 %. Elevar cada probabilidad a una potencia hasta que sumen 1 lo corrige y acertó más que repartirlo por igual en el ganador, los
+// sets, el tie-break y los juegos de un jugador (t entre 1,3 y 3,4). En las escaleras de total y hándicap y en el set a cero, no
+const evenMargin = line => /^(total|spread)\|/.test(line.key) || /set a cero|par.impar/.test(norm(line.group));
+function fairOf(prices, i, even) {
+  const inv = prices.map(p => 1 / p), sum = inv.reduce((t, x) => t + x, 0);
+  if (even || sum <= 1) return inv[i] / sum;
+  let lo = 1, hi = 4;
+  for (let n = 0; n < 40; n++) { const k = (lo + hi) / 2; if (inv.reduce((t, x) => t + x ** k, 0) > 1) lo = k; else hi = k; }
+  return inv[i] ** ((lo + hi) / 2);
+}
+
+// Probabilidad de la casa sin margen, con todas las que dan la línea. Winamax afina más que Betway: en las 1.360 líneas de 157 partidos que
+// tenían las dos, darle peso a Betway sólo empeoraba (log-loss 0,6451 Winamax, 0,6483 Betway). Así, cuando Betway se queda por encima de lo que
+// dice Winamax, sale como valor en vez de compensarse. Es poca muestra (t 1,5): por eso cuenta algo y no nada
+const BOOK_WEIGHT = { betway: 0.25 };
 function marketProb(line, outcome, open) {
-  const books = Object.keys(outcome.prices);
-  const fair = books.map(bk => {
-    const prices = line.outcomes.map(o => o.prices[bk]);
-    const inv = 1 / outcome.prices[bk];
-    return !open && prices.every(Boolean) ? inv / prices.reduce((t, p) => t + 1 / p, 0) : inv / (1 + ASSUMED_MARGIN);
-  });
-  return fair.reduce((t, x) => t + x, 0) / fair.length;
+  const i = line.outcomes.indexOf(outcome), even = evenMargin(line);
+  let sum = 0, w = 0;
+  for (const bk of Object.keys(outcome.prices)) {
+    const prices = line.outcomes.map(o => o.prices[bk]), k = BOOK_WEIGHT[bk] ?? 1;
+    sum += k * (!open && prices.every(Boolean) ? fairOf(prices, i, even) : 1 / outcome.prices[bk] / (1 + ASSUMED_MARGIN)); w += k;
+  }
+  return sum / w;
 }
 
 const blend = (model, market, w) => sigmoid(w * logit(clamp(model, 0.002, 0.998)) + (1 - w) * logit(clamp(market, 0.002, 0.998)));
@@ -244,7 +289,8 @@ function reliabilityOf({ family, pModel, pMarket, gap, minPoints, books, age, sa
 // ---------- Cómo llegan los dos: forma, horas en pista, superficie y cara a cara (TennisMyLife) ----------
 // Las horas del torneo anterior (de menos de 14 días) no cansan: el que más jugó rinde unos 3 puntos por encima del modelo, porque
 // haber llegado lejos es estar en forma (backtest-contexto.js, docs/specs/09-tenis.md). Sumar β·(diferencia de horas / 3) al logit
-// mejoró el log-loss en las dos mitades y los dos circuitos (β 0,12-0,15): se usa el más bajo. Las del mismo torneo no tienen efecto
+// mejoró el log-loss en las dos mitades y los dos circuitos (β 0,12-0,15): se usa el más bajo. Las del mismo torneo no tienen efecto. Con el
+// historial de todos los niveles ya no se suma: lo recoge la actividad (activity de model.js), que mejora más
 const FORM_BETA = 0.12;
 const DAY_MS = 864e5;
 function formOf(log, surface, current, now) {
@@ -359,9 +405,9 @@ const oddsOf = (m, book = '') => client.call('odds', 'POST', '/api/odds/match', 
 // perfil del jugador (playerLines), para que las dos den las mismas cifras. odds: las de oddsOf, o null sin cuotas
 async function matchContext(match, odds) {
   const m = { ...match, league: match.tournament };
-  const tour = m.tour, P = M.paramsOf(tour);
-  const st = await stateOf(tour);
-  const key = n => { const k = tml.resolve(st.data, n); return k && st.players.has(k) ? k : null; };
+  const tour = m.tour, st = await stateOf(tour), P = M.paramsOf(tour, st.levels);
+  // El que no ha jugado en el circuito puede tener historial en los otros niveles
+  const key = n => [st.data, ...(st.levels ? [{ byName: st.players }] : [])].map(d => tml.resolve(d, n)).find(k => k && st.players.has(k)) ?? null;
   const edition = await tml.tournamentEdition(tour, m.tournament, m.city).catch(() => null);
   const surfaceName = edition?.surface || null;
   const surface = surfaceName || 'Hard';
@@ -370,10 +416,12 @@ async function matchContext(match, odds) {
   const ka = key(m.a.name), kb = key(m.b.name);
   const pa = ka ? st.players.get(ka) : empty(m.a.rank), pb = kb ? st.players.get(kb) : empty(m.b.rank);
   const avg = st.avgOf(M.conditionOf(surface, edition?.indoor));
-  const f0 = M.predict(pa, pb, surface, day, avg, m.bestOf, P);
+  // La actividad se mide hasta el lunes de la semana del partido, que es la fecha que llevan los torneos en el historial
+  const on = Math.floor(Math.max(day, Date.parse(m.date) / 864e5 || 0)), monday = on - ((on - 4) % 7);
+  const f0 = M.predict(pa, pb, surface, day, avg, m.bestOf, P, monday);
   // Cómo llegan (forma, horas en pista, superficie, cara a cara) y el efecto medido de las horas del torneo anterior en el modelo
   const form = formContext(st.data, ka, kb, tour, surfaceName, edition?.tourney_name, Date.now());
-  const f = { ...f0, pModelBase: f0.pModel, pModel: sigmoid(logit(clamp(f0.pModel, 0.005, 0.995)) + FORM_BETA * form.x) };
+  const f = { ...f0, pModelBase: f0.pModel, pModel: st.levels ? f0.pModel : sigmoid(logit(clamp(f0.pModel, 0.005, 0.995)) + FORM_BETA * form.x) };
 
   const ml = odds?.markets?.find(l => l.key === 'moneyline|0||');
   const oa = ml?.outcomes.find(o => o.id === 'a');
@@ -381,7 +429,7 @@ async function matchContext(match, odds) {
   const minPoints = Math.min(f.ra.points, f.rb.points);
   // Cuanto más se aleja el modelo de la casa, más probable es que le falte algo (una lesión, por ejemplo): pesa menos
   const gap = mlMarket == null ? 0.1 : Math.abs(f.pModel - mlMarket);
-  const w = (minPoints < THIN_POINTS ? W_THIN : W_MODEL) * clamp(1 - (gap - 0.05) / 0.2, 0.2, 1);
+  const w = (tour === 'challenger' ? W_CHALLENGER : minPoints < THIN_POINTS ? W_THIN : W_MODEL) * clamp(1 - (gap - 0.05) / 0.2, 0.2, 1);
   const pFinal = mlMarket == null ? f.pModel : blend(f.pModel, mlMarket, w);
   // El partido se recalcula con la probabilidad final: el estilo sigue siendo el de las estadísticas
   const [sa, sb] = M.anchor(f.sa, f.sb, pFinal, m.bestOf);
@@ -406,6 +454,10 @@ async function matchContext(match, odds) {
   ctx.form = form;
   return { m, P, f, w, gap, minPoints, pFinal, mlMarket, sa, sb, dist, setDist, exp, expA, expB, hold, x, ctx, age, surfaceName, edition, ka, kb, form };
 }
+
+const sane = x => Math.abs(x.pModel - x.pMarket) <= MAX_DISAGREE && x.price >= MIN_PRICE && x.price <= MAX_PRICE && x.p >= MIN_P && x.ev >= MIN_EV && x.rel.score >= MIN_REL;
+// Las que salen con valor en Recomendaciones (hasValue de src/lib/tennis-picks.ts): las que cuentan al medir si se gana dinero (record.js)
+const isPick = x => sane(x) && x.price >= MIN_PICK && x.ev >= 0.02 && x.rel.score >= 55;
 
 // Todas las líneas de las casas que el modelo sabe calcular, con su probabilidad, su valor y su fiabilidad, menos las que no se
 // recomiendan nunca (sane). c: matchContext del partido con esas cuotas
@@ -437,7 +489,6 @@ function picksOf(c, odds, every = false) {
 
   // Lo que no se recomienda nunca: tanta diferencia con la casa suele ser un error, una cuota que regala el margen entero o algo
   // casi imposible. El resto va a la interfaz, que lo filtra y lo separa por riesgo (src/lib/tennis-picks.ts)
-  const sane = x => Math.abs(x.pModel - x.pMarket) <= MAX_DISAGREE && x.price >= MIN_PRICE && x.price <= MAX_PRICE && x.p >= MIN_P && x.ev >= MIN_EV && x.rel.score >= MIN_REL;
   const shown = (every ? picks : picks.filter(sane)).map(({ _r, ...pick }) => ({ ...pick, why: reason(pick, ctx, _r), story: storyOf(pick, ctx, _r) }));
   return { shown, considered: picks.length };
 }
@@ -464,7 +515,9 @@ async function picksFor(match, { book = '', families = null, every = false, extr
   if (!odds?.markets?.length) return { ready: false, reason: 'noodds' };
   const c = await matchContext(match, odds);
   const all = picksOf(c, odds, every);
-  const shown = families ? all.shown.filter(x => x.scope === 'match' && families.includes(x.family)) : all.shown;
+  // Los de un set suelto llevan el set en su familia («1.er set · …»), así que con ella basta. Antes miraba también x.scope, que las
+  // recomendaciones no llevan, y los mercados de los Challenger no salieron nunca (del 2 al 31-12-2026)
+  const shown = families ? all.shown.filter(x => families.includes(x.family)) : all.shown;
   const considered = all.considered;
   const classic = classicOf(shown, c.pFinal);
   return {
@@ -510,8 +563,9 @@ async function playerLines(match, side) {
 }
 
 // La selección de siempre: la más fiable, tres fáciles y tres complicadas, de familias distintas. No es lo que enseña el tablero
-// (que lo separa con filtros en src/lib/tennis-picks.ts), sino lo que se registra para medir el acierto y lo que sale en Hoy
-function classicOf(list, pFinal) {
+// (que lo separa con filtros en src/lib/tennis-picks.ts), sino un resumen del partido
+function classicOf(all, pFinal) {
+  const list = all.filter(x => x.price >= MIN_PICK);
   const fav = pFinal >= 0.5 ? 'a' : 'b';
   const distinct = (pool, n, used = new Set()) => {
     const out = [];
@@ -527,4 +581,4 @@ function classicOf(list, pFinal) {
   return { top, easy, hard };
 }
 
-module.exports = { picksFor, playerLines, CHALLENGER_FAMILIES };
+module.exports = { picksFor, playerLines, prepareLevels, isPick, fairOf, marketProb, CHALLENGER_FAMILIES, MIN_PICK };

@@ -325,7 +325,7 @@ Los cinco tienen una única tabla con la misma forma (migración `001` de cada u
 |---|---|---|
 | `esports.cache` | `key` text PK, `value` jsonb, `t` timestamptz | Consultas a Leaguepedia (Fandom limita mucho las peticiones anónimas) |
 | `basket.cache` | igual | Respuestas de ESPN y de la API de la Euroliga. Los box scores terminados se guardan mucho tiempo |
-| `tennis.cache` | igual | Respuestas de ESPN (tenis), por si no responde |
+| `tennis.cache` | igual | Respuestas de ESPN (tenis), por si no responde, y cómo está cada jugador para el modelo con el historial de todos los niveles (`niveles:atp`, `niveles:wta`, 5 MB y 3,5 MB, que no se borran con la limpieza: `09-tenis.md`) |
 | `mma.cache` | igual | Respuestas de ESPN (UFC y PFL), por si no responde, y el historial de combates reducido (claves `hist:…`, que no se borran con la limpieza: lo usa el Elo) |
 | `football.cache` | igual | Respuestas de ESPN (fútbol), por si no responde. Un mes de una liga pesa cientos de KB: se guarda como mucho cada 5 minutos |
 

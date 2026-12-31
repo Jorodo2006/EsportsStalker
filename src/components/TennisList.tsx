@@ -15,6 +15,8 @@ import { TennisPoster, surnameOf } from './TennisPoster';
 import { oddBtn, panelCls } from './ui';
 import { useApp } from '@/lib/app-context';
 import { cardNote } from '@/lib/odds-window';
+import { MIN_PRICE, dayBest } from '@/lib/tennis-picks';
+import { useModelFocus } from '@/lib/use-model-focus';
 import { useMember } from './AuthGate';
 import { useChallengerTop } from './ChallengerPicks';
 import { useTennisPhotos } from './Faces';
@@ -31,8 +33,12 @@ const pct = (v: number) => `${Math.round(v * 100)} %`;
 export const SURFACE: Record<TennisSurface, { label: string; color: string }> = {
   Hard: { label: 'Pista dura', color: '#5f84cc' }, Clay: { label: 'Tierra batida', color: '#c8743f' }, Grass: { label: 'Hierba', color: '#67ad53' }
 };
+// La United Cup (de LiveScore, ids uc:… y dbl:uc:…; server/services/tennis/united-cup.js) es por países: sus dobles son mixtos, y
+// los individuales van en su circuito, así que sale en un panel de la ATP y otro de la WTA
+export const isCup = (m: TennisMatch) => /^(dbl:)?uc:/.test(m.id);
 // Circuito del torneo: su logo en una placa a la izquierda de la cabecera (CircuitBadge, en tennis-logos.tsx), y su nombre
-const circuitOf = (m: TennisMatch) => (m.level ? 'ATP Challenger' : m.major ? `Grand Slam · ${m.tour.toUpperCase()}` : m.tour.toUpperCase()) + (m.doubles ? ' · Dobles' : '');
+const circuitOf = (m: TennisMatch) => (isCup(m) && m.doubles ? 'Dobles mixtos'
+  : (m.level ? 'ATP Challenger' : m.major ? `Grand Slam · ${m.tour.toUpperCase()}` : m.tour.toUpperCase()) + (m.doubles ? ' · Dobles' : ''));
 // Dobles: en las filas, los apellidos de la pareja ("Luz / Matos"), que es lo que cabe en 375 px; el nombre entero va en el title
 export const rowName = (p: TennisPlayer) => (p.players ? p.short : p.name);
 // El país (o los dos de la pareja, sin repetir) en español
@@ -201,7 +207,9 @@ export function TennisSpotlight({ m, odds: read, date, onOpen }: { m: TennisMatc
     queryKey: ['tennis', 'board', date], queryFn: () => window.api.tennis.picksBoard(date), staleTime: 60_000, retry: false,
     enabled: member && st === 'pre' && !m.level && !m.doubles
   });
-  const top = board.data?.matches.find(x => x.m.id === m.id)?.top ?? null;
+  // La misma que sale arriba en sus recomendaciones (reglas de lib/tennis-picks.ts)
+  const focus = useModelFocus(), found = board.data?.matches.find(x => x.m.id === m.id);
+  const top = useMemo(() => (found ? dayBest([found], MIN_PRICE, 1, focus)[0] ?? null : null), [found, focus]);
   // En los Challenger, la más probable de su motor aparte (sin ventaja sobre la casa). Los dobles no tienen recomendaciones
   const chTop = useChallengerTop(m.id, date, member && st === 'pre' && !!m.level && !m.doubles);
   const photoOf = useTennisPhotos(playersOf([m]));
@@ -250,7 +258,7 @@ export function TennisSpotlight({ m, odds: read, date, onOpen }: { m: TennisMatc
         <button onClick={() => onOpen('picks')} title="Ver todas las recomendaciones del partido"
           className="flex w-full cursor-pointer items-center gap-3 border-t border-white/[.08] px-4 py-3.5 text-left transition hover:bg-white/[.04]">
           <span className="min-w-0 flex-1">
-            <span className="block text-[12px] font-medium text-zinc-400">La más fiable de Sharpex</span>
+            <span className="block text-[12px] font-medium text-zinc-400">La mejor opción de Sharpex</span>
             <span className="block truncate text-[15px] font-bold text-zinc-50">{top.title}</span>
           </span>
           <span className="shrink-0 text-right">

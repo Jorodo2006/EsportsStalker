@@ -10,7 +10,7 @@ process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://nadie@localho
 const tml = require('../services/tennis/tml');
 const client = require('../shared/client');
 const F = require('./fixtures/tenis-falso');
-const { picksFor, playerLines } = require('../services/tennis/picks');
+const { picksFor, playerLines, CHALLENGER_FAMILIES } = require('../services/tennis/picks');
 
 const NOW = Date.UTC(2026, 10, 20, 12);
 const data = F.dataset();
@@ -30,6 +30,14 @@ test('recomendaciones: dan lo mismo que antes de separar el cálculo del partido
   const want = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/tenis-picks-antes.json'), 'utf8'));
   const got = round(await fake(() => picksFor(F.MATCH)));
   assert.deepEqual(got, want);
+});
+
+// Del 2 al 31-12-2026 el filtro miraba un campo que las recomendaciones no llevan y los quitaba todos
+test('Challenger: salen sus sets, total de juegos y hándicap del partido entero, y nada más', async () => {
+  const r = await fake(() => picksFor({ ...F.MATCH, tour: 'challenger' }, { every: true, families: CHALLENGER_FAMILIES }));
+  const fams = [...new Set(r.picks.map(p => p.family))];
+  assert.ok(fams.includes('Total de juegos') && fams.includes('Hándicap de juegos'), fams.join());
+  assert.ok(fams.every(f => CHALLENGER_FAMILIES.includes(f)), fams.join());
 });
 
 test('playerLines: escaleras que bajan al subir la línea, y sus recomendaciones son las del partido', async () => {

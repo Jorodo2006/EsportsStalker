@@ -1,10 +1,10 @@
 // Manda al servidor las recomendaciones que se están viendo, para medir después si el modelo acierta (Mis apuestas →
-// Acierto del modelo), de partidos que no han empezado: de tenis, fútbol y MMA, todas las que enseña (la principal es "la más fiable",
-// que puede no tener valor). No repite las que no han cambiado y las manda en tandas de 400. Las de baloncesto las guarda el servidor
-// aunque nadie mire (server/services/basket/picks.js); aquí sólo se avisa de las fuertes (notifyStrong).
+// Acierto del modelo), de partidos que no han empezado: de fútbol, MMA y el motor de los Challenger, todas las que enseña (la principal es
+// "la más fiable", que puede no tener valor). No repite las que no han cambiado y las manda en tandas de 400. Las de baloncesto y tenis las
+// guarda el servidor aunque nadie mire (server/services/basket/picks.js y tennis/record.js); aquí sólo se avisa de las fuertes (notifyStrong).
 import { alert, firstTime } from './notify';
 import { farOver } from './value';
-import type { ChallengerMatchPicks, ChallengerPick, FootballPick, MmaPick, PredictionIn, TennisPick } from './types';
+import type { ChallengerMatchPicks, ChallengerPick, FootballPick, MmaPick, PredictionIn } from './types';
 
 const sent = new Map<string, string>();
 let queue: PredictionIn[] = [];
@@ -56,17 +56,6 @@ const KNOWN = /^(moneyline|total|team_total|spread|double|dnb|btts|player|method
 // En fútbol, además, los córneres y las líneas de jugador de Winamax (wmx|…, que se resuelven con el nombre del jugador, selection):
 // hasta el 9-12-2026 no se guardaban y no se podía medir ni reajustar su peso frente a la casa (server/services/bets/tuning.js)
 const FOOTBALL_KNOWN = /^(corners|wmx)\|/;
-
-// Tenis: el id de cada recomendación es "<clave del mercado>#<selección>"
-export function tennisPredictions(m: { id: string; date: string; tournament?: string; level?: string; a: { name: string }; b: { name: string } }, picks: (TennisPick | null | undefined)[]): PredictionIn[] {
-  return picks.filter((x): x is TennisPick => !!x).map((x): PredictionIn => {
-    const [key, out] = x.id.split('#');
-    return {
-      sport: 'tennis', match: m.id, start: m.date, key, out, group: m.level === 'challenger' ? `Challenger · ${x.market}` : x.market, title: x.title, event: `${m.a.name} - ${m.b.name}`,
-      league: m.tournament ?? '', book: x.book, price: x.price, p: x.p, pModel: x.pModel, pMarket: x.pMarket, ev: x.ev, rel: x.rel.score
-    };
-  }).filter(x => x.key && x.out && KNOWN.test(x.key));
-}
 
 // Challenger (motor aparte, servicio challenger): el ganador del partido, con el tipo y el tramo de cuota en el grupo para medir
 // cada uno por separado. which: cuáles (las que se enseñan o las que no)

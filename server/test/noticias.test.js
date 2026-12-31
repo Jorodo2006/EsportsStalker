@@ -211,3 +211,21 @@ test('MMA: lo que se dice es del luchador de delante, no de su rival; ESPN da lo
   const bets = [{ user_id: 1, sport: 'mma', event: 'Carlos Ulberg vs Navajo Stirling', market: 'Ganador', selection: 'Stirling' }];
   assert.deepStrictEqual(newsTargets('mma', { name: 'Carlos Ulberg', status: 'out', teamName: '' }, { bets }).map(x => x.userId), ['1']);
 });
+test('tenis: el que se borra del torneo es el de delante, también en español; la clave de quien no tiene id de ESPN es su nombre', () => {
+  const { playerStatuses } = require('../shared/news');
+  const { newsKeyOf, KEY } = require('../services/tennis/news');
+  const ps = [{ name: 'Carlos Alcaraz', team: '3782' }, { name: 'Jannik Sinner', team: '3623' }];
+  const st = t => playerStatuses(t, ps, { subject: true }).map(x => `${x.name}:${x.status}`).sort();
+  assert.deepStrictEqual(st('Carlos Alcaraz se borra del torneo de Brisbane y Jannik Sinner pasa a ser el primer cabeza de serie'), ['Carlos Alcaraz:out']);
+  assert.deepStrictEqual(st('Jannik Sinner renuncia a disputar la United Cup'), ['Jannik Sinner:out']);
+  assert.deepStrictEqual(st('Carlos Alcaraz no disputará el torneo de Brisbane'), ['Carlos Alcaraz:out']);
+  assert.deepStrictEqual(st('Carlos Alcaraz withdraws from Brisbane, Jannik Sinner moves up to top seed'), ['Carlos Alcaraz:out']);
+  assert.deepStrictEqual(tagsOf('Sinner no disputará la United Cup'), ['baja']);
+  assert.deepStrictEqual(tagsOf('Alcaraz se borra del torneo'), ['baja']);
+  assert.strictEqual(newsKeyOf({ id: '3782', name: 'Carlos Alcaraz' }), '3782');
+  assert.strictEqual(newsKeyOf({ id: 'ls12345', name: 'Jesús Martínez Ruiz' }), 'n:jesus-martinez-ruiz');
+  assert.ok(KEY.test('3782') && KEY.test('n:jesus-martinez-ruiz') && !KEY.test('n:<script>'));
+  const { newsTargets } = require('../services/bets/alerts');
+  const bets = [{ user_id: 1, sport: 'tennis', event: 'Carlos Alcaraz - Jannik Sinner', market: 'Ganador', selection: 'Sinner' }];
+  assert.deepStrictEqual(newsTargets('tennis', { name: 'Carlos Alcaraz', status: 'out', teamName: '' }, { bets }).map(x => x.userId), ['1']);
+});

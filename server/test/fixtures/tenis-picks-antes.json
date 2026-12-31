@@ -8,12 +8,12 @@
   "pModel": 0.492394837,
   "pElo": 0.415584208,
   "pStats": 0.538520354,
-  "pMarket": 0.608517003,
-  "pFinal": 0.589567456,
-  "expectedGames": 23.547995494,
-  "holdA": 0.801111237,
-  "holdB": 0.752659371,
-  "weight": 0.167347293
+  "pMarket": 0.617373388,
+  "pFinal": 0.598422122,
+  "expectedGames": 23.522245951,
+  "holdA": 0.803419788,
+  "holdB": 0.750061749,
+  "weight": 0.15627681
  },
  "context": {
   "a": {
@@ -99,13 +99,13 @@
     "Winamax": 1.55,
     "Betway": 1.57
    },
-   "p": 0.589567456,
+   "p": 0.598422122,
    "pModel": 0.492394837,
-   "pMarket": 0.608517003,
-   "fair": 1.696158751,
-   "ev": -0.074379094,
+   "pMarket": 0.617373388,
+   "fair": 1.671061217,
+   "ev": -0.060477268,
    "rel": {
-    "score": 62,
+    "score": 60,
     "label": "Media",
     "factors": [
      {
@@ -117,8 +117,8 @@
      {
       "label": "Modelo y casa de acuerdo",
       "max": 35,
-      "score": 14.904827975,
-      "note": "modelo 49 %, casa 61 %"
+      "score": 12.838337956,
+      "note": "modelo 49 %, casa 62 %"
      },
      {
       "label": "Mercado",
@@ -136,7 +136,7 @@
     "warnings": []
    },
    "why": "Elo le da 42 % · +1,3 pts al saque",
-   "story": "Alpha llega con 8-2 en sus últimos 10; Beta, con 8-2 en sus últimos 10. En pista dura, este año, Alpha va 17-13 y Beta 19-7. Cara a cara: Alpha 6-10 Beta. Probabilidad: 59 % (el modelo solo, 49 %; la casa, 61 %)."
+   "story": "Alpha llega con 8-2 en sus últimos 10; Beta, con 8-2 en sus últimos 10. En pista dura, este año, Alpha va 17-13 y Beta 19-7. Cara a cara: Alpha 6-10 Beta. Probabilidad: 60 % (el modelo solo, 49 %; la casa, 62 %)."
   },
   {
    "id": "moneyline|0||#b",
@@ -152,13 +152,13 @@
     "Winamax": 2.45,
     "Betway": 2.4
    },
-   "p": 0.410432544,
+   "p": 0.401577878,
    "pModel": 0.507605163,
-   "pMarket": 0.391482997,
-   "fair": 2.436453968,
-   "ev": 0.005559732,
+   "pMarket": 0.382626612,
+   "fair": 2.490177012,
+   "ev": -0.016134199,
    "rel": {
-    "score": 62,
+    "score": 60,
     "label": "Media",
     "factors": [
      {
@@ -170,8 +170,8 @@
      {
       "label": "Modelo y casa de acuerdo",
       "max": 35,
-      "score": 14.904827975,
-      "note": "modelo 51 %, casa 39 %"
+      "score": 12.838337956,
+      "note": "modelo 51 %, casa 38 %"
      },
      {
       "label": "Mercado",
@@ -189,7 +189,7 @@
     "warnings": []
    },
    "why": "Elo le da 58 % · −1,3 pts al saque",
-   "story": "Beta llega con 8-2 en sus últimos 10; Alpha, con 8-2 en sus últimos 10. En pista dura, este año, Beta va 19-7 y Alpha 17-13. Cara a cara: Alpha 6-10 Beta. Probabilidad: 41 % (el modelo solo, 51 %; la casa, 39 %)."
+   "story": "Beta llega con 8-2 en sus últimos 10; Alpha, con 8-2 en sus últimos 10. En pista dura, este año, Beta va 19-7 y Alpha 17-13. Cara a cara: Alpha 6-10 Beta. Probabilidad: 40 % (el modelo solo, 51 %; la casa, 38 %)."
   },
   {
    "id": "team_total|0|a|12.5#over",
@@ -205,13 +205,13 @@
     "Winamax": 1.8,
     "Betway": 1.83
    },
-   "p": 0.510205517,
-   "pModel": 0.487873932,
-   "pMarket": 0.514691689,
-   "fair": 1.959994486,
-   "ev": -0.066323904,
+   "p": 0.512086262,
+   "pModel": 0.489453119,
+   "pMarket": 0.516275766,
+   "fair": 1.952795992,
+   "ev": -0.062882141,
    "rel": {
-    "score": 57,
+    "score": 55,
     "label": "Media",
     "factors": [
      {
@@ -223,8 +223,8 @@
      {
       "label": "Modelo y casa de acuerdo",
       "max": 35,
-      "score": 14.904827975,
-      "note": "modelo 49 %, casa 51 %"
+      "score": 12.838337956,
+      "note": "modelo 49 %, casa 52 %"
      },
      {
       "label": "Mercado",
@@ -242,7 +242,7 @@
     "warnings": []
    },
    "why": "Se esperan 12,3 juegos de Alpha",
-   "story": "Alpha llega con 8-2 en sus últimos 10; Beta, con 8-2 en sus últimos 10. En pista dura, este año, Alpha va 17-13 y Beta 19-7. Cara a cara: Alpha 6-10 Beta. El modelo espera 12,3 juegos de Alpha. Probabilidad: 51 % (el modelo solo, 49 %; la casa, 51 %)."
+   "story": "Alpha llega con 8-2 en sus últimos 10; Beta, con 8-2 en sus últimos 10. En pista dura, este año, Alpha va 17-13 y Beta 19-7. Cara a cara: Alpha 6-10 Beta. El modelo espera 12,3 juegos de Alpha. Probabilidad: 51 % (el modelo solo, 49 %; la casa, 52 %)."
   },
   {
    "id": "team_total|0|a|12.5#under",
@@ -258,13 +258,13 @@
     "Winamax": 1.95,
     "Betway": 1.9
    },
-   "p": 0.489797831,
-   "pModel": 0.512146068,
-   "pMarket": 0.485308311,
-   "fair": 2.041658696,
-   "ev": -0.04489423,
+   "p": 0.487916863,
+   "pModel": 0.510566881,
+   "pMarket": 0.483724234,
+   "fair": 2.04952949,
+   "ev": -0.048562117,
    "rel": {
-    "score": 57,
+    "score": 55,
     "label": "Media",
     "factors": [
      {
@@ -276,8 +276,8 @@
      {
       "label": "Modelo y casa de acuerdo",
       "max": 35,
-      "score": 14.904827975,
-      "note": "modelo 51 %, casa 49 %"
+      "score": 12.838337956,
+      "note": "modelo 51 %, casa 48 %"
      },
      {
       "label": "Mercado",
@@ -295,7 +295,7 @@
     "warnings": []
    },
    "why": "Se esperan 12,3 juegos de Alpha",
-   "story": "Alpha llega con 8-2 en sus últimos 10; Beta, con 8-2 en sus últimos 10. En pista dura, este año, Alpha va 17-13 y Beta 19-7. Cara a cara: Alpha 6-10 Beta. El modelo espera 12,3 juegos de Alpha. Probabilidad: 49 % (el modelo solo, 51 %; la casa, 49 %)."
+   "story": "Alpha llega con 8-2 en sus últimos 10; Beta, con 8-2 en sus últimos 10. En pista dura, este año, Alpha va 17-13 y Beta 19-7. Cara a cara: Alpha 6-10 Beta. El modelo espera 12,3 juegos de Alpha. Probabilidad: 49 % (el modelo solo, 51 %; la casa, 48 %)."
   },
   {
    "id": "team_total|0|b|10.5#over",
@@ -310,14 +310,14 @@
    "prices": {
     "Winamax": 1.85
    },
-   "p": 0.526449871,
-   "pModel": 0.622486438,
-   "pMarket": 0.506666667,
-   "fair": 1.89951609,
-   "ev": -0.026067739,
+   "p": 0.524386308,
+   "pModel": 0.614405621,
+   "pMarket": 0.507353218,
+   "fair": 1.906991058,
+   "ev": -0.029885331,
    "rel": {
-    "score": 51,
-    "label": "Media",
+    "score": 49,
+    "label": "Baja",
     "factors": [
      {
       "label": "Datos de los jugadores",
@@ -328,8 +328,8 @@
      {
       "label": "Modelo y casa de acuerdo",
       "max": 35,
-      "score": 14.904827975,
-      "note": "modelo 62 %, casa 51 %"
+      "score": 12.838337956,
+      "note": "modelo 61 %, casa 51 %"
      },
      {
       "label": "Mercado",
@@ -346,8 +346,8 @@
     ],
     "warnings": []
    },
-   "why": "Se esperan 11,3 juegos de Beta",
-   "story": "Beta llega con 8-2 en sus últimos 10; Alpha, con 8-2 en sus últimos 10. En pista dura, este año, Beta va 19-7 y Alpha 17-13. Cara a cara: Alpha 6-10 Beta. El modelo espera 11,3 juegos de Beta. Probabilidad: 53 % (el modelo solo, 62 %; la casa, 51 %)."
+   "why": "Se esperan 11,2 juegos de Beta",
+   "story": "Beta llega con 8-2 en sus últimos 10; Alpha, con 8-2 en sus últimos 10. En pista dura, este año, Beta va 19-7 y Alpha 17-13. Cara a cara: Alpha 6-10 Beta. El modelo espera 11,2 juegos de Beta. Probabilidad: 52 % (el modelo solo, 61 %; la casa, 51 %)."
   },
   {
    "id": "team_total|0|b|10.5#under",
@@ -362,14 +362,14 @@
    "prices": {
     "Winamax": 1.9
    },
-   "p": 0.47355368,
-   "pModel": 0.377533562,
-   "pMarket": 0.493333333,
-   "fair": 2.111693019,
-   "ev": -0.100248008,
+   "p": 0.475616983,
+   "pModel": 0.385614379,
+   "pMarket": 0.492646782,
+   "fair": 2.102532156,
+   "ev": -0.096327733,
    "rel": {
-    "score": 51,
-    "label": "Media",
+    "score": 49,
+    "label": "Baja",
     "factors": [
      {
       "label": "Datos de los jugadores",
@@ -380,8 +380,8 @@
      {
       "label": "Modelo y casa de acuerdo",
       "max": 35,
-      "score": 14.904827975,
-      "note": "modelo 38 %, casa 49 %"
+      "score": 12.838337956,
+      "note": "modelo 39 %, casa 49 %"
      },
      {
       "label": "Mercado",
@@ -398,8 +398,8 @@
     ],
     "warnings": []
    },
-   "why": "Se esperan 11,3 juegos de Beta",
-   "story": "Beta llega con 8-2 en sus últimos 10; Alpha, con 8-2 en sus últimos 10. En pista dura, este año, Beta va 19-7 y Alpha 17-13. Cara a cara: Alpha 6-10 Beta. El modelo espera 11,3 juegos de Beta. Probabilidad: 47 % (el modelo solo, 38 %; la casa, 49 %)."
+   "why": "Se esperan 11,2 juegos de Beta",
+   "story": "Beta llega con 8-2 en sus últimos 10; Alpha, con 8-2 en sus últimos 10. En pista dura, este año, Beta va 19-7 y Alpha 17-13. Cara a cara: Alpha 6-10 Beta. El modelo espera 11,2 juegos de Beta. Probabilidad: 48 % (el modelo solo, 39 %; la casa, 49 %)."
   },
   {
    "id": "total|0||21.5#over",
@@ -415,13 +415,13 @@
     "Winamax": 1.87,
     "Betway": 1.85
    },
-   "p": 0.510181238,
-   "pModel": 0.544146561,
+   "p": 0.50942678,
+   "pModel": 0.542230729,
    "pMarket": 0.503333333,
-   "fair": 1.96008776,
-   "ev": -0.045961085,
+   "fair": 1.962990639,
+   "ev": -0.047371922,
    "rel": {
-    "score": 57,
+    "score": 55,
     "label": "Media",
     "factors": [
      {
@@ -433,7 +433,7 @@
      {
       "label": "Modelo y casa de acuerdo",
       "max": 35,
-      "score": 14.904827975,
+      "score": 12.838337956,
       "note": "modelo 54 %, casa 50 %"
      },
      {
@@ -468,13 +468,13 @@
     "Winamax": 1.87,
     "Betway": 1.9
    },
-   "p": 0.489822134,
-   "pModel": 0.455873439,
+   "p": 0.490576367,
+   "pModel": 0.457789271,
    "pMarket": 0.496666667,
-   "fair": 2.041557396,
-   "ev": -0.069337946,
+   "fair": 2.038418618,
+   "ev": -0.067904903,
    "rel": {
-    "score": 57,
+    "score": 55,
     "label": "Media",
     "factors": [
      {
@@ -486,7 +486,7 @@
      {
       "label": "Modelo y casa de acuerdo",
       "max": 35,
-      "score": 14.904827975,
+      "score": 12.838337956,
       "note": "modelo 46 %, casa 50 %"
      },
      {
@@ -520,14 +520,14 @@
    "prices": {
     "Winamax": 1.9
    },
-   "p": 0.492605576,
-   "pModel": 0.488985075,
+   "p": 0.494065083,
+   "pModel": 0.498016087,
    "pMarket": 0.493333333,
-   "fair": 2.030021682,
-   "ev": -0.064049406,
+   "fair": 2.024024839,
+   "ev": -0.061276343,
    "rel": {
-    "score": 51,
-    "label": "Media",
+    "score": 49,
+    "label": "Baja",
     "factors": [
      {
       "label": "Datos de los jugadores",
@@ -538,8 +538,8 @@
      {
       "label": "Modelo y casa de acuerdo",
       "max": 35,
-      "score": 14.904827975,
-      "note": "modelo 49 %, casa 49 %"
+      "score": 12.838337956,
+      "note": "modelo 50 %, casa 49 %"
      },
      {
       "label": "Mercado",
@@ -557,7 +557,7 @@
     "warnings": []
    },
    "why": "Elo le da 42 % · +1,3 pts al saque",
-   "story": "Alpha llega con 8-2 en sus últimos 10; Beta, con 8-2 en sus últimos 10. En pista dura, este año, Alpha va 17-13 y Beta 19-7. Cara a cara: Alpha 6-10 Beta. El modelo espera 1,0 juegos de diferencia a favor de Alpha. Probabilidad: 49 % (el modelo solo, 49 %; la casa, 49 %)."
+   "story": "Alpha llega con 8-2 en sus últimos 10; Beta, con 8-2 en sus últimos 10. En pista dura, este año, Alpha va 17-13 y Beta 19-7. Cara a cara: Alpha 6-10 Beta. El modelo espera 1,1 juegos de diferencia a favor de Alpha. Probabilidad: 49 % (el modelo solo, 50 %; la casa, 49 %)."
   },
   {
    "id": "spread|0||-2.5#b",
@@ -572,14 +572,14 @@
    "prices": {
     "Winamax": 1.85
    },
-   "p": 0.507397772,
-   "pModel": 0.511034925,
+   "p": 0.505938042,
+   "pModel": 0.502003913,
    "pMarket": 0.506666667,
-   "fair": 1.970840345,
-   "ev": -0.061314122,
+   "fair": 1.976526603,
+   "ev": -0.064014622,
    "rel": {
-    "score": 51,
-    "label": "Media",
+    "score": 49,
+    "label": "Baja",
     "factors": [
      {
       "label": "Datos de los jugadores",
@@ -590,8 +590,8 @@
      {
       "label": "Modelo y casa de acuerdo",
       "max": 35,
-      "score": 14.904827975,
-      "note": "modelo 51 %, casa 51 %"
+      "score": 12.838337956,
+      "note": "modelo 50 %, casa 51 %"
      },
      {
       "label": "Mercado",
@@ -609,7 +609,7 @@
     "warnings": []
    },
    "why": "Elo le da 58 % · −1,3 pts al saque",
-   "story": "Beta llega con 8-2 en sus últimos 10; Alpha, con 8-2 en sus últimos 10. En pista dura, este año, Beta va 19-7 y Alpha 17-13. Cara a cara: Alpha 6-10 Beta. El modelo espera 1,0 juegos de diferencia a favor de Alpha. Probabilidad: 51 % (el modelo solo, 51 %; la casa, 51 %)."
+   "story": "Beta llega con 8-2 en sus últimos 10; Alpha, con 8-2 en sus últimos 10. En pista dura, este año, Beta va 19-7 y Alpha 17-13. Cara a cara: Alpha 6-10 Beta. El modelo espera 1,1 juegos de diferencia a favor de Alpha. Probabilidad: 51 % (el modelo solo, 50 %; la casa, 51 %)."
   },
   {
    "id": "wmx|aces-a#over",
@@ -624,13 +624,13 @@
    "prices": {
     "Winamax": 1.75
    },
-   "p": 0.52619392,
-   "pModel": 0.522046635,
-   "pMarket": 0.527027027,
-   "fair": 1.900440052,
-   "ev": -0.079160641,
+   "p": 0.529003295,
+   "pModel": 0.520379294,
+   "pMarket": 0.530598913,
+   "fair": 1.890347393,
+   "ev": -0.074244233,
    "rel": {
-    "score": 52,
+    "score": 50,
     "label": "Media",
     "factors": [
      {
@@ -642,7 +642,7 @@
      {
       "label": "Modelo y casa de acuerdo",
       "max": 35,
-      "score": 14.904827975,
+      "score": 12.838337956,
       "note": "modelo 52 %, casa 53 %"
      },
      {
@@ -676,13 +676,13 @@
    "prices": {
     "Winamax": 1.95
    },
-   "p": 0.47380608,
-   "pModel": 0.477953365,
-   "pMarket": 0.472972973,
-   "fair": 2.110568102,
-   "ev": -0.076078143,
+   "p": 0.470996705,
+   "pModel": 0.479620706,
+   "pMarket": 0.469401087,
+   "fair": 2.123157105,
+   "ev": -0.081556426,
    "rel": {
-    "score": 52,
+    "score": 50,
     "label": "Media",
     "factors": [
      {
@@ -694,7 +694,7 @@
      {
       "label": "Modelo y casa de acuerdo",
       "max": 35,
-      "score": 14.904827975,
+      "score": 12.838337956,
       "note": "modelo 48 %, casa 47 %"
      },
      {
@@ -728,13 +728,13 @@
    "prices": {
     "Betway": 1.6
    },
-   "p": 0.591090988,
-   "pModel": 0.62522228,
+   "p": 0.589375151,
+   "pModel": 0.617409879,
    "pMarket": 0.58411215,
-   "fair": 1.691786917,
-   "ev": -0.054254419,
+   "fair": 1.696712183,
+   "ev": -0.056999758,
    "rel": {
-    "score": 53,
+    "score": 51,
     "label": "Media",
     "factors": [
      {
@@ -746,8 +746,8 @@
      {
       "label": "Modelo y casa de acuerdo",
       "max": 35,
-      "score": 14.904827975,
-      "note": "modelo 63 %, casa 58 %"
+      "score": 12.838337956,
+      "note": "modelo 62 %, casa 58 %"
      },
      {
       "label": "Mercado",
@@ -765,7 +765,7 @@
     "warnings": []
    },
    "why": "Elo le da 58 % · −1,3 pts al saque",
-   "story": "Beta llega con 8-2 en sus últimos 10; Alpha, con 8-2 en sus últimos 10. En pista dura, este año, Beta va 19-7 y Alpha 17-13. Cara a cara: Alpha 6-10 Beta. Probabilidad: 59 % (el modelo solo, 63 %; la casa, 58 %)."
+   "story": "Beta llega con 8-2 en sus últimos 10; Alpha, con 8-2 en sus últimos 10. En pista dura, este año, Beta va 19-7 y Alpha 17-13. Cara a cara: Alpha 6-10 Beta. Probabilidad: 59 % (el modelo solo, 62 %; la casa, 58 %)."
   }
  ],
  "top": null,

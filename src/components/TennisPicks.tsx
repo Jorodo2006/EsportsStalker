@@ -7,41 +7,41 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useModelFocus } from '@/lib/use-model-focus';
 import { useStarted } from '@/lib/use-started';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { AlertTriangle, CalendarX, ChevronRight, Plus } from 'lucide-react';
+import { AlertTriangle, CalendarX, ChevronRight } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import { useMember } from './AuthGate';
-import { logPredictions, tennisPredictions } from '@/lib/predictions';
 import { cn, odd } from '@/lib/format';
 import { targetOfMatch } from '@/lib/odds-targets';
 import { RefreshOdds } from './RefreshOdds';
 import type { SlipLive } from '@/lib/types';
-import { TENNIS_GROUPS, TENNIS_SCOPES, arrangeTennis, boardPicks, capOf, dayBest, hasValue, type TennisBoardPick, type TennisFilters, type TennisGroup, type TennisOrder, type TennisScope } from '@/lib/tennis-picks';
+import { MIN_PRICE, TENNIS_GROUPS, TENNIS_SCOPES, arrangeTennis, boardPicks, capOf, dayBest, hasValue, type TennisBoardPick, type TennisFilters, type TennisGroup, type TennisOrder, type TennisScope } from '@/lib/tennis-picks';
 import type { TennisBoard, TennisBoardMatch, TennisForm, TennisFormContext, TennisMatch, TennisPick, TennisSurface, Tour } from '@/lib/types';
 import { useMedia } from '@/lib/use-media';
 import { AdSlot } from './AdSlot';
-import { ReliabilityMeter } from './ValuePanel';
+import { useTennisPhotos } from './Faces';
+import type { TennisPhotoOf } from './TennisList';
+import { TennisPickCard, TennisTopPick, type TennisCardPick } from './TennisPickCard';
 import { Toggle, addDays, dayName, isoDay, today } from './sport';
 import { Empty, ErrorBox, FoldOnPhone, Loading, Select } from './ui';
 import { SaveStar } from './SavedPicks';
-import { modeloOf, tennisFace, tennisHeadshot, tennisPlanPick } from '@/lib/plan-sources';
+import { modeloOf, tennisFace, tennisPlanPick } from '@/lib/plan-sources';
 import type { PlanPick } from '@/lib/plan';
 import { TvBand, TvFrame, TvHeader, TvStat, TvTabs, panel, surname } from './viz';
-import { EASY_HINT, PickWhy } from './PickWhy';
+import { PickWhy } from './PickWhy';
 import { memberOnly } from './MemberOnly';
-import { ChallengerBestRows, ChallengerBoard, challengerQuery } from './ChallengerPicks';
-import { BookSelect, FromAlert, PickAvatar, PickLine, PickNums, PickOdd, PickOddText, PicksTitle, TierTabs, p0, signed, type TierDef } from './PickParts';
+import { ChallengerBestRows, ChallengerBoard, challengerQuery, shownChallenger } from './ChallengerPicks';
+import { BookSelect, FromAlert, PickAvatar, PickNums, PickOdd, PickOddText, PicksTitle, SMALL_LIST, TierTabs, p0, signed, type TierDef } from './PickParts';
 import { bookQuery, usePickBook } from '@/lib/pick-book';
 import type { PickBook } from '@/lib/basket-picks';
 import { useAlertFocus } from '@/lib/alert-focus';
 import { CircuitBadge, CircuitMark } from './tennis-logos';
-import { BookTag } from './BookIcon';
 
 const SURFACE: Record<TennisSurface, string> = { Hard: 'Pista dura', Clay: 'Tierra', Grass: 'Hierba' };
-const PREFS = 'tennis-picks';
+// Los filtros guardados antes del 31-12-2026 («tennis-picks») no valen: llevaban cuotas mínimas de 1,15 y el orden por probabilidad
+const PREFS = 'tennis-picks-2';
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS) || '{}') || {}; } catch { return {}; } };
-// Lo más probable paga poco: el mínimo por defecto es el mismo con el que el servicio descarta (1,15)
-const MIN_ODDS = [1.15, 1.3, 1.5, 1.7, 2, 2.5];
-const DEFAULT_MIN_ODDS = 1.15;
+// Nada por debajo de 1,50 (MIN_PRICE de lib/tennis-picks.ts, decisión de Hugo)
+const MIN_ODDS = [MIN_PRICE, 1.7, 1.85, 2, 2.5];
 const STALE_MS = 6 * 3600e3;
 const PAGE = 8;
 const NEXT = 'next';
@@ -80,14 +80,6 @@ type Circuit = Tour | 'challenger';
 const CIRCUITS: { value: Tour; label: string }[] = [{ value: 'atp', label: 'ATP' }, { value: 'wta', label: 'WTA' }];
 const circuitOf = (m: TennisMatch): Circuit => m.tour;
 const circuitOfId = (id: string): Circuit => (id.startsWith('wta:') ? 'wta' : 'atp');
-
-// Todas las líneas que el servicio no descarta (incluidas la más fiable, las fáciles y las complicadas) se registran para medir después si el modelo acierta.
-// Las calculadas con una sola casa (filtro «Casa») no: el registro es con la mejor cuota de todas
-function useLogPicks(matches: TennisBoardMatch[], book: PickBook = 'all') {
-  useEffect(() => {
-    if (matches.length && book === 'all') logPredictions(matches.flatMap(x => tennisPredictions(x.m, x.picks ?? [x.top, ...x.easy, ...x.hard])));
-  }, [matches]);
-}
 
 // Los partidos sin empezar de las próximas 24 horas (por defecto: los de esta noche y los de mañana por la mañana van juntos) o de un día
 export function useUpcomingTennis() {
@@ -168,124 +160,46 @@ export function PickRow({ pick, onAdd, match, note, save }: { pick: TennisPick; 
   );
 }
 
-// Las del tablero de tenis: el valor en gris si es positivo sin llegar, y la fila con el partido y lo que le falta al modelo
-function EvChip({ pick, long }: { pick: TennisPick; long?: boolean }) {
-  const good = hasValue(pick);
-  return (
-    <span title="Valor esperado por cada euro con esta probabilidad y esta cuota. Si es negativo, a la larga gana la casa."
-      className={cn('font-score text-[12px] font-semibold tnum', good ? 'text-[var(--tv-mark)]' : pick.ev > 0 ? 'text-zinc-200' : 'text-zinc-500')}>{long && good ? 'Con valor ' : ''}{signed(pick.ev)}</span>
-  );
-}
-
-// El partido (si hay varios, con el logo de su circuito: en la misma lista van la ATP y la WTA), lo que le falta al modelo y el motivo
-function Context({ pick, oneMatch }: { pick: TennisBoardPick; oneMatch: boolean }) {
+// El partido (si hay varios, con el logo de su circuito: en la misma lista van la ATP y la WTA) y lo que le falta al modelo
+function Context({ pick, oneMatch, why = true }: { pick: TennisBoardPick; oneMatch: boolean; why?: boolean }) {
   return <>
-    {!oneMatch && <span className="text-zinc-300"><CircuitMark circuit={pick.match.m.tour} className="mr-1.5" />{vsOf(pick.match.m)}, {when(pick.match.m.date)} · </span>}
-    {pick.warn && <span className="text-amber-300">{pick.warn} · </span>}
-    {pick.story || pick.why}
+    {!oneMatch && <span className="text-zinc-200"><CircuitMark circuit={pick.match.m.tour} className="mr-1.5" />{vsOf(pick.match.m)}, {when(pick.match.m.date)}{why && ' · '}</span>}
+    {why && pick.warn && <span className="text-amber-300">{pick.warn} · </span>}
   </>;
 }
 
-interface RowProps { oneMatch: boolean; onOpen?: (x: TennisBoardMatch) => void; onAdd: (p: TennisBoardPick) => void }
+// La cara de la recomendación en una fila, como en el baloncesto: la foto del jugador de la apuesta con su bandera; en las del partido
+// (totales), las dos banderas
+const sideOf = (p: TennisPick) => p.side ?? (p.who === 'a' || p.who === 'b' ? p.who : null);
+function TennisFace({ pick, photoOf }: { pick: TennisBoardPick; photoOf: TennisPhotoOf }) {
+  const m = pick.match.m, side = sideOf(pick);
+  return side ? <PickAvatar photo={photoOf({ tour: m.tour, name: m[side].name, id: m[side].id })} name={m[side].name} badge={m[side].flag} /> : <PickAvatar pair={[m.a.flag, m.b.flag]} />;
+}
+const usePhotos = (matches: TennisBoardMatch[]) => useTennisPhotos(matches.flatMap(({ m }) => [m.a, m.b].map(p => ({ tour: m.tour, name: p.name, id: p.id }))));
 
-// La cara de la recomendación, como en el baloncesto: la foto del jugador de la apuesta (ESPN, por su id) con su bandera; en las del
-// partido (totales), las dos banderas
-const headshot = (id: string) => tennisHeadshot(id) ?? null;
-function TennisFace({ pick, big }: { pick: TennisBoardPick; big?: boolean }) {
-  const m = pick.match.m, side = pick.side ?? (pick.who === 'a' || pick.who === 'b' ? pick.who : null);
-  return side ? <PickAvatar photo={headshot(m[side].id)} name={m[side].name} badge={m[side].flag} big={big} /> : <PickAvatar pair={[m.a.flag, m.b.flag]} big={big} />;
+// Lo que pinta la tarjeta (TennisPickCard.tsx)
+function cardOf(p: TennisBoardPick, photoOf: TennisPhotoOf): TennisCardPick {
+  const m = p.match.m, face = (k: 'a' | 'b') => ({ name: m[k].name, photo: photoOf({ tour: m.tour, name: m[k].name, id: m[k].id }), flag: m[k].flag });
+  return {
+    circuit: m.level === 'challenger' ? 'challenger' : m.tour, surface: p.match.surface, a: face('a'), b: face('b'), side: sideOf(p),
+    title: p.title, tip: tip(p), p: p.p, ev: p.ev, good: hasValue(p), price: p.price, book: p.book, fair: p.fair, rel: p.rel, why: p.why
+  };
 }
 
-function BoardRow({ pick, oneMatch, onOpen, onAdd }: RowProps & { pick: TennisBoardPick }) {
-  return (
-    <PickLine face={<TennisFace pick={pick} />} title={pick.title} context={<Context pick={pick} oneMatch={oneMatch} />} tip={tip(pick)}
-      onOpen={onOpen && (() => onOpen(pick.match))}
-      nums={<PickNums p={pick.p} ev={pick.ev} good={hasValue(pick)} />}
-      odds={<><RefreshOdds match={targetOfMatch(pick.match.m).match} focus={pick.id.split('#')[0]} /><PickOdd price={pick.price} book={pick.book} fair={pick.fair} onAdd={() => onAdd(pick)} /><SaveStar pick={tennisPlanPick(pick.match.m, pick)} /></>} />
-  );
-}
-
-// Las tres listas por perfil de riesgo, en pestañas (TierTabs, como en el baloncesto)
+// Las tres listas por perfil de riesgo, en pestañas (TierTabs, como en el baloncesto). Los límites, en lib/tennis-picks.ts
 type Tier = 'easy' | 'mid' | 'hard';
 const TIERS: TierDef<Tier>[] = [
-  { value: 'easy', label: 'Más fáciles', short: 'Fáciles', hint: `Probabilidad de 60 % o más: ${EASY_HINT}` },
-  { value: 'mid', label: 'Equilibradas', short: 'Equilibradas', hint: 'Probabilidad de 45 a 60 %' },
-  { value: 'hard', label: 'Más complicadas', short: 'Complicadas', hint: 'Probabilidad de menos de 45 %, cuota de 2,20 o más' }
+  { value: 'easy', label: 'Más fáciles', short: 'Fáciles', hint: 'Probabilidad de 55 % o más, con cuotas de 1,50 a 1,80 más o menos: salen más a menudo y pagan menos' },
+  { value: 'mid', label: 'Equilibradas', short: 'Equilibradas', hint: 'Probabilidad de 42 a 55 %, con cuotas de 1,80 a 2,30 más o menos' },
+  { value: 'hard', label: 'Más complicadas', short: 'Complicadas', hint: 'Probabilidad de menos de 42 %: pagan más y salen poco' }
 ];
 
-function TopPick({ pick, oneMatch, onOpen, onAdd }: RowProps & { pick: TennisBoardPick }) {
-  const text = <>
-    <div className="text-[24px] font-bold leading-tight tracking-tight text-zinc-50 md:text-[28px]">{pick.title}</div>
-    <div className="mt-1.5 text-[13px] text-zinc-300"><Context pick={pick} oneMatch={oneMatch} /></div>
-  </>;
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-3 px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
-      {onOpen
-        ? <button onClick={() => onOpen(pick.match)} title={`${tip(pick)}. Pulsa para abrir el partido`} className="col-span-2 min-w-0 cursor-pointer text-left md:col-span-1">{text}</button>
-        : <div title={tip(pick)} className="col-span-2 min-w-0 md:col-span-1">{text}</div>}
-      <div className="text-center" title={`Modelo ${p0(pick.pModel)}, casa ${p0(pick.pMarket)}`}>
-        <div className="font-score text-[44px] font-bold leading-[46px] text-[var(--tv-mark)] tnum">{p0(pick.p)}</div>
-        <div className="text-xs font-medium text-zinc-400">Probabilidad</div>
-      </div>
-      <div className="col-span-2 min-w-32 md:col-span-1">
-        <div className="mb-1 flex justify-between text-xs font-medium text-zinc-400"><span>Fiabilidad del cálculo</span><span>{pick.rel.label}</span></div>
-        <ReliabilityMeter rel={pick.rel} />
-        <div className="mt-1 flex justify-between gap-3 text-[11px] text-zinc-400"><span>Justa <span className="tnum text-zinc-200">{odd(pick.fair)}</span></span><EvChip pick={pick} long /></div>
-      </div>
-      <div className="col-start-2 row-start-2 flex items-center gap-1 md:col-start-auto md:row-start-auto">
-        <RefreshOdds match={targetOfMatch(pick.match.m).match} focus={pick.id.split('#')[0]} />
-        <button onClick={() => onAdd(pick)} title="Añadir al cupón" className="flex h-[58px] w-[96px] cursor-pointer flex-col items-center justify-center rounded-lg bg-[var(--tv-mark)] text-zinc-950 transition hover:opacity-90">
-          <span className="flex items-center gap-1 font-score text-[24px] font-bold leading-none tnum"><Plus size={15} />{odd(pick.price)}</span>
-          <BookTag name={pick.book} size={12} className="text-[11px] font-medium" />
-        </button>
-        <SaveStar pick={tennisPlanPick(pick.match.m, pick)} className="h-[58px]" />
-      </div>
-      <PickWhy p={pick.p} ev={pick.ev} rel={pick.rel.score} by="reliability" className="col-span-2 md:col-span-4" />
-    </div>
-  );
-}
-
-// La más fiable en la columna de al lado de la pantalla Recomendaciones: lo mismo que TopPick, en vertical
-function TopCard({ pick, oneMatch, onOpen, onAdd }: RowProps & { pick: TennisBoardPick }) {
-  const text = <>
-    <div className="text-[20px] font-bold leading-tight tracking-tight text-zinc-50">{pick.title}</div>
-    <div className="mt-1 text-[12px] text-zinc-300"><Context pick={pick} oneMatch={oneMatch} /></div>
-  </>;
-  return (
-    <div className="flex flex-col gap-3 px-4 py-3">
-      {onOpen
-        ? <button onClick={() => onOpen(pick.match)} title={`${tip(pick)}. Pulsa para abrir el partido`} className="min-w-0 cursor-pointer text-left">{text}</button>
-        : <div title={tip(pick)} className="min-w-0">{text}</div>}
-      <div className="flex items-end justify-between gap-3">
-        <div title={`Modelo ${p0(pick.pModel)}, casa ${p0(pick.pMarket)}`}>
-          <div className="font-score text-[38px] font-bold leading-none text-[var(--tv-mark)] tnum">{p0(pick.p)}</div>
-          <div className="mt-1 text-xs font-medium text-zinc-400">Probabilidad</div>
-        </div>
-        <div className="flex items-center gap-1">
-          <RefreshOdds match={targetOfMatch(pick.match.m).match} focus={pick.id.split('#')[0]} />
-          <button onClick={() => onAdd(pick)} title="Añadir al cupón" className="flex h-[52px] w-[92px] shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg bg-[var(--tv-mark)] text-zinc-950 transition hover:opacity-90">
-            <span className="flex items-center gap-1 font-score text-[22px] font-bold leading-none tnum"><Plus size={14} />{odd(pick.price)}</span>
-            <BookTag name={pick.book} size={12} className="text-[11px] font-medium" />
-          </button>
-          <SaveStar pick={tennisPlanPick(pick.match.m, pick)} className="h-[52px]" />
-        </div>
-      </div>
-      <div>
-        <div className="mb-1 flex justify-between text-xs font-medium text-zinc-400"><span>Fiabilidad del cálculo</span><span>{pick.rel.label}</span></div>
-        <ReliabilityMeter rel={pick.rel} />
-        <div className="mt-1 flex justify-between gap-3 text-[11px] text-zinc-400"><span>Justa <span className="tnum text-zinc-200">{odd(pick.fair)}</span></span><EvChip pick={pick} long /></div>
-      </div>
-      <PickWhy p={pick.p} ev={pick.ev} rel={pick.rel.score} by="reliability" />
-    </div>
-  );
-}
-
-// Las más fiables del día: la apuesta arriba y el partido debajo, en dos líneas (en una sola fila el móvil cortaba las dos)
-function BestRows({ best, onOpen }: { best: TennisBoardPick[]; onOpen?: (x: TennisBoardMatch) => void }) {
+// Las mejores del día: la apuesta arriba y el partido debajo, en dos líneas (en una sola fila el móvil cortaba las dos)
+function BestRows({ best, photoOf, onOpen }: { best: TennisBoardPick[]; photoOf: TennisPhotoOf; onOpen?: (x: TennisBoardMatch) => void }) {
   return <>
     {best.map(p => (
       <button key={p.match.m.id} onClick={() => onOpen?.(p.match)} title={tip(p)} className="flex w-full cursor-pointer items-center gap-3 border-b border-zinc-800 px-4 py-2.5 text-left transition hover:bg-zinc-800/40">
-        <TennisFace pick={p} />
+        <TennisFace pick={p} photoOf={photoOf} />
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-[13px] font-semibold leading-[17px] text-zinc-50">{p.title}</span>
           <span className="block truncate text-xs text-zinc-500"><CircuitMark circuit={p.match.m.tour} className="mr-1.5 text-zinc-300" /><span className="tnum">{esTime(p.match.m.date)}</span> · {vsOf(p.match.m)}</span>
@@ -343,30 +257,28 @@ function Arrival({ c, m }: { c: TennisFormContext; m: TennisMatch }) {
 
 // ---------- Tablero ----------
 // matches: un partido (pestaña de su ficha) o varios (pantalla de recomendaciones). onOpen: abrir el partido de una recomendación.
-// split: en pantallas anchas, la más fiable y las más fiables del día van a una columna al lado y en el centro quedan los filtros
-// y las listas; sideExtra, lo que va debajo en esa columna (un anuncio)
+// Como el del baloncesto (desde el 31-12-2026): la mejor opción en grande y las tres listas en tarjetas, a todo el ancho
 // book: la casa del filtro «Casa» con la que se han calculado (pantalla Recomendaciones)
 // circuit 'challenger': las de los Challenger que calcula este modelo (sets, total de juegos y hándicap; el ganador es de su motor)
-export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtra, book = 'all', circuit }: {
-  matches: TennisBoardMatch[]; noOdds?: TennisBoard['noOdds']; onOpen?: (x: TennisBoardMatch) => void; split?: boolean; sideExtra?: ReactNode; book?: PickBook; circuit?: 'challenger';
+export function TennisPicksBoard({ matches, noOdds = [], onOpen, book = 'all', circuit }: {
+  matches: TennisBoardMatch[]; noOdds?: TennisBoard['noOdds']; onOpen?: (x: TennisBoardMatch) => void; book?: PickBook; circuit?: 'challenger';
 }) {
   const one = matches.length === 1 && !noOdds.length ? matches[0] : null;
   const oneMatch = !!one;
   const prefs = useMemo(loadPrefs, []);
   const [group, setGroup] = useState<TennisGroup | 'all'>(TENNIS_GROUPS.some(g => g.value === prefs.group) ? prefs.group : 'all');
   const [scope, setScope] = useState<TennisScope>(TENNIS_SCOPES.some(s => s.value === prefs.scope) ? prefs.scope : 'all');
-  const [order, setOrder] = useState<TennisOrder>(prefs.order === 'value' ? 'value' : 'p');
-  const [minOdds, setMinOdds] = useState<number>(MIN_ODDS.includes(prefs.minOdds) ? prefs.minOdds : DEFAULT_MIN_ODDS);
+  const [order, setOrder] = useState<TennisOrder>(prefs.order === 'p' ? 'p' : 'value');
+  const [minOdds, setMinOdds] = useState<number>(MIN_ODDS.includes(prefs.minOdds) ? prefs.minOdds : MIN_PRICE);
   const [onlyValue, setOnlyValue] = useState<boolean>(prefs.onlyValue === true);
   useEffect(() => { try { localStorage.setItem(PREFS, JSON.stringify({ group, scope, order, minOdds, onlyValue })); } catch { /* sin almacenamiento */ } }, [group, scope, order, minOdds, onlyValue]);
 
   const add = usePickAdd();
-  useLogPicks(matches, book);
+  const photoOf = usePhotos(matches);
   const all = useMemo(() => matches.flatMap(boardPicks), [matches]);
   const filters: TennisFilters = { group, scope, order, minOdds, onlyValue };
   const focus = useModelFocus();
   const A = useMemo(() => arrangeTennis(all, filters, oneMatch, focus), [all, group, scope, order, minOdds, onlyValue, oneMatch, focus]); // eslint-disable-line react-hooks/exhaustive-deps
-  const best = useMemo(() => (split ? dayBest(matches, minOdds, 6, focus) : []), [split, matches, minOdds, focus]);
 
   const youngest = matches.length ? Math.min(...matches.map(x => x.oddsAge)) : null;
   // Con varios partidos, la cabecera dice de qué circuitos son, con sus logos, como la de los Challenger debajo (ChallengerBoard):
@@ -385,12 +297,19 @@ export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtr
   ];
   // Sin ninguna en este partido, lo normal es que el modelo y las casas no se pongan de acuerdo sobre quién gana
   const gap = one && one.summary.pMarket != null ? Math.abs(one.summary.pModel - one.summary.pMarket) : 0;
-  const props = { oneMatch, onOpen, onAdd: add };
+  const toolsOf = (p: TennisBoardPick, className?: string) => <RefreshOdds match={targetOfMatch(p.match.m).match} focus={p.id.split('#')[0]} className={className} />;
+  const open = (p: TennisBoardPick) => onOpen && (() => onOpen(p.match));
+  // En la tarjeta, la hora y el rival (el circuito ya lo dice su color); en la ficha de un partido, el mercado
+  const card = (p: TennisBoardPick) => (
+    <TennisPickCard x={cardOf(p, photoOf)} onAdd={() => add(p)} onOpen={open(p)} tools={toolsOf(p, 'h-10 w-7')} save={tennisPlanPick(p.match.m, p)}
+      context={oneMatch ? p.market : sideOf(p) ? `${esTime(p.match.m.date)} · contra ${surname(p.match.m[sideOf(p) === 'a' ? 'b' : 'a'].name)}` : when(p.match.m.date)}
+      note={p.warn && <p className="text-amber-300">{p.warn}</p>} />
+  );
   const noTop = (
     <p className="px-4 py-3 text-[13px] text-zinc-300">
       {!all.length
         ? (one && gap >= 0.1 ? `Ninguna llega al nivel en este partido: el modelo y las casas no coinciden en quién gana (${p0(one.summary.pModel)} y ${p0(one.summary.pMarket!)} para ${surname(one.m.a.name)}), y con esa diferencia no hay en qué fiarse.` : 'Las casas todavía no tienen líneas que el modelo sepa calcular, o ninguna llega al nivel.')
-        : `Ninguna llega al nivel con estos filtros: tiene que ser probable (60 % o más) y de fiar. ${split ? 'Tienes' : 'Abajo tienes'} las demás; prueba a bajar la cuota mínima o a quitar filtros.`}
+        : 'Ninguna llega al nivel con estos filtros: hace falta un valor de +2 % o más o, si no, que sea probable (55 % o más), de fiar y casi sin margen de la casa. Abajo tienes las que más se acercan.'}
     </p>
   );
 
@@ -402,10 +321,10 @@ export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtr
           <TvTabs value={scope} onChange={setScope} items={TENNIS_SCOPES} />
           <label className="flex items-center gap-2" title="Dentro de cada lista: primero lo más probable o primero lo que más valor tiene">Ordenar
             <Select className="h-7 w-40 text-xs lg:h-7 lg:text-xs" value={order} onChange={e => setOrder(e.target.value === 'value' ? 'value' : 'p')}>
-              <option value="p">Por probabilidad</option><option value="value">Por valor</option>
+              <option value="value">Por valor</option><option value="p">Por probabilidad</option>
             </Select>
           </label>
-          <label className="flex items-center gap-2" title="Fuera lo que paga menos: una cuota de 1,10 arriesga mucho para ganar casi nada">Cuota mínima
+          <label className="flex items-center gap-2" title="Fuera lo que paga menos. Por debajo de 1,50 no se recomienda nada">Cuota mínima
             <Select className="h-7 w-24 text-xs lg:h-7 lg:text-xs" value={minOdds} onChange={e => setMinOdds(Number(e.target.value))}>{MIN_ODDS.map(m => <option key={m} value={m}>{odd(m).replace('.', ',')}</option>)}</Select>
           </label>
           <span title="Valor esperado de 2 % o más y fiabilidad de 55 o más"><Toggle on={onlyValue} onChange={setOnlyValue} label="Sólo con valor" /></span>
@@ -431,29 +350,24 @@ export function TennisPicksBoard({ matches, noOdds = [], onOpen, split, sideExtr
           )}
         </TvHeader>
 
-        {!split && <><TvBand>La más fiable</TvBand>{A.top ? <TopPick pick={A.top} {...props} /> : noTop}</>}
+        <TvBand>{A.top && A.topBy === 'reliability' ? 'La más fiable' : 'La mejor opción'}</TvBand>
+        {A.top ? (
+          <TennisTopPick x={cardOf(A.top, photoOf)} onAdd={() => add(A.top!)} onOpen={open(A.top)} tools={toolsOf(A.top)} save={tennisPlanPick(A.top.match.m, A.top)}
+            sub={<Context pick={A.top} oneMatch={oneMatch} />} last10={sideOf(A.top) ? A.top.match.context?.[sideOf(A.top)!].last10 : null}
+            below={<><PickWhy p={A.top.p} ev={A.top.ev} rel={A.top.rel.score} by={A.topBy} className="px-1" />{A.top.story && <p className="hidden px-1 text-xs leading-[17px] text-zinc-400 sm:block">{A.top.story}</p>}</>} />
+        ) : noTop}
 
-        <TierTabs tiers={TIERS} lists={{ easy: A.easy, mid: A.mid, hard: A.hard }} remember="tennis-picks-tier" page={PAGE}
-          keyOf={p => `${p.match.m.id}:${p.id}`} row={p => <BoardRow pick={p} {...props} />} />
+        <TierTabs tiers={TIERS} lists={{ easy: A.easy, mid: A.mid, hard: A.hard }} remember="tennis-picks-tier" page={PAGE} cards={SMALL_LIST} empty="Ninguna que merezca la pena con estos filtros."
+          keyOf={p => `${p.match.m.id}:${p.id}`} row={card} />
 
         {!!notes.length && <div className="flex flex-col gap-1 border-t border-zinc-800 px-3 py-1.5">{notes.map(n => <Note key={n}>{n}</Note>)}</div>}
         <p className="border-t border-zinc-800 px-3 py-1.5 text-[11px] text-zinc-400">
-          Es una estimación, no una garantía: mezcla el modelo con las casas y las casas pesan más. Probado con unos 10.000 partidos de la ATP y la WTA de 2025 y 2026, también en los aces: cuando dice 75 %, se cumple cerca del 75 %. El primer juego al saque, los primeros juegos y el primer break no se pueden comprobar así y cuentan menos en la fiabilidad. Sin cuotas históricas no se ha podido comprobar si a la larga da dinero.
+          Es una estimación, no una garantía: mezcla el modelo con las casas y las casas pesan más. El modelo cuenta con todos los niveles (circuito, Challenger, previas e ITF) y está probado con unos 10.500 partidos de la ATP y la WTA de 2025 y 2026: cuando dice 75 %, se cumple cerca del 75 %. El primer juego al saque, los primeros juegos y el primer break no se pueden comprobar así y cuentan menos en la fiabilidad. No se recomienda nada que pague menos de 1,50. Todavía no hay cuotas guardadas suficientes para saber si a la larga da dinero: se están guardando todas para medirlo.
         </p>
       </TvFrame>
   );
 
-  if (!split) return <div className="flex flex-col gap-2.5">{filtersPanel}{main}</div>;
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(320px,400px)] items-start gap-4">
-      <div className="flex min-w-0 flex-col gap-2.5">{filtersPanel}{main}</div>
-      <div className="sticky top-0 flex min-w-0 flex-col gap-4">
-        <TvFrame><TvBand>La más fiable</TvBand>{A.top ? <TopCard pick={A.top} {...props} /> : noTop}</TvFrame>
-        {!!best.length && <TvFrame><TvBand>Las más fiables del día</TvBand><BestRows best={best} onOpen={onOpen} /></TvFrame>}
-        {sideExtra}
-      </div>
-    </div>
-  );
+  return <div className="flex flex-col gap-2.5">{filtersPanel}{main}</div>;
 }
 
 // ---------- Challenger: sets, total de juegos y hándicap ----------
@@ -491,7 +405,7 @@ function TennisPicksPanelInner({ m, date, onOdds }: { m: TennisMatch; date: stri
   if (!hit) return <TennisPicksBoard matches={matches} />;
   return (
     <div className="flex flex-col gap-2.5">
-      <TvFrame><FromAlert><PickRow pick={hit} onAdd={() => add(hit)} match={targetOfMatch(m).match} save={tennisPlanPick(m, hit)} /></FromAlert></TvFrame>
+      <TvFrame><FromAlert via={af?.via}><PickRow pick={hit} onAdd={() => add(hit)} match={targetOfMatch(m).match} save={tennisPlanPick(m, hit)} /></FromAlert></TvFrame>
       <TennisPicksBoard matches={matches} />
     </div>
   );
@@ -501,8 +415,7 @@ function TennisPicksPanelInner({ m, date, onOdds }: { m: TennisMatch; date: stri
 // onOpenChallenger: abrir un Challenger por su id y su día (sus recomendaciones no son del tablero)
 function TennisPicksPageInner({ onOpen, onOpenChallenger }: { onOpen: (x: TennisBoardMatch) => void; onOpenChallenger: (id: string, day: string) => void }) {
   const u = useUpcomingTennis();
-  const split = useMedia('(min-width: 1280px)');
-  const wide = useMedia('(min-width: 1400px)'); // con la columna del cupón y los anuncios a la derecha (App.tsx)
+  const ad = useMedia('(min-width: 1280px) and (max-width: 1399px)'); // más ancho, ya hay anuncios en la columna del cupón (App.tsx)
   const chDays = u.range === NEXT ? u.days.slice(0, 2) : [u.range];
   const until = useMemo(() => (u.range === NEXT ? Date.now() + 24 * 3600e3 : undefined), [u.range]);
   const challengers = (u.tour === 'all' || u.tour === 'challenger') && !u.matchId && <><ChallengerBoard days={chDays} until={until} onOpen={onOpenChallenger} /><ChallengerMarkets days={chDays} until={until} onOpen={x => onOpenChallenger(x.m.id, x.day)} /></>;
@@ -516,28 +429,29 @@ function TennisPicksPageInner({ onOpen, onOpenChallenger }: { onOpen: (x: Tennis
           : u.noOdds.length
           ? `Todavía no hay cuotas de estos partidos (${list(u.noOdds.map(x => vs(x.a, x.b)), 3)}), y sin ellas no se puede recomendar nada. El lector las trae solo unas horas antes de cada partido.`
           : 'No quedan partidos de la ATP ni de la WTA por empezar en ese intervalo. Prueba con otro día.'}</Empty>
-        : <TennisPicksBoard matches={u.matches} noOdds={u.noOdds} onOpen={onOpen} split={split} sideExtra={!wide && <AdSlot size="rect" />} book={u.book} />}
+        : <TennisPicksBoard matches={u.matches} noOdds={u.noOdds} onOpen={onOpen} book={u.book} />}
       {challengers}
+      {ad && <AdSlot size="rect" />}
     </div>
   );
 }
 
-// La más fiable de cada partido del día, en la lista de partidos
+// La mejor de cada partido del día, en la lista de partidos
 function TennisDayPicksInner({ date, onOpen, onAll, onOpenChallenger }: { date: string; onOpen: (x: TennisBoardMatch) => void; onAll: () => void; onOpenChallenger: (id: string, day: string) => void }) {
   const q = useQuery({ ...boardQuery(date), enabled: date >= today() });
-  const minOdds = useMemo(() => { const m = loadPrefs().minOdds; return MIN_ODDS.includes(m) ? m : DEFAULT_MIN_ODDS; }, []);
+  const minOdds = useMemo(() => { const m = loadPrefs().minOdds; return MIN_ODDS.includes(m) ? m : MIN_PRICE; }, []);
   const started = useStarted();
   const matches = useMemo(() => (q.data?.matches ?? []).filter(x => !started.has(x.m.id)), [q.data, started.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  useLogPicks(matches);
+  const photoOf = usePhotos(matches);
   const focus = useModelFocus();
   const best = useMemo(() => dayBest(matches, minOdds, 4, focus), [matches, minOdds, focus]);
   const ch = useQuery(challengerQuery(date));
-  const chCount = (ch.data?.partidos ?? []).reduce((t, m) => t + m.picks.filter(p => p.visible && p.tipo === 'probabilidad').length, 0);
+  const chCount = (ch.data?.partidos ?? []).reduce((t, m) => t + m.picks.filter(p => shownChallenger(p) && p.tipo === 'probabilidad').length, 0);
   if (!best.length && !chCount) return null;
   return (
     <TvFrame>
-      <TvBand>Las más fiables del día</TvBand>
-      {best.length ? <BestRows best={best} onOpen={onOpen} /> : <p className="border-b border-zinc-800 px-4 py-2.5 text-[13px] text-zinc-400">De la ATP y la WTA, ninguna todavía: sin cuotas no se puede recomendar nada.</p>}
+      <TvBand>Las mejores del día</TvBand>
+      {best.length ? <BestRows best={best} photoOf={photoOf} onOpen={onOpen} /> : <p className="border-b border-zinc-800 px-4 py-2.5 text-[13px] text-zinc-400">De la ATP y la WTA, ninguna {matches.length ? 'que merezca la pena con las cuotas de ahora' : 'todavía: sin cuotas no se puede recomendar nada'}.</p>}
       <ChallengerBestRows date={date} onOpen={onOpenChallenger} />
       <button onClick={onAll} className="w-full cursor-pointer py-2 text-xs text-zinc-400 transition hover:text-zinc-100">Ver todas las recomendaciones</button>
     </TvFrame>

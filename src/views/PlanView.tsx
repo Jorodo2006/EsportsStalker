@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useApp, useCurrency, useWallet } from '@/lib/app-context';
 import { buildPlan, leagueKey, MAX_LEGS, leaguesOf, MAX_OPTIONS, MORE_STEP, mixToggle, MAX_MIX, parseEuros, parseOdds, poolStats, targetOf, veryReliable, VERY_RELIABLE, WINDOWS, type Ticket, type Join, type PlanMode, type PlanPick, type PlanSport } from '@/lib/plan';
@@ -59,6 +59,10 @@ function saved(): PlanInputs {
 // Plan por objetivo: cuánto, a qué cuota, cuándo empiezan los partidos, qué deportes y competiciones, y combinada o sencilla →
 // la apuesta más probable para llegar, otras opciones y su riesgo. Es una pantalla de cálculo: no apunta apuestas ni lee cuotas
 // (se pueden llevar al cupón, y allí se apuntan)
+// Al pulsar una selección se va a su análisis (OptionCard.tsx) y al volver la pantalla se monta de nuevo: tu combinada y cuántas
+// opciones se veían se recuerdan aquí, en memoria, hasta que se recarga la página (no se guardan en ningún sitio)
+let back: { sig: string; max: number; mixed: PlanPick[] } | null = null;
+
 export default function PlanView() {
   const wallet = useWallet();
   const [inp, setInp] = useState(saved);
@@ -85,8 +89,10 @@ export default function PlanView() {
   const counts = useMemo(() => poolStats(kept, now, inp.hours), [kept, now, inp.hours]);
   const leagues = useMemo(() => leaguesOf(pool, now, inp.hours), [pool, now, inp.hours]);
   // «Ver más opciones» busca 5 más; al cambiar lo elegido se vuelve a las 5 de entrada
-  const [max, setMax] = useState(MAX_OPTIONS);
-  useEffect(() => { setMax(MAX_OPTIONS); }, [budget, odds, inp.mode, inp.sports, inp.hours, inp.skipLeagues, inp.book, inp.legs, inp.legMin, inp.legMax, inp.minRel]);
+  const sig = JSON.stringify([budget, odds, inp.mode, inp.sports, inp.hours, inp.skipLeagues, inp.book, inp.legs, inp.legMin, inp.legMax, inp.minRel]);
+  const [max, setMax] = useState(() => (back?.sig === sig ? back.max : MAX_OPTIONS));
+  const lastSig = useRef(sig);
+  useEffect(() => { if (lastSig.current !== sig) { lastSig.current = sig; setMax(MAX_OPTIONS); } }, [sig]);
   const plan = useMemo(() => (budget && target ? buildPlan(pool, budget, target, Date.now(), {
     mode: inp.mode, sports: inp.sports, odds: odds ?? undefined, hours: inp.hours, skipLeagues: inp.skipLeagues, max,
     ...(inp.mode === 'custom' ? { legs: inp.legs, legMin: legLo!, legMax: legHi!, minRel: inp.minRel } : {})
@@ -94,7 +100,8 @@ export default function PlanView() {
   const isAdmin = !!useUser().data?.isAdmin;
   // Tu combinada: selecciones juntadas a mano de opciones distintas. Sólo en esta pantalla: no se guarda (las cuotas cambian)
   const { toast } = useApp();
-  const [mixed, setMixed] = useState<PlanPick[]>([]);
+  const [mixed, setMixed] = useState<PlanPick[]>(() => back?.mixed ?? []);
+  useEffect(() => { back = { sig, max, mixed }; }, [sig, max, mixed]);
   const mix = useMemo<Mix>(() => ({
     has: id => mixed.some(l => l.id === id),
     toggle: pick => {

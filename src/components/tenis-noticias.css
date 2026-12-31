@@ -1,0 +1,9 @@
+/* La cabecera de cada partido en Noticias de tenis (TennisNewsHead.tsx): la de baloncesto y MMA (bk-nh) sobre la pista del cartel,
+   con las variables de color de su superficie (tc-dura, tc-tierra, tc-hierba de tenis.css). Fuera de las capas de Tailwind */
+.tn-nh { background: var(--fuera, #1f2632); }
+.tn-nh-gris { --fuera: #1f2632; --suelo: #29313e; } /* sin superficie (los Challenger): la pista gris del cartel */
+.tn-nh-pista { position: absolute; inset: 9px 4%; border: 1.5px solid #ffffffa6; background: var(--suelo, #29313e); }
+/* La red: una línea blanca en medio, por detrás de la hora */
+.tn-nh-pista::after { content: ""; position: absolute; top: -9px; bottom: -9px; left: 50%; width: 2px; transform: translateX(-50%); background: #ffffffe0; box-shadow: 2px 0 0 #0003; }
+.tn-nh .bk-nh-hora { position: relative; background: linear-gradient(#ffffff2e, #ffffff12), #0e0e12a6; }
+@container (max-width: 420px) { .tn-nh-pista { inset: 7px 3%; } }

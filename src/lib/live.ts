@@ -1,4 +1,4 @@
-// Partidos en juego de las cinco apps: el número rojo del selector, la columna «En directo» y las salidas de una lista
+// Partidos en juego de las cinco apps: el número rojo del selector y las salidas de una lista
 // vacía. Todos usan las mismas claves de consulta, así que se piden una sola vez
 import { useQuery } from '@tanstack/react-query';
 import type { Sport } from './types';

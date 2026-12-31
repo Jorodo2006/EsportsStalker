@@ -180,7 +180,7 @@ function MmaPicksPanelInner({ m, onOdds }: { m: MmaFight; onOdds: () => void }) 
         </div>
       )}
 
-      {(() => { const p = af ? r.all?.find(x => x.id === `${af.key}#${af.out}`) : null; return p ? <FromAlert><PickRow pick={p} onAdd={add} match={mmaMatchOf(m)} save={mmaPlanPick(m, p)} /></FromAlert> : null; })()}
+      {(() => { const p = af ? r.all?.find(x => x.id === `${af.key}#${af.out}`) : null; return p ? <FromAlert via={af?.via}><PickRow pick={p} onAdd={add} match={mmaMatchOf(m)} save={mmaPlanPick(m, p)} /></FromAlert> : null; })()}
       <TvBand>La más fiable</TvBand>
       {top ? (
         <div className="grid grid-cols-1 items-center gap-x-6 gap-y-3 px-4 py-4 md:grid-cols-[minmax(0,1fr)_auto_auto_auto]" style={{ background: topSide ? `linear-gradient(90deg, ${MMA_COLORS[topSide].bg}b3, transparent 75%)` : undefined }}>

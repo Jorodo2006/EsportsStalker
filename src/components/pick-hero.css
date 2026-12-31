@@ -38,6 +38,9 @@
 .ph-casa { font-size: 11px; color: #e4e4ea; }
 .ph-fav { position: absolute; top: 4px; right: 4px; color: #ffffffb3; } .ph-fav:hover { background: #0000004d; color: #fff; }
 
+/* En los móviles más estrechos (320 px) la cifra se partía en dos líneas: el nombre, debajo */
+@container (max-width: 300px) { .ph-prob { flex-direction: column; gap: 2px; } .ph-prob b { white-space: nowrap; } }
+
 @container (min-width: 620px) {
   .ph-caja { grid-template-columns: minmax(0, 1fr) auto; min-height: 196px; }
   .ph-abre { grid-template-columns: min(220px, 26cqw) minmax(0, 1fr); min-height: 0; height: 100%; }

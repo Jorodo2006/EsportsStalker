@@ -12,6 +12,7 @@ import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Loader2, Sliders
 import { cn } from '@/lib/format';
 import { sized, fallbackTo } from '@/lib/img';
 import { useBackLayer } from '@/lib/history';
+import { avisoAhora, avisoTexto } from '@/lib/avisos-juego';
 
 // ---------- estilos compartidos ----------
 // Un solo panel en toda la app (Card, Panel y TvFrame de viz.tsx): de cristal (vidrio, en src/aspecto.css: translúcido, con un filo claro), 14 px de radio
@@ -274,9 +275,10 @@ export function ScrollRow({ children, className, stripRef, ...rest }: { children
   );
 }
 
-// Aviso de juego donde se ven cuotas de las casas (Real Decreto 958/2020: «+18», art. 11.3, y mensaje de juego responsable,
-// art. 10.3). juegoseguro.es lleva a la página de juego seguro de la Dirección General de Ordenación del Juego (jugarbien.es,
-// la de antes, ya no existe).
+// Aviso de juego donde se ven cuotas de las casas (Real Decreto 958/2020: «+18», art. 11.3, y el mensaje del art. 10.3, que desde el
+// 5-12-2026 ya no es «Juega con responsabilidad» sino uno de los tres sobre el riesgo del juego de la Resolución de la DGOJ de
+// 18-9-2026, por turnos: lib/avisos-juego.ts). juegoseguro.es lleva a la página de juego seguro de la Dirección General de Ordenación
+// del Juego (jugarbien.es, la de antes, ya no existe).
 export const SAFE_PLAY_URL = 'https://www.juegoseguro.es';
 // «+18» en un círculo rojo, como la señal de prohibido a menores. Dibujado y no con el emoji 🔞, que cada sistema pinta a su
 // manera (o no pinta)
@@ -291,7 +293,7 @@ export function AgeBadge({ className }: { className?: string }) {
 export function PlayNotice({ className }: { className?: string }) {
   return (
     <p className={cn('text-xs text-zinc-500', className)}>
-      <AgeBadge className="mr-1.5" />Juega con responsabilidad<span className="text-zinc-600"> · </span>
+      <AgeBadge className="mr-1.5" />{avisoTexto(avisoAhora())}<span className="text-zinc-600"> · </span>
       <a href={SAFE_PLAY_URL} target="_blank" rel="noopener noreferrer" className="underline decoration-zinc-700 underline-offset-2 transition hover:text-zinc-200">juegoseguro.es</a>
     </p>
   );

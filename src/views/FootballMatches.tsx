@@ -35,6 +35,7 @@ import { Lineups } from './football/Lineups';
 import { MatchNews, NewsDay } from '@/components/MatchNews';
 import { FootballTrends, Form, Table } from './football/Form';
 import { cardNote } from '@/lib/odds-window';
+import { peekAlertFocus } from '@/lib/alert-focus';
 
 type Mode = 'games' | 'picks' | 'news';
 const hhmm = (d: string) => new Date(d).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
@@ -176,7 +177,8 @@ function MatchDetail({ id, preview, previewAt, initialTab, onClose }: { id: stri
     refetchInterval: r => (r.state.data?.match.state === 'in' ? 20_000 : false)
   });
   const m = q.data?.match ?? preview;
-  const [tab, setTab] = useState<Tab | null>(initialTab ?? null);
+  // Una línea de jugador del plan (Combinadas de jugadores, clave wmx|…) se abre en su pestaña, la de remates y faltas
+  const [tab, setTab] = useState<Tab | null>(() => initialTab ?? (peekAlertFocus(id)?.key.startsWith('wmx|') ? 'players' : null));
   const [statView, setStatView] = useState<StatView>('compare');
   const back = (
     <button onClick={onClose} className="flex w-fit cursor-pointer items-center gap-1.5 text-[13px] text-zinc-400 transition hover:text-zinc-100">

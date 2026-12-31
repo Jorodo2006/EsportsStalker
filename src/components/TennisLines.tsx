@@ -34,13 +34,15 @@ const LADDER_SPAN = 5;
 
 export function TennisLines({ tour, id, name }: { tour: SheetTour; id: string; name: string }) {
   const challenger = tour === 'challenger';
+  // Uno de la United Cup que no está en ESPN (su id es su nombre): su próximo partido y sus líneas no se pueden buscar por el id
+  const noEspn = !challenger && !/^\d+$/.test(id);
   const member = useMember();
   const { addToSlip, settings, openGame } = useApp();
   const { data: bets = [] } = useBets();
   const bank = (settings?.initialBankroll || 0) + summarize(bets).profit;
   const log = useQuery({ queryKey: ['tennis', 'gamelog', tour, id], queryFn: () => window.api.tennis.gamelog(tour, id), staleTime: 30 * 60e3, retry: false });
   const lq = useQuery({
-    queryKey: ['tennis', 'playerLines', tour, id], queryFn: () => window.api.tennis.playerLines(tour === 'challenger' ? 'atp' : tour, id), enabled: member && !challenger,
+    queryKey: ['tennis', 'playerLines', tour, id], queryFn: () => window.api.tennis.playerLines(tour === 'challenger' ? 'atp' : tour, id), enabled: member && !challenger && !noEspn,
     staleTime: 60e3, refetchInterval: 3 * 60e3, retry: false
   });
   const L: TennisPlayerLines | undefined = lq.data;
@@ -83,6 +85,7 @@ export function TennisLines({ tour, id, name }: { tour: SheetTour; id: string; n
     <div className="flex flex-col gap-4 p-3">
       {challenger
         ? <Card title="Challenger"><p className="text-[13px] text-zinc-400">Los Challenger no entran en el modelo de tenis: sus recomendaciones (al ganador) son las del motor de los Challenger, en la ficha de cada partido. Aquí tienes cómo le fue frente a cada línea, en sus Challenger y en la ATP.</p></Card>
+        : noEspn ? <Card title="Próximo partido"><p className="text-[13px] text-zinc-400">ESPN no tiene su ficha, así que su próximo partido y sus líneas con valor están en la ficha de su partido. Aquí tienes cómo le fue frente a cada línea.</p></Card>
         : <NextMatch L={L} member={member} loading={lq.isLoading} error={lq.error} onOpen={m => openGame(m.id, madridDay(m.date), 'tennis')} />}
       {ready && !!L!.picks?.length && <ValueLines picks={L!.picks!} match={next!} onAdd={addPick} />}
 

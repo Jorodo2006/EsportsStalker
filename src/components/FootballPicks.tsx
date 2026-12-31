@@ -102,7 +102,7 @@ function FootballPicksPanelInner({ m, onOdds }: { m: FootballMatch; onOdds: () =
         </div>
       </TvHeader>
 
-      {(() => { const raw = af ? r.all?.find(p => p.id === `${af.key}#${af.out}`) : null; if (!raw) return null; const x = pickNews(raw, m, news); return <FromAlert><PickRow pick={x.p} onAdd={add} match={targetOfFootball(m).match} note={<NewsHint k={x.k?.player ? x.k : null} />} save={footballPlanPick(m, x.p)} /></FromAlert>; })()}
+      {(() => { const raw = af ? r.all?.find(p => p.id === `${af.key}#${af.out}`) : null; if (!raw) return null; const x = pickNews(raw, m, news); return <FromAlert via={af?.via}><PickRow pick={x.p} onAdd={add} match={targetOfFootball(m).match} note={<NewsHint k={x.k?.player ? x.k : null} />} save={footballPlanPick(m, x.p)} /></FromAlert>; })()}
       <TvBand>La más fiable</TvBand>
       {top ? (
         <FootballTopPick m={m} p={top} onAdd={() => add(top)} save={footballPlanPick(m, top)} tools={<RefreshOdds match={targetOfFootball(m).match} focus={top.id.split('#')[0]} />}

@@ -1,11 +1,14 @@
 'use strict';
 // Comprobación del modelo con partidos pasados: para cada partido predice sólo con lo que se sabía ese día y lo compara con lo
 // que pasó. No es parte del servicio: se lanza a mano y no guarda nada en el repo.
-//   node server/services/tennis/backtest.js <carpeta con los CSV de TennisMyLife> [atp|wta] [desde AAAAMMDD]
+//   node server/services/tennis/backtest.js <carpeta con los CSV> [atp|wta|challenger] [desde AAAAMMDD] [principal]
+// La carpeta lleva los ficheros de niveles.js con su nombre (SOURCES: TennisMyLife y el archivo de Sackmann); con «principal», o si sólo están
+// los del circuito principal, el modelo de antes, sin los demás niveles.
 // No hay cuotas históricas gratuitas que se puedan usar, así que dice si las probabilidades son correctas, no si se gana dinero.
 const fs = require('fs');
 const path = require('path');
 const M = require('./model');
+const { SOURCES, mergeLevels, rowsOf } = require('./niveles');
 
 const { num, norm, logit, clamp } = M;
 
@@ -25,6 +28,22 @@ function parseCsv(text) {
 function load(dir, tour) {
   const files = fs.readdirSync(dir).filter(f => (tour === 'wta' ? /^\d{4}_wta\.csv$/ : /^\d{4}\.csv$/).test(f)).sort();
   return files.flatMap(f => parseCsv(fs.readFileSync(path.join(dir, f), 'utf8')));
+}
+
+// Todos los niveles, como los junta el servicio. Sólo se predicen los del circuito (skip en los demás); los de 'challenger', los Challenger
+function loadLevels(dir, tour) {
+  const out = [];
+  for (let y = 2019; y <= 2030; y++) {
+    const lists = [];
+    for (const s of SOURCES[tour === 'wta' ? 'wta' : 'atp'](y)) {
+      const file = path.join(dir, path.basename(s.url));
+      if (!fs.existsSync(file)) continue;
+      const mine = tour === 'challenger' ? /_challenger\.csv$/.test(file) : !s.low;
+      lists.push({ rows: rowsOf(fs.readFileSync(file, 'utf8')).map(r => (mine ? r : { ...r, skip: true })), low: s.low });
+    }
+    out.push(...mergeLevels(lists));
+  }
+  return out;
 }
 
 // Resultado real del partido a partir del marcador, siempre desde el punto de vista del ganador
@@ -62,7 +81,7 @@ function run(rows, from, params, opts = {}, until = '99999999') {
   };
   let sumT = 0, sumTm = 0, nT = 0, sumA = 0, sumAm = 0, nA = 0;
   M.replay(rows, (m, w, l, s, day, avg) => {
-    if (String(m.tourney_date) < from || String(m.tourney_date) > until || !M.finishedClean(m) || (w.n < 5 && l.n < 5)) return;
+    if (m.skip || String(m.tourney_date) < from || String(m.tourney_date) > until || !M.finishedClean(m) || (w.n < 5 && l.n < 5)) return;
     const bo = num(m.best_of) === 5 ? 5 : 3;
     // Se mira siempre desde el orden alfabético, para que el ganador no esté siempre al mismo lado
     const flip = norm(m.winner_name) > norm(m.loser_name);
@@ -140,14 +159,13 @@ function fit(xs) {
 }
 
 if (require.main === module) {
-  const [dir, tour = 'atp', from = '20250101'] = process.argv.slice(2);
+  const [dir, tour = 'atp', from = '20250101', only = ''] = process.argv.slice(2);
   if (!dir) { console.error('Falta la carpeta con los CSV'); process.exit(1); }
-  const rows = load(dir, tour);
+  const levels = only !== 'principal' && fs.readdirSync(dir).some(f => /qual_chall|qual_itf/.test(f));
+  const rows = levels ? loadLevels(dir, tour) : load(dir, tour);
   console.log(`${tour.toUpperCase()}: ${rows.length} partidos en los CSV, se predice desde ${from}`);
-  const train = run(rows, '20240101', {}, { fast: true }, '20241231'); // sólo datos anteriores a lo que se va a evaluar
-  const part = train.xs;
-  console.log('Pesos ajustados con 2024:', fit(part));
-  const r = run(rows, from, M.paramsOf(tour));
+  if (!levels) console.log('Pesos ajustados con 2024:', fit(run(rows, '20240101', {}, { fast: true }, '20241231').xs)); // sólo datos anteriores a lo que se va a evaluar
+  const r = run(rows, from, M.paramsOf(tour, levels));
   for (const k of ['rank', 'elo', 'stats', 'model', 'fives']) console.log(r[k].summary());
   console.log('\nModelo (predicho → real):\n' + r.model.table());
   for (const k of ['total', 'hcap', 'straight', 'anySet', 'tb', 'set1', 'playerG', 'bagel', 'odd', 'acesP', 'acesT']) console.log(`\n${r[k].summary()}\n${r[k].table()}`);
@@ -155,4 +173,4 @@ if (require.main === module) {
   if (r.meanAces) console.log(`Aces por partido: real ${r.meanAces.real.toFixed(2)}, modelo ${r.meanAces.model.toFixed(2)}`);
 }
 
-module.exports = { run, load, fit, Calib };
+module.exports = { run, load, loadLevels, fit, Calib };

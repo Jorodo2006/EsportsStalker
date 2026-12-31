@@ -38,9 +38,10 @@ export function PickAvatar({ photo, name, badge, logo, pair, big, sm }: { photo?
   );
 }
 // Que se vea que la recomendación se abre, como en el baloncesto
-// La recomendación del aviso de valor con el que se ha abierto el partido (lib/alert-focus.ts): arriba de las demás, con su nombre
-export const FromAlert = ({ children }: { children: ReactNode }) => (
-  <div className="bg-amber-500/[.07]"><TvBand>Del aviso: aquí se vio valor</TvBand>{children}</div>
+// La recomendación del aviso de valor o de la selección del plan con la que se ha abierto el partido (lib/alert-focus.ts): arriba de
+// las demás, con su nombre
+export const FromAlert = ({ children, via }: { children: ReactNode; via?: 'plan' }) => (
+  <div className="bg-amber-500/[.07]"><TvBand>{via === 'plan' ? 'La que has abierto desde el plan' : 'Del aviso: aquí se vio valor'}</TvBand>{children}</div>
 );
 export const OpenHint = ({ text = 'Pulsa para ver el partido', big }: { text?: string; big?: boolean }) => (
   <span className={cn('mt-1 flex items-center gap-0.5 whitespace-nowrap font-medium text-amber-400 group-hover:underline', big ? 'text-xs' : 'text-nota leading-[14px]')}>{text}<ChevronRight size={big ? 14 : 12} className="shrink-0" /></span>

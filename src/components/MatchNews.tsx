@@ -12,14 +12,20 @@ import { Badge, Empty, ErrorBox, Loading, TeamLogo, chip } from './ui';
 import { PickAvatar } from './PickParts';
 import { Panel } from './viz';
 
-export type NewsSport = 'football' | 'basket' | 'mma';
+export type NewsSport = 'football' | 'basket' | 'mma' | 'tennis';
 export interface NewsTeam { key: string; name: string; logo?: string }
 
 const SOURCES: Record<NewsSport, string> = {
   football: 'ESPN, Mundo Deportivo, BBC Sport y The Guardian',
   basket: 'ESPN, Mundo Deportivo, The Guardian y Gigantes del Basket',
-  mma: 'ESPN, Sherdog, MMA Fighting y The Guardian'
+  mma: 'ESPN, Sherdog, MMA Fighting y The Guardian',
+  tennis: 'ESPN, Mundo Deportivo, AS, BBC Sport y The Guardian'
 };
+
+// De quién son las noticias: en MMA y en tenis cada luchador o tenista hace de equipo
+const PEOPLE: Record<NewsSport, string> = { football: 'equipos', basket: 'equipos', mma: 'luchadores', tennis: 'jugadores' };
+// El filtro de lo importante: en MMA y en tenis no hay alineaciones
+const KEY_LABEL: Record<NewsSport, string> = { football: 'Bajas y alineaciones', basket: 'Bajas y alineaciones', mma: 'Bajas y dudas', tennis: 'Bajas y dudas' };
 
 // Las de unos equipos (los de un partido o los de un día). Se renuevan cada 5 min, como se leen en el servidor. El servidor
 // admite 40 equipos por petición: los de un sábado de fútbol van en varias
@@ -77,19 +83,19 @@ export function MatchNews({ sport, teams, cards }: { sport: NewsSport; teams: Ne
   const list = only ? key : all;
   if (cards && list.length) return (
     <div className="flex flex-col gap-3">
-      <div className="flex"><button type="button" onClick={() => setOnly(!only)} className={cn(chip(only), 'text-xs')} aria-pressed={only}>Bajas y alineaciones{key.length ? ` (${key.length})` : ''}</button></div>
+      <div className="flex"><button type="button" onClick={() => setOnly(!only)} className={cn(chip(only), 'text-xs')} aria-pressed={only}>{KEY_LABEL[sport]}{key.length ? ` (${key.length})` : ''}</button></div>
       {list.map(n => <NewsRow key={n.id} n={n} teams={teams} card />)}
       <p className="px-1 text-xs text-zinc-400">Las etiquetas salen de las palabras del titular: léela antes de apostar. Sharpex no escribe estas noticias; el enlace lleva a su fuente.</p>
     </div>
   );
   return (
-    <Panel title={sport === 'mma' ? 'Noticias de los dos luchadores' : 'Noticias de los dos equipos'} aside={
+    <Panel title={`Noticias de los dos ${PEOPLE[sport]}`} aside={
       <button type="button" onClick={() => setOnly(!only)} className={cn(chip(only), 'text-xs')} aria-pressed={only}>
-        Bajas y alineaciones{key.length ? ` (${key.length})` : ''}
+        {KEY_LABEL[sport]}{key.length ? ` (${key.length})` : ''}
       </button>
     }>
       {!list.length
-        ? <Empty>{only ? 'Ninguna noticia de bajas, dudas ni alineaciones.' : `Todavía no hay noticias de estos ${sport === 'mma' ? 'luchadores' : 'equipos'}.`} Se leen cada pocos minutos de {SOURCES[sport]}.</Empty>
+        ? <Empty>{only ? (sport === 'mma' || sport === 'tennis' ? 'Ninguna noticia de bajas ni dudas.' : 'Ninguna noticia de bajas, dudas ni alineaciones.') : `Todavía no hay noticias de estos ${PEOPLE[sport]}.`} Se leen cada pocos minutos de {SOURCES[sport]}.</Empty>
         : list.map(n => <NewsRow key={n.id} n={n} teams={teams} />)}
       <div className="border-t border-zinc-800/70 px-4 py-2 text-[11px] text-zinc-600">
         Las etiquetas salen de las palabras del titular: léela antes de apostar. Sharpex no escribe estas noticias; el enlace lleva a su fuente.

@@ -1,6 +1,7 @@
 // Ficha de un tenista: cabecera con lo esencial y tres pestañas: estadísticas de juego, sus líneas (próximo partido, lo que espera el
 // modelo y cómo le fue frente a cada línea, como el analizador del baloncesto) y últimos resultados (ESPN). Los de los Challenger
 // (tour 'challenger', con su nombre como id) no están en ESPN: su ficha sale de TennisMyLife (challengerProfile de tml.js).
+// Igual la de uno de la United Cup que no está en ESPN (tour 'atp' con su nombre como id).
 // La cabecera es la de la ficha de un luchador de MMA (CabeceraFicha, desde el 31-12-2026, decisión de Hugo): la foto de pie en la
 // franja del color de su circuito, junto al nombre, y sus cifras debajo
 import { useMemo, useState } from 'react';
@@ -48,7 +49,7 @@ export function TennisPlayerSheet({ tour, id, onBack, onPlayer, backLabel = 'Ran
   );
   const diff = p.previous && p.rank ? p.previous - p.rank : 0;
   // De dónde salen el balance y los resultados: los de los Challenger, de sus partidos de TennisMyLife (ATP y Challenger)
-  const source = tour === 'challenger' ? 'TennisMyLife' : 'ESPN';
+  const source = tour === 'challenger' || !/^\d+$/.test(id) ? 'TennisMyLife' : 'ESPN';
   const season = p.season && p.season.won + p.season.lost ? p.season : p.lastSeason;
   const seasonYear = season === p.season ? p.year : p.year - 1;
   const rate = (r: { won: number; lost: number }) => (r.won + r.lost ? pct(r.won / (r.won + r.lost)) : '');

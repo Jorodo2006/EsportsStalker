@@ -1,10 +1,11 @@
 'use strict';
-// Los partidos ATP Challenger (ESPN no los trae) y los puntos del juego de la ATP (su web responde 403) salen de la API de la app de
-// LiveScore, sin documentar. El robots.txt de su web prohíbe /api/: se usa por decisión expresa del usuario, para uso personal, sin
+// Los partidos ATP Challenger (ESPN no los trae), la United Cup (tampoco; desde el 31-12-2026, decisión de Hugo) y los puntos del
+// juego de la ATP (su web responde 403) salen de la API de la app de LiveScore, sin documentar. El robots.txt de su web prohíbe /api/: se usa por decisión expresa del usuario, para uso personal, sin
 // disfrazar las peticiones (docs/specs/09-tenis.md). Nada se guarda en tennis.cache.
 
 const { pairOf, withMtb } = require('./doubles');
 const { flagOf } = require('./flags');
+const { cupRound } = require('./united-cup');
 
 const API = 'https://prod-public-api.livescore.com/v1/api/app';
 const LIVE_TTL = 15e3;
@@ -70,7 +71,7 @@ function record(e) {
   };
 }
 
-// Los partidos en juego de la ATP, para cruzarlos con los de ESPN
+// Los partidos en juego de la ATP, para cruzarlos con los de ESPN (los de la United Cup no: traen sus puntos, ver unitedCup)
 async function liveAtp() {
   const j = await feed('/live/tennis/0?MD=1', LIVE_TTL);
   return (j.Stages || []).filter(s => /^ATP/.test(s.Cnm)).flatMap(singles).filter(isLive).map(record);
@@ -230,7 +231,8 @@ async function mainTour(days) {
 // petición más. La previa de dobles no la hay. El país de cada uno sale de la fase entera, como en los individuales; los puntos del
 // juego no se traen
 const doubles = st => (st.Events || []).filter(e => e.T1?.length === 2 && e.T2?.length === 2);
-function doublesOf(st, e, country = new Map()) {
+// extra: lo que cambia en los mixtos de la United Cup
+function doublesOf(st, e, country = new Map(), extra = {}) {
   const { state, status } = stateOf(e), sets = setsOf(e), done = e.Eps === 'FT';
   const one = t => { const c = country.get(String(t.ID)); return { name: t.Nm, country: t.CoNm || c?.name || '', flag: flagOf(t.CoId || c?.code, t.CoNm || c?.name) }; };
   const side = (ts, me) => pairOf(`dbl:ls${ts.map(t => t.ID).join('-')}`, ts.map(one), {
@@ -239,7 +241,7 @@ function doublesOf(st, e, country = new Map()) {
   });
   return withMtb({
     id: `dbl:ch:${e.Eid}`, tour: 'atp', level: 'challenger', tournament: st.Snm, tournamentId: String(st.Sid), major: false, date: dateOf(e.Esd),
-    state, status, round: roundOf(st, e), court: '', city: '', bestOf: 3, note: '', a: side(e.T1, 0), b: side(e.T2, 1), doubles: true
+    state, status, round: roundOf(st, e), court: '', city: '', bestOf: 3, note: '', a: side(e.T1, 0), b: side(e.T2, 1), doubles: true, ...extra
   });
 }
 
@@ -260,4 +262,45 @@ async function challengerDoubles(days) {
   return found.map(([st, e]) => doublesOf(st, e, country));
 }
 
-module.exports = { liveAtp, challengers, challengerDoubles, mainTour, qualifying };
+// ---------- La United Cup ----------
+// Por países, a primeros de enero (Perth y Sídney). ESPN no la trae y la web de la WTA no da sus partidos. LiveScore la da como
+// «United Cup: Group A»… (categoría united-cup) en los mismos días que los Challenger: ni una petición más, salvo la fase entera para
+// el país de cada uno (como en los Challenger, una cada 30 min por grupo). En cada fase van juntos el individual masculino, el femenino
+// y el dobles mixto, sin decir cuál es cuál: el circuito de los individuales lo pone index.js con los rankings (united-cup.js), así
+// que aquí van sin él. Como la previa de LiveScore, llevan source: 'LiveScore', con su directo y sus puntos de aquí mismo
+const isCup = st => st.Ccd === 'united-cup' || /^united cup$/i.test(st.Cnm);
+const CUP = { tournament: 'United Cup', tournamentId: 'united-cup', level: undefined, source: 'LiveScore' };
+
+async function cupEvents(days, pick) {
+  const seen = new Set(), found = [], stages = new Map();
+  for (const j of await dayFeeds(days)) {
+    for (const st of j?.Stages || []) {
+      if (!isCup(st)) continue;
+      for (const e of pick(st)) {
+        if (seen.has(e.Eid) || e.Eps === 'Canc.') continue;
+        seen.add(e.Eid);
+        stages.set(`${st.Ccd}/${st.Scd}`, st);
+        found.push([st, e]);
+      }
+    }
+  }
+  return { found, country: found.length ? await stageCountries(stages.values()) : new Map() };
+}
+
+async function unitedCup(days) {
+  const { found, country } = await cupEvents(days, singles);
+  return found.map(([st, e]) => {
+    const m = matchOf(st, e, { ...CUP, id: `uc:${e.Eid}`, tour: null, round: cupRound(st.Snm) });
+    withCountry(m.a, country.get(String(e.T1[0].ID)));
+    withCountry(m.b, country.get(String(e.T2[0].ID)));
+    return m;
+  });
+}
+
+// Los mixtos: como los dobles de los Challenger, por la ruta de los dobles (sin modelo y con las cuotas a mano)
+async function unitedCupDoubles(days) {
+  const { found, country } = await cupEvents(days, doubles);
+  return found.map(([st, e]) => doublesOf(st, e, country, { ...CUP, id: `dbl:uc:${e.Eid}`, round: cupRound(st.Snm), mixed: true }));
+}
+
+module.exports = { liveAtp, challengers, challengerDoubles, mainTour, qualifying, unitedCup, unitedCupDoubles };

@@ -69,18 +69,21 @@ async function wtaRows() {
   return pages.flat();
 }
 
-// espn: el ranking de ESPN de ese circuito (ranks de index.js). Si una fuente falla, se queda lo de ESPN
-async function fullRanking(tour, espn) {
-  let list;
+// espn: el ranking de ESPN de ese circuito (ranks de index.js). Si una fuente falla, se queda lo de ESPN. Sin fotos: la United Cup
+// (index.js) sólo mira de qué circuito es cada uno y su id de ESPN
+async function listOf(tour, espn) {
   if (tour === 'wta') {
     const rows = await wtaRows();
-    list = rows.length ? wtaList(rows, espn) : espn.map(p => ({ ...p, profile: 'wta' }));
-  } else {
-    const d = await tml.dataset('challenger').catch(() => null);
-    list = d ? atpList(espn, lastRanks(d.rows, ymd(Date.now() - 365 * 864e5))) : espn.map(p => ({ ...p, profile: 'atp' }));
+    return rows.length ? wtaList(rows, espn) : espn.map(p => ({ ...p, profile: 'wta' }));
   }
+  const d = await tml.dataset('challenger').catch(() => null);
+  return d ? atpList(espn, lastRanks(d.rows, ymd(Date.now() - 365 * 864e5))) : espn.map(p => ({ ...p, profile: 'atp' }));
+}
+
+async function fullRanking(tour, espn) {
+  const list = await listOf(tour, espn);
   const f = await fotos.conFotos(list.map(p => ({ tour, name: p.name, espnId: p.profile === 'atp' || p.profile === 'wta' ? p.id : null })));
   return list.map((p, i) => ({ ...p, ...f[i] }));
 }
 
-module.exports = { fullRanking, lastRanks, atpList, wtaList };
+module.exports = { fullRanking, listOf, lastRanks, atpList, wtaList };

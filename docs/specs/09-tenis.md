@@ -53,7 +53,7 @@ ESPN no los trae (de la ATP sólo el torneo principal). Salen de la API de la ap
 `GET /api/tennis/games`, `/days` y `/live` con `level: 'challenger'`, `tour: 'atp'` e id `ch:<Eid>`. Se pueden ocultar con el interruptor *Challenger*.
 
 - **Por qué esta fuente:** el `robots.txt` de la web de LiveScore prohíbe `/api/` y sus condiciones no se pudieron leer (la página no se carga sin JavaScript). Su servidor de datos no tiene `robots.txt`. **Se decidió usarla el 5/11/2026, a petición del usuario y para uso personal**, a sabiendas de que
-  Tennis Abstract y tennis-data.co.uk se descartaron por su `robots.txt`. Las peticiones van sin disfrazar. **Si la app se fuese a vender o a publicar, hay que volver a mirarlo.**
+  Tennis Abstract y tennis-data.co.uk se descartaron por su `robots.txt`. Las peticiones van sin disfrazar. **Si la app se fuese a vender o a publicar, hay que volver a mirarlo.** El 31-12-2026 Hugo amplió su uso a la United Cup (ver «United Cup» más abajo), y sólo a eso: no la uses para nada más sin otra decisión.
 - **Recomendaciones de su motor:** sus recomendaciones son las del motor propio (abajo), no las del modelo de la ATP y la WTA. En la
   lista no hay ranking ni cabezas de serie.
 - **Fichas y estadísticas** (desde el 20-11-2026): ESPN no tiene a sus jugadores, así que salen de TennisMyLife, que publica los
@@ -68,7 +68,7 @@ ESPN no los trae (de la ATP sólo el torneo principal). Salen de la API de la ap
   - La ficha del partido tiene *Forma de los jugadores* (la comparación, sus últimos partidos y los enfrentamientos, buscando al
     rival por las palabras del nombre: LiveScore «Inaki Montes», TennisMyLife «Inaki Montes De La Torre») y las estadísticas del
     partido de TennisMyLife cuando ya ha acabado (`match-stats` con `tour=challenger`).
-  - En su pestaña *Líneas* sólo está su histórico frente a cada línea: los Challenger no entran en el modelo de tenis.
+  - En su pestaña *Líneas* sólo está su histórico frente a cada línea: el ganador de un Challenger lo calcula su propio motor.
   - TennisMyLife va con días de retraso y sólo da la semana del torneo, no el día.
 - **Banderas** (`server/services/tennis/flags.js`, desde el 19-11-2026): las mismas imágenes que las de ESPN, sacadas del país de cada
   jugador. Los días de LiveScore no lo traen; la fase entera sí (`CoNm` «Croatia» y `CoId`, el ISO de tres letras, «HRV»), en la
@@ -86,6 +86,42 @@ ESPN no los trae (de la ATP sólo el torneo principal). Salen de la API de la ap
   - Flashscore: su web carga los datos con una clave de su propia aplicación; usarla sería hacerse pasar por ella (regla 1).
   - TennisLive: su `robots.txt` prohíbe expresamente a los robots de IA. Tennis Temple: 403 de Cloudflare. Tennis Explorer: la red
     del instituto lo bloquea por DNS. Tennis TV: sólo el circuito ATP. atptour.com y Sofascore: 403 (ya descartadas).
+
+## United Cup (`unitedCup` de `livescore.js`, `united-cup.js`; desde el 31-12-2026)
+
+ESPN no la trae (comprobado en sus marcadores de la ATP y la WTA de 2025, 2026 y 2027) y la API de la WTA la tiene en el calendario
+(id 2084, del 1 al 10 de enero, en Perth y Sídney) sin un solo partido. Los PDF de ProTennisLive (`/posting/<año>/9900/`) tampoco
+sirven: el de 2027 es una plantilla y el de 2026 no se deja leer. **El 31-12-2026 Hugo decidió sacarla de LiveScore**, de la misma API
+que los Challenger y con las mismas reservas de arriba. Es una excepción sólo para la United Cup: no la amplíes a otros torneos sin
+otra decisión.
+
+- **Peticiones:** las de los días que ya se piden para los Challenger (`dayFeeds`), más la fase de cada grupo para saber los países
+  (`stageCountries`, 30 min de caché). Nada más.
+- **Qué es cada partido.** LiveScore da en la misma fase (`Ccd` `united-cup`, «United Cup: Group A»…) el individual masculino, el
+  femenino y el dobles mixto, sin decir cuál es cuál. Los de dos jugadores por lado son el mixto (`unitedCupDoubles`, ids
+  `dbl:uc:<Eid>`, `mixed: true`) y van por la ruta de dobles, sin modelo ni recomendaciones. A cada individual se le busca a los dos
+  jugadores en los rankings hasta el 1000 de la ATP y la WTA (`listOf` de `ranking.js`, sin fotos; `playersIndex` y `assignCup` de
+  `united-cup.js`, con pruebas en `server/test/united-cup.test.js`): el circuito es aquel en el que están más de los dos. Si no se sabe
+  (no está ninguno, o cada uno en uno), el partido no sale y se dice una vez en el registro («no sé si X - Y es de la ATP o de la
+  WTA»): con el circuito equivocado, el modelo buscaría al jugador entre los del otro y la placa diría ATP en uno de la WTA.
+- **Ids.** El partido es `uc:<Eid>`, con `tour` `atp` o `wta`, `source: 'LiveScore'` y sin `level`: no es un Challenger, así que entra
+  en el modelo, las recomendaciones y las lecturas programadas como cualquier torneo de la ATP y la WTA. El jugador que está en el
+  ranking de ESPN se queda con su id de ESPN, su puesto y su bandera. Al que no está (del 151 en adelante en la ATP, como Rune en
+  2027) se le busca en el buscador de ESPN (`site.web.api.espn.com/apis/search/v2`, `espnFromSearch`: sólo un tenista de ese
+  circuito con el mismo nombre), una vez por jugador y guardado 7 días. Si tampoco sale (Shevchenko), se queda con el id de
+  LiveScore (`ls<id>`). Su ficha y sus estadísticas salen entonces de TennisMyLife por el nombre (`byName` de `index.js`: en la ATP
+  y la WTA, un id que no es un número es un nombre), como las de los Challenger; en la WTA no hay ficha. Su próximo partido y sus
+  líneas están en la ficha del partido.
+- **País y ronda.** El país es el del ranking: LiveScore pone «England» a quien juega por Gran Bretaña. La ronda se traduce a
+  «Grupo A»…, «Cuartos de final», «Semifinales» y «Final» (`cupRound`).
+- **Lo que funciona como en cualquier torneo:**
+  - la lista, en el panel «United Cup» con la placa de su circuito; en el menú, «United Cup · ATP», «United Cup · WTA» y
+    «United Cup · Mixtos» (`isCup` de `TennisList.tsx`, `sectionOf` de `TennisMatches.tsx`);
+  - el directo y los puntos del juego, de LiveScore (`withPoints`, por `source`);
+  - las lecturas programadas de cuotas: Winamax y Betway la tienen;
+  - las recomendaciones del modelo, con la superficie de TennisMyLife;
+  - la resolución de apuestas: `settle.js` busca el resultado por id en `/api/tennis/games`, y el de los mixtos en `/doubles`;
+  - `checkRivals` no toca los de LiveScore.
 
 ## Previa de los Challenger (`server/services/tennis/protennislive.js` y `ptlpdf.js`)
 
@@ -182,7 +218,8 @@ Sin estadísticas, el panel lo dice y lleva a *Forma de los jugadores*.
 ## Dobles (`server/services/tennis/doubles.js`, `GET /api/tennis/doubles?date=`)
 
 Desde el 19-11-2026. Salen de lo mismo que ya se pedía: los grupos `mens-doubles` y `womens-doubles` (y los mixtos) del marcador de
-ESPN para la ATP y la WTA, y los partidos de dos jugadores por lado de las fases de los Challenger de LiveScore (`challengerDoubles`).
+ESPN para la ATP y la WTA, y los partidos de dos jugadores por lado de las fases de los Challenger de LiveScore (`challengerDoubles`)
+y, desde el 31-12-2026, de la United Cup (los mixtos, `unitedCupDoubles`).
 No cuestan ninguna petición nueva.
 
 - **Ruta aparte a propósito.** No entran en `/api/tennis/games` ni `/live`, porque lo que lee esas rutas da por hecho un
@@ -308,6 +345,40 @@ jugador del baloncesto adaptado al tenis.
   en el modelo de tenis y sus recomendaciones son las de su motor.
 - **Fuera por ahora:** un modelo de dobles faltas (habría que medirlo con `backtest.js`).
 
+## Noticias (`server/services/tennis/news.js`, `src/components/TennisNewsDay.tsx`; desde el 31-12-2026)
+
+Tercer botón de la lista (*Partidos / Recomendaciones / Noticias*) y pestaña *Noticias* de la ficha del partido, por decisión de Hugo.
+Lo común está en `server/shared/news.js`, como en fútbol, baloncesto y MMA.
+
+- **Cada tenista hace de equipo**, como cada luchador en MMA.
+  - Su clave es su id de ESPN o, si no lo tiene (Challenger, previas de LiveScore), `n:` y su nombre sin acentos
+    (`n:jesus-martinez-ruiz`). La cuentan igual `newsKeyOf` del servicio y `tennisNewsKey` de `src/lib/tennis-news.ts`.
+  - `GET /api/tennis/news?teams=3782,n:…` (40 como mucho) da las de los últimos 5 días, lo más nuevo primero. Es pública, como las
+    de los otros deportes.
+- **Fuentes**, todas gratuitas y con el robots.txt mirado el 31-12-2026:
+  - ESPN: `/sports/tennis/atp/news` y `/wta/news`, que traen a los tenistas en sus categorías `athlete`, con el mismo id que los
+    partidos.
+  - RSS de tenis de Mundo Deportivo, AS, BBC Sport y The Guardian. El tenista se busca por su nombre entero, nunca por el apellido
+    solo: hay muchos repetidos (los Cerúndolo, los Zverev, las Pliskova).
+  - Se leen como las demás: cada 2 min los RSS y cada 3 los de ESPN, con peticiones condicionales.
+- **A quién se unen:** a los tenistas de los partidos de ayer a dentro de 7 días (`upcomingPlayers` de `index.js`, 10 min en
+  memoria).
+  - De ayer a mañana, con los Challenger y las previas, que ya están en caché.
+  - De pasado mañana en adelante, los marcadores de ESPN, guardados media hora, y la United Cup, que sale de LiveScore, una vez
+    cada 6 h (una petición por día): así casi no se pide más a LiveScore.
+  - Sin los dobles: una pareja no es una persona y su nombre no casa con nada.
+- **Quién no juega:** como en MMA, lo que dice la frase es del que va delante (`subject`). «Alcaraz se borra del torneo y Sinner
+  pasa a ser el primer cabeza de serie» es de Alcaraz. Además de lo de siempre («withdraws from», «pulls out of»), son baja «se borra
+  del», «renuncia a jugar / disputar» y «no disputará» (pruebas en `server/test/noticias.test.js`).
+- **Avisos:** si uno se borra o llega tocado, `bets` avisa a quien tiene una apuesta pendiente del partido, también a la de su rival,
+  y a quien lo sigue (`fromNews` y `newsTargets` de `alerts.js`, preferencia `news`).
+- **Pantalla:** hay días con más de 100 partidos, así que pide de una vez las noticias de todo el día y sólo enseña los partidos que
+  tienen alguna.
+  - Cada partido va con la cabecera de baloncesto y MMA (`bk-nh`) sobre la pista de su superficie, gris si no se sabe
+    (`TennisNewsHead.tsx`, `tenis-noticias.css`), y sus noticias en tarjeta.
+  - Arriba, «Vuelven» con quien las noticias dan por recuperado.
+- No cambia el modelo ni las recomendaciones.
+
 ## Pendiente
 
 - Dobles: sin modelo ni recomendaciones. No hay histórico de dobles reciente y gratuito: el de Sackmann acaba en 2020 y sólo tiene
@@ -318,19 +389,25 @@ jugador del baloncesto adaptado al tenis.
 Igual que en el baloncesto, en la ATP y la WTA (los Challenger tienen su propio motor, arriba). Hay tres sitios:
 
 - La pestaña *Recomendaciones* de cada partido sin empezar.
-- La pantalla *Recomendaciones*, que se abre con el selector *Partidos / Recomendaciones* de arriba (se entra siempre en *Partidos*). Junta los partidos con cuotas de las próximas 24 horas o de un día, y se puede quedar en la ATP, en la WTA o en un solo partido. En pantallas anchas, la más fiable y las más fiables del día van en una columna al lado, y en el centro quedan los filtros y las tres listas.
-- La banda *Las más fiables del día* de la lista, con la más fiable de cada partido y el enlace a la pantalla.
+- La pantalla *Recomendaciones*, que se abre con el selector *Partidos / Recomendaciones* de arriba (se entra siempre en *Partidos*). Junta los partidos con cuotas de las próximas 24 horas o de un día, y se puede quedar en la ATP, en la WTA o en un solo partido. Ocupa todo el ancho: los filtros, la mejor opción en grande y las tres listas en tarjetas.
+- La banda *Las mejores del día* de la lista, con la mejor de cada partido (primero las que tienen valor) y el enlace a la pantalla.
 
 Las tres usan el mismo tablero:
 
-- **Filtros:** tipo de apuesta (ganador, hándicap de juegos, total de juegos, sets, saque y primeros juegos, aces u otras), partido entero o un set suelto, cuota mínima (1,15 por defecto) y *Sólo con valor*. Se guardan en `localStorage` (`tennis-picks`).
-- **Orden:** por probabilidad (por defecto) o por valor.
-- **Contenido:** la más fiable y tres listas.
+- **Filtros:** tipo de apuesta (ganador, hándicap de juegos, total de juegos, sets, saque y primeros juegos, aces u otras), partido entero o un set suelto, cuota mínima (de 1,50 en adelante) y *Sólo con valor*. Se guardan en `localStorage` (`tennis-picks-2`).
+- **Orden:** por valor (por defecto) o por probabilidad.
+- **Contenido:** la mejor opción y tres listas.
 - **Al pulsar:** una recomendación de la pantalla abre su partido, y la cuota la manda al cupón.
 - **De qué circuito es** (desde el 19-11-2026; `CircuitBadge` y `CircuitMark` de `src/components/tennis-logos.tsx`): el tablero de
   varios partidos se titula «ATP y WTA» (o sólo el que haya) con sus logos, como el de los Challenger debajo con el suyo. Cada
-  recomendación lleva el logo de su circuito delante del partido, también en *Las más fiables del día*, y el filtro de circuito
+  recomendación lleva el logo de su circuito delante del partido, también en *Las mejores del día*, y el filtro de circuito
   enseña los logos. Antes las dos secciones se parecían tanto que no se veía de cuál era cada recomendación.
+- **Aspecto** (desde el 31-12-2026, decisión de Hugo: el de las recomendaciones de la NBA; `src/components/TennisPickCard.tsx` y
+  `tenis-picks.css`): la mejor en grande (`TennisTopPick`, con `pick-hero.css`: la foto, la línea, probabilidad, valor, cuota justa,
+  fiabilidad y «Últimos 10») y las listas en tarjetas pequeñas (`TennisPickCard`, con `SMALL_LIST`). El dibujo de la tarjeta es la pista
+  vista desde arriba: la red separa la mitad de la apuesta, del color del circuito (ATP azul, WTA morado, Challenger gris azulado), de la
+  del jugador, del color de la superficie, con su foto en un círculo oscuro y su bandera. En las apuestas del partido (totales, número de
+  sets, tie-break) salen las dos caras. Los Challenger usan la misma tarjeta (`ChallengerPicks.tsx`). Verde, sólo lo que sale a cuenta.
 
 Rutas:
 
@@ -338,39 +415,105 @@ Rutas:
 - `GET /api/tennis/picks/board?date=`: los partidos sin empezar de un día, sin la previa ni los cruces sin rival. Devuelve también los que aún no tienen cuotas. Se guarda un minuto.
 - `GET /api/tennis/picks/day?date=`: de cada partido del tablero, la más fiable y la más complicada según el servicio (la usaba la portada *Hoy*, ya quitada).
 
-Cada partido trae también `top`, `easy` y `hard`: la selección de siempre del servicio (la más fiable, tres fáciles y tres complicadas, de familias distintas). Son las que se registran para medir el acierto (`src/lib/predictions.ts`), sea cual sea el filtro que se esté mirando.
+Cada partido trae también `top`, `easy` y `hard`: la selección de siempre del servicio (la más fiable, tres fáciles y tres complicadas, de familias distintas). Es un resumen del partido, también desde 1,50; no es lo que enseña la pantalla.
 
 El servicio pide las cuotas a `odds` (`quiet: true`: sólo lee) y devuelve todas las líneas que no descarta. La interfaz las filtra y las reparte (`src/lib/tennis-picks.ts`).
 
-**Modelo.** Sale de los CSV de TennisMyLife, reproducidos en orden y sin mirar nunca al futuro:
+**Modelo.** Sale del historial de todos los niveles (abajo), reproducido en orden y sin mirar nunca al futuro:
 
 - Elo general y por superficie (la retirada no cuenta) y puntos al saque y al resto *por encima de la media de cada condición*, con los partidos recientes pesando más y corregidos por el rival. Pista dura bajo techo es una condición propia: mezclarlas daba 0,7 juegos de menos bajo techo y 1,4 en hierba.
-- `logit(p) = wElo·logit(Elo) + wStats·logit(estadísticas)`, con pesos por circuito aprendidos con 2024.
+- `logit(p) = wElo·logit(Elo) + wStats·logit(estadísticas)`, más los puntos del ranking (`wPts`), la edad (`wAge`) y, en la ATP, la
+  actividad (`wWk`, `wRest`), con pesos por circuito (`LEVELS` de `model.js`) ajustados con 2022-2024 y comprobados con 2025-2026.
 - Punto → juego → set → partido se calcula exacto, promediando la forma del día (`formSd`). De esa distribución salen ganador, sets, hándicaps, totales, juegos de cada jugador, sets sueltos, tie-break, resultado exacto, set a cero, par o impar y combinaciones.
 - Con el saque de cada uno (`holdProb`, `gameScores`, `afterGames`, `firstBreakA`) salen el primer juego al saque de cada jugador y su marcador exacto, cómo van tras 2, 4 o 6 juegos y quién rompe primero. Quién saca primero no se sabe: mitad y mitad.
 - **Aces** (`aceRates`, `acesTail`): aces por punto al saque de cada jugador frente a los esperados ante sus rivales, y los que le hacen al resto, sobre la media de la pista; los partidos recientes pesan más (`aceHalfLife`) y con poca muestra manda la media (`acePrior`). Los puntos al saque salen del largo del partido. Para cada largo, una binomial negativa (`aceSize`), y una corrección de la media por circuito (`aceScale`). Los "Total de aces (logros)" de Winamax no se usan: sus cuotas no son las de un partido (a Sabalenka, que hace 4 o 5 de media, le daban un 58 % de llegar a 10), y parecen del torneo entero.
 
-**Mezcla con la casa.** La probabilidad final mezcla modelo y casa sin margen en logit: 25 % el modelo (10 % con poca muestra), y menos cuanto mayor es la discrepancia. Ese 25 % es una decisión, no una medida: no hay cuotas históricas gratuitas con las que ajustarlo. Los partidos se recalculan con la probabilidad final para que todos los mercados cuadren.
+**Mezcla con la casa.** La probabilidad final mezcla modelo y casa sin margen en logit: 25 % el modelo (10 % con poca muestra y en los Challenger, `W_CHALLENGER`, éste sí medido), y menos cuanto mayor es la discrepancia. El 25 % es una decisión, no una medida: con las cuotas nuestras sólo hay 44 partidos resueltos de la ATP y la casa y el modelo empatan. Los partidos se recalculan con la probabilidad final para que todos los mercados cuadren.
+
+**Lo que dice la casa** (`marketProb` y `fairOf` de `picks.js`, desde el 31-12-2026). Medido con nuestras cuotas de noviembre y diciembre de 2026:
+
+- *Quitar el margen.* Las casas cobran más en las cuotas altas, así que cada probabilidad se eleva a una potencia hasta que suman 1. Acertó más
+  que repartir el margen por igual en el ganador (t 2,6), los juegos de un jugador (2,8), el ganador de un set (2,1), el tie-break (2,0) y los
+  sets (1,3-1,5). En las escaleras de total y hándicap y en el set a cero, no: ahí se reparte por igual (`evenMargin`).
+- *Qué casa manda.* En las 1.360 líneas de 157 partidos que tenían Winamax y Betway, Winamax acertó más (log-loss 0,6451 frente a 0,6483) y
+  darle peso a Betway sólo empeoraba: Betway cuenta 0,25 y las demás 1 (`BOOK_WEIGHT`). Así, cuando Betway paga por encima de lo que dice
+  Winamax, sale como valor en vez de compensarse con la media. Es poca muestra (t 1,5).
+
+**Cuota mínima: 1,50** (desde el 31-12-2026, decisión de Hugo). Está en tres sitios que tienen que ir igual: `MIN_PICK` de `picks.js` (la
+selección del servicio y lo que cuenta para el beneficio), `MIN_PRICE` de `src/lib/tennis-picks.ts` (la interfaz) y `MIN_PRICE` de
+`server/services/bets/alerts.js` (los avisos de valor). En los Challenger, `shownChallenger` de `ChallengerPicks.tsx`: los picks del motor por
+debajo se siguen guardando para medirlos, pero no se enseñan. Las líneas que pagan menos se siguen calculando para el plan de apuestas y para
+valorar una combinada. Lo que pierde apostar a ciegas al ganador en Winamax (507 partidos): por debajo de 1,50, un 0,3 %; de 1,50 a 2,00, un
+3-4,6 %; de 2 a 3, un 14,4 %; por encima de 3, un 38 %. O sea, el mínimo deja fuera el tramo en que la casa se queda menos, y por eso las
+complicadas necesitan mucho más para salir a cuenta.
 
 **Selección.** El servicio descarta lo que nunca se recomienda:
 
 - discrepa de la casa en más de 20 puntos;
-- cuota fuera de 1,15-15;
+- cuota fuera de 1,15-15 (en las listas, desde 1,50);
 - probabilidad < 15 %;
 - valor < −12 %;
 - fiabilidad < 35.
 
 Del resto, en la interfaz:
 
-- *La más fiable*: probabilidad ≥ 60 %, fiabilidad ≥ 50, valor ≥ −7 %. Se ordena por probabilidad + valor, y un set suelto cuenta algo menos. Puede no haber ninguna.
-- *Más fáciles*: probabilidad ≥ 60 %, valor ≥ −10 % y fiabilidad ≥ 40.
-- *Equilibradas*: probabilidad de 45 a 60 %, con los mismos mínimos.
-- *Más complicadas*: probabilidad < 45 % y cuota ≥ 2,20. Contra el favorito, sólo con valor ≥ 3 %.
+- *La mejor opción* (`topOf`), como en el baloncesto: la de más valor entre las que lo tienen, con cuota de 3 como mucho y probabilidad ≥ 35 %. Si ninguna lo tiene, *La más fiable*: probabilidad ≥ 55 %, fiabilidad ≥ 55 y valor ≥ −3 %; un set suelto cuenta algo menos. Puede no haber ninguna. Cambia con el foco de la semana (`src/lib/focus.ts`).
+- *Más fáciles*: probabilidad ≥ 55 %. *Equilibradas*: de 42 a 55 %. *Más complicadas*: menos del 42 % y cuota ≥ 2,20; contra el favorito, sólo con valor ≥ 3 %. En las tres, valor ≥ −5 % (−10 % con un tipo de apuesta elegido, para comparar sus líneas) y fiabilidad ≥ 40. Los tramos eran 60 y 45 %: a 1,50 la casa ya dice como mucho un 63-64 %, y *Más fáciles* se quedaba vacía.
 - *Con valor*: valor ≥ 2 % y fiabilidad ≥ 55, lo mismo que en el baloncesto.
-- Repeticiones: con *Todo* sale una línea por tipo de mercado y partido. Con un tipo elegido salen todas sus líneas, para compararlas. En la pantalla de varios partidos, como mucho unas pocas de cada partido por lista (`capOf`): 8 con hasta 3 partidos, 4 con hasta 8 y 2 con más. Con dos siempre, un día con pocos partidos (diciembre, fuera de temporada) dejaba cuatro o cinco opciones en total; con 8 partidos o menos, la pantalla lo dice.
+- Repeticiones: con *Todo* sale una línea por tipo de mercado y partido, y al mejor de tres «Gana X 2-0», «X -1,5 sets» y «Y no gana ningún set» son la misma apuesta y sale una (`ideaOf`). Con un tipo elegido salen todas sus líneas, para compararlas. En la pantalla de varios partidos, como mucho unas pocas de cada partido por lista (`capOf`): 8 con hasta 3 partidos, 4 con hasta 8 y 2 con más. Con dos siempre, un día con pocos partidos (diciembre, fuera de temporada) dejaba cuatro o cinco opciones en total; con 8 partidos o menos, la pantalla lo dice.
 - Fiabilidad 0-100: datos de los jugadores, acuerdo modelo-casa sobre el ganador, tipo de mercado y cuotas. Se descarta lo que discrepa más de 20 puntos de la casa: suele ser un mercado mal leído o algo que el modelo no sabe.
 
-**Comprobación** (`node server/services/tennis/backtest.js <carpeta CSV> atp|wta 20250101`). Sobre partidos de 2025 y 2026, no usados para ajustar:
+**Historial de todos los niveles** (`server/services/tennis/niveles.js`, desde el 31-12-2026). Con sólo el circuito principal, de un jugador que
+sube de los Challenger o de los ITF no se sabía casi nada, y de cualquiera faltaba buena parte de sus partidos. Ahora cuentan también los
+Challenger, las previas de la ATP y los ITF y, en mujeres, las previas, los WTA 125 y los ITF:
+
+- **Fuentes** (`SOURCES`): TennisMyLife (circuito principal, Challenger y previas de la ATP, al día) y el archivo de Jeff Sackmann, la misma
+  copia que usa el motor de los Challenger (CC BY-NC-SA 4.0; acaba en junio de 2026). Un partido que está en dos cuenta una vez
+  (`mergeLevels`: los mismos jugadores en el mismo mes). Nada de esto va al repo.
+- **La foto.** Son unos 200.000 partidos desde 2019: se recorren una vez, año a año, y en `tennis.cache` (`niveles:atp` y `niveles:wta`, fuera de
+  la limpieza de los 7 días) queda cómo estaba cada jugador al acabar un mes, 5 MB y 3,5 MB. Luego sólo se añaden los partidos de después, y
+  la foto avanza sola cada mes. La primera vez tarda 55 s la ATP y 26 s la WTA y el servicio llega a usar unos 520 MB; después, unos 180.
+  Mientras no está, el modelo usa sólo el circuito principal con los pesos de antes (`MAIN_ONLY`). Si cambias el Elo o lo que guarda
+  la foto, sube `VERSION`.
+- Los jugadores de la ATP y los Challenger comparten estado, cada circuito con sus pesos.
+
+Sobre partidos de 2025 y 2026, con los pesos ajustados sólo con 2022-2024 (`backtest.js <carpeta CSV> atp|wta 20250101`; con `principal` al
+final, el modelo de antes):
+
+| | ATP (5.523) antes → ahora | WTA (4.974) antes → ahora |
+|---|---|---|
+| Log-loss del ganador | 0,6088 → 0,5943 | 0,6025 → 0,5926 |
+| Brier del ganador | 0,2112 → 0,2054 | 0,2085 → 0,2044 |
+| Log-loss del total de juegos | 0,6569 → 0,6539 | 0,6503 → 0,6488 |
+| Log-loss del hándicap de juegos | 0,6027 → 0,5961 | 0,6329 → 0,6252 |
+| Log-loss del 1.er set | 0,6385 → 0,6290 | 0,6345 → 0,6287 |
+| Dice 75 % → pasa | 75,7 % | 74,2 % |
+| Juegos por partido: real / modelo | 25,91 / 25,83 | 22,01 / 22,01 |
+
+Mejora en los cuatro semestres de la prueba (ATP: t de 2,4 a 3,6). El Elo pesa ahora el doble y los puntos del ranking y la edad, casi nada:
+suplían lo que faltaba. En los Challenger de 2026 (7.677): ganador 0,6160, total 0,6610, hándicap 0,6227.
+
+- **Actividad** (`activity` de `model.js`): cuántos torneos ha jugado en las cinco semanas de antes y si lleva más de 45 días sin competir.
+  En la ATP baja el log-loss 0,0027 (4,9 veces su margen de error); en la WTA y los Challenger no aporta y no entra. Recoge lo que
+  hacía `FORM_BETA` (abajo), que con este historial ya no se suma.
+- **Probado y descartado** (no mejoraba, o menos que su margen de error): otra velocidad del Elo, menos peso a los niveles bajos, partidos
+  recientes a 300 días en vez de 200, el margen de la victoria, lo bien o mal que le ha ido últimamente frente al modelo (en general y por
+  superficie), el cara a cara, la altura, volver de una retirada y las horas jugadas una vez puesta la actividad. Empezar en 2022 en vez
+  de en 2019 es peor (t −2,1).
+
+**Frente a las casas** (nuestras cuotas de noviembre y diciembre de 2026). En los Challenger la casa sabe mucho más: en 454 partidos, log-loss
+0,5449 su cierre y 0,5709 el modelo, y lo mejor era darle al modelo un 10 %. En la ATP, 44 partidos: 0,5476 y 0,5479, no dice nada. Ninguna
+regla probada ganaba dinero de forma clara, y las recomendadas con valor habían perdido entre un 6 y un 10 % frente a la cuota de cierre. La única
+pista: apostar en Betway cuando paga por encima de lo que dice Winamax, 95 apuestas en 42 partidos con un +34,9 % ± 23; es muy poca muestra para
+fiarse. Sacar los sets, los totales y el hándicap del ganador y el total de la propia casa tampoco encuentra valor (153 apuestas, −1,0 % ± 22).
+
+**Registro automático** (`record.js`, desde el 31-12-2026): cada 10 min el servicio guarda en `bets.predictions` todas las líneas que sabe
+calcular y resolver de las próximas 48 h (ATP, WTA y los mercados de los Challenger), sin leer casas. Antes las guardaba el navegador, y sólo
+las que se enseñaban en los partidos que alguien abría: unas 750 de 20 partidos en un mes, de lo que no se puede sacar nada. Sólo las que salen
+con valor (`isPick`) llevan casa, que son las que cuentan para el beneficio en *Acierto del modelo*; las demás sirven para ver si acierta más
+que las casas y decidir cuánto debe pesar. `settle.js` resuelve también desde entonces el hándicap de sets, el número de sets y el tie-break.
+
+**Comprobación de la versión anterior** (sólo el circuito principal, hasta el 31-12-2026). Sobre partidos de 2025 y 2026, no usados para ajustar:
 
 | | ATP (5.391) | WTA (4.899) |
 |---|---|---|
@@ -391,7 +534,7 @@ suben, que suelen ser jóvenes, y con los que bajan; los puntos resumen las 52 s
 y la edad bajaban el log-loss de forma clara (ATP: puntos −0,0032, edad −0,0049, juntos −0,0072; WTA: −0,0018, −0,0009, −0,0025). No
 aportaban casi nada (menos de 0,001): días sin jugar, volver tras 60 días, experiencia, venir de la previa, invitación y altura. Mejoran
 también el hándicap, el primer set y los juegos de cada jugador; «ganar sin perder set» empeora un poco en la ATP (Brier 0,2293 → 0,2302).
-Sin puntos ni edad de alguno de los dos (jugadores nuevos), la probabilidad es la de antes.
+Son las cifras de entonces, sin los demás niveles: con ellos pesan mucho menos. Sin puntos ni edad de alguno de los dos (jugadores nuevos), la probabilidad es la de antes.
 
 Aces (2025-2026; los parámetros, con 2024):
 
@@ -401,22 +544,26 @@ Aces (2025-2026; los parámetros, con 2024):
 | Un jugador, "k o más": dice 55 % → pasa | 56,5 % | 54,9 % |
 | Entre los dos: dice 75 % → pasa | 75,5 % | 71,9 % |
 
+Con todos los niveles la media de aces de la ATP baja (los Challenger tienen menos) y `aceScale` pasó a 1,063, medido con septiembre de 2023 a 2024.
 En la WTA se pasa algo de confiado en lo más alto. Set a cero (ATP): dice 13 % → pasa 12 %.
 
 Los pesos y `formSd` se ajustaron sólo con 2024, pero el sesgo bajo techo y en hierba se vio mirando 2025-26, así que esta comprobación no es del todo ciega. Queda algo de sesgo en hierba (ATP: 24,97 juegos reales, 24,34 del modelo).
 
-Dice si las probabilidades son correctas, **no si se gana dinero**: para eso harían falta cuotas de cierre históricas. El margen medido de las casas es de un 3-4 % en el ganador y de un 8-10 % en los mercados secundarios, así que casi nada sale con valor positivo. Sin modelar todavía: dobles faltas, lesiones y cansancio. El primer juego al saque, los primeros juegos y el primer break no se pueden comprobar con el marcador final de los CSV: en la fiabilidad cuentan menos (`trustOf`). Sólo hay partidos del circuito principal: los jugadores de WTA 125 e ITF salen sin histórico y mandan las casas.
+Dice si las probabilidades son correctas, **no si se gana dinero**: para eso harían falta cuotas de cierre históricas. El margen medido de las casas es de un 3-4 % en el ganador y de un 8-10 % en los mercados secundarios, así que casi nada sale con valor positivo. Sin modelar todavía: dobles faltas, lesiones y cansancio. El primer juego al saque, los primeros juegos y el primer break no se pueden comprobar con el marcador final de los CSV: en la fiabilidad cuentan menos (`trustOf`). Desde el 31-12-2026 cuentan también los de WTA 125, Challenger, previas e ITF (arriba).
 
 ### Challenger: sets, total de juegos y hándicap (diciembre de 2026)
 
 El motor de los Challenger sólo calcula el ganador, así que de cada partido salía como mucho una recomendación. Desde el 2-12-2026, este
 modelo calcula también sus **sets** (resultado, número de sets, gana un set, hándicap de sets), **total de juegos** y **hándicap de
-juegos** del partido entero; ningún otro submercado, por decisión de Hugo. Con los datos del circuito `'challenger'` de `tml.js` (Challenger
+juegos** del partido entero; ningún otro submercado, por decisión de Hugo. Con el historial de todos los niveles (hasta el 31-12-2026, Challenger
 y ATP de los tres últimos años) y la probabilidad mezclada con la casa como en la ATP, en `/api/tennis/picks/board?tour=challenger`
 (`challengerBoardOf`), también la previa. Se ven debajo de las del motor, con las mismas listas que la ATP y la WTA.
 
+**Del 2 al 31-12-2026 no salió ninguno:** el filtro de `picksFor` miraba un campo (`scope`) que las recomendaciones del servicio no llevan, y
+las quitaba todas. Arreglado, con prueba en `tenis-lineas.test.js`.
+
 Medido con 13.690 Challengers de cuadro final de 2024-2026 (Sackmann), con la distribución anclada a la probabilidad del ganador como en
-la app. Con los parámetros de la ATP el modelo se queda corto de confianza (dice 65 % y gana el 69 %; 84 % y gana el 88 %) y pone
+la app. Con los parámetros de la ATP (y sin los demás niveles) el modelo se queda corto de confianza (dice 65 % y gana el 69 %; 84 % y gana el 88 %) y pone
 0,4 juegos de más. `paramsOf('challenger')`: `kWin` 1,131 (más confianza en el favorito, ajustada con los Challengers de 2023) y
 `serveShift` −0,005:
 
@@ -427,9 +574,10 @@ la app. Con los parámetros de la ATP el modelo se queda corto de confianza (dic
 | Hándicap de juegos | 0,6348 | 0,6340 |
 | Resultado en sets (2-0) | 0,6664 | 0,6655 |
 
-Juegos por partido: 22,73 reales, 22,94 del modelo. Con `serveShift` −0,015 cuadran (22,76), pero empeoran el hándicap y los sets.
+Juegos por partido: 22,73 reales, 22,94 del modelo. Con `serveShift` −0,015 cuadran (22,76), pero empeoran el hándicap y los sets. Con todos los niveles ya no hace falta `kWin`: los pesos propios del
+circuito (`LEVELS.challenger`) dan la confianza que faltaba, y los juegos cuadran (22,86 reales, 22,83 del modelo).
 
-### Cansancio y actividad reciente: medido, no añadido (noviembre de 2026)
+### Cansancio y horas jugadas (noviembre de 2026; desde el 31-12-2026 lo recoge la actividad)
 
 `server/services/tennis/backtest-contexto.js` (`docker compose exec tennis node services/tennis/backtest-contexto.js atp|wta 20240601`) mira, para cada partido
 desde junio de 2024 (unos 7.000 por circuito, en dos mitades), cuántos minutos había jugado cada uno y compara lo que pasó con lo que daba el modelo.
@@ -439,5 +587,5 @@ desde junio de 2024 (unos 7.000 por circuito, en dos mitades), cuántos minutos 
   haber jugado mucho es haber llegado lejos, y el Elo va con retraso. No es cansancio, es forma.
 - **Si se añadiera** (β·diferencia de horas/3 al logit, β ≈ 0,12-0,15, estable entre mitades y circuitos), ajustado con una mitad y comprobado en la otra baja el log-loss
   sólo 0,0007-0,0016 (de 0,614 a 0,613 en la ATP). Es una mejora real pero casi nula, y exigiría sacar los minutos de cada jugador al predecir.
-**Se añade desde el 27-11-2026** como forma reciente, no como cansancio: `FORM_BETA` (0,12, el más bajo medido) en `matchContext` de `picks.js`, con las horas de los torneos de las dos últimas semanas que no son el del partido. Con el mismo contexto (`formContext`: últimos 10, racha, 4 semanas, horas en pista, balance en la superficie este año y cara a cara) se escribe la explicación larga de cada recomendación (`story`) y el cuadro *Cómo llegan* de la pestaña de un partido.
+**Se añadió el 27-11-2026** como forma reciente, no como cansancio: `FORM_BETA` (0,12, el más bajo medido) en `matchContext` de `picks.js`, con las horas de los torneos de las dos últimas semanas que no son el del partido. Desde el 31-12-2026 sólo se suma mientras no está el historial de todos los niveles: con la actividad puesta, las horas ya no aportan nada. Con el mismo contexto (`formContext`: últimos 10, racha, 4 semanas, horas en pista, balance en la superficie este año y cara a cara) se escribe la explicación larga de cada recomendación (`story`) y el cuadro *Cómo llegan* de la pestaña de un partido.
 

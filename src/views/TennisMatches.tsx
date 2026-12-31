@@ -16,7 +16,7 @@ import { SportOdds } from '@/components/BasketOdds';
 import { targetOfMatch } from '@/lib/odds-targets';
 import { TennisPlayerSheet } from '@/components/TennisPlayerSheet';
 import { TennisDayPicks, TennisPicksPage, TennisPicksPanel, ChallengerMarkets } from '@/components/TennisPicks';
-import { TennisFace, TennisSpotlight, TournamentGroup, circuitKey, playersOf, useSurface } from '@/components/TennisList';
+import { TennisFace, TennisSpotlight, TournamentGroup, circuitKey, isCup, playersOf, useSurface } from '@/components/TennisList';
 import { TennisPoster } from '@/components/TennisPoster';
 import { CircuitBadge } from '@/components/tennis-logos';
 import { FavStar } from '@/components/Favorites';
@@ -31,9 +31,10 @@ import { GamesSkeleton, MatchSkeleton } from '@/components/Skeletons';
 import { FavoritesStrip } from '@/components/Favorites';
 import { BarraApuestas } from '@/components/BarraApuestas';
 import { TennisMatchStats } from '@/components/TennisMatchStats';
+import { TennisMatchNews, TennisNewsDay } from '@/components/TennisNewsDay';
 
 const stateOf = (m: TennisMatch): MatchState => (m.state === 'in' ? 'live' : m.state);
-type Mode = 'games' | 'picks';
+type Mode = 'games' | 'picks' | 'news';
 export const esTime = (iso: string) => new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const addWeekStart = (d: string) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 3); return x.toISOString().slice(0, 10); };
 const label = (p: TennisPlayer) => `${p.name}${p.seed ? ` (${p.seed})` : ''}`;
@@ -115,7 +116,9 @@ export default function TennisMatches() {
   });
   const open = (games.data ?? []).find(g => g.id === openId) ?? pairs.data?.find(g => g.id === openId) ?? (fromPick?.id === openId ? fromPick : null);
   // Con los dobles, cada torneo sale dos veces en el menú: el de dobles lo dice
-  useSections(open || mode === 'picks' ? [] : byTour.map(([k, list]) => ({ id: sectionId(k), label: list[0].doubles ? `${list[0].tournament} · Dobles` : list[0].tournament, count: list.length, live: list.filter(g => g.state === 'in').length })));
+  // La United Cup sale dos veces (un panel por circuito): el menú dice cuál es cada una
+  const sectionOf = (g: TennisMatch) => (g.doubles ? `${g.tournament} · ${isCup(g) ? 'Mixtos' : 'Dobles'}` : isCup(g) ? `${g.tournament} · ${g.tour.toUpperCase()}` : g.tournament);
+  useSections(open || mode !== 'games' ? [] : byTour.map(([k, list]) => ({ id: sectionId(k), label: sectionOf(list[0]), count: list.length, live: list.filter(g => g.state === 'in').length })));
   const openMatch = (id: string, tab?: Tab, day = date) => { setOpenTab(tab ? { id, tab } : null); openGame(id, day); };
   useLostMatch(!!openId && (doublesOpen ? pairs.isSuccess : games.isSuccess) && !open);
   const nextDay = useNextDay('tennis', date, games.isSuccess && !games.data?.length);
@@ -127,7 +130,9 @@ export default function TennisMatches() {
   if (open) return <MatchDetail key={open.id} m={open} date={date} initialTab={openTab?.id === open.id ? openTab.tab : undefined} onClose={closeMatch} />;
   if (openId && (doublesOpen ? pairs.isLoading : games.isLoading)) return <MatchSkeleton app="tennis" />;
 
-  const modes = <ModeSwitch value={mode} onChange={pickMode} sub={longDay(date)} />;
+  const modes = <ModeSwitch value={mode} onChange={pickMode} news sub={longDay(date)} />;
+  // Noticias del día: las de los dos jugadores de cada partido (por si uno se borra del torneo o llega tocado; TennisNewsDay.tsx)
+  if (mode === 'news') return <div className="flex min-w-0 flex-col gap-5">{modes}<DayStrip value={date} onChange={setDate} counts={dayCounts} /><TennisNewsDay games={all} loading={games.isLoading} error={games.error} /></div>;
   if (mode === 'picks') return <div className="flex min-w-0 flex-col gap-5">{modes}<TennisPicksPage onOpen={openPick} onOpenChallenger={openChallenger} /></div>;
 
   const toggle = (k: string) => { const n = closed.includes(k) ? closed.filter(x => x !== k) : [...closed, k]; setClosed(n); savePref('tennis-closed', n); };
@@ -181,7 +186,7 @@ export default function TennisMatches() {
   );
 }
 
-type Tab = 'score' | 'odds' | 'picks' | 'form';
+type Tab = 'score' | 'odds' | 'picks' | 'news' | 'form';
 
 // initialTab: la pestaña con la que se abre (desde la columna del partido elegido: cuotas o recomendaciones)
 function MatchDetail({ m, date, initialTab, onClose }: { m: TennisMatch; date: string; initialTab?: Tab; onClose: () => void }) {
@@ -193,14 +198,14 @@ function MatchDetail({ m, date, initialTab, onClose }: { m: TennisMatch; date: s
   const form = !m.doubles;
   const sheetTour: SheetTour = m.level ? 'challenger' : m.tour;
   const picks = st === 'pre' && !m.doubles;
-  const ok = (t?: Tab) => !!t && (t !== 'picks' || picks) && (t !== 'odds' || st !== 'post') && (t !== 'form' || form);
+  const ok = (t?: Tab) => !!t && (t !== 'picks' || picks) && (t !== 'odds' || st !== 'post') && (t !== 'form' || form) && (t !== 'news' || form);
   const [tab, setTab] = useState<Tab>(ok(initialTab) ? initialTab! : st !== 'pre' ? 'score' : picks ? 'picks' : 'odds');
   const t = targetOfMatch(m);
   const [sheet, setSheet] = useState<string | null>(null);
   useBackLayer(!!sheet, () => setSheet(null));
   const photoOf = useTennisPhotos(playersOf([m]));
   const surface = useSurface(m);
-  const tabs: [Tab, string][] = [['score', 'Marcador'], ...(picks ? [['picks', 'Recomendaciones']] as [Tab, string][] : []), ...(st === 'post' ? [] : [['odds', 'Cuotas']] as [Tab, string][]), ...(form ? [['form', 'Forma']] as [Tab, string][] : [])];
+  const tabs: [Tab, string][] = [['score', 'Marcador'], ...(picks ? [['picks', 'Recomendaciones']] as [Tab, string][] : []), ...(st === 'post' ? [] : [['odds', 'Cuotas']] as [Tab, string][]), ...(form ? [['news', 'Noticias'], ['form', 'Forma']] as [Tab, string][] : [])];
   if (sheet) return <TennisPlayerSheet key={sheet} tour={sheetTour} id={sheet} backLabel="Partido" onBack={() => setSheet(null)} onPlayer={setSheet} />;
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
@@ -221,7 +226,7 @@ function MatchDetail({ m, date, initialTab, onClose }: { m: TennisMatch; date: s
         ))}
       </div>
       {m.fixed && <p className="flex items-center gap-2 text-xs text-amber-300"><AlertTriangle size={13} className="shrink-0" />{m.fixed}</p>}
-      {tab === 'score' ? <><Sets m={m} />{!m.doubles && <TennisMatchStats m={m} onForm={form ? () => setTab('form') : undefined} />}</> : tab === 'odds' ? <SportOdds target={t} /> : tab === 'picks' ? (full ? <TennisPicksPanel m={m} date={date} onOdds={() => setTab('odds')} /> : <div className="flex flex-col gap-2.5"><ChallengerPicksPanel id={m.id} date={date} onOdds={() => setTab('odds')} />{!m.doubles && <ChallengerMarkets days={[date]} id={m.id} />}</div>) : <Form m={m} tour={sheetTour} onPlayer={setSheet} />}
+      {tab === 'score' ? <><Sets m={m} />{!m.doubles && <TennisMatchStats m={m} onForm={form ? () => setTab('form') : undefined} />}</> : tab === 'odds' ? <SportOdds target={t} /> : tab === 'picks' ? (full ? <TennisPicksPanel m={m} date={date} onOdds={() => setTab('odds')} /> : <div className="flex flex-col gap-2.5"><ChallengerPicksPanel id={m.id} date={date} onOdds={() => setTab('odds')} />{!m.doubles && <ChallengerMarkets days={[date]} id={m.id} />}</div>) : tab === 'news' ? <TennisMatchNews m={m} photoOf={photoOf} /> : <Form m={m} tour={sheetTour} onPlayer={setSheet} />}
     </div>
   );
 }
@@ -262,8 +267,9 @@ function Sets({ m }: { m: TennisMatch }) {
   );
 }
 
-// Los de los Challenger se identifican por su nombre: su ficha sale de TennisMyLife (circuito 'challenger')
-const asSheet = (tour: SheetTour, p: TennisPlayer) => (tour === 'challenger' ? { ...p, id: p.name } : p);
+// Los de los Challenger se identifican por su nombre: su ficha sale de TennisMyLife (circuito 'challenger'). También los de la United Cup
+// que no están en ESPN (su id es el de LiveScore, «ls…»): el servidor busca lo suyo por el nombre
+const asSheet = (tour: SheetTour, p: TennisPlayer) => (tour === 'challenger' || !/^\d+$/.test(p.id) ? { ...p, id: p.name } : p);
 // La forma de los dos: sus últimos partidos y el cara a cara (arriba, que es lo que se busca) y sus estadísticas comparadas
 function Form({ m, tour, onPlayer }: { m: TennisMatch; tour: SheetTour; onPlayer: (id: string) => void }) {
   const a = asSheet(tour, m.a), b = asSheet(tour, m.b);

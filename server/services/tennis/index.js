@@ -1,14 +1,17 @@
 // tennis-svc: tenis ATP y WTA (individuales) de la API pública de ESPN: partidos de los torneos en juego con su
-// marcador por sets, días en hora de España y rankings. Caché en memoria y en tennis.cache (por si ESPN no responde).
+// marcador por sets, días en hora de España y rankings. Caché en memoria y en tennis.cache (por si ESPN no responde). La United Cup,
+// que ESPN no trae, de LiveScore (unitedCup, más abajo).
 const path = require('path');
 const { start, fail } = require('../../shared/service');
 const { paraServir } = require('../../shared/recorte');
 const { migrate, query } = require('../../shared/db');
 const { cachedJSON, warmEvery } = require('../../shared/cached');
 const { bookParam } = require('../../shared/books');
+const client = require('../../shared/client');
 const tml = require('./tml');
 const { photoOf } = require('./photos');
-const { picksFor, playerLines, CHALLENGER_FAMILIES } = require('./picks');
+const { picksFor, playerLines, prepareLevels, isPick, CHALLENGER_FAMILIES } = require('./picks');
+const { recorder } = require('./record');
 const { ticketLegs, byMatch } = require('../../shared/ticket-lines');
 const { withPoints } = require('./points');
 const { matchStats } = require('./matchstats');
@@ -20,7 +23,9 @@ const { decided } = require('./cruces');
 const internal = require('../../shared/internal');
 const fotos = require('./fotos');
 const sofascore = require('./sofascore');
-const { fullRanking } = require('./ranking');
+const { fullRanking, listOf } = require('./ranking');
+const { playersIndex, assignCup, espnFromSearch, isEspn } = require('./united-cup');
+const { tennisNews, newsKeyOf, KEY: NEWS_KEY } = require('./news');
 
 const TOURS = { atp: 'ATP', wta: 'WTA' };
 
@@ -124,7 +129,8 @@ async function matches(tour, days, ttl = 20e3) {
   return out;
 }
 
-// Los dobles de unos días (de from a to, en hora de España): ATP y WTA de ESPN y los Challenger de LiveScore, de los mismos
+// Los dobles de unos días (de from a to, en hora de España): ATP y WTA de ESPN y los Challenger y los mixtos de la United Cup de
+// LiveScore, de los mismos
 // marcadores y días que los individuales (ninguna petición más). Aparte de /api/tennis/games a propósito (doubles.js explica por
 // qué). Si una fuente falla, salen los de la otra
 async function doublesBetween(from, to) {
@@ -133,13 +139,17 @@ async function doublesBetween(from, to) {
   const fmt = { roundEs, statusEs };
   const lists = await Promise.all([
     ...Object.keys(TOURS).map(t => boardsOf(t, days.map(ymd)).then(bs => espnDoubles(bs, t, fmt)).catch(e => { console.error(`[tennis] dobles ${t}:`, e.message); return []; })),
-    ls.challengerDoubles(days.map(ymd)).catch(e => { console.error('[tennis] dobles Challenger:', e.message); return []; })
+    ls.challengerDoubles(days.map(ymd)).catch(e => { console.error('[tennis] dobles Challenger:', e.message); return []; }),
+    ls.unitedCupDoubles(days.map(ymd)).catch(e => { console.error('[tennis] mixtos United Cup:', e.message); return []; })
   ]);
   return decided(lists.flat()).filter(m => { const t = new Date(m.date).getTime(); return t >= a && t < b; }).sort((x, y) => new Date(x.date) - new Date(y.date));
 }
 const doublesOn = day => doublesBetween(day, day);
 
 // Los jugadores de los Challenger no tienen ficha de ESPN: sus rutas (circuito 'challenger') llevan su nombre en vez del id
+// En la ATP y la WTA, un id que no es un número es el nombre de alguien que no está en ESPN (algún jugador de la United Cup, que sale
+// de LiveScore): lo suyo sale de TennisMyLife por el nombre, como lo de los Challenger
+const byName = (tour, id) => !!TOURS[tour] && !/^\d+$/.test(String(id || ''));
 function playerName(v) {
   const n = String(v || '').trim();
   if (!n || n.length > 80 || /[<>{}\\/|]/.test(n)) throw fail('Jugador desconocido');
@@ -154,11 +164,60 @@ async function nextMatchOf(tour, id) {
     .sort((x, y) => (x.state === 'in' ? -1 : 0) - (y.state === 'in' ? -1 : 0) || new Date(x.date) - new Date(y.date))[0] ?? null;
 }
 
+// Los rankings de los dos circuitos (hasta el 1000) para saber de cuál es cada individual de la United Cup y el id de ESPN de cada
+// jugador (united-cup.js). Cada 6 h, como los de Jugadores; mientras se renueva, el de antes
+let cupIdx = { t: 0, v: null, running: null };
+function cupIndex() {
+  if (cupIdx.v && Date.now() - cupIdx.t < 6 * 3600e3) return Promise.resolve(cupIdx.v);
+  cupIdx.running ??= (async () => {
+    const r = {};
+    for (const tour of Object.keys(TOURS)) {
+      const espn = await ranks(tour).catch(() => []);
+      r[tour] = await listOf(tour, espn).catch(() => espn.map(p => ({ ...p, profile: tour })));
+    }
+    cupIdx = { t: Date.now(), v: playersIndex(r), running: null };
+    return cupIdx.v;
+  })().finally(() => { cupIdx.running = null; });
+  return cupIdx.v ? Promise.resolve(cupIdx.v) : cupIdx.running;
+}
+
+// El id de ESPN de un jugador de la United Cup que no está en su ranking de ESPN (Rune, n.º 406 en 2027), de su buscador: una vez por
+// jugador (la respuesta se guarda 7 días); si falla, se vuelve a probar a la media hora
+const espnIds = new Map();
+function espnIdOf(tour, name) {
+  const k = `${tour}|${name}`, had = espnIds.get(k);
+  if (had && (had.ok || Date.now() - had.t < 30 * 60e3)) return had.p;
+  const e = { t: Date.now(), ok: false, p: null };
+  e.p = getJSON(`https://site.web.api.espn.com/apis/search/v2?region=es&lang=es&limit=10&query=${encodeURIComponent(name)}`, 7 * 864e5)
+    .then(j => { e.ok = true; return espnFromSearch(j, tour, name); }).catch(() => null);
+  espnIds.set(k, e);
+  return e.p;
+}
+
+// La United Cup (LiveScore, desde el 31-12-2026 por decisión de Hugo: ESPN no la trae). Va con el resto del circuito, así que la ven
+// la lista, las lecturas programadas de cuotas, las recomendaciones, la ficha del jugador y la resolución de apuestas. Un individual
+// del que no se sabe el circuito no sale, y se dice una vez en el registro
+const cupTold = new Set();
+async function unitedCup(days) {
+  const raw = await ls.unitedCup(days).catch(e => { console.error('[tennis] United Cup:', e.message); return []; });
+  if (!raw.length) return [];
+  const { list, skipped } = assignCup(raw, await cupIndex());
+  for (const m of skipped) {
+    const k = `${m.a.name} - ${m.b.name}`;
+    if (!cupTold.has(k)) { cupTold.add(k); console.log(`[tennis] United Cup: no sé si ${k} es de la ATP o de la WTA, no sale`); }
+  }
+  const withEspn = async (tour, p) => (isEspn(p) ? p : { ...p, id: (await espnIdOf(tour, p.name)) || p.id });
+  return Promise.all(list.map(async m => ({ ...m, a: await withEspn(m.tour, m.a), b: await withEspn(m.tour, m.b) })));
+}
+
 async function between(from, to) {
   const a = dayStart(from), b = dayStart(addDays(to, 1));
   const days = []; for (let d = addDays(from, -1); d <= to; d = addDays(d, 1)) days.push(ymd(d));
-  const lists = await Promise.all(Object.keys(TOURS).map(t => matches(t, days).catch(e => { console.error(`[tennis] ${t}:`, e.message); return []; })));
-  const all = lists.flat();
+  const [lists, cup] = await Promise.all([
+    Promise.all(Object.keys(TOURS).map(t => matches(t, days).catch(e => { console.error(`[tennis] ${t}:`, e.message); return []; }))),
+    unitedCup(days)
+  ]);
+  const all = [...lists.flat(), ...cup];
   const list = decided(all).filter(m => { const t = new Date(m.date).getTime(); return t >= a && t < b; }).sort((x, y) => new Date(x.date) - new Date(y.date));
   return checkRivals(list, all, days);
 }
@@ -176,7 +235,8 @@ async function checkRivals(list, all, days) {
   if (!ev.length) return list;
   const fresh = p => ({ ...p, sets: [], setWins: [], tiebreaks: [], winner: false });
   return list.map(m => {
-    if (m.state === 'post') return m;
+    // Los de LiveScore (la United Cup) ya son los de LiveScore
+    if (m.state === 'post' || m.source) return m;
     const t = new Date(m.date).getTime(), ka = keyOf(m.a.name), kb = keyOf(m.b.name);
     for (const e of ev) {
       if (Math.abs(e.at - t) > 30 * 60e3) continue;
@@ -408,7 +468,7 @@ const routes = [
   // Saque, resto, juegos y superficie (TennisMyLife). El id es el de ESPN: su nombre sirve para buscarlo en esos datos
   // Su partido a partido en TennisMyLife (la pestaña Líneas de la ficha): pública, como las estadísticas
   ['GET', '/api/tennis/gamelog/:tour/:id', async ({ params }) => {
-    if (params.tour === 'challenger') return tml.playerGamelog('challenger', playerName(params.id));
+    if (params.tour === 'challenger' || byName(params.tour, params.id)) return tml.playerGamelog(params.tour, playerName(params.id));
     if (!TOURS[params.tour] || !/^\d+$/.test(params.id)) throw fail('Jugador desconocido');
     const a = await getJSON(`${core(params.tour)}/athletes/${params.id}?lang=es&region=es`, 6 * 3600e3);
     return tml.playerGamelog(params.tour, a.displayName);
@@ -423,7 +483,7 @@ const routes = [
     return { next: m, ...(await playerLines(m, side)) };
   }],
   ['GET', '/api/tennis/stats/:tour/:id', async ({ params }) => {
-    if (params.tour === 'challenger') return tml.playerStats('challenger', playerName(params.id));
+    if (params.tour === 'challenger' || byName(params.tour, params.id)) return tml.playerStats(params.tour, playerName(params.id));
     if (!TOURS[params.tour] || !/^\d+$/.test(params.id)) throw fail('Jugador desconocido');
     const a = await getJSON(`${core(params.tour)}/athletes/${params.id}?lang=es&region=es`, 6 * 3600e3);
     return tml.playerStats(params.tour, a.displayName);
@@ -438,13 +498,16 @@ const routes = [
     return tml.headToHead(params.tour, playerName(q.a), playerName(q.b));
   }],
   ['GET', '/api/tennis/profile/:tour/:id', async ({ params }) => {
-    if (params.tour === 'challenger') {
+    // Uno de la ATP que no está en ESPN, como los de los Challenger (sus datos de TennisMyLife también traen sus partidos de la ATP)
+    if (params.tour === 'challenger' || (params.tour === 'atp' && byName(params.tour, params.id))) {
       const p = await tml.challengerProfile(playerName(params.id));
       if (!p) throw fail('Sin datos de este jugador en TennisMyLife');
       // Su foto, la de Jugadores (los de los Challenger están en la lista de la ATP)
       const propia = await fotos.deFicha('atp', p.name).catch(() => null);
-      return propia ? { ...p, ...propia } : p;
+      // El de la United Cup es de la ATP (la ficha lo dice), aunque sus datos salgan de TennisMyLife
+      return { ...p, ...(propia || {}), ...(params.tour === 'atp' ? { tour: 'atp' } : {}) };
     }
+    if (byName(params.tour, params.id)) throw fail('ESPN no tiene la ficha de esta jugadora');
     if (!TOURS[params.tour] || !/^\d+$/.test(params.id)) throw fail('Jugador desconocido');
     return profile(params.tour, params.id);
   }],
@@ -469,6 +532,8 @@ const routes = [
   // tour=challenger: los Challenger, sólo sets, total de juegos y hándicap (challengerBoardOf)
   ['GET', '/api/tennis/picks/board', ({ query: q }) => (q.tour === 'challenger' ? challengerBoardOf(valid(q.date), bookParam(q.book)) : boardOf(valid(q.date), bookParam(q.book), q.all === '1'))],
   ['GET', '/api/tennis/games', async ({ query: q }) => withPoints(await withChallengers(await withQualifying(await between(valid(q.date), valid(q.date)), q.date, q.date), q.date, q.date))],
+  // Noticias de unos tenistas (news.js), por su clave (id de ESPN o n:<nombre>): ?teams=3782,n:jesus-martinez (los dos de un partido o los de un día)
+  ['GET', '/api/tennis/news', ({ query: q }) => news.newsFor(String(q.teams || '').split(',').filter(x => NEWS_KEY.test(x)).slice(0, 40))],
   // Los dobles del día (doubles.js): sólo para la lista, la ficha, las cuotas a mano y la resolución de sus apuestas
   ['GET', '/api/tennis/doubles', ({ query: q }) => doublesOn(valid(q.date))],
   ['GET', '/api/tennis/days', async ({ query: q }) => {
@@ -520,11 +585,53 @@ const routes = [
   ['PUT', '/api/tennis/foto/sofascore', ({ req, body }) => sofascore.porEnlace(body || {}, adminOf(req))]
 ];
 
+// Los tenistas de los partidos de ayer a dentro de 7 días, para unir a ellos las noticias (news.js): las bajas de un torneo se anuncian
+// días antes. De ayer a mañana, con los Challenger y las previas (lo que ya está en caché); de pasado mañana en adelante, los
+// marcadores de ESPN, guardados media hora, y la United Cup (de LiveScore), una vez cada 6 h: así casi no se pide más a LiveScore.
+// Sin los dobles. Se guarda 10 min: los RSS se leen cada 2
+let playersMemo = { t: 0, v: [] }, cupLater = { t: 0, v: [] };
+async function upcomingPlayers() {
+  if (Date.now() - playersMemo.t < 10 * 60e3) return playersMemo.v;
+  const t = madridDay(Date.now()), y = addDays(t, -1), m = addDays(t, 1);
+  const far = []; for (let d = addDays(t, 2); d <= addDays(t, 7); d = addDays(d, 1)) far.push(ymd(d));
+  const [near, later] = await Promise.all([
+    withChallengers(await withQualifying(await between(y, m), y, m), y, m),
+    Promise.all(Object.keys(TOURS).map(tour => matches(tour, far, 30 * 60e3).catch(() => []))).then(l => l.flat())
+  ]);
+  if (Date.now() - cupLater.t > 6 * 3600e3) cupLater = { t: Date.now(), v: await unitedCup(far).catch(() => cupLater.v) };
+  const seen = new Set(), v = [];
+  for (const g of [...near, ...later, ...cupLater.v]) {
+    if (g.state === 'post' || g.doubles) continue;
+    for (const p of [g.a, g.b]) {
+      const key = p?.name && !p.players ? newsKeyOf(p) : '';
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      v.push({ key, name: p.name, match: { id: g.id, date: g.date } });
+    }
+  }
+  playersMemo = { t: Date.now(), v };
+  return v;
+}
+const news = tennisNews({ upcoming: upcomingPlayers });
+
 // Partidos de ayer a mañana (con los Challenger) y los puntos de los que están en juego, siempre preparados (shared/cached.js)
 warmEvery('tennis', 4 * 60e3, async () => {
   const t = madridDay(Date.now());
   const list = await withChallengers(await between(addDays(t, -1), addDays(t, 1)), addDays(t, -1), addDays(t, 1));
   await withPoints(list.filter(m => m.state === 'in'));
+});
+// El historial de todos los niveles (niveles.js): se prepara la primera vez y avanza al pasar el mes
+warmEvery('tennis-niveles', 12 * 3600e3, prepareLevels, 20e3);
+// Las líneas de las próximas 48 h, para medir el modelo (record.js). La previa de la ATP y la WTA no, que no se recomienda
+const lines = recorder({
+  matches: async () => {
+    const t = madridDay(Date.now()), to = addDays(t, 2), known = p => p?.name && !/^(tbd|por determinar)$/i.test(p.name);
+    const list = await withChallengers(await withQualifying(await between(t, to), t, to), t, to);
+    return list.filter(m => !String(m.id).startsWith('dbl:') && known(m.a) && known(m.b) && (m.level === 'challenger' || !/^previa/i.test(m.round)));
+  },
+  picks: m => (m.level === 'challenger' ? picksFor({ ...m, tour: 'challenger' }, { every: true, families: CHALLENGER_FAMILIES }) : picksFor(m, { every: true })),
+  isPick,
+  send: list => client.call('bets', 'POST', '/internal/predictions', { list })
 });
 // Los dos rankings, cada 6 h: así se buscan solas las fotos que falten aunque nadie abra Jugadores (fotos.js, poco a poco)
 warmEvery('tennis-ranking', 6 * 3600e3, async () => {
@@ -532,7 +639,9 @@ warmEvery('tennis-ranking', 6 * 3600e3, async () => {
 }, 90e3);
 
 migrate('tennis', path.join(__dirname, 'migrations'))
-  .then(() => query(`DELETE FROM tennis.cache WHERE t < now() - interval '7 days'`))
+  .then(() => query(`DELETE FROM tennis.cache WHERE t < now() - interval '7 days' AND key NOT LIKE 'niveles:%'`))
   .then(() => start({ name: 'tennis', port: Number(process.env.PORT) || 4005, routes, health: async () => (await query('SELECT 1'), true) }))
   .then(() => ptl.start())
+  .then(() => news.start())
+  .then(() => lines.start())
   .catch(e => { console.error(e); process.exit(1); });

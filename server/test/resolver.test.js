@@ -210,6 +210,15 @@ test('tenis: sets ganados, set a cero, doble resultado y par/impar', () => {
   assert.equal(evt('Cualquier set a cero', 'Sí'), 'won'); // 6-0
   assert.equal(evt('Doble resultado (1º set y partido)', 'A. Nagel y A. Nagel'), 'won');
   assert.equal(evt('Doble resultado (1º set y partido)', 'D. Lajovic y A. Nagel'), 'lost');
+  // Sets y tie-break: 6-0 3-6 7-6
+  assert.equal(evt('Hándicap de Sets (handicap)', 'A. Nagel -1.5'), 'lost');
+  assert.equal(evt('Hándicap de Sets (handicap)', 'D. Lajovic +1,5'), 'won');
+  assert.equal(evt('Hándicap de Sets (handicap)', 'Otro +1.5'), null);
+  assert.equal(evt('Número de sets', 'Más de 2,5'), 'won');
+  assert.equal(evt('Número de sets', 'Menos de 2,5'), 'lost');
+  assert.equal(evt('Número de sets', '3'), 'won');
+  assert.equal(evt('Tiebreak', 'Sí'), 'won');
+  assert.equal(evt('Tiebreak', 'No'), 'lost');
   assert.equal(evt('2º set - Total de juegos - Par/Impar', 'Impar'), 'won'); // 3-6 = 9
   assert.equal(evt('3er set - Total de juegos - Par/Impar', 'Par'), 'lost'); // 7-6 = 13
   assert.equal(evt('Gana al menos un set X. Desconocido', 'Sí'), null);

@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CalendarDays, CircleUser, Dribbble, Scale, Target, Search, Send, ServerCrash, Settings as Cog, Shield, Swords, Trophy, UserPlus, Users, Wallet } from 'lucide-react';
 import { useApp, useCurrency, useWallet, type AppId, type View } from '@/lib/app-context';
-import { madridDay } from '@/lib/route';
 import { useLive } from '@/lib/live';
 import { cn, money, tone } from '@/lib/format';
 import type { BackendStatus } from '@/lib/types';
@@ -10,11 +9,9 @@ import { BetFormDialog } from '@/components/BetForm';
 import { Welcome } from '@/components/Welcome';
 import { Coupon } from '@/components/Coupon';
 import { SavedPicksPanel } from '@/components/SavedPicks';
-import { LEAGUE_NAME } from '@/lib/basket-names';
+import { AvisoInicio, AvisoLateral } from '@/components/AvisoJuego';
 import { LiveDot } from '@/components/sport';
-import { panelCls } from '@/components/ui';
 import { FooterJuego } from '@/components/FooterJuego';
-import { surname } from '@/components/viz';
 import { AdSlot } from '@/components/AdSlot';
 import { useMedia } from '@/lib/use-media';
 import { AccountView, AdminView, BetsView, FriendsView, LegalView, MATCHES, PLAYERS, PlanView, RankingView, SettingsView, SurebetsView, TelegramView, preloadPage } from '@/views/pages';
@@ -36,8 +33,8 @@ import { countScreen, screenOf } from '@/lib/usage';
 // Estructura de la app (diseño de Stitch, tres columnas):
 //   - desde lg: menú lateral a la izquierda (deportes, navegación, competiciones del día y cartera), la barra de arriba (el buscador y, en
 //     las listas de partidos, Partidos / Recomendaciones / Noticias, que ModeSwitch pone en #barra-modos) y el contenido;
-//   - desde 1400 px: además, a la derecha (300 px, el ancho de los anuncios), el cupón fijo, un anuncio, los partidos en directo
-//     y otro anuncio;
+//   - desde 1400 px: además, a la derecha (300 px, el ancho de los anuncios), el cupón fijo, las apuestas favoritas, un anuncio,
+//     el aviso de juego obligatorio (AvisoJuego.tsx) y otro anuncio;
 //   - por debajo de lg: cabecera arriba, barra de navegación abajo y el cupón flotante.
 // Todo con el aspecto general de src/aspecto.css (cristal sobre fondo azul marino y el turquesa del logo de acento)
 
@@ -76,10 +73,9 @@ const APPS: { id: AppId; label: string; long: string; color: string; icon: (p: {
 ];
 
 // Un partido en juego para la lista de la columna derecha
-interface LiveItem { id: string; a: string; b: string; sa: ReactNode; sb: ReactNode; info: string; open: () => void }
 
 export default function App() {
-  const { app, switchApp, view, viewParam, go, toastMsg, setOpenMatch, openGame, slip, starting, route, openMatch } = useApp();
+  const { app, switchApp, view, viewParam, go, toastMsg, slip, starting, route, openMatch } = useApp();
   const member = useMember();
   // Ajustes y administración sólo se pintan a un administrador: con las direcciones, cualquiera puede escribir /admin, y la pantalla
   // pedía la lista de cuentas (el servidor responde 403) antes de que app-context le devolviera a los partidos
@@ -98,7 +94,7 @@ export default function App() {
   const screenSport = view === 'matches' || view === 'players' || view === 'bets' ? app : '';
   useEffect(() => { if (!starting && screen) countScreen(screen, screenSport); }, [screen, screenSport, starting]);
   // Partidos en juego de cada app: aviso rojo del selector y lista "En directo" de la derecha (src/lib/live.ts)
-  const { lol: lolLive, basket: basketLive, tennis: tennisLive, football: footballLive, mma: mmaLive, counts: live } = useLive();
+  const { counts: live } = useLive();
   // Cada sección empieza arriba (si no, se hereda el desplazamiento de la anterior)
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => { mainRef.current?.scrollTo({ top: 0 }); }, [app, view]);
@@ -128,33 +124,6 @@ export default function App() {
     if (Math.abs(dy) > 10 || y < 60) lastY.current = y;
   }, []);
   useEffect(() => { setHideHead(false); setScrolled(false); lastY.current = 0; }, [app, view]);
-
-  // Cada partido se abre en su dirección, con el día de España en el que lo lista su servicio; los de LoL, enteros
-  const focus = (id: string, date: string) => openGame(id, madridDay(date));
-  const liveItems: LiveItem[] = app === 'lol'
-    ? (lolLive ?? []).filter(m => m.teams.length === 2).map(m => ({
-      id: m.id, a: m.teams[0].code || m.teams[0].name, b: m.teams[1].code || m.teams[1].name, sa: m.teams[0].wins ?? 0, sb: m.teams[1].wins ?? 0,
-      info: [m.league, m.blockName].filter(Boolean).join(' · '), open: () => setOpenMatch(m)
-    }))
-    : app === 'basket'
-      ? (basketLive ?? []).map(g => ({
-        id: g.id, a: g.away.abbr, b: g.home.abbr, sa: g.away.score ?? 0, sb: g.home.score ?? 0,
-        info: [LEAGUE_NAME[g.league], g.status].filter(Boolean).join(' · '), open: () => focus(g.id, g.date)
-      }))
-      : app === 'tennis'
-        ? (tennisLive ?? []).map(t => ({
-          id: t.id, a: surname(t.a.name), b: surname(t.b.name), sa: t.a.setWins.filter(Boolean).length, sb: t.b.setWins.filter(Boolean).length,
-          info: [t.tournament, t.status].filter(Boolean).join(' · '), open: () => focus(t.id, t.date)
-        }))
-        : app === 'football'
-          ? (footballLive ?? []).map(g => ({
-            id: g.id, a: g.home.short || g.home.name, b: g.away.short || g.away.name, sa: g.home.score ?? 0, sb: g.away.score ?? 0,
-            info: [g.leagueName, g.status].filter(Boolean).join(' · '), open: () => focus(g.id, g.date)
-          }))
-          : (mmaLive ?? []).map(g => ({
-            id: g.id, a: surname(g.a.name), b: surname(g.b.name), sa: '', sb: '',
-            info: [g.orgName, g.status].filter(Boolean).join(' · '), open: () => focus(g.id, g.date)
-          }));
 
   // Selector de deporte del móvil: cada uno con su icono de su color encima del nombre, el elegido en claro y los partidos en juego en una
   // burbuja roja en la esquina (sh-deportes de aspecto.css)
@@ -231,7 +200,7 @@ export default function App() {
                 <Coupon docked />
                 <SavedPicksPanel />
                 {view !== 'notfound' && <AdSlot size="rect" />}
-                <LiveNow items={liveItems} onAll={() => go('matches')} />
+                <AvisoLateral />
                 {view !== 'notfound' && <AdSlot size="half" />}
               </aside>
             )}
@@ -252,6 +221,7 @@ export default function App() {
 
       <BetFormDialog />
       <Welcome />
+      {!wide && <AvisoInicio />}
       {!wide && <Coupon />}
       <Notifier />
       {toastMsg && (
@@ -426,35 +396,6 @@ function WalletChip({ onClick }: { onClick: () => void }) {
           : <span className="max-w-full truncate text-[15px] font-bold leading-5 text-zinc-50 tnum">{money(w.balance, cur)}</span>}
       </span>
     </button>
-  );
-}
-
-// Partidos en juego de la app elegida, en la columna derecha: marcador y, al pulsar, su ficha
-function LiveNow({ items, onAll }: { items: LiveItem[]; onAll: () => void }) {
-  const MAX = 6;
-  return (
-    <section className={cn(panelCls, 'p-4')}>
-      <div className="mb-3 flex items-center gap-2">
-        <LiveDot className="h-2 w-2" />
-        <span className="text-sm font-semibold text-zinc-50">En directo</span>
-        <span className="ml-auto text-xs text-zinc-500 tnum">{items.length}</span>
-      </div>
-      {!items.length ? <p className="text-xs text-zinc-500">Ahora mismo no hay partidos en juego.</p> : (
-        <div className="flex flex-col gap-1.5">
-          {items.slice(0, MAX).map(it => (
-            <button key={it.id} onClick={it.open}
-              className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-white/[.05]">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-medium text-zinc-100">{it.a} <span className="text-zinc-500">vs</span> {it.b}</span>
-                <span className="block truncate text-[11px] text-zinc-500">{it.info}</span>
-              </span>
-              <span className="shrink-0 text-sm font-semibold text-zinc-50 tnum">{it.sa}–{it.sb}</span>
-            </button>
-          ))}
-          {items.length > MAX && <button onClick={onAll} className="mt-1 cursor-pointer text-xs text-zinc-400 hover:text-zinc-100">Ver los {items.length} partidos</button>}
-        </div>
-      )}
-    </section>
   );
 }
 

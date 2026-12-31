@@ -73,6 +73,8 @@ test('cupón, preferencias y valor', () => {
   assert.strictEqual(w.length, 1);
   assert.deepStrictEqual(cleanPrefs({ drop: false }), { drop: false, rise: true, value: true, news: true, sure: true, lines: true, chat: true });
   assert.ok(isValue({ ev: 0.05, rel: { score: 60 }, price: 2 }, 'tennis'));
+  assert.ok(isValue({ ev: 0.05, rel: 60, price: 1.5 }, 'tennis') && !isValue({ ev: 0.05, rel: 60, price: 1.45 }, 'tennis')); // la cuota mínima del tenis
+  assert.ok(isValue({ ev: 0.05, rel: 60, price: 1.45 }, 'football'));
   assert.ok(!isValue({ ev: 0.05, rel: 60, price: 2 }, 'basket')); // en baloncesto, sólo las fuertes
   assert.ok(isValue({ ev: 0.09, rel: 70, price: 2 }, 'basket'));
 });

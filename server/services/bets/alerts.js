@@ -95,7 +95,9 @@ function moveText(match, book, t) {
 }
 
 // ¿Es una recomendación con valor?
-const isValue = (p, sport) => { const t = sport === 'basket' ? VALUE_BASKET : VALUE; return p && p.ev >= t.ev && (p.rel?.score ?? p.rel ?? 0) >= t.rel && p.price > 1; };
+// En tenis, nada que pague menos de 1,50, como en sus recomendaciones (MIN_PICK de tennis/picks.js y MIN_PRICE de src/lib/tennis-picks.ts)
+const MIN_PRICE = { tennis: 1.5 };
+const isValue = (p, sport) => { const t = sport === 'basket' ? VALUE_BASKET : VALUE; return p && p.ev >= t.ev && (p.rel?.score ?? p.rel ?? 0) >= t.rel && p.price > 1 && p.price >= (MIN_PRICE[sport] ?? 1); };
 
 // ---------- Preferencias y cupón de cada usuario ----------
 const cleanPrefs = v => Object.fromEntries(PREF_KEYS.map(k => [k, v?.[k] === undefined ? DEFAULT_PREFS[k] : !!v[k]]));
@@ -204,8 +206,8 @@ function newsTargets(sport, o, { bets = [], favorites = [] }) {
   const out = [];
   for (const b of bets) {
     if ((b.sport || 'lol') !== sport) continue;
-    // En MMA, si un luchador se cae, cambia toda apuesta del combate, también la de su rival
-    if (sport === 'mma') { if (namedIn(`${b.event} ${b.selection} ${b.market}`, o.name)) out.push({ userId: String(b.user_id), why: 'bet' }); continue; }
+    // En MMA y en tenis, si uno se cae, cambia toda apuesta del combate o del partido, también la de su rival
+    if (sport === 'mma' || sport === 'tennis') { if (namedIn(`${b.event} ${b.selection} ${b.market}`, o.name)) out.push({ userId: String(b.user_id), why: 'bet' }); continue; }
     if (!namedIn(`${b.selection} ${b.market}`, o.name)) continue;
     if (o.teamName && !mentionsTeam(b.event, { name: o.teamName }) && !namedIn(b.event, o.name)) continue;
     out.push({ userId: String(b.user_id), why: 'bet' });
@@ -227,7 +229,7 @@ function newsText(o, item, t) {
 }
 async function fromNews(body) {
   const sport = String(body?.sport || ''), items = Array.isArray(body?.items) ? body.items.slice(0, 50) : [];
-  if (!['football', 'basket', 'mma'].includes(sport) || !items.length) return { sent: 0 };
+  if (!['football', 'basket', 'mma', 'tennis'].includes(sport) || !items.length) return { sent: 0 };
   const [bets, favorites] = await Promise.all([
     query(`SELECT b.user_id, b.event, b.market, b.selection, coalesce(b.sport, 'lol') AS sport FROM bets.bets b WHERE b.status = 'pending' AND coalesce(b.sport, 'lol') = $1 AND b.market <> 'Combinada'
       UNION ALL

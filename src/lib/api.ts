@@ -337,6 +337,7 @@ export const api: Api = {
     gamelog: (tour, id) => get(`/api/tennis/gamelog/${part(tour)}/${part(id)}`),
     playerLines: (tour, id) => get(`/api/tennis/picks/player/${part(tour)}/${part(id)}`),
     surface: (tour, name, city) => get(`/api/tennis/surface/${part(tour)}`, { name, city }),
+    news: teams => get('/api/tennis/news', { teams: teams.join(',') }),
     picks: (date, id) => get('/api/tennis/picks', { date, id }),
     picksPrice: legs => call('POST', '/api/tennis/picks/price', { legs }),
     picksBoard: (date, book, tour, all) => get('/api/tennis/picks/board', { date, book, tour, all: all ? '1' : undefined }) // book: sólo con las cuotas de esa casa (filtro «Casa»)

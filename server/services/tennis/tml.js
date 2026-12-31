@@ -79,6 +79,23 @@ async function dataset(tour) {
   return out;
 }
 
+// Los partidos de TennisMyLife de los años que faltan en la foto del historial de todos los niveles (niveles.js), del que manda al que menos:
+// circuito principal, Challenger y previas de la ATP. from: el primer año. Comparte ficheros y caché con dataset
+async function recent(tour, from) {
+  const years = []; for (let y = from; y <= new Date().getFullYear(); y++) years.push(y);
+  const get = (files, ttl) => Promise.all(files.map(f => getCsv(f, ttl).catch(() => [])));
+  const group = async (year, ongoing, low) => ({ parts: [...await get(ongoing, 30 * 60e3), ...await get(years.map(year), 6 * 3600e3)], low });
+  const groups = await Promise.all(tour === 'wta' ? [group(y => `${y}_wta.csv`, ONGOING.wta)]
+    : [group(y => `${y}.csv`, ONGOING.atp), group(y => `${y}_challenger.csv`, ['challenger_ongoing_tourneys.csv'], true), group(y => `atp_quali/${y}_atp_quali.csv`, [], true)]);
+  // parts: para saber si algo ha cambiado sin comparar filas
+  return { parts: groups.flatMap(g => g.parts), lists: groups.map(g => ({ rows: uniqueRows(g.parts.flat()), low: g.low })) };
+}
+// Un torneo en curso está en su fichero y, al acabar, también en el del año
+function uniqueRows(rows) {
+  const seen = new Set();
+  return rows.filter(m => { const k = `${m.tourney_id}|${m.match_num}|${m.winner_name}`; return !seen.has(k) && seen.add(k); });
+}
+
 // Los nombres de ESPN y de TennisMyLife casi siempre coinciden. Si no, apellido e inicial, y sólo si no hay duda
 function resolve(data, name) {
   const n = norm(name);
@@ -322,4 +339,4 @@ async function tournamentEdition(tour, name, city) {
 }
 const tournamentSurface = async (tour, name, city) => (await tournamentEdition(tour, name, city))?.surface || null;
 
-module.exports = { playerStats, playerGamelog, gamelogOf, challengerProfile, headToHead, flipScore, tournamentSurface, tournamentEdition, dataset, resolve, parseCsv, norm, SURFACES };
+module.exports = { playerStats, playerGamelog, gamelogOf, challengerProfile, headToHead, flipScore, tournamentSurface, tournamentEdition, dataset, recent, resolve, parseCsv, norm, SURFACES };

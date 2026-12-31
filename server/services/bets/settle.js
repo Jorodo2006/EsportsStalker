@@ -261,6 +261,25 @@ function evaluateTennis(title, sel, R) {
     const ok = (sa[0] > sb[0] ? 'a' : 'b') === first && R.winner === match;
     return { status: ok ? 'won' : 'lost', text: `${R.label}` };
   }
+  // Sets de Winamax (desde el 31-12-2026): «A. Fils -1.5», «Más de 2,5» y si hubo tie-break
+  const wonBy = side => sa.filter((_, i) => setWon(i, side)).length;
+  if (/^hándicap de sets \(handicap\)$/i.test(t)) {
+    const h = /^(.+?)\s([-+]\d+[.,]5)$/.exec(String(sel).trim()), side = h && sideOf(h[1]);
+    if (!side) return null;
+    const v = wonBy(side) - wonBy(side === 'a' ? 'b' : 'a') + Number(h[2].replace(',', '.'));
+    return { status: v > 0 ? 'won' : 'lost', text: `${R.label}` };
+  }
+  if (/^número de sets$/i.test(t)) {
+    const n = /^(más|menos) de (\d+)[.,]5$/i.exec(String(sel).trim()), exact = /^\d$/.test(String(sel).trim()) ? Number(sel) : null;
+    if (!n && exact == null) return null;
+    const ok = n ? (/^más/i.test(n[1]) ? sa.length > Number(n[2]) : sa.length <= Number(n[2])) : sa.length === exact;
+    return { status: ok ? 'won' : 'lost', text: `${R.label}: ${sa.length} sets` };
+  }
+  if (/^tiebreak$/i.test(t)) {
+    if (yes == null) return null;
+    const any = sa.some((x, i) => Math.max(x, sb[i]) === 7 && Math.min(x, sb[i]) === 6);
+    return { status: any === yes ? 'won' : 'lost', text: `${R.label}` };
+  }
   if ((m = /^(?:(\d)(?:º|\.º|er|\.er)? set - )?total de juegos - par\/impar$/i.exec(t))) {
     const i = m[1] ? Number(m[1]) - 1 : null;
     if (i != null && i >= sa.length) return { status: 'void', text: 'Ese set no se jugó' };

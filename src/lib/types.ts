@@ -1064,6 +1064,7 @@ export interface Api {
     gamelog(tour: SheetTour, id: string): Promise<TennisGamelog>; // su partido a partido (TennisMyLife)
     playerLines(tour: Tour, id: string): Promise<TennisPlayerLines>; // su próximo partido y sus líneas (pide cuenta)
     surface(tour: SheetTour, name: string, city: string): Promise<TennisSurface | null>;
+    news(teams: string[]): Promise<NewsItem[]>; // noticias de unos tenistas, por su clave (tennisNewsKey de lib/tennis-news.ts)
     picks(date: string, id: string): Promise<TennisPicks>;
     picksBoard(date: string, book?: string, tour?: 'challenger', all?: boolean): Promise<TennisBoard>;
     picksPrice(legs: TicketLeg[]): Promise<TennisBoard>; // tour: los Challenger, sólo sets, juegos y hándicap
