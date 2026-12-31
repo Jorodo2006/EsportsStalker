@@ -1,4 +1,4 @@
-// «Tus apuestas» arriba de Partidos: las pendientes de hoy del deporte que se ve (primero las que se están jugando) y cómo van,
+// «Tus apuestas» arriba de Partidos, plegadas en la barra de BarraApuestas.tsx: las pendientes de hoy del deporte que se ve (primero las que se están jugando) y cómo van,
 // con una barra para las líneas (puntos de un jugador, totales) y quién va por delante en el resto (lib/bet-track.ts). Pulsar
 // una abre su partido y, si es de un jugador de baloncesto, sus estadísticas en ese partido (lib/focus-player.ts).
 // Sólo las apuestas que saben su partido (ref, las que salen del cupón); las apuntadas a mano sin partido no se pueden seguir.
@@ -14,7 +14,6 @@ import { focusPlayer } from '@/lib/focus-player';
 import { cn, decEs, money, odd } from '@/lib/format';
 import { madridDay } from '@/lib/route';
 import type { BasketBox, BasketGame, Bet, BetLeg, BetRef, FootballMatch, MmaFight, PickFaceData, Sport, TennisMatch } from '@/lib/types';
-import { Card } from './ui';
 import { mmaPhoto, useBasketPhotos, useFootballPhotos, useTennisPhotos } from './Faces';
 import { PickAvatar } from './PickParts';
 
@@ -243,13 +242,16 @@ export function RefAvatar({ face }: { face: RefFace | null }) {
   return <span className="flex shrink-0" aria-hidden="true"><PickAvatar {...face} /></span>;
 }
 
-export function MyBetsLive() {
-  const { app, openGame, openList, go } = useApp();
-  const cur = useCurrency();
+export type MyBets = ReturnType<typeof useMyBets>;
+
+// Las pendientes con algún partido de hoy de este deporte, en el orden en que se enseñan, con lo que necesita la barra para
+// resumirlas plegadas: cuántas se juegan ahora, cuántas selecciones en juego van bien y cuándo empieza la próxima
+export function useMyBets() {
+  const { app } = useApp();
   const bets = useBets();
 
-  // Las pendientes con algún partido de hoy de este deporte. Una combinada sale entera (todas sus selecciones, de cualquier
-  // deporte y también las ya resueltas), en cada deporte que tenga alguna selección suya por jugarse: una de tenis y fútbol, en los dos
+  // Una combinada sale entera (todas sus selecciones, de cualquier deporte y también las ya resueltas), en cada deporte que tenga
+  // alguna selección suya por jugarse: una de tenis y fútbol, en los dos
   const rows = useMemo<Row[]>(() => {
     const now = Date.now();
     return (bets.data ?? []).filter(b => b.status === 'pending').flatMap(b => {
@@ -271,8 +273,6 @@ export function MyBetsLive() {
     .map(l => [l.ref!.key + '|' + l.selection, [l.selection, l.market].map(t => /^([^:]+):/.exec(t ?? '')?.[1]).find(Boolean)?.trim() ?? l.selection.trim()]));
   const faceOf = useRefFaces(rows.flatMap(r => r.legs.map(l => l.ref && { ...l.ref, selection: l.selection })), names);
 
-  if (!rows.length) return null;
-
   // Primero lo que se está jugando, luego lo que empieza antes
   const rank = (r: Row) => {
     const snaps = r.legs.map(l => snapOf(l.ref));
@@ -281,6 +281,19 @@ export function MyBetsLive() {
     return (live ? 0 : 1e15) + (isFinite(next) ? next : 0);
   };
   const list = rows.slice().sort((a, b) => rank(a) - rank(b));
+  const playing = rows.flatMap(r => r.legs).filter(l => l.status === 'pending' && !!l.ref && snapOf(l.ref)?.live.state === 'in');
+  const live = rows.filter(r => r.legs.some(l => playing.includes(l))).length;
+  const good = playing.filter(l => trackOf(l.ref!, snapOf(l.ref)?.live, l.selection)?.mood === 'good').length;
+  const now = Date.now();
+  const next = rows.flatMap(r => r.legs).filter(l => l.status === 'pending' && l.ref?.start && +new Date(l.ref.start) > now)
+    .map(l => l.ref!.start!).sort()[0] ?? null;
+  return { list, snapOf, faceOf, live, good, next };
+}
+
+export function MyBetsList({ data }: { data: MyBets }) {
+  const { app, openGame, openList, go } = useApp();
+  const cur = useCurrency();
+  const { list, snapOf, faceOf } = data;
   const shown = list.slice(0, 8);
 
   const open = (l: Leg) => {
@@ -293,38 +306,33 @@ export function MyBetsLive() {
   };
 
   return (
-    <Card title={<>Tus apuestas <span className="text-sm font-normal text-zinc-500 tnum">{rows.length}</span></>}
-      action={<button type="button" onClick={() => go('bets')} className="cursor-pointer text-xs text-zinc-400 transition hover:text-zinc-100">Ver todas</button>}>
-      <div className="-mx-5 -my-3 divide-y divide-zinc-800/60">
-        {shown.map(({ bet, legs }) => {
-          const combo = !!bet.legs?.length;
-          // Cómo va la combinada: las ya acertadas y, de las que se juegan, las que ahora mismo van bien
-          const won = legs.filter(l => l.status === 'won').length;
-          const going = legs.filter(l => l.status === 'pending' && !!l.ref && trackOf(l.ref, snapOf(l.ref)?.live, l.selection)?.mood === 'good').length;
-          return (
-            <div key={bet.id} className="py-1">
-              {combo && (
-                <div className="flex items-baseline justify-between gap-3 px-5 pt-1.5 text-xs">
-                  <span className="font-medium text-zinc-300">Combinada de {legs.length}
-                    {(won > 0 || going > 0) && <span className="font-normal text-emerald-400"> · {[won && `${won} acertada${won === 1 ? '' : 's'}`, going && `${going} va${going === 1 ? '' : 'n'} bien`].filter(Boolean).join(', ')}</span>}
-                  </span>
-                  <span className="text-zinc-500 tnum">{money(bet.stake, cur)} a {odd(bet.odds)}</span>
-                </div>
-              )}
-              {legs.map((l, i) => (
-                <LegRow key={i} leg={l} snap={l.status === 'pending' ? snapOf(l.ref) : null} face={faceOf(l.ref && { ...l.ref, selection: l.selection })} onOpen={() => open(l)}
-                  other={!!l.sport && l.sport !== app} stake={combo ? null : money(bet.stake, cur)} />
-              ))}
-            </div>
-          );
-        })}
-        {list.length > shown.length && (
-          <button type="button" onClick={() => go('bets')} className="flex w-full cursor-pointer items-center justify-center gap-1 px-5 py-2.5 text-xs text-zinc-400 transition hover:text-zinc-100">
-            {list.length - shown.length} más en Mis apuestas<ChevronRight size={13} />
-          </button>
-        )}
-      </div>
-    </Card>
+    <div className="divide-y divide-zinc-800/60">
+      {shown.map(({ bet, legs }) => {
+        const combo = !!bet.legs?.length;
+        // Cómo va la combinada: las ya acertadas y, de las que se juegan, las que ahora mismo van bien
+        const won = legs.filter(l => l.status === 'won').length;
+        const going = legs.filter(l => l.status === 'pending' && !!l.ref && trackOf(l.ref, snapOf(l.ref)?.live, l.selection)?.mood === 'good').length;
+        return (
+          <div key={bet.id} className="py-1">
+            {combo && (
+              <div className="flex items-baseline justify-between gap-3 px-5 pt-1.5 text-xs">
+                <span className="font-medium text-zinc-300">Combinada de {legs.length}
+                  {(won > 0 || going > 0) && <span className="font-normal text-emerald-400"> · {[won && `${won} acertada${won === 1 ? '' : 's'}`, going && `${going} va${going === 1 ? '' : 'n'} bien`].filter(Boolean).join(', ')}</span>}
+                </span>
+                <span className="text-zinc-500 tnum">{money(bet.stake, cur)} a {odd(bet.odds)}</span>
+              </div>
+            )}
+            {legs.map((l, i) => (
+              <LegRow key={i} leg={l} snap={l.status === 'pending' ? snapOf(l.ref) : null} face={faceOf(l.ref && { ...l.ref, selection: l.selection })} onOpen={() => open(l)}
+                other={!!l.sport && l.sport !== app} stake={combo ? null : money(bet.stake, cur)} />
+            ))}
+          </div>
+        );
+      })}
+      <button type="button" onClick={() => go('bets')} className="flex w-full cursor-pointer items-center justify-center gap-1 px-5 py-2.5 text-xs text-zinc-400 transition hover:text-zinc-100">
+        {list.length > shown.length ? `${list.length - shown.length} más en Mis apuestas` : 'Ver todas en Mis apuestas'}<ChevronRight size={13} />
+      </button>
+    </div>
   );
 }
 

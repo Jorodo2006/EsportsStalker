@@ -18,7 +18,7 @@ import { Button, ErrorBox, Select, seg, segWrap } from '@/components/ui';
 import { lazyPage } from '@/lib/lazy-page';
 import { GamesSkeleton, MatchSkeleton } from '@/components/Skeletons';
 import { FavoritesStrip } from '@/components/Favorites';
-import { MyBetsLive } from '@/components/MyBetsLive';
+import { BarraApuestas } from '@/components/BarraApuestas';
 import { cardNote } from '@/lib/odds-window';
 import { EsportsBoard, EsportsLeague, esTag } from '@/components/EsportsBoard';
 import './basket/moderno.css';
@@ -157,7 +157,7 @@ export default function MatchesView() {
           </button>
         ))}
       </div>
-      <MyBetsLive />
+      <BarraApuestas favoritas={false} />
       <FavoritesStrip />
       <StateFilterBar above={<DayStrip value={date} onChange={setDate} counts={counts} />} value={filter} onChange={setFilter} counts={stateCounts}>
         <Toggle on={showOdds} onChange={v => { setShowOdds(v); savePref('lol-odds', v); }} label="Cuotas" />

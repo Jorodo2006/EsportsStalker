@@ -23,8 +23,7 @@ import { Button, Empty, ErrorBox, Loading, Tabs } from '@/components/ui';
 import { FootballMatchPlan } from '@/components/MatchPlan';
 import { GamesSkeleton } from '@/components/Skeletons';
 import { FavoritesStrip } from '@/components/Favorites';
-import { MyBetsLive } from '@/components/MyBetsLive';
-import { SavedPicksPanel } from '@/components/SavedPicks';
+import { BarraApuestas } from '@/components/BarraApuestas';
 import { stateOf } from './football/shared';
 import { MatchHeader } from './football/MatchHeader';
 import { LeagueList } from './football/LeagueList';
@@ -137,8 +136,7 @@ export default function FootballMatches() {
   return (
     <div className="flex min-w-0 flex-col gap-5">
       {modes}
-      <MyBetsLive />
-      <SavedPicksPanel />
+      <BarraApuestas />
       <FavoritesStrip />
       <StateFilterBar above={<DayStrip value={date} onChange={setDate} counts={days.data} />} value={filter} onChange={setFilter} counts={counts} inline>
         <Toggle on={showOdds} onChange={v => { setShowOdds(v); saveFlag('football-odds', v); }} label="Cuotas" />

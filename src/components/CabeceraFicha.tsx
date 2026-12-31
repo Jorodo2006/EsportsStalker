@@ -1,4 +1,4 @@
-// La cabecera de la ficha de un deportista (luchador de MMA, tenista): la franja de su color con la foto recortada de pie sobre la fila
+// La cabecera de la ficha de un deportista (luchador de MMA, tenista, futbolista en el partido): la franja de su color con la foto recortada de pie sobre la fila
 // de las cifras, el nombre y una línea debajo, y sus cifras en una fila (clases bk-hero de basket/moderno.css, las de la ficha de un
 // equipo de baloncesto). Las fotos van sin fondo (las de ESPN ya vienen recortadas y a las de SofaScore el servidor les quita el blanco),
 // así que se apoyan solas en la franja. Sin foto, las iniciales. En estrecho, con más de 4 cifras, van de 3 en 3 (y la última ocupa

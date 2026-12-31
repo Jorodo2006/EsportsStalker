@@ -117,7 +117,8 @@ ahí cada liga nueva). Ninguna de las dos se ha podido comprobar con la casa: si
   formación y la posición de ESPN (`linesOf`, `spotsOf`), con goles, tarjetas y minuto del cambio sacados del resumen.
   Campo verde con franjas (`PITCH_LINEUP`, `PitchLines bright`) y cada jugador un círculo relleno del color del equipo con
   el dorsal en blanco y borde blanco, sin fotos (se probaron fotos en el campo y no gustaron). Al pulsar un
-  jugador (o un suplente que entró) se abre `PlayerStatsDialog`: cabecera con su foto (si la hay), las cifras principales,
+  jugador (o un suplente que entró) se abre `PlayerStatsDialog`: la cabecera de las fichas de MMA y tenis (`CabeceraFicha`, desde el 31-12-2026), con la franja del
+  color del equipo (más apagada que la camiseta, y oscura si la camiseta es clara), su foto o sus iniciales, el escudo y las cifras principales,
   su mapa de tiros (`HalfPitchShots`) y Ataque, Regate y duelos, Defensa, Pase y, si es el portero, Portería (`STAT_GROUPS`).
 - Mapas de tiros: los tiros salen del comentario de la ficha de ESPN (`commentary[].play`, con `fieldPositionX/Y` desde
   donde se tiró y `fieldPosition2X/Y` hasta donde llegó; x hacia la portería rival, y de 0 a 100 con lo bajo a la derecha

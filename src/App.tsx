@@ -229,7 +229,7 @@ export default function App() {
             {wide && (
               <aside className="sticky top-5 flex max-h-[calc(100dvh-2.5rem)] w-[300px] shrink-0 flex-col gap-4 overflow-y-auto no-scrollbar">
                 <Coupon docked />
-                <SavedPicksPanel docked />
+                <SavedPicksPanel />
                 {view !== 'notfound' && <AdSlot size="rect" />}
                 <LiveNow items={liveItems} onAll={() => go('matches')} />
                 {view !== 'notfound' && <AdSlot size="half" />}

@@ -1,6 +1,6 @@
 // Apuestas favoritas: la estrella de las recomendaciones de los cuatro deportes y de cada selección del plan las guarda en el ajuste
 // de usuario `savedPicks` (cleanSavedPicks de server/services/bets/store.js), así que son las mismas en el móvil y en el ordenador.
-// Salen en «Apuestas favoritas» (columna derecha desde 1400 px; por debajo, arriba de Partidos) con su partido en directo, como
+// Salen en «Apuestas favoritas» (columna derecha desde 1400 px; por debajo, plegadas en la barra de arriba de Partidos, BarraApuestas.tsx) con su partido en directo, como
 // «Tus apuestas» (useRefSnaps), y se quitan solas al acabar su partido. Guardan lo que se vio (cuota y casa): para apostar se abre
 // el partido y se coge la cuota de ahora, que puede haber cambiado
 import { useQueryClient } from '@tanstack/react-query';
@@ -12,7 +12,6 @@ import { cn, odd } from '@/lib/format';
 import type { PlanPick } from '@/lib/plan';
 import { madridDay } from '@/lib/route';
 import type { SavedPick, Settings } from '@/lib/types';
-import { useMedia } from '@/lib/use-media';
 import { askLogin, useMember } from './AuthGate';
 import { TrackBar, useRefSnaps, type Snap } from './MyBetsLive';
 import { PickAvatar } from './PickParts';
@@ -63,27 +62,44 @@ function whenOf(iso: string) {
   return madridDay(new Date().toISOString()) === madridDay(iso) ? `Hoy ${time}` : `${d.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' })} ${time}`;
 }
 
-// docked: en la columna derecha (desde 1400 px), con una línea que explica cómo se guardan si aún no hay ninguna. Sin docked, arriba
-// de Partidos y sólo por debajo de 1400 px (con la columna, ya salen ahí)
-export function SavedPicksPanel({ docked }: { docked?: boolean }) {
-  const { openGame } = useApp();
-  const member = useMember();
-  const wide = useMedia('(min-width: 1400px)');
+export type SavedShown = ReturnType<typeof useSavedShown>;
+
+// Las que se siguen enseñando (hasta que acaba su partido), primero las que se juegan, con lo que necesita la barra plegada:
+// cuántas se juegan ahora y cuándo empieza la próxima
+export function useSavedShown() {
   const { list, remove } = useSavedPicks();
   const snapOf = useRefSnaps(list.map(x => x.ref));
-  if (!member || (!docked && wide)) return null;
   const now = Date.now();
   const live = (x: SavedPick) => snapOf(x.ref)?.live.state === 'in';
   const shown = list.filter(x => +new Date(x.start) > now - AFTER && snapOf(x.ref)?.live.state !== 'post')
     .sort((a, b) => Number(live(b)) - Number(live(a)) || +new Date(a.start) - +new Date(b.start));
-  if (!shown.length) {
-    if (!docked) return null;
+  const next = shown.filter(x => +new Date(x.start) > now).map(x => x.start).sort()[0] ?? null;
+  return { shown, snapOf, remove, live: shown.filter(live).length, next };
+}
+
+// En la columna derecha (desde 1400 px), con una línea que explica cómo se guardan si aún no hay ninguna. Por debajo de 1400 px
+// van en la barra de arriba de Partidos (BarraApuestas.tsx)
+export function SavedPicksPanel() {
+  const member = useMember();
+  const data = useSavedShown();
+  if (!member) return null;
+  if (!data.shown.length) {
     return (
       <Card title="Apuestas favoritas">
         <p className="text-xs leading-5 text-zinc-500">Pulsa la estrella de una recomendación o de una selección del plan y te sale aquí hasta que acabe su partido.</p>
       </Card>
     );
   }
+  return (
+    <Card title={<>Apuestas favoritas <span className="text-sm font-normal text-zinc-500 tnum">{data.shown.length}</span></>}>
+      <div className="-mx-5 -my-3"><SavedList data={data} /></div>
+    </Card>
+  );
+}
+
+export function SavedList({ data }: { data: SavedShown }) {
+  const { openGame } = useApp();
+  const { shown, snapOf, remove } = data;
   // Como «Tus apuestas»: una línea de jugador de baloncesto abre sus estadísticas en el partido
   const open = (x: SavedPick) => {
     const who = x.ref && playerOf(x.ref);
@@ -91,11 +107,9 @@ export function SavedPicksPanel({ docked }: { docked?: boolean }) {
     openGame(idOf(x), madridDay(x.start), x.sport);
   };
   return (
-    <Card title={<>Apuestas favoritas <span className="text-sm font-normal text-zinc-500 tnum">{shown.length}</span></>}>
-      <div className="-mx-5 -my-3 divide-y divide-zinc-800/60">
-        {shown.map(x => <SavedRow key={x.id} x={x} snap={snapOf(x.ref)} onOpen={() => open(x)} onRemove={() => remove(x.id)} />)}
-      </div>
-    </Card>
+    <div className="divide-y divide-zinc-800/60">
+      {shown.map(x => <SavedRow key={x.id} x={x} snap={snapOf(x.ref)} onOpen={() => open(x)} onRemove={() => remove(x.id)} />)}
+    </div>
   );
 }
 

@@ -281,7 +281,9 @@ solas con el resultado del partido.
 
 ## Seguir las apuestas en juego (`src/components/MyBetsLive.tsx`, `src/lib/bet-track.ts`)
 
-- Arriba de *Partidos* de cada deporte, «Tus apuestas»: las pendientes con `ref` cuyo partido empieza en las próximas 24 h o
+- Arriba de *Partidos* de cada deporte, «Tus apuestas», plegadas desde el 31-12-2026 en una barra de una línea con las apuestas
+  favoritas (`BarraApuestas.tsx`: cuántas hay, las que se juegan y las que van bien o cuándo empieza la próxima; al pulsar, la
+  lista debajo, una sola abierta a la vez y recordada en `localStorage`, porque abiertas tapaban media pantalla en el móvil): las pendientes con `ref` cuyo partido empieza en las próximas 24 h o
   empezó hace menos de 12 h, sólo del deporte que se ve (primero las que se están jugando). Una combinada sale entera
   en cada deporte con alguna selección suya por jugarse: todas sus selecciones, también las de otros deportes (con el
   deporte delante) y las ya resueltas (acertada, fallada, nula), y arriba cuántas van acertadas y cuántas van bien ahora. Una de
@@ -309,8 +311,9 @@ solas con el resultado del partido.
 - El servidor la limpia (`cleanSavedPicks` de `store.js`, pruebas en `server/test/ajustes.test.js`): sólo esos cuatro deportes, textos
   cortos, cuota de 1 a 1000, imágenes https y un `ref` del mismo deporte; sin repetidas, como mucho 40, y fuera las que empezaron hace
   más de 36 h.
-- Salen en «Apuestas favoritas»: en la columna derecha desde 1400 px (`SavedPicksPanel docked`, bajo el cupón, con una línea que dice
-  cómo se guardan si no hay ninguna) y, por debajo, arriba de *Partidos* de cada deporte, junto a «Tus apuestas». Con su partido en
+- Salen en «Apuestas favoritas»: en la columna derecha desde 1400 px (`SavedPicksPanel`, bajo el cupón, con una línea que dice
+  cómo se guardan si no hay ninguna) y, por debajo, plegadas en la barra de arriba de *Partidos* de cada deporte, al lado de «Tus apuestas»
+  (`BarraApuestas.tsx`). Con su partido en
   directo y cómo va (`useRefSnaps` y `trackOf`, como «Tus apuestas»), primero las que se juegan. Se quitan de la vista al acabar su
   partido y, si no se sabe cómo acabó, 12 h después de empezar.
 - Pulsar una abre su partido (en baloncesto, la línea de un jugador abre sus estadísticas). No se lleva al cupón desde ahí: la cuota es

@@ -26,8 +26,7 @@ import { Button, Empty, ErrorBox, Loading, seg, segWrap } from '@/components/ui'
 import { AdSlot } from '@/components/AdSlot';
 import { useMedia } from '@/lib/use-media';
 import { FavoritesStrip } from '@/components/Favorites';
-import { MyBetsLive } from '@/components/MyBetsLive';
-import { SavedPicksPanel } from '@/components/SavedPicks';
+import { BarraApuestas } from '@/components/BarraApuestas';
 import { cardNote } from '@/lib/odds-window';
 import { gameColors } from '@/lib/basket-colors';
 import type { BasketTeamColor } from '@/lib/types';
@@ -135,8 +134,7 @@ export default function BasketMatches() {
   return (
     <div className="flex min-w-0 flex-col gap-5">
       {modes}
-      <MyBetsLive />
-      <SavedPicksPanel />
+      <BarraApuestas />
       <FavoritesStrip />
       <StateFilterBar above={<DayStrip value={date} onChange={setDate} counts={round ? undefined : days.data} />} value={filter} onChange={setFilter} counts={counts}>
         <div role="group" aria-label="Agrupar los partidos" className={segWrap}>

@@ -32,8 +32,7 @@ import { teamTint } from '@/lib/basket-colors';
 import './basket/moderno.css';
 import { GamesSkeleton, MatchSkeleton } from '@/components/Skeletons';
 import { FavoritesStrip } from '@/components/Favorites';
-import { MyBetsLive } from '@/components/MyBetsLive';
-import { SavedPicksPanel } from '@/components/SavedPicks';
+import { BarraApuestas } from '@/components/BarraApuestas';
 import { cardNote } from '@/lib/odds-window';
 
 const stateOf = (f: MmaFight): MatchState => (f.state === 'in' ? 'live' : f.state);
@@ -164,8 +163,7 @@ export default function MmaFights() {
   return (
     <div className="flex flex-col gap-5">
       {modes}
-      <MyBetsLive />
-      <SavedPicksPanel />
+      <BarraApuestas />
       <FavoritesStrip />
       <StateFilterBar above={strip} value={filter} onChange={setFilter} counts={counts}>
         {ORGS.map(o => <Toggle key={o.id} on={orgs[o.id]} onChange={v => setOrg(o.id, v)} label={o.label} />)}
