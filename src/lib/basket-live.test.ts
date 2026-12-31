@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BoxTeam, FlowPoint } from './types';
-import { LATE, STALL, alsoOf, capOf, chartOf, clockAt, clockNow, clockOf, duelsOf, factsOf, lateAt, leadersOf, leanOf, madeOf, periodIn, phaseOf, quartersAt, quartersOf, sourcesOf, step, withNow, type LiveState, type Reading, type SourceId } from './basket-live';
+import { LATE, STALL, alsoOf, benchOf, capOf, chartOf, clockAt, clockNow, clockOf, duelsOf, factsOf, lateAt, leadersOf, leanOf, madeOf, periodIn, phaseOf, quartersAt, quartersOf, sourcesOf, step, withNow, type LiveState, type Reading, type SourceId } from './basket-live';
 
 const read = (id: SourceId, a: number, b: number, at: number, per: number | null = 3): Reading => ({ id, a, b, at, status: '', per });
 const score = (s: LiveState) => `${s.pick!.a}-${s.pick!.b}`;
@@ -223,4 +223,11 @@ describe('los bloques del boxscore', () => {
     expect(leadersOf(t).map(p => p.name)).toEqual(['J1', 'J0']);
     expect(leadersOf(t).map(alsoOf)).toEqual([[{ value: 4, label: 'REB' }, { value: 3, label: 'AST' }], [{ value: 7, label: 'REB' }, { value: 1, label: 'AST' }]]);
   });
+});
+
+describe('los que no han jugado', () => {
+  const out = [{ name: 'Harris', reason: 'Decisión técnica' }, { name: 'Barnes', reason: 'No jugó' }, { name: 'Sochan', reason: 'Lesión: left knee' }];
+  const names = (inPlay: boolean) => { const b = benchOf(out, inPlay); return [b.waiting.map(x => x.name), b.out.map(x => x.name)]; };
+  it('en juego, quien no ha salido puede salir todavía; el lesionado no', () => expect(names(true)).toEqual([['Harris', 'Barnes'], ['Sochan']]));
+  it('terminado, no jugaron', () => expect(names(false)).toEqual([[], ['Harris', 'Barnes', 'Sochan']]));
 });

@@ -310,7 +310,7 @@ module.exports = { LEAGUES, games, roster, injuries, search, gamelog, teamLogs, 
 // fue (flow). at: cuándo se leyó. Antes las jugadas iban en otra petición con otro ritmo y la misma página enseñaba dos marcadores
 const inPlay = j => j?.header?.competitions?.[0]?.status?.type?.state === 'in';
 async function boxscore(lg, eventId) {
-  const url = `${site(lg)}/summary?event=${eventId}`, j = await getJSON(url, 15e3, { live: inPlay }), at = readAt(url); // las cifras de los jugadores en juego (líneas de «Tus apuestas»)
+  const url = `${site(lg)}/summary?event=${eventId}`, j = await getJSON(url, 8e3, { live: inPlay }), at = readAt(url); // las cifras de los jugadores en juego (líneas de «Tus apuestas»)
   const comps = j.header?.competitions?.[0]?.competitors || [];
   const toNum = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
   const teams = (j.boxscore?.players || []).map(t => {

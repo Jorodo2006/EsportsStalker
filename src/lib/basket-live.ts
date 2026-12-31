@@ -261,3 +261,11 @@ export function duelsOf(a: BoxTeam, b: BoxTeam): LiveDuel[] {
     return { label, a: x, b: y, win: x === y ? null : (low ? x < y : x > y) ? 'a' : 'b' };
   });
 }
+
+// ---------- los que no han jugado ----------
+// ESPN da a todo el que aún no ha salido como «decisión técnica» desde el primer minuto. En juego eso sólo dice que todavía no ha
+// entrado; los que tienen otro motivo (lesión, sanción…) sí se sabe que no juegan
+export function benchOf<T extends { reason: string }>(out: T[], inPlay: boolean): { waiting: T[]; out: T[] } {
+  const may = (o: T) => inPlay && /^(decisión técnica|no jugó)$/i.test(o.reason);
+  return { waiting: out.filter(may), out: out.filter(o => !may(o)) };
+}

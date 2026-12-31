@@ -12,16 +12,18 @@ import { BasketPlayerGameDialog } from '@/components/BasketPlayerGame';
 import { useBasketPhotos } from '@/components/Faces';
 import { PickAvatar } from '@/components/PickParts';
 import { Empty, ErrorBox, Loading, td, th } from '@/components/ui';
+import { benchOf } from '@/lib/basket-live';
 import { LiveBlocks } from './LiveBlocks';
 import { LiveFlow } from './LiveFlow';
 import { Late } from './parts';
 import { TeamHead } from '../NewsHead';
 
-// enabled: sin él se lee lo que ya haya, sin pedirlo (las demás pestañas de la ficha)
+// enabled: sin él se lee lo que ya haya, sin pedirlo. En juego, cada 10 s: ESPN guarda su respuesta 6 s, así que más seguido casi siempre
+// traería lo mismo. Al volver a la pestaña del navegador se pide al momento, que en segundo plano se para
 export const useBox = (game: BasketGame, enabled = true) => useQuery({
   enabled,
   queryKey: ['basket', 'box', game.id], queryFn: () => window.api.basket.boxscore(game.id),
-  refetchInterval: game.state === 'in' ? 20_000 : false, staleTime: game.state === 'post' ? 3600e3 : 15_000
+  refetchInterval: game.state === 'in' ? 10_000 : false, refetchOnWindowFocus: game.state === 'in', staleTime: game.state === 'post' ? 3600e3 : game.state === 'in' ? 5_000 : 15_000
 });
 
 const STAT_COLS: [keyof BoxTeam['totals'], string][] = [['min', 'MIN'], ['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST'], ['stl', 'ROB'], ['blk', 'TAP'], ['tov', 'PÉR'], ['fg', 'TC'], ['fg3', 'T3'], ['ft', 'TL'], ['pm', '+/-']];
@@ -70,6 +72,7 @@ function BoxTable({ team, game, color, onPick, focus }: { team: BoxTeam; game: B
     : byDefault;
   const click = (k: StatKey) => setSort(s => (!s || s.k !== k ? { k, dir: 'desc' } : s.dir === 'desc' ? { k, dir: 'asc' } : null));
   const top = Math.max(...list.map(p => p.pts));
+  const bench = benchOf(team.out ?? [], game.state === 'in');
   // Las fotos, de la plantilla del equipo (la misma consulta que su ficha)
   const photoOf = useBasketPhotos([{ league: game.league, id: team.id }]);
   return (
@@ -135,10 +138,15 @@ function BoxTable({ team, game, color, onPick, focus }: { team: BoxTeam; game: B
           </tbody>
         </table>
       </div>
-      {!!team.out?.length && (
+      {!!bench.waiting.length && (
         <div className="border-t border-zinc-800/60 px-4 py-2.5 text-xs leading-relaxed">
-          <span className="text-zinc-500">No jugaron: </span>
-          {team.out.map((o, i) => (
+          <span className="text-zinc-500">Aún no han jugado: </span><span className="text-zinc-300">{bench.waiting.map(o => o.name).join(' · ')}</span>
+        </div>
+      )}
+      {!!bench.out.length && (
+        <div className="border-t border-zinc-800/60 px-4 py-2.5 text-xs leading-relaxed">
+          <span className="text-zinc-500">{game.state === 'in' ? 'No juegan' : 'No jugaron'}: </span>
+          {bench.out.map((o, i) => (
             <span key={o.id || o.name}>{i > 0 && <span className="text-zinc-600"> · </span>}<span className="text-zinc-300">{o.name}</span> <span className="text-zinc-500">({o.reason.toLowerCase()})</span></span>
           ))}
         </div>

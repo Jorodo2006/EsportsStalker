@@ -164,7 +164,7 @@ vuelven a pedir.
   Terminado, la segunda se llama *Puntos*, porque ya no hay cuotas. Se abre en *Claves* o, en juego y terminado, en las estadísticas del
   partido; desde un aviso, una recomendación o «Tus apuestas», donde toca (`startView`).
 - En la lista, un partido en juego no lleva cuotas ni probabilidad: el lector deja de leerlo al empezar y las guardadas son de antes (en producción salía Portland a 1,34 perdiendo de 12 a falta de 2:26).
-- *Estadísticas* (`GET /api/basket/boxscore/:id`, se refresca cada 20 s en juego; trae también las jugadas, `flow`, y la hora de la
+- *Estadísticas* (`GET /api/basket/boxscore/:id`, se refresca cada 10 s en juego, en todas las pestañas de la ficha y al volver a la pestaña del navegador; trae también las jugadas, `flow`, y la hora de la
   lectura, `at`): *En directo* o *El partido*, *Equipos* y *H2H*. La primera son, en este orden, cómo va (`LiveFlow`), los que tiran
   del partido, cómo están tirando, los cinco duelos y de dónde salen los puntos (`LiveBlocks`), la tabla de cada equipo y los
   enfrentamientos de
@@ -200,7 +200,8 @@ vuelven a pedir.
   - Si los cuartos no suman el marcador, la diferencia va al cuarto en juego sólo si las dos fuentes van por el mismo; si no, se quedan
     como están.
   - Lo que va por detrás más de una actualización (`LATE`, 25 s desde el primer marcador al que no ha llegado, aunque se vaya moviendo) dice «Datos de las 20:14».
-  - El resumen de ESPN de un partido en juego no se sirve caducado (`live` de `remember`, `cache.js`): con 15 s de caché y una ficha que pregunta cada 20, cada respuesta era la de la vuelta anterior. Aun así, la tabla de jugadores de ESPN va a ratos unos segundos por detrás de su propio marcador: eso no se puede evitar, y por eso está el aviso.
+  - El resumen de ESPN de un partido en juego no se sirve caducado (`live` de `remember`, `cache.js`): con una caché algo más corta que lo que tarda la ficha en volver a preguntar (hoy 8 s y 10 s), cada respuesta era la de la vuelta anterior. Aun así, la tabla de jugadores de ESPN va a ratos unos segundos por detrás de su propio marcador: eso no se puede evitar, y por eso está el aviso. No lo bajes de 10 s: ESPN guarda su respuesta 6 s (`max-age=6`).
+  - En juego, quien no ha salido va en «Aún no han jugado» (`benchOf` de `basket-live.ts`): ESPN lo da como «decisión técnica» desde el primer minuto. «No juegan», sólo con otro motivo.
   - «De dónde salen los puntos» enseña los puntos y aparte las canastas («15 pts», «5 triples»; `madeOf`): «15 triples» se leía como 15 metidos.
   - Los puntos de dos son (TC − T3) × 2; si con triples y libres no suman los puntos del boxscore, ese bloque no sale. En pérdidas gana el
     que tiene menos; con empate, los dos en blanco, y con 0-0 la barra va gris.

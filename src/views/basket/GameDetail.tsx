@@ -62,8 +62,8 @@ export function GameDetail({ game, at, injuries, from, onClose }: { game: Basket
   const openTab = (id: GameTab) => setView(last.current[id] ?? tabs.find(t => t.id === id)!.views[0][0]);
 
   const odds = useBasketOdds(game);
-  // El marcador de toda la ficha. En las demás pestañas no se pide nada más: manda el de la lista
-  const live = useLiveGame(game, at, useBox(game, st !== 'pre' && view === 'box').data, view === 'box');
+  // El marcador de toda la ficha. En juego se pide en todas las pestañas (cada 10 s); terminado, sólo en Estadísticas
+  const live = useLiveGame(game, at, useBox(game, st === 'in' || st === 'post' && view === 'box').data, view === 'box');
   const [player, setPlayer] = useState<Picked | null>(from?.who ? pickedOf(from) : null);
   const [teamPick, setTeamPick] = useState<BasketPick | null>(from && !from.who ? from : null);
   // El jugador del aviso, por su nombre en la plantilla (la clave del comparador sólo lleva el nombre), con ese mercado y esa línea
