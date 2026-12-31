@@ -187,10 +187,15 @@
   .bk-hero-cara { height: 84px; }
   .bk-hero-esc { width: 48px; height: 48px; }
   .bk-hero-nom { font-size: 20px; }
+  /* En estrecho el nombre se parte en líneas antes que perder el apellido */
+  .bk-hero-nom > span:first-child { display: -webkit-box; white-space: normal; overflow-wrap: anywhere; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
   .bk-hero-sub { display: -webkit-box; white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .bk-hero-lado { flex-basis: 100%; }
   .bk-hero .ui-forma > span { width: 20px; height: 20px; }
   .bk-hero-pie { grid-template-columns: repeat(var(--n-sm), minmax(0, 1fr)); }
+  /* De 3 en 3 (CabeceraFicha): la última ocupa lo que quede de su fila, sin dejar un hueco */
+  .bk-hero-pie.tres > .bk-hero-dato:last-child:nth-child(3n + 2) { grid-column: span 2; }
+  .bk-hero-pie.tres > .bk-hero-dato:last-child:nth-child(3n + 1) { grid-column: span 3; }
   .bk-hero-dato { padding: 7px 3px 8px; }
   .bk-hero-dato small { font-size: 10.5px; }
   .bk-hero-dato b { font-size: 17px; }

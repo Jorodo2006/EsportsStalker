@@ -3,20 +3,20 @@
 // 'atp|max wiskandt'), porque los de los Challenger llegan de LiveScore sin el id de ESPN; los de los Challenger van como 'atp'.
 // - Las que sube un administrador desde Tenis → Jugadores (origen 'subida') mandan sobre todo y las sirve este servicio.
 // - Luego las de SofaScore (origen 'sofascore', sofascore.js), que un administrador trae con el marcador; también las sirve este servicio.
-// - Si no, la de ESPN (los que tienen id de ESPN y retrato) o la de su artículo de Wikipedia (Wikimedia Commons, licencias libres),
-//   que se buscan solas poco a poco (encolar): Wikipedia corta enseguida si se le piden muchas seguidas.
+// - Si no, la de ESPN (los que tienen id de ESPN y retrato), que se busca sola poco a poco (encolar). Las de Wikipedia no, desde el
+//   31-12-2026 (decisión de Hugo): eran fotos de partido, cada una con su fondo, y desentonaban con las demás. Sin foto, las iniciales.
 // - 'ninguna': se buscó y no hay (se vuelve a mirar a los REBUSCAR_DIAS) o, con por, la quitó un administrador (no se vuelve a buscar).
 // De SofaScore o de la web de la ATP no: sus fotos tienen derechos y sus webs no dejan entrar a programas (AGENTS.md, regla 1).
 const { query } = require('../../shared/db');
 const { fail } = require('../../shared/service');
-const { espnUrl, fromWikipedia } = require('./photos');
+const { versionDe } = require('../../shared/recorte');
+const { espnUrl } = require('./photos');
 
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const claveDe = (tour, name) => `${tour === 'wta' ? 'wta' : 'atp'}|${norm(name)}`;
 const MAX_BYTES = 600e3;
 const REBUSCAR_DIAS = 30;
-const PAUSA = 3000; // entre dos preguntas a Wikipedia: con 1,5 s cortaba (429) a las pocas decenas
-const ESPERA_429 = 10 * 60e3; // si corta, se espera y se sigue
+const PAUSA = 1000; // entre dos preguntas a ESPN: sin prisa, que la primera vez son cientos
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- Puro (pruebas en server/test/fotos-tenis.test.js) ----------
@@ -24,12 +24,12 @@ const pausa = ms => new Promise(r => setTimeout(r, ms));
 // Lo que se enseña de una fila: la dirección de la foto (la subida, servida aquí, con su versión para que el navegador no guarde la
 // vieja) o null si no hay
 const guardada = r => r.origen === 'subida' || r.origen === 'sofascore';
-const urlDe = r => (!r || r.origen === 'ninguna' ? null : guardada(r) ? `/api/tennis/foto/${encodeURIComponent(r.clave)}?v=${new Date(r.updated_at).getTime()}` : r.url || null);
+const urlDe = r => (!r || r.origen === 'ninguna' ? null : guardada(r) ? `/api/tennis/foto/${encodeURIComponent(r.clave)}?v=${versionDe(r.updated_at)}` : r.url || null);
 
 // La foto de la ficha de un jugador, la misma que en Jugadores: { photo, photoFrom } (photoFrom: el crédito que sale debajo de las
 // estadísticas), o null si allí aún no tiene ninguna y vale la de siempre (photos.js). La quitada por un administrador: sin foto,
 // aunque ESPN la tenga
-const CREDITO = { espn: 'ESPN', wikipedia: 'Wikipedia', sofascore: 'SofaScore', subida: '' };
+const CREDITO = { espn: 'ESPN', sofascore: 'SofaScore', subida: '' };
 function fichaDe(r) {
   if (!r || (r.origen === 'ninguna' && !r.por)) return null;
   const photo = urlDe(r);
@@ -72,8 +72,8 @@ async function conFotos(list) {
   });
 }
 
-// La búsqueda por detrás: de uno en uno, con PAUSA entre las de Wikipedia (unas 1.900 la primera vez: hora y media larga). Si
-// Wikipedia corta (429), se espera ESPERA_429 y se sigue con el mismo
+// La búsqueda por detrás: de uno en uno, con PAUSA tras cada pregunta a ESPN. Los que no tienen id de ESPN (los de los Challenger) no
+// preguntan nada: se quedan sin foto hasta que un administrador traiga la de SofaScore o la suba
 const cola = new Map();
 let trabajando = false;
 function encolar(list) {
@@ -86,27 +86,19 @@ async function trabajar() {
     while (cola.size) {
       const [clave, p] = cola.entries().next().value;
       cola.delete(clave);
-      let v = null;
-      try {
-        if (/^\d+$/.test(String(p.espnId || ''))) {
+      let v = { origen: 'ninguna', url: null };
+      if (/^\d+$/.test(String(p.espnId || ''))) {
+        try {
           const h = await fetch(espnUrl(p.espnId), { method: 'HEAD', signal: AbortSignal.timeout(8e3) });
           if (h.ok) v = { origen: 'espn', url: espnUrl(p.espnId) };
-        }
-        if (!v) {
-          const w = await fromWikipedia(p.name);
-          v = w.url ? { origen: 'wikipedia', url: w.url } : { origen: 'ninguna', url: null };
+          else if (h.status !== 404 && h.status !== 403) throw new Error(`ESPN respondió ${h.status}`);
+        } catch (e) {
+          // Sin respuesta no se apunta como «no hay»: se vuelve a pedir la próxima vez que salga
+          console.error('[tennis] foto de', p.name, e.message);
           await pausa(PAUSA);
-        }
-      } catch (e) {
-        if (/429/.test(e.message)) {
-          console.warn(`[tennis] fotos: Wikipedia corta (429); se sigue en ${ESPERA_429 / 60e3} min con ${cola.size + 1} por buscar`);
-          cola.set(clave, p); // vuelve a la cola
-          await pausa(ESPERA_429);
           continue;
         }
-        console.error('[tennis] foto de', p.name, e.message);
         await pausa(PAUSA);
-        continue;
       }
       // Una subida o una quitada a mano mientras tanto no se pisa
       await query(`INSERT INTO tennis.fotos (clave, nombre, origen, url) VALUES ($1, $2, $3, $4)
@@ -128,7 +120,7 @@ async function subir({ tour, name, image }, por) {
   return { clave, photo: urlDe(rows[0]), photoFrom: 'subida' };
 }
 
-// Quitar la foto (la subida o una de Wikipedia que no es suya): se queda sin foto y no se vuelve a buscar sola
+// Quitar la foto (la subida, la de SofaScore o la de ESPN, si no es suya): se queda sin foto y no se vuelve a buscar sola
 async function quitar({ tour, name }, por) {
   const nombre = String(name || '').trim().slice(0, 80);
   if (!nombre) throw fail('Falta el jugador');

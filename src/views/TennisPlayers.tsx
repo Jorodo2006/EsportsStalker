@@ -1,5 +1,5 @@
 // Tenis · Jugadores: rankings de la ATP y la WTA hasta el 1000 (server/services/tennis/ranking.js), con buscador, subida o bajada
-// de cada jugador, sus puntos y su foto (tennis/fotos.js: la de ESPN, la de Wikipedia, la de SofaScore que traiga un administrador
+// de cada jugador, sus puntos y su foto (tennis/fotos.js: la de ESPN, la de SofaScore que traiga un administrador
 // con el marcador (SofascorePanel, común con fútbol y MMA; tennis/sofascore.js) o la que suba él, que aquí ve los botones para subirla, pegar su enlace de
 // SofaScore o quitarla; esas fotos salen también en las tarjetas del canal de Telegram). Al pulsar un jugador se abre
 // su ficha: la de ESPN o, del 151 de la ATP en adelante, la de TennisMyLife; las de la WTA fuera del top 150 de ESPN no tienen
@@ -54,9 +54,9 @@ export default function TennisPlayers() {
           {isAdmin && (
             <>
               <p className="mb-3 text-xs text-zinc-500">
-                <span className="tnum">{withPhoto}</span> de <span className="tnum">{all.length}</span> con foto. Las que faltan se buscan solas en ESPN y
-                Wikipedia poco a poco; tráelas de SofaScore con el marcador, pega su enlace o súbela con la cámara de su fila (también salen en las
-                tarjetas del canal de Telegram).
+                <span className="tnum">{withPhoto}</span> de <span className="tnum">{all.length}</span> con foto. ESPN sólo tiene unas pocas: tráelas de SofaScore
+                con el marcador, pega su enlace o súbela con la cámara de su fila (también salen en las tarjetas del canal de Telegram). Sin foto, las
+                iniciales.
               </p>
               <SofascorePanel sport="tennis" />
             </>

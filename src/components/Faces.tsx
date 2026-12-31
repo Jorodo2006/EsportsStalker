@@ -1,8 +1,8 @@
 // Las fotos de los jugadores en las listas: Tus apuestas, el marcador de baloncesto, las alineaciones y los goles de fútbol, los
 // partidos de tenis y los rankings. Cada deporte con su fuente y una petición por lista como mucho, no una por jugador:
 // - baloncesto: las plantillas de los dos equipos, con la misma clave que la ficha de equipo y MatchFaces (si ya están, no se piden);
-// - fútbol: en lote (POST /api/football/photos, 60 por petición). Las que aún no conoce las busca en Wikipedia por detrás, de una en
-//   una, así que se vuelve a preguntar cada 20 s, 10 veces como mucho;
+// - fútbol: en lote (POST /api/football/photos, 60 por petición). Las que aún no conoce las mira en ESPN por detrás, así que se vuelve
+//   a preguntar cada 20 s, 10 veces como mucho;
 // - tenis: en lote (POST /api/tennis/fotos). Mientras se busca la suya, el retrato de ESPN si el jugador tiene id de ESPN;
 // - MMA: ya viene en cada luchador (photo);
 // - LoL: las de lolesports por el nombre de invocador (GET /api/esports/player-photos).
@@ -15,8 +15,8 @@ export const normName = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, ''
 const https = (u?: string | null) => (u && /^https:\/\//.test(u) ? u : undefined);
 const uniq = <T,>(xs: T[], key: (x: T) => string) => [...new Map(xs.map(x => [key(x), x])).values()].sort((a, b) => key(a).localeCompare(key(b)));
 const chunks = <T,>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
-// Volver a preguntar mientras quede alguna por buscar (null), cada 20 s y 10 veces como mucho: la cola de Wikipedia va de 2 en 2 o
-// de 3 en 3 s, y si corta (429) es mejor dejarlo para la próxima vez que se abra la pantalla
+// Volver a preguntar mientras quede alguna por buscar (null), cada 20 s y 10 veces como mucho: si ESPN no ha contestado, mejor dejarlo
+// para la próxima vez que se abra la pantalla
 const again = (q: { state: { data?: Record<string, unknown>; dataUpdateCount: number } }) => (Object.values(q.state.data ?? {}).some(v => v === null) && q.state.dataUpdateCount < 10 ? 20_000 : false);
 
 // Baloncesto: de(liga, { id, name }) da su foto y el id de su equipo, por el id del jugador en su liga o, si no cuadra (otra fuente),

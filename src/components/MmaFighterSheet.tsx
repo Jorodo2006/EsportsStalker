@@ -1,18 +1,16 @@
 // Ficha de un luchador: récord, Elo del modelo, racha y sus últimos combates (los de UFC, PFL y WOW desde 2016). Los de ESPN no
-// traen el método de cada victoria, así que ese dato sólo sale en los de WOW. Arriba, la cabecera de las fichas de baloncesto (las
-// clases bk-hero de basket/moderno.css) con su color: el de su lado si se abre desde un combate (rojo el primero, azul el segundo)
-// y, si no, el rojo de la app
-import { useState, type CSSProperties } from 'react';
+// traen el método de cada victoria, así que ese dato sólo sale en los de WOW. Arriba, la cabecera de las fichas (CabeceraFicha, la
+// misma que la del tenista) con su color: el de su lado si se abre desde un combate (rojo el primero, azul el segundo) y, si no, el
+// rojo de la app
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/format';
-import { sized } from '@/lib/img';
-import { initialsOf } from '@/lib/initials';
 import { mmaColor, type MmaSide } from '@/lib/mma-colors';
 import type { MmaFighterCard } from '@/lib/types';
 import { Badge, Empty, ErrorBox, Loading, td, th } from './ui';
 import { Panel } from './viz';
 import { mmaPhoto } from './Faces';
+import { CabeceraFicha } from './CabeceraFicha';
 import { METHOD_ES } from './mma';
 import '@/views/basket/moderno.css';
 
@@ -24,7 +22,6 @@ const CHIP: Record<string, { tone: 'success' | 'danger' | 'neutral'; text: strin
 };
 
 function Hero({ c, side }: { c: MmaFighterCard; side?: MmaSide }) {
-  const color = mmaColor(side), photo = mmaPhoto(c), [broken, setBroken] = useState(false), face = !!photo && !broken;
   const m = c.stats.methods;
   const stats = [
     { label: 'Elo del modelo', value: c.rating ? Math.round(c.rating.elo) : '–', sub: c.rating ? `${c.rating.fights} combates` : 'sin historial', title: 'Calculado con los combates de UFC, PFL y WOW desde 2016. 1500 es el punto de partida.' },
@@ -32,23 +29,8 @@ function Hero({ c, side }: { c: MmaFighterCard; side?: MmaSide }) {
     { label: 'Racha', value: c.stats.streak === 0 ? '–' : `${Math.abs(c.stats.streak)} ${c.stats.streak > 0 ? 'G' : 'P'}`, sub: c.stats.streak > 0 ? 'victorias seguidas' : c.stats.streak < 0 ? 'derrotas seguidas' : '' },
     ...(m ? [{ label: 'Por KO/TKO', value: m.ko }, { label: 'Por sumisión', value: m.sub }, { label: 'Por decisión', value: m.dec }] : [{ label: 'Victorias por', value: '–', sub: 'sin método en ESPN' }])
   ];
-  return (
-    <div className="bk-nh-caja">
-      <section className="bk-hero" style={{ background: `linear-gradient(100deg, ${color.bg}, color-mix(in srgb, ${color.bg} 35%, #18181c) 80%)` }}>
-        <div className={cn('bk-hero-top', face && 'con-cara')}>
-          {face ? <img className="bk-hero-cara" src={sized(photo, 120)} alt="" decoding="async" onError={() => setBroken(true)} />
-            : <span className="bk-hero-esc place-items-center rounded-full bg-black/25 text-xl font-extrabold text-white/70">{initialsOf(c.name || '?')}</span>}
-          <div className="bk-hero-txt">
-            <h1 className="bk-hero-nom"><span>{c.name || 'Luchador'}</span></h1>
-            <div className="bk-hero-sub">Récord {c.record || '–'}{c.stats.fights ? ` · ${c.stats.fights} combates en el historial` : ''}</div>
-          </div>
-        </div>
-        <div className="bk-hero-pie" style={{ '--n': stats.length, '--n-sm': stats.length > 4 ? 3 : stats.length } as CSSProperties}>
-          {stats.map(s => <div key={s.label} className="bk-hero-dato" title={s.title}><small>{s.label}</small><b>{s.value}</b>{s.sub != null && s.sub !== '' && <small>{s.sub}</small>}</div>)}
-        </div>
-      </section>
-    </div>
-  );
+  return <CabeceraFicha color={mmaColor(side).bg} photo={mmaPhoto(c)} name={c.name || 'Luchador'} stats={stats}
+    sub={<>Récord {c.record || '–'}{c.stats.fights ? ` · ${c.stats.fights} combates en el historial` : ''}</>} />;
 }
 
 export function MmaFighterSheet({ id, side, backLabel = 'Luchadores', onBack, onFighter }: { id: string; side?: MmaSide; backLabel?: string; onBack: () => void; onFighter: (id: string) => void }) {

@@ -21,7 +21,7 @@ const textos = require('./textos');
 const est = require('./estadisticas');
 const tarjetas = require('./tarjetas');
 const bloque = require('./bloque');
-const recorte = require('./recorte');
+const recorte = require('../../../shared/recorte');
 const telegram = require('./telegram');
 const caras = require('./caras');
 const fotos = require('./fotos');
@@ -30,8 +30,8 @@ const client = require('../../../shared/client');
 const FLYERS = path.join(__dirname, 'flyers');
 const FLYER_NOMBRES = fs.readdirSync(FLYERS).filter(f => f.endsWith('.mp4')).map(f => f.slice(0, -4));
 // Las fotos y escudos sólo de los servidores de imágenes que ya usa la app (los mismos que predictions.js), con o sin parámetros
-// detrás: las de Wikipedia llegan desde diciembre de 2026 con ?utm_source=… y se quedaban fuera (tarjeta sin la foto del tenista)
-const IMAGEN = /^https:\/\/(?:a\.espncdn\.com|media-cdn\.incrowdsports\.com|media-cdn\.cortextech\.io|(?:upload|thumb)\.wikimedia\.org)\/[^\s?#]{1,300}(?:\?[^\s#]{1,300})?$/i;
+// detrás. Wikimedia ya no, desde el 31-12-2026: no se usan fotos de Wikipedia (tennis/fotos.js)
+const IMAGEN = /^https:\/\/(?:a\.espncdn\.com|media-cdn\.incrowdsports\.com|media-cdn\.cortextech\.io)\/[^\s?#]{1,300}(?:\?[^\s#]{1,300})?$/i;
 // Las fotos de tenistas subidas por un administrador (tennis/fotos.js), del servicio de tenis por la red de Docker
 const SUBIDA = new RegExp(`^${client.URLS.tennis.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/api/tennis/foto/[^\\s/#?&]{1,120}(\\?v=\\d+)?$`);
 // Las de SofaScore de los luchadores (mma/sofascore.js), del servicio de MMA

@@ -3,7 +3,7 @@
 // - jugador de baloncesto: su foto (plantilla del equipo) y los escudos de los dos equipos;
 // - tenis y MMA: la foto del jugador o luchador elegido (en los mercados de los dos, las dos fotos);
 // - el resto: los escudos de los dos equipos.
-// Devuelve las direcciones; se descargan al pintar la tarjeta y sólo de ESPN, la Euroliga, Wikimedia, las fotos de tenistas subidas
+// Devuelve las direcciones; se descargan al pintar la tarjeta y sólo de ESPN, la Euroliga, las fotos de tenistas subidas
 // al servicio de tenis (IMAGEN de canal.js) y las que pone un administrador desde la bandeja (canal/fotos.js, que mandan). null si
 // no hay nada. faltan: los jugadores o luchadores de la apuesta que se quedan sin foto, para que la bandeja deje ponérsela
 // ({ deporte, nombre, tour? }). cargable(url): si la tarjeta podrá descargar esa foto (canal.js); la que no se descarga (un
@@ -62,7 +62,7 @@ function dosLadosCara(a, b, out, foto) {
   }
   return foto(a) && foto(b) ? { escudos: [foto(a), foto(b)], equipos: [a.name, b.name] } : null;
 }
-// La foto de un tenista: la de Tenis → Jugadores (la subida por un administrador, la de ESPN o la de Wikipedia; tennis/fotos.js), por
+// La foto de un tenista: la de Tenis → Jugadores (la subida por un administrador, la de SofaScore o la de ESPN; tennis/fotos.js), por
 // su nombre, que es lo único que traen los de los Challenger. La subida llega con su camino en el servicio de tenis
 async function fotoTenista(tour, p) {
   if (!p?.name || /\//.test(p.name)) return null; // los dobles no

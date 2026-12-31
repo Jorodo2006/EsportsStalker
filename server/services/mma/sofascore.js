@@ -6,6 +6,7 @@
 // tenista. Mandan sobre las de ESPN y WOW: conFotos las pone en todo lo que devuelve el servicio
 const { query } = require('../../shared/db');
 const { fail } = require('../../shared/service');
+const { versionDe } = require('../../shared/recorte');
 const S = require('../../shared/sofascore');
 
 const ENLACE = /sofascore\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?mma\/fighter\/([a-z0-9-]+)\/(\d{1,10})(?:[/?#]|$)/i;
@@ -18,7 +19,7 @@ async function cargarIndice() {
   indice.clear();
   for (const r of rows) indice.set(r.id, new Date(r.updated_at).getTime());
 }
-const fotoPropia = id => (id != null && indice.has(String(id)) ? `/api/mma/foto/${encodeURIComponent(id)}?v=${indice.get(String(id))}` : null);
+const fotoPropia = id => (id != null && indice.has(String(id)) ? `/api/mma/foto/${encodeURIComponent(id)}?v=${versionDe(indice.get(String(id)))}` : null);
 
 // Pone la foto de SofaScore en cada luchador de una respuesta del servicio (combates, cartelera, ranking, ficha): todo objeto con id,
 // nombre y foto. Cambia el objeto (también el de la caché, que así ya la lleva) y lo devuelve. La que tenía (ESPN, WOW) se guarda aparte,
@@ -83,7 +84,7 @@ async function lista(q) {
   const { rows } = await query('SELECT id, nombre, updated_at FROM mma.fotos ORDER BY updated_at DESC, nombre');
   const busca = S.norm(q || '');
   const fotos = rows.filter(r => !busca || S.norm(r.nombre).includes(busca)).slice(0, 60)
-    .map(r => ({ id: r.id, nombre: r.nombre, equipo: '', url: `/api/mma/foto/${encodeURIComponent(r.id)}?v=${new Date(r.updated_at).getTime()}` }));
+    .map(r => ({ id: r.id, nombre: r.nombre, equipo: '', url: `/api/mma/foto/${encodeURIComponent(r.id)}?v=${versionDe(r.updated_at)}` }));
   return { total: rows.length, fotos };
 }
 

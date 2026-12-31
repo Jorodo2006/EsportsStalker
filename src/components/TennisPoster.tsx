@@ -1,8 +1,8 @@
 // El cartel de un partido de tenis (tenis.css): la pista vista desde arriba, del color de su superficie (dura, tierra o hierba; sin saberla, gris),
 // con la red en medio y cada jugador en su campo, frente a frente. En la cápsula de la red, la hora o los sets; en la franja de abajo, la bandera,
 // el apellido, el puesto y los juegos de cada set. Una sola pieza para la columna del partido elegido y, con big, la cabecera de la ficha. Se
-// adapta a su caja (consultas de contenedor), no a la pantalla. Las fotos son de fuentes distintas (ESPN, SofaScore, Wikipedia, subidas a mano):
-// por eso van en un círculo y no recortadas como en MMA. Sin foto, las iniciales; los dobles, las banderas de la pareja
+// adapta a su caja (consultas de contenedor), no a la pantalla. Las fotos son de fuentes distintas (ESPN, SofaScore, subidas a mano): por eso
+// van en un círculo oscuro, como en la tarjeta de Telegram, y no recortadas como en MMA. Sin foto, las iniciales; los dobles, las banderas de la pareja
 import { useState, type ReactNode } from 'react';
 import { cn } from '@/lib/format';
 import { sized } from '@/lib/img';

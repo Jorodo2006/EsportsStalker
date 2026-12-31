@@ -126,7 +126,6 @@ export function PlayerStatsDialog({ sel, matchId, shots, live, onClose }: { sel:
           {pic ? (
             <span className="relative shrink-0">
               <img loading="lazy" decoding="async" src={sized(pic, 96)} alt={p.name} onError={() => setBroken(true)} className="h-20 w-20 rounded-xl bg-zinc-900 object-cover object-top ring-1 ring-white/15 sm:h-24 sm:w-24" />
-              {photo.data?.from === 'Wikipedia' && <span className="absolute bottom-1 right-1 rounded bg-black/60 px-1 text-[9px] text-zinc-300">Wikipedia</span>}
             </span>
           ) : (
             <span className="grid h-20 w-20 shrink-0 place-items-center rounded-xl text-3xl font-bold ring-1 ring-white/15 tnum sm:h-24 sm:w-24" style={{ background: sel.fill, color: sel.ink }}>{p.number}</span>

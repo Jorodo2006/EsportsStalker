@@ -18,7 +18,7 @@ import { Card } from './MatchHeader';
 
 // ---------- alineaciones ----------
 // El campo entero con los dos onces: en horizontal desde lg (local a la izquierda) y en vertical por debajo (local abajo).
-// Cada jugador es un círculo del color de su equipo con su foto (ESPN o Wikipedia, en lote: components/Faces.tsx) y el dorsal en
+// Cada jugador es un círculo del color de su equipo con su foto (SofaScore o ESPN, en lote: components/Faces.tsx) y el dorsal en
 // la esquina, y el apellido debajo. ESPN casi no tiene fotos de futbolistas, así que el que no tiene foto lleva el dorsal en grande en
 // el mismo círculo: nunca un hueco. Encima, lo que hizo en el partido (goles, tarjetas y el minuto en que lo cambiaron), sacado del
 // resumen.

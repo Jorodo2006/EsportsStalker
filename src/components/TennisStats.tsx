@@ -54,7 +54,8 @@ const dr = (v: number | null) => (v == null ? '–' : v.toFixed(2).replace('.', 
 // El circuito como se lee: «Challenger» (sus jugadores se comparan con la media de los Challenger)
 export const tourLabel = (t: SheetTour) => (t === 'challenger' ? 'Challenger' : t.toUpperCase());
 
-export function TennisStatsPanel({ tour, id, name, photo, credit }: { tour: SheetTour; id: string; name: string; photo: string; credit?: string }) {
+// La foto va en la cabecera de la ficha (CabeceraFicha, TennisPlayerSheet.tsx); aquí, las cifras a todo el ancho
+export function TennisStatsPanel({ tour, id, name, credit }: { tour: SheetTour; id: string; name: string; credit?: string }) {
   const q = useTennisStats(tour, id);
   const [key, setKey] = useState<string>();
   const [pick, setPick] = useState<Pick>('all');
@@ -87,20 +88,18 @@ export function TennisStatsPanel({ tour, id, name, photo, credit }: { tour: Shee
         ]} />
         <TvTabs value={p.key} onChange={setKey} items={s.periods.map(x => ({ value: x.key, label: x.label }))} />
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)]">
-        <TvPortrait name={name} photo={photo} side="left" heroLabel="Ratio de dominio" hero={dr(score)} lead={score != null && score > 1} heroTitle={DR_TITLE} />
-        <div className="min-w-0 md:border-l md:border-white/10">
-          <KpiStrip className="border-b border-white/10" items={[
-            { label: 'Victorias', value: p1(b.winPct), sub: `${b.won}-${b.lost}` },
-            { label: 'Juegos ganados', value: p1(b.gamesPct), sub: `${n0(b.gamesWon)} - ${n0(b.gamesLost)}` },
-            { label: 'Puntos ganados', value: p1(b.totalPtsPct), sub: delta('totalPtsPct') },
-            { label: 'Aces por partido', value: n1(b.acesPerMatch), sub: `${n0(b.aces)} en total` }
-          ]} />
-          {dim && <p className="px-3 pt-1.5 text-xs text-amber-300">Sólo {b.matches} partidos con este filtro: los porcentajes dicen poco.</p>}
-          <div className="grid grid-cols-1 2xl:grid-cols-2 xl:divide-x xl:divide-white/10">
-            <div className="pb-2"><TvBand>Saque</TvBand>{heads}{SERVE.map(row)}<div className="mt-2"><TvBand>Balance · ganados / perdidos</TvBand></div>{count('Partidos', { won: b.won, lost: b.lost })}{count('Sets', { won: b.setsWon, lost: b.setsLost })}{count('Juegos', { won: b.gamesWon, lost: b.gamesLost })}{count('Tie-breaks', { won: b.tbWon, lost: b.tbLost })}</div>
-            <div className="pb-2"><TvBand>Resto</TvBand>{heads}{RETURN.map(row)}{!!rivals.length && <><div className="mt-2"><TvBand>{`Por rival y torneo · ${p.label}`}</TvBand></div>{rivals.map(([l, r]) => count(l, r))}</>}</div>
-          </div>
+      <div className="min-w-0">
+        <KpiStrip className="border-b border-white/10" items={[
+          { label: 'Victorias', value: p1(b.winPct), sub: `${b.won}-${b.lost}` },
+          { label: 'Juegos ganados', value: p1(b.gamesPct), sub: `${n0(b.gamesWon)} - ${n0(b.gamesLost)}` },
+          { label: 'Puntos ganados', value: p1(b.totalPtsPct), sub: delta('totalPtsPct') },
+          { label: 'Aces por partido', value: n1(b.acesPerMatch), sub: `${n0(b.aces)} en total` },
+          { label: 'Ratio de dominio', value: dr(score), sub: score == null ? '' : score > 1 ? 'gana más de lo que cede' : 'cede más de lo que gana', title: DR_TITLE }
+        ]} />
+        {dim && <p className="px-3 pt-1.5 text-xs text-amber-300">Sólo {b.matches} partidos con este filtro: los porcentajes dicen poco.</p>}
+        <div className="grid grid-cols-1 2xl:grid-cols-2 xl:divide-x xl:divide-white/10">
+          <div className="pb-2"><TvBand>Saque</TvBand>{heads}{SERVE.map(row)}<div className="mt-2"><TvBand>Balance · ganados / perdidos</TvBand></div>{count('Partidos', { won: b.won, lost: b.lost })}{count('Sets', { won: b.setsWon, lost: b.setsLost })}{count('Juegos', { won: b.gamesWon, lost: b.gamesLost })}{count('Tie-breaks', { won: b.tbWon, lost: b.tbLost })}</div>
+          <div className="pb-2"><TvBand>Resto</TvBand>{heads}{RETURN.map(row)}{!!rivals.length && <><div className="mt-2"><TvBand>{`Por rival y torneo · ${p.label}`}</TvBand></div>{rivals.map(([l, r]) => count(l, r))}</>}</div>
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-3 py-1.5 text-[11px] text-zinc-400">
@@ -207,7 +206,7 @@ export function TennisCompare({ tour, a, b, tournament, city }: { tour: SheetTou
         <TvPortrait name={b.name} photo={fb.data?.photo} side="right" heroLabel="Ratio de dominio" hero={dr(dy)} lead={dx != null && dy != null && dy > dx} heroTitle={DR_TITLE} />
       </div>
       <p className="flex flex-wrap justify-between gap-2 border-t border-white/10 px-3 py-1.5 text-[11px] text-zinc-400">
-        <span>{sourceLine(qa.data)}{[fa.data?.photoFrom, fb.data?.photoFrom].includes('Wikipedia') ? ' Fotos: ESPN y Wikipedia.' : ''}</span>
+        <span>{sourceLine(qa.data)}</span>
         {(x.matches < MIN || y.matches < MIN) && <span className="text-amber-300">Menos de {MIN} partidos con este filtro: dice poco.</span>}
       </p>
     </TvFrame>

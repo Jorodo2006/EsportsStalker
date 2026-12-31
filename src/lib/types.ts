@@ -538,7 +538,7 @@ export interface TennisPoints { a: string; b: string; server: 'a' | 'b' | null; 
 // su foto (tennis/fotos.js); photoFrom 'subida' si la subió un administrador
 export interface TennisRank {
   rank: number; previous: number | null; points: number; trend: string; id: string; name: string; short: string; flag: string; country: string;
-  approx?: string; profile?: 'atp' | 'wta' | 'challenger' | null; clave?: string; photo?: string | null; photoFrom?: 'subida' | 'sofascore' | 'espn' | 'wikipedia' | null;
+  approx?: string; profile?: 'atp' | 'wta' | 'challenger' | null; clave?: string; photo?: string | null; photoFrom?: 'subida' | 'sofascore' | 'espn' | null;
 }
 export interface TennisPhotoResult { clave: string; photo: string | null; photoFrom: 'subida' | 'sofascore' | null }
 // equipos: los de fútbol que se reconocieron en la página. yaEstaban: emparejados que no se bajan (ya tenían esa foto, o se quitó o se
@@ -995,7 +995,7 @@ export interface Api {
     news(teams: string[]): Promise<NewsItem[]>;
     // Estadísticas de un jugador en un partido (API core de ESPN), { nombre de ESPN: valor }
     playerStats(match: string, team: string, player: string): Promise<Record<string, number>>;
-    // Foto del jugador: ESPN o, si no tiene, Wikipedia; url vacía si no hay
+    // Foto del jugador: la de SofaScore o la de ESPN; url vacía si no hay
     photo(id: string, name: string, team: string): Promise<{ url: string; from: string }>;
     // Las de una alineación entera: null en las que aún se están buscando (hay que volver a preguntar)
     photos(players: { id: string; name: string; team: string }[]): Promise<Record<string, { url: string; from: string } | null>>;
@@ -1013,7 +1013,7 @@ export interface Api {
     picksMatch(id: string, date: string, book?: string, part?: 'players'): Promise<{ rows: FootballLineRow[]; players: FootballComboLeg[]; teams: FootballPlanTeams | null }>; // las líneas de un partido, para su plan (pide cuenta); part: sólo las de jugador, que tardan
     picksCombos(date: string, book?: string): Promise<FootballComboLeg[]>; // las líneas de jugador del día, para las combinadas (pide cuenta)
     // Fotos de SofaScore (sólo administradores): lo que copia el marcador en la página de un equipo (server/services/football/sofascore.js),
-    // las guardadas y quitar una (vuelve la de ESPN o Wikipedia)
+    // las guardadas y quitar una (vuelve la de ESPN, si tiene)
     sofascoreImport(texto: string): Promise<SofascoreImport>;
     sofascoreStatus(): Promise<SofascoreStatus>;
     sofascoreFotos(q: string): Promise<SofascoreFotos>;

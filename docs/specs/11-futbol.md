@@ -124,15 +124,15 @@ ahí cada liga nueva). Ninguna de las dos se ha podido comprobar con la casa: si
   del que tira) y van en `shots` del detalle. En Estadísticas, `MatchShotMap`: el campo entero, cada equipo en el lado de
   su nombre. Gol en el acento de la app, parado en blanco, fuera sólo el borde, bloqueado en gris; de cabeza, cuadrado.
   Entran con una animación (`shot-line`, `shot-mark` en `src/index.css`), que se quita con "reducir movimiento".
-- Fotos de jugadores (`server/services/football/photos.js`, `GET /api/football/photo?id=&name=&team=`): como en el tenis,
-  ESPN y si no, la de su artículo de Wikipedia, buscando con el equipo para desempatar nombres repetidos ("Bremer"). De una en
-  una y guardadas en `football.cache` (60 días; el resto de la caché, 7). Muchos jugadores no tienen foto libre: entonces
-  sale el dorsal. Para pedir las de una alineación entera (ahora no se usa), `POST /api/football/photos`: devuelve al momento
-  las que ya tiene y `null` en las que faltan, que busca por detrás; la interfaz vuelve a preguntar cada 3 s mientras falte
-  alguna. Si Wikipedia responde 429, su cola se para 2 minutos (reintentar enseguida sólo alarga el corte).
+- Fotos de jugadores (`server/services/football/photos.js`, `GET /api/football/photo?id=&name=`): la de SofaScore y, si no,
+  el retrato de ESPN, que casi no tiene de futbolistas, guardado en `football.cache` (60 días; el resto de la caché, 7). Sin
+  foto sale el dorsal. Desde el 31-12-2026 no se usan las de Wikipedia (decisión de Hugo): eran fotos de partido o de evento,
+  cada una con su fondo; la migración `007_sin_wikipedia.sql` borra las guardadas. Para pedir las de una alineación entera (ahora no se usa), `POST /api/football/photos`: devuelve al momento
+  las que ya tiene y `null` en las que faltan, que mira en ESPN por detrás; la interfaz vuelve a preguntar mientras falte
+  alguna.
 - **Fotos de SofaScore** (desde el 30-12-2026; `server/services/football/sofascore.js`, lo común en `server/shared/sofascore.js`; tabla
-  `football.fotos`, migración `005`): mandan sobre las de ESPN y Wikipedia (`propia` de `photos.js`, en `photo` y en `photos`) y las
-  da nuestro servidor (`GET /api/football/foto/<id de ESPN>?v=<cuándo se guardó>`, sin dominio). Como en el tenis, sólo las que trae
+  `football.fotos`, migración `005`): mandan sobre las de ESPN (`propia` de `photos.js`, en `photo` y en `photos`) y las
+  da nuestro servidor sin su fondo blanco, para que vayan sobre oscuro (`GET /api/football/foto/<id de ESPN>?v=<cuándo se guardó y la forma>`, sin dominio; `paraServir` de `server/shared/recorte.js`). Como en el tenis, sólo las que trae
   un administrador con el marcador «Fotos de SofaScore» (`src/lib/sofascore-marcador.ts`, el mismo para los tres deportes) desde una
   página de SofaScore abierta en su navegador; SofaScore no se pide nunca desde el servidor (regla 1). El panel
   (`src/components/SofascorePanel.tsx`) está en *Clasificaciones* para los administradores (`POST` y `GET /api/football/fotos/sofascore`).
@@ -148,7 +148,7 @@ ahí cada liga nueva). Ninguna de las dos se ha podido comprobar con la casa: si
   Se descargan una cada 1,5 s, una sola vez; la imagen que sale igual para tres jugadores o más es la silueta de «sin foto»
   (`football.sofascore_siluetas`) y no se guarda. Lo pegado va a una cola (se puede pegar equipo tras equipo sin esperar) y no se baja
   lo que ya tiene esa misma foto ni lo que se quitó. Debajo del panel, las guardadas (`GET /api/football/fotos/lista?q=`, las 60 más
-  nuevas o las que se buscan) con la ✕ para quitar la que esté mal (`DELETE /api/football/foto/<id>`): vuelve la de ESPN o Wikipedia
+  nuevas o las que se buscan) con la ✕ para quitar la que esté mal (`DELETE /api/football/foto/<id>`): vuelve la de ESPN, si tiene,
   y ese número de SofaScore no se le vuelve a poner a ese jugador (`football.fotos_quitadas`, migración `006`); otro número sí. Pruebas
   en `server/test/sofascore-futbol-mma.test.js`.
 - `src/views/FootballStandings.tsx`: la segunda sección de la app ("Clasificación" en vez de "Jugadores").

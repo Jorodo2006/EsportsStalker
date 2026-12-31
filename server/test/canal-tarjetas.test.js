@@ -55,8 +55,10 @@ test('se pintan todas las tarjetas, con el bloque de color y sin él', async () 
   assert.ok(PNG(await render('resumen', { periodo: 'Semana', titulo: 'Resumen semanal', r: { picks: 3, ganadas: 2, perdidas: 1, nulas: 0, u: 1.2, yield: 40, acierto: 66.7, curva: [0, 1, 0, 1.2] } })));
 });
 
-// recorte.js: el fondo blanco de las fotos de perfil (SofaScore, subidas) se quita para que vayan sobre oscuro
-const { quitar, sinFondo } = require('../services/bets/canal/recorte');
+// shared/recorte.js: el fondo blanco de las fotos de perfil (SofaScore, subidas) se quita para que vayan sobre oscuro, en las tarjetas y
+// en la app (las sirven así tenis, fútbol y MMA)
+const { quitar, sinFondo, paraServir } = require('../shared/recorte');
+const sharp = require('sharp');
 // w x h en blanco, con un cuadrado oscuro (la cara) y dentro un hueco blanco (la camiseta) rodeado de su contorno
 function foto(w, h, pintar) {
   const d = Buffer.alloc(w * h * 4, 255);
@@ -93,7 +95,23 @@ test('la de SofaScore: esquinas transparentes y aro gris, todo fuera', () => {
   assert.equal(alfa(d, w, 30, 40), 255);  // el jugador
 });
 
-test('una foto con su propio fondo (Wikipedia) o casi toda blanca no se toca', () => {
+// Algunas de SofaScore ya vienen sin fondo y sólo traen el aro, oscuro y casi transparente: también se quita (su sombra dibujaba un
+// círculo detrás de la cabeza en la cabecera de la ficha)
+test('la de SofaScore ya sin fondo: se quita el aro y el jugador queda igual', () => {
+  const w = 60, h = 60, c = 29.5;
+  const d = foto(w, h, (x, y) => {
+    const r = Math.hypot(x - c, y - c);
+    if (r > 29) return [0, 0, 0, 0];
+    if (r > 28) return [0, 0, 0, 20];        // el aro, casi transparente
+    if (Math.abs(x - c) < 10 && y > 12) return [150, 110, 90];
+    return [0, 0, 0, 0];                      // sin fondo
+  });
+  assert.equal(quitar(d, w, h), true);
+  assert.equal(alfa(d, w, 30, 1), 0);     // el aro
+  assert.equal(alfa(d, w, 30, 40), 255);  // el jugador
+});
+
+test('una foto con su propio fondo (de color, de un partido) o casi toda blanca no se toca', () => {
   const w = 30, h = 30;
   const conFondo = foto(w, h, (x, y) => [40 + x, 90, 60 + y]);
   assert.equal(quitar(conFondo, w, h), false);
@@ -104,4 +122,31 @@ test('una foto con su propio fondo (Wikipedia) o casi toda blanca no se toca', (
 test('sinFondo devuelve lo mismo si no es una imagen en data URI', async () => {
   assert.equal(await sinFondo(null), null);
   assert.equal(await sinFondo('https://a.espncdn.com/x.png'), 'https://a.espncdn.com/x.png');
+});
+
+// Blanca con un cuadrado de color en medio (el jugador), en PNG
+const conFondoBlanco = () => sharp({ create: { width: 60, height: 60, channels: 3, background: '#ffffff' } })
+  .composite([{ input: { create: { width: 30, height: 40, channels: 3, background: '#8a5a3c' } }, left: 15, top: 20 }]).png().toBuffer();
+const pixel = async (buf, x, y) => { const { data, info } = await sharp(buf).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return [...data.subarray((y * info.width + x) * 4, (y * info.width + x) * 4 + 4)]; };
+
+test('paraServir: sin el fondo blanco, en WebP; la que tiene su propio fondo, tal cual', async () => {
+  const png = await conFondoBlanco();
+  const r = await paraServir(png, 'image/png');
+  assert.equal(r.mime, 'image/webp');
+  assert.equal((await pixel(r.buf, 2, 2))[3], 0);      // el fondo
+  assert.equal((await pixel(r.buf, 30, 40))[3], 255);  // el jugador
+  const color = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#3c6e4a' } }).jpeg().toBuffer();
+  const igual = await paraServir(color, 'image/jpeg');
+  assert.equal(igual.mime, 'image/jpeg');
+  assert.ok(igual.buf.equals(color));
+});
+
+// resvg no pinta WebP: la tarjeta salía sin la cara con una de SofaScore en WebP que no tenía blanco que quitar
+test('sinFondo: a la tarjeta siempre le llega PNG o JPEG, nunca WebP', async () => {
+  const webp = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#3c6e4a' } }).webp().toBuffer();
+  assert.match(await sinFondo(`data:image/webp;base64,${webp.toString('base64')}`), /^data:image\/png;base64,/);
+  const conBlanco = (await conFondoBlanco()).toString('base64');
+  assert.match(await sinFondo(`data:image/png;base64,${conBlanco}`), /^data:image\/png;base64,/);
+  const jpeg = `data:image/jpeg;base64,${(await sharp({ create: { width: 40, height: 40, channels: 3, background: '#3c6e4a' } }).jpeg().toBuffer()).toString('base64')}`;
+  assert.equal(await sinFondo(jpeg), jpeg);
 });

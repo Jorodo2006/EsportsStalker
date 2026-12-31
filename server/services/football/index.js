@@ -5,6 +5,7 @@
 // Caché en memoria y en football.cache (por si ESPN no responde).
 const path = require('path');
 const { start, fail } = require('../../shared/service');
+const { paraServir } = require('../../shared/recorte');
 const { recorder } = require('./record');
 const client = require('../../shared/client');
 const { migrate, query } = require('../../shared/db');
@@ -410,19 +411,21 @@ const routes = [
   ['GET', '/api/football/photo', ({ query: q }) => {
     const name = String(q.name || '').trim();
     if (!name || name.length > 80 || !/^\d*$/.test(String(q.id || ''))) throw fail('Jugador desconocido');
-    return photoOf(String(q.id || ''), name, String(q.team || '').slice(0, 60));
+    return photoOf(String(q.id || ''), name);
   }],
-  // Las fotos de SofaScore que trajo un administrador (sofascore.js): la imagen tal cual, y lo que pega del marcador y cómo va la descarga
+  // Las fotos de SofaScore que trajo un administrador (sofascore.js): la imagen sin su fondo blanco (shared/recorte.js), y lo que pega del
+  // marcador y cómo va la descarga
   ['GET', '/api/football/foto/:id', async ({ params, res }) => {
     if (!/^\d{1,12}$/.test(params.id)) throw fail('Jugador desconocido');
     const r = await sofascore.imagen(params.id);
     if (!r) throw fail('Sin foto', 404);
-    res.writeHead(200, { 'Content-Type': r.mime, 'Cache-Control': 'public, max-age=604800, immutable' });
-    res.end(r.imagen);
+    const { buf, mime } = await paraServir(r.imagen, r.mime);
+    res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'public, max-age=604800, immutable' });
+    res.end(buf);
   }],
   ['POST', '/api/football/fotos/sofascore', ({ req, body }) => sofascore.importar(body?.texto, { equipos: todosLosEquipos, plantillaDe }, adminOf(req))],
   ['GET', '/api/football/fotos/sofascore', ({ req }) => { adminOf(req); return sofascore.estadoImportacion(); }],
-  // Revisarlas y quitar la que esté mal (sólo administradores): vuelve la de ESPN o Wikipedia
+  // Revisarlas y quitar la que esté mal (sólo administradores): vuelve la de ESPN, si tiene
   ['GET', '/api/football/fotos/lista', async ({ req, query: q }) => { adminOf(req); return sofascore.lista(String(q.q || '').slice(0, 60), await todosLosEquipos().catch(() => [])); }],
   ['DELETE', '/api/football/foto/:id', ({ req, params }) => {
     const por = adminOf(req);
@@ -641,7 +644,7 @@ const lines = recorder({
 });
 
 migrate('football', path.join(__dirname, 'migrations'))
-  // Las fotos de jugadores duran más: buscarlas cuesta (Wikipedia, de una en una) y casi no cambian
+  // Las fotos de jugadores (si ESPN tiene la suya) duran más: casi no cambian
   // y los resultados de meses pasados (hist:, para el modelo) y las estadísticas de los partidos terminados (pst:, season.js)
   // no cambian: se quedan
   .then(() => query(`DELETE FROM football.cache WHERE key NOT LIKE 'hist:%' AND key NOT LIKE 'pst:%' AND t < now() - CASE WHEN key LIKE 'photo:%' THEN interval '60 days' ELSE interval '7 days' END`))

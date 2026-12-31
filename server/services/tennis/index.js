@@ -2,6 +2,7 @@
 // marcador por sets, días en hora de España y rankings. Caché en memoria y en tennis.cache (por si ESPN no responde).
 const path = require('path');
 const { start, fail } = require('../../shared/service');
+const { paraServir } = require('../../shared/recorte');
 const { migrate, query } = require('../../shared/db');
 const { cachedJSON, warmEvery } = require('../../shared/cached');
 const { bookParam } = require('../../shared/books');
@@ -310,7 +311,7 @@ async function profile(tour, id) {
     ranks(tour).catch(() => [])
   ]);
   const r = rk.find(x => x.id === id);
-  // La de Jugadores (la subida, la de SofaScore o la quitada a mano) manda; si allí no tiene, la de ESPN o Wikipedia por su id
+  // La de Jugadores (la subida, la de SofaScore o la quitada a mano) manda; si allí no tiene, la de ESPN por su id
   const photo = (await fotos.deFicha(tour, a.displayName || '').catch(() => null))
     || await photoOf(id, a.displayName || '').then(x => ({ photo: x.url, photoFrom: x.from }));
   return {
@@ -488,12 +489,13 @@ const routes = [
     if (!TOURS[params.tour]) throw fail('Circuito desconocido');
     return fullRanking(params.tour, await ranks(params.tour).catch(() => []));
   }],
-  // Fotos de los tenistas (fotos.js): la subida se sirve tal cual; subirla o quitarla, sólo un administrador
+  // Fotos de los tenistas (fotos.js): la subida y la de SofaScore, sin su fondo blanco (shared/recorte.js); subirla o quitarla, sólo un administrador
   ['GET', '/api/tennis/foto/:clave', async ({ params, res }) => {
     const r = await fotos.imagen(params.clave);
     if (!r) throw fail('Sin foto', 404);
-    res.writeHead(200, { 'Content-Type': r.mime, 'Cache-Control': 'public, max-age=604800, immutable' });
-    res.end(r.imagen);
+    const { buf, mime } = await paraServir(r.imagen, r.mime);
+    res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'public, max-age=604800, immutable' });
+    res.end(buf);
   }],
   // Las fotos de una lista de jugadores (los partidos del día, los Challenger, las apuestas): { 'atp|Nombre': url, '' si no hay o null si se está buscando }. Las que
   // aún no se conocen se buscan por detrás (fotos.js) y salen al volver a preguntar; con id de ESPN, la interfaz pone su retrato mientras

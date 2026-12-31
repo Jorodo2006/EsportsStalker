@@ -12,7 +12,7 @@ const NAMES = [
   [/(^|\.)espn\.com$|espncdn\.com$/, 'ESPN'], [/euroleague\.net$/, 'Euroliga'], [/livescore\.com$/, 'LiveScore'],
   [/oddspapi\.io$/, 'OddsPapi (Bet365)'], [/wtatennis\.com$/, 'WTA'], [/tennismylife\.org$/, 'TennisMyLife'],
   [/protennislive\.com$/, 'ProTennisLive'], [/lolesports\.com$/, 'lolesports'], [/fandom\.com$/, 'Leaguepedia'],
-  [/wowmma\.com$/, 'WOW'], [/googleapis\.com$|google\.com$/, 'Google (entrar)'], [/wikipedia\.org$/, 'Wikipedia'],
+  [/wowmma\.com$/, 'WOW'], [/googleapis\.com$|google\.com$/, 'Google (entrar)'],
   [/githubusercontent\.com$/, 'GitHub (históricos)']
 ];
 const nameOf = host => NAMES.find(([re]) => re.test(host))?.[1] || host.replace(/^www\./, '');

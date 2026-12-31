@@ -13,10 +13,12 @@ test('la clave: circuito y nombre sin acentos ni signos; los Challenger van con 
   assert.equal(claveDe('wta', 'Kaat Coppez'), 'wta|kaat coppez');
 });
 
-test('la dirección de la foto: la subida, servida aquí con su versión; la de ESPN o Wikipedia, tal cual; sin foto, null', () => {
+// La versión es la fecha y, detrás, la forma en que se sirve (sin el fondo blanco: shared/recorte.js), para que el navegador no se quede
+// con la de antes
+test('la dirección de la foto: la subida, servida aquí con su versión; la de ESPN, tal cual; sin foto, null', () => {
   const t = '2026-12-04T09:00:00Z';
-  assert.equal(urlDe({ clave: 'atp|max wiskandt', origen: 'subida', updated_at: t }), `/api/tennis/foto/atp%7Cmax%20wiskandt?v=${Date.parse(t)}`);
-  assert.equal(urlDe({ origen: 'wikipedia', url: 'https://upload.wikimedia.org/x.jpg' }), 'https://upload.wikimedia.org/x.jpg');
+  assert.equal(urlDe({ clave: 'atp|max wiskandt', origen: 'subida', updated_at: t }), `/api/tennis/foto/atp%7Cmax%20wiskandt?v=${Date.parse(t)}2`);
+  assert.equal(urlDe({ origen: 'espn', url: 'https://a.espncdn.com/i/headshots/tennis/players/full/1.png' }), 'https://a.espncdn.com/i/headshots/tennis/players/full/1.png');
   assert.equal(urlDe({ origen: 'ninguna', url: null }), null);
   assert.equal(urlDe(undefined), null);
 });
@@ -24,9 +26,9 @@ test('la dirección de la foto: la subida, servida aquí con su versión; la de 
 // La ficha lleva la misma foto que la fila de Jugadores: al cambiarla allí, cambia también dentro
 test('la foto de la ficha: la de Jugadores; la quitada a mano, ninguna; si allí no tiene, la de siempre (null)', () => {
   const t = '2026-12-04T09:00:00Z';
-  assert.deepEqual(fichaDe({ clave: 'atp|max wiskandt', origen: 'subida', updated_at: t }), { photo: `/api/tennis/foto/atp%7Cmax%20wiskandt?v=${Date.parse(t)}`, photoFrom: '' });
+  assert.deepEqual(fichaDe({ clave: 'atp|max wiskandt', origen: 'subida', updated_at: t }), { photo: `/api/tennis/foto/atp%7Cmax%20wiskandt?v=${Date.parse(t)}2`, photoFrom: '' });
   assert.deepEqual(fichaDe({ clave: 'atp|x', origen: 'sofascore', updated_at: t }).photoFrom, 'SofaScore');
-  assert.deepEqual(fichaDe({ origen: 'wikipedia', url: 'https://upload.wikimedia.org/x.jpg' }), { photo: 'https://upload.wikimedia.org/x.jpg', photoFrom: 'Wikipedia' });
+  assert.deepEqual(fichaDe({ origen: 'espn', url: 'https://a.espncdn.com/x.png' }), { photo: 'https://a.espncdn.com/x.png', photoFrom: 'ESPN' });
   assert.deepEqual(fichaDe({ origen: 'ninguna', por: '1' }), { photo: '', photoFrom: '' });
   assert.equal(fichaDe({ origen: 'ninguna', por: null }), null);
   assert.equal(fichaDe(undefined), null);
@@ -38,7 +40,7 @@ test('se busca sola: sin fila, o sin foto hace más de 30 días; nunca si la qui
   assert.equal(buscar({ origen: 'ninguna', updated_at: '2026-11-30T00:00:00Z' }, now), false);
   assert.equal(buscar({ origen: 'ninguna', updated_at: '2026-10-01T00:00:00Z' }, now), true);
   assert.equal(buscar({ origen: 'ninguna', por: '1', updated_at: '2026-01-01T00:00:00Z' }, now), false);
-  assert.equal(buscar({ origen: 'wikipedia', updated_at: '2026-01-01T00:00:00Z' }, now), false);
+  assert.equal(buscar({ origen: 'espn', updated_at: '2026-01-01T00:00:00Z' }, now), false);
 });
 
 test('la imagen subida: JPEG, PNG o WebP de verdad y de 600 KB como mucho', () => {

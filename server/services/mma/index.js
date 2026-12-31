@@ -2,6 +2,7 @@
 // Caché en memoria y en mma.cache (por si la fuente no responde).
 const path = require('path');
 const { start, fail } = require('../../shared/service');
+const { paraServir } = require('../../shared/recorte');
 const { migrate, query } = require('../../shared/db');
 const { cachedJSON, warmEvery } = require('../../shared/cached');
 const { bookParam } = require('../../shared/books');
@@ -119,13 +120,15 @@ const routes = [
   ['GET', '/api/mma/live', () => live()],
   ['GET', '/api/mma/match', ({ query: q }) => detail(q.id, q.date)],
   ['GET', '/api/mma/ranking', () => hist.ranking()],
-  // Las fotos de SofaScore que trajo un administrador (sofascore.js): la imagen tal cual, y lo que pega del marcador y cómo va la descarga
+  // Las fotos de SofaScore que trajo un administrador (sofascore.js): la imagen sin su fondo blanco (shared/recorte.js), y lo que pega del
+  // marcador y cómo va la descarga
   ['GET', '/api/mma/foto/:id', async ({ params, res }) => {
     if (!/^[A-Za-z0-9:-]{1,80}$/.test(params.id)) throw fail('Luchador desconocido');
     const r = await sofascore.imagen(params.id);
     if (!r) throw fail('Sin foto', 404);
-    res.writeHead(200, { 'Content-Type': r.mime, 'Cache-Control': 'public, max-age=604800, immutable' });
-    res.end(r.imagen);
+    const { buf, mime } = await paraServir(r.imagen, r.mime);
+    res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'public, max-age=604800, immutable' });
+    res.end(buf);
   }],
   ['POST', '/api/mma/fotos/sofascore', async ({ req, body }) => { const por = adminOf(req); return sofascore.importar(body?.texto, await todosLosLuchadores(), por); }],
   ['GET', '/api/mma/fotos/sofascore', ({ req }) => { adminOf(req); return sofascore.estadoImportacion(); }],

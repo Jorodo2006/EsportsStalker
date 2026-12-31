@@ -109,7 +109,7 @@ test('sofascore: MMA lee sus luchadores, que son «team» salvo que la imagen di
 test('sofascore: conFotos pone la de SofaScore a los luchadores que la tienen, y a nadie más', async () => {
   filas['mma.fotos'] = [{ id: '4350812', updated_at: '2026-12-30T10:00:00Z' }, { id: 'wow:ana-perez', updated_at: '2026-12-30T10:00:00Z' }];
   await M.cargarIndice();
-  const v = Date.parse('2026-12-30T10:00:00Z');
+  const v = `${Date.parse('2026-12-30T10:00:00Z')}2`; // la fecha y la forma en que se sirve (shared/recorte.js)
   const combate = { a: { id: '4350812', name: 'Ilia Topuria', photo: 'https://a.espncdn.com/x.png' }, b: { id: '1', name: 'Otro', photo: '' }, c: { id: 'wow:ana-perez', name: 'Ana Pérez', photo: '' }, d: { id: '4350812', name: 'Sin foto' } };
   const lista = M.conFotos([combate, combate]);
   assert.strictEqual(lista[0].a.photo, `/api/mma/foto/4350812?v=${v}`);

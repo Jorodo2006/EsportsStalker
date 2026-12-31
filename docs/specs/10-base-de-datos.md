@@ -335,7 +335,7 @@ Cada una tiene un índice `cache_t_idx` sobre `t`. Son datos recuperables: se pu
 integer (el ancho; 0, la fuente no lo tiene) son la clave; `data` bytea y `t` timestamptz. También se pueden vaciar: se vuelven a bajar.
 
 Aparte, `tennis.fotos` (migración `tennis/002_fotos.sql`, `server/services/tennis/fotos.js`): la foto de cada tenista del ranking por
-`clave` (`atp|nombre normalizado`), con `origen` (`subida`, `sofascore`, `espn`, `wikipedia` o `ninguna`), `url` (la de ESPN o Wikipedia),
+`clave` (`atp|nombre normalizado`), con `origen` (`subida`, `sofascore`, `espn` o `ninguna`; `wikipedia` hasta la migración `004_sin_wikipedia.sql`), `url` (la de ESPN),
 `imagen` (bytea) y `mime` de la subida o la de SofaScore, `por` (el id del administrador que la subió, la trajo o la quitó), `sofa` (su
 número de SofaScore), `huella` (sha1 de la imagen de SofaScore) y `updated_at` (migración `003_fotos_sofascore.sql`). Las subidas no se
 pueden recuperar: no la vacíes. No va en `tennis.cache`, que se limpia al arrancar. `tennis.sofascore_siluetas` guarda las huellas de

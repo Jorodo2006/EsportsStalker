@@ -96,7 +96,7 @@ descalificación o decisión técnica (`other`) se quedan pendientes** para hace
 ## Interfaz
 
 `MmaFights` (lista por evento con el principal arriba, filtros UFC/PFL/WOW, ficha con Comparativa / Recomendaciones / Cuotas),
-`MmaSpotlight` (el cara a cara de la ficha: fotos a los lados y tabla central con edad, récord, altura, alcance, KO/TKO, sumisiones, decisiones, golpes/min, derribos y Elo; ESPN trae las medidas y el estilo de su ficha y WOW lo que da su web; el que va por delante, con el acento), `MmaFighters` (ranking por Elo del modelo, no oficial: activos con ≥5 combates en los últimos 18 meses), `MmaFighterSheet`,
+`MmaSpotlight` (el cara a cara de la ficha: fotos a los lados y tabla central con edad, récord, altura, alcance, KO/TKO, sumisiones, decisiones, golpes/min, derribos y Elo; ESPN trae las medidas y el estilo de su ficha y WOW lo que da su web; el que va por delante, con el acento), `MmaFighters` (ranking por Elo del modelo, no oficial: activos con ≥5 combates en los últimos 18 meses), `MmaFighterSheet` (su cabecera es `CabeceraFicha`, la misma que la del tenista),
 `MmaPicks`, `mma.tsx`. Mercados para el formulario de apuesta: `MMA_MARKETS`.
 
 ## Fotos de SofaScore (30-12-2026)
@@ -114,7 +114,7 @@ sin esperar) y no se baja lo que ya tiene esa misma foto ni lo que se quitó. De
 con la ✕ para quitar la que esté mal (`DELETE /api/mma/foto/<id>`): vuelve la de ESPN o WOW (`conFotos` guarda la de antes fuera del JSON
 y se la devuelve) y ese número de SofaScore no se le vuelve a poner a ese luchador (`mma.fotos_quitadas`, migración `004`).
 
-Mandan sobre las de ESPN y wowmma.com: `conFotos` pone la suya (`/api/mma/foto/<id>?v=<cuándo se guardó>`, sin dominio) en todo lo que
+Mandan sobre las de ESPN y wowmma.com: `conFotos` pone la suya (`/api/mma/foto/<id>?v=<cuándo se guardó y la forma>`, sin dominio, servida sin su fondo blanco: `paraServir` de `server/shared/recorte.js`) en todo lo que
 devuelve una ruta `GET` del servicio, a cualquier objeto con `id`, `name` y `photo` (`conLasFotos` de `index.js`; la ficha del luchador
 lleva `photo` desde entonces). Las direcciones sin dominio las admiten `mmaPhoto` de `Faces.tsx`, `mmaFace` de `plan-sources.ts`,
 `cleanFace` de `bets/store.js` (apuestas favoritas), `SOFA_MMA` de `bets/canal/canal.js` y `deMma` de `canal/caras.js` (tarjetas del

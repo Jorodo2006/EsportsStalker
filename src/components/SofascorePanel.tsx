@@ -31,8 +31,8 @@ const DONDE: Record<SofaSport, string> = {
   mma: 'el apartado de MMA, una cartelera (UFC, PFL…) o un ranking, y baja para que se carguen los luchadores'
 };
 const SUSTITUYEN: Record<SofaSport, string> = {
-  tennis: 'Las de SofaScore sustituyen a las de ESPN y Wikipedia, nunca a las subidas a mano ni a las que quitaste.',
-  football: 'Las de SofaScore sustituyen a las de ESPN y Wikipedia.',
+  tennis: 'Las de SofaScore sustituyen a las de ESPN, nunca a las subidas a mano ni a las que quitaste.',
+  football: 'Las de SofaScore sustituyen a las de ESPN.',
   mma: 'Las de SofaScore sustituyen a las de ESPN y wowmma.com.'
 };
 
@@ -148,7 +148,7 @@ export function SofascorePanel({ sport }: { sport: SofaSport }) {
 }
 
 // Las fotos de SofaScore guardadas de fútbol o MMA (las 60 más nuevas, o las que se buscan), con la ✕ para quitar la que esté mal: vuelve la
-// de ESPN (o Wikipedia, o WOW) y ese número de SofaScore no se le vuelve a poner. En tenis se quitan desde su fila del ranking
+// de ESPN (o la de WOW), si tiene, y ese número de SofaScore no se le vuelve a poner. En tenis se quitan desde su fila del ranking
 function Guardadas({ sport }: { sport: 'football' | 'mma' }) {
   const { toast } = useApp();
   const qc = useQueryClient();
@@ -159,7 +159,7 @@ function Guardadas({ sport }: { sport: 'football' | 'mma' }) {
   const r = useQuery<SofascoreFotos>({ queryKey: [sport, 'sofascore', 'fotos', busca], queryFn: () => api.sofascoreFotos(busca), staleTime: 30e3 });
   const [quitando, setQuitando] = useState('');
   async function quitar(f: SofascoreFotos['fotos'][number]) {
-    if (!confirm(`¿Quitar la foto de SofaScore de ${f.nombre}? Vuelve la de ${sport === 'football' ? 'ESPN o Wikipedia' : 'ESPN o WOW'}, y esta no se le volverá a poner.`)) return;
+    if (!confirm(`¿Quitar la foto de SofaScore de ${f.nombre}? Vuelve la de ${sport === 'football' ? 'ESPN' : 'ESPN o WOW'}, si tiene, y esta no se le volverá a poner.`)) return;
     setQuitando(f.id);
     try {
       await api.sofascoreQuitar(f.id);

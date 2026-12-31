@@ -95,7 +95,7 @@ async function guardar(p, d, por) {
     WHERE tennis.fotos.origen <> 'subida' AND NOT (tennis.fotos.origen = 'ninguna' AND tennis.fotos.por IS NOT NULL)`,
   [claveDe(p.tour, p.name), p.name, d.buf, d.mime, String(por), p.sofa, d.huella]);
 }
-// Apunta la silueta para reconocerla después; la foto que tuviera el jugador (ESPN, Wikipedia) no se toca
+// Apunta la silueta para reconocerla después; la foto que tuviera el jugador (la de ESPN) no se toca
 const apuntarSilueta = huella => query('INSERT INTO tennis.sofascore_siluetas (huella) VALUES ($1) ON CONFLICT (huella) DO UPDATE SET vista = now()', [huella]);
 
 // La cola de importaciones: cada jugador va con su clave (id), su número de SofaScore (sofa) y kind «team», que en SofaScore un tenista

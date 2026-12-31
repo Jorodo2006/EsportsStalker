@@ -154,8 +154,8 @@ fichero por año y por circuito, más los torneos en curso), que se bajan cada 6
 - Cada periodo lleva `tour`: la media de todo el circuito con el mismo filtro, que es la línea central de las barras de saque
   y resto. Los colores de superficie (`SURFACE_COLOR`) están validados para daltonismo sobre el fondo oscuro.
 - Los jugadores se cruzan por nombre con ESPN (sin acentos). Si no aparecen, la pantalla lo dice.
-- **Fotos** (`server/services/tennis/photos.js`): el retrato de ESPN y, si no lo tiene, la imagen de su artículo de Wikipedia, comprobando que es un tenista y lleva su apellido. Se busca sólo al abrir una ficha, de una en una y guardando el resultado en `tennis.cache`, porque Wikipedia responde 429 si se le piden muchas seguidas. Sin foto salen las iniciales.
-- **Ratio de dominio**: % de puntos ganados al resto entre % de puntos perdidos al saque. Es la cifra grande de la ficha; se calcula en el renderer con los datos de TennisMyLife.
+- **Fotos** (`server/services/tennis/photos.js`): si en Jugadores no tiene ninguna, el retrato de ESPN. Se mira sólo al abrir una ficha y se guarda el resultado en `tennis.cache`. Sin foto salen las iniciales. Desde el 31-12-2026 no se usan las de Wikipedia (decisión de Hugo): eran fotos de partido, cada una con su fondo, y desentonaban con las demás.
+- **Ratio de dominio**: % de puntos ganados al resto entre % de puntos perdidos al saque. Va en la tira de cifras de *Estadísticas* (la última, que en el móvil ocupa el resto de su fila); se calcula en el renderer con los datos de TennisMyLife.
 - Se contrastó con la API oficial de la WTA (Swiatek 2026): los porcentajes coinciden con décimas de diferencia, pero faltan
   unos pocos partidos (53 de 58), así que no hay que tomar los totales como cifra oficial. Los W.O. no cuentan.
 - Fuentes descartadas: atptour.com y Sofascore (403), Tennis Abstract y tennis-data.co.uk (su `robots.txt` lo prohíbe),
@@ -241,7 +241,11 @@ No cuestan ninguna petición nueva.
   salía 0-0 entre jugadores que se habían enfrentado muchas veces.
 - *Jugadores*: rankings de la ATP y la WTA hasta el 1000 (`server/services/tennis/ranking.js`), de 100 en 100, con buscador por nombre o
   país, la subida o bajada de cada jugador y su foto. Al pulsar uno se abre su ficha (`src/components/TennisPlayerSheet.tsx`), que también
-  se abre desde *Forma de los jugadores* (el nombre de cualquier jugador de sus filas).
+  se abre desde *Forma de los jugadores* (el nombre de cualquier jugador de sus filas). Desde el 31-12-2026 (decisión de Hugo) su cabecera es la
+  de la ficha del luchador de MMA, una sola pieza para las dos (`CabeceraFicha` de `src/components/CabeceraFicha.tsx`, clases `bk-hero`): la foto
+  en la banda del color del circuito (ATP y Challenger azul, WTA morado), el nombre con la bandera, sus datos y debajo el ranking, la
+  temporada y los títulos. La foto ya no va en una columna dentro de *Estadísticas*. En estrecho el nombre se parte en líneas en vez de
+  cortarse.
   - **ATP**: del 1 al 150, el oficial de ESPN (no da más, y la web de la ATP responde 403). Del 151 al 1000, aproximado: el puesto de
     cada jugador en su último partido ATP o Challenger del último año (`lastRanks` sobre el dataset `challenger` de TennisMyLife), con
     `approx` (el día del torneo) y su ficha de TennisMyLife (`profile: 'challenger'`). Faltan los que sólo juegan ITF (en diciembre de
@@ -250,12 +254,14 @@ No cuestan ninguna petición nueva.
     ficha y el retrato; las demás no tienen ficha.
   - **Fotos** (`fotos.js`, tabla `tennis.fotos`): por circuito y nombre (`atp|max wiskandt`; los Challenger van con la ATP). Manda la
     que sube un administrador (la cámara de cada fila: se recorta en cuadrado de 400 px y se guarda en JPEG; JPEG, PNG o WebP de 600 KB
-    como mucho, comprobado por sus primeros bytes). Si no, el retrato de ESPN o la imagen de su artículo de Wikipedia (Wikimedia
-    Commons, licencias libres), que se buscan solas poco a poco: una pregunta a Wikipedia cada 3 s y, si corta (429), 10 min de espera.
-    Las que no aparecen se vuelven a buscar a los 30 días; una quitada por un administrador, nunca. Son también las de las tarjetas
+    como mucho, comprobado por sus primeros bytes). Si no, el retrato de ESPN, que se busca solo poco a poco (una pregunta
+    por segundo; los que no tienen id de ESPN, los de los Challenger, no preguntan nada). Sin Wikipedia desde el 31-12-2026: la migración
+    `004_sin_wikipedia.sql` borra las que había. Las que no aparecen se vuelven a buscar a los 30 días; una quitada por un administrador, nunca.
+    Las subidas y las de SofaScore se sirven sin su fondo blanco, para que vayan sobre oscuro como en la tarjeta de Telegram
+    (`paraServir` de `server/shared/recorte.js`, en WebP; la última cifra de `?v=` es esa forma, `FORMATO`). Son también las de las tarjetas
     del canal de Telegram (`fotoDe`, `GET /api/tennis/foto-de`).
   - **Fotos de SofaScore** (`sofascore.js`, recuadro *Fotos de SofaScore* de Jugadores y el enlace de cada fila, sólo administradores): van
-    detrás de las subidas a mano y delante de ESPN y Wikipedia, y nunca pisan una subida ni una quitada. SofaScore responde 403 a los
+    detrás de las subidas a mano y delante de ESPN, y nunca pisan una subida ni una quitada. SofaScore responde 403 a los
     programas en su web y su API (también el `robots.txt`): no se piden desde el servidor ni se finge ser un navegador. Lo que llega es lo
     que el administrador ve en su navegador: el marcador (`src/lib/sofascore-marcador.ts`) copia los enlaces de los jugadores de la página
     de SofaScore abierta (`/tennis/player/<nombre>/<número>`) y se pegan en la app (`POST /api/tennis/fotos/sofascore`; uno suelto con

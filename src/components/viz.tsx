@@ -57,9 +57,10 @@ export function TvStat({ label, value, sub, title }: { label: string; value: Rea
 
 // Cifras clave en una tira
 export type Kpi = { label: string; value: ReactNode; sub?: ReactNode; title?: string };
+// En el móvil, con más de 4, van de 3 en 3 y la última ocupa lo que quede de su fila, sin dejar un hueco
 export function KpiStrip({ items, className }: { items: Kpi[]; className?: string }) {
   return (
-    <div className={cn('grid [grid-template-columns:repeat(var(--kpi-sm),minmax(0,1fr))] sm:[grid-template-columns:repeat(var(--kpi),minmax(0,1fr))]', className)} style={{ '--kpi': items.length, '--kpi-sm': items.length > 4 ? 3 : items.length } as CSSProperties}>
+    <div className={cn('grid [grid-template-columns:repeat(var(--kpi-sm),minmax(0,1fr))] sm:[grid-template-columns:repeat(var(--kpi),minmax(0,1fr))]', items.length > 4 && 'max-sm:[&>:last-child:nth-child(3n+2)]:col-span-2 max-sm:[&>:last-child:nth-child(3n+1)]:col-span-3', className)} style={{ '--kpi': items.length, '--kpi-sm': items.length > 4 ? 3 : items.length } as CSSProperties}>
       {items.map(k => (
         <div key={k.label} title={k.title} className="min-w-0 border-b border-l border-zinc-800 px-3 py-2 text-center first:border-l-0 sm:border-b-0">
           <div className="label-data truncate text-zinc-500">{k.label}</div>

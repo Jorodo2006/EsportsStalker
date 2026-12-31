@@ -166,7 +166,7 @@ function partesDe(sel, jugador) {
 
 // Lo de la derecha del bloque, según la forma de la foto. Las de ESPN son recortes apaisados (350 x 254, fondo transparente): grandes y
 // apoyadas abajo. Las cuadradas o verticales (SofaScore da 150 x 150, ya en círculo y con un aro gris; las subidas), recortadas así salían
-// con la cara enorme y descuadrada: van enteras en un círculo negro (canal.js les quita antes el fondo blanco con recorte.js), un 6 % más
+// con la cara enorme y descuadrada: van enteras en un círculo negro (canal.js les quita antes el fondo blanco con shared/recorte.js), un 6 % más
 // grandes que él para que no asome el aro de SofaScore. Sin foto, los dos escudos
 function figura(d) {
   if (d.foto) {

@@ -3,9 +3,10 @@
 // El marcador se pulsa en la página de un equipo de SofaScore (la de su plantilla) o en la de un partido: copia los enlaces de sus
 // jugadores (/football/player/<nombre>/<número>) y el título de la página. Aquí se reconoce de qué equipo es (por su nombre en la
 // dirección, el título o el h1, entre los de todas nuestras competiciones), se empareja cada jugador con la plantilla de ESPN de ese
-// equipo y se descargan las fotos de img.sofascore.com, una cada 1,5 s. Mandan sobre las de ESPN y Wikipedia (photos.js)
+// equipo y se descargan las fotos de img.sofascore.com, una cada 1,5 s. Mandan sobre las de ESPN (photos.js)
 const { query } = require('../../shared/db');
 const { fail } = require('../../shared/service');
+const { versionDe } = require('../../shared/recorte');
 const S = require('../../shared/sofascore');
 
 const ENLACE = /sofascore\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?football\/player\/([a-z0-9-]+)\/(\d{1,10})(?:[/?#]|$)/i;
@@ -56,7 +57,7 @@ async function cargarIndice() {
   for (const r of rows) indice.set(r.espn, new Date(r.updated_at).getTime());
 }
 // La dirección de la foto de SofaScore de un jugador de ESPN, o null
-const fotoPropia = id => (id && indice.has(String(id)) ? `/api/football/foto/${encodeURIComponent(id)}?v=${indice.get(String(id))}` : null);
+const fotoPropia = id => (id && indice.has(String(id)) ? `/api/football/foto/${encodeURIComponent(id)}?v=${versionDe(indice.get(String(id)))}` : null);
 
 async function imagen(id) {
   const { rows } = await query('SELECT imagen, mime FROM football.fotos WHERE espn = $1', [String(id)]);
@@ -83,7 +84,7 @@ const imp = S.importador({
   }
 });
 
-// Quitar la de un jugador (un administrador, sólo la de SofaScore): vuelve la de ESPN o Wikipedia, y ese número de SofaScore no se le
+// Quitar la de un jugador (un administrador, sólo la de SofaScore): vuelve la de ESPN, si tiene, y ese número de SofaScore no se le
 // vuelve a poner (football.fotos_quitadas)
 async function quitar(id, por) {
   const { rows } = await query(`WITH q AS (DELETE FROM football.fotos WHERE espn = $1 RETURNING espn, sofa)
@@ -100,7 +101,7 @@ async function lista(q, equipos) {
   const busca = S.norm(q || '');
   const deEquipo = new Map((equipos || []).map(t => [String(t.id), t.name]));
   const fotos = rows.filter(r => !busca || S.norm(`${r.nombre} ${deEquipo.get(r.equipo) || ''}`).includes(busca)).slice(0, 60)
-    .map(r => ({ id: r.espn, nombre: r.nombre, equipo: deEquipo.get(r.equipo) || '', url: `/api/football/foto/${encodeURIComponent(r.espn)}?v=${new Date(r.updated_at).getTime()}` }));
+    .map(r => ({ id: r.espn, nombre: r.nombre, equipo: deEquipo.get(r.equipo) || '', url: `/api/football/foto/${encodeURIComponent(r.espn)}?v=${versionDe(r.updated_at)}` }));
   return { total: rows.length, fotos };
 }
 
