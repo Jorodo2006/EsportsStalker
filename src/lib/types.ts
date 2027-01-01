@@ -59,13 +59,13 @@ export interface Bet {
 // Una recomendación del modelo tal y como se registra: su partido y mercado (como el ref de una apuesta), lo que decía
 // (p, la probabilidad que enseña la app; pModel y pMarket, sus dos partes) y la cuota
 // «Jugadores: remates y faltas» de un partido de fútbol (server/services/football/props.js). games: lo suyo partido a partido, el
-// más reciente primero: [fecha, rival, minutos, remates, a puerta, faltas hechas, faltas recibidas, titular (1/0)]. p de cada
-// estadística: lines, la probabilidad del modelo de hacer 1, 2 y 3 o más; q, la de jugar. streak: la línea que cumplió en sus 5
+// más reciente primero: [fecha, rival, minutos, remates, a puerta, faltas hechas, faltas recibidas, titular (1/0), paradas (sólo el portero)]. p de cada
+// estadística: lines, la probabilidad del modelo de hacer 1, 2 y 3 o más (las paradas, hasta 6); q, la de jugar. streak: la línea que cumplió en sus 5
 // últimos. odds: «<estadística>|<N>» → la cuota de Winamax si la tiene leída. lineup: con la alineación confirmada
-export type FootballPropStat = 'shots' | 'sot' | 'fouls' | 'suffered';
+export type FootballPropStat = 'shots' | 'sot' | 'fouls' | 'suffered' | 'saves';
 export interface FootballPropPlayer {
   key: string; id: string; name: string; pos: 'F' | 'M' | 'D' | 'G'; lineup: 'starter' | 'bench' | null; apps: number; min: number;
-  games: [string, string, number, number, number, number, number, number][];
+  games: [string, string, number, number, number, number, number, number, number?][];
   p: Partial<Record<FootballPropStat, { mu: number; rate90: number; q: number; lines: number[] }>>;
   streak: Partial<Record<FootballPropStat, number>>;
   // key y out: la línea y la selección en las casas (wmx|…), para buscar su cuota de cierre (bets/closing.js)

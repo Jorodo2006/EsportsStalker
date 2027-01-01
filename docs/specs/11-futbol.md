@@ -392,6 +392,13 @@ recomendaciones y los tickets usan este mismo cálculo.
   Las recomendaciones de jugador (`playerPicks` de `picks.js`) usan lo mismo: con la alineación en la ficha (se pide sólo en las 2 h antes
   del partido, `lineupsOf` de `index.js`), el titular juega seguro con sus minutos de titular, el no convocado no sale y la nota dice
   «titular confirmado» o «empieza en el banquillo». El goleador no cambia.
+- **Paradas del portero (1-1-2027):** un filtro más, sólo con los porteros, de 1 a 6 o más (empieza en 3; racha desde 3). La probabilidad
+  sale de las paradas que se esperan de su equipo (`teamMu('saves')` de `ticket-stats.js`: lo que el rival suele tirar a puerta y lo que le
+  tiran a él), con la misma dispersión que en los tickets, por la de jugar; con la alineación confirmada, el titular juega seguro y el
+  suplente no sale. Si la liga aún no tiene datos, el ritmo de los porteros (`countModel`). Comprobado con LaLiga 2026-27, cada partido con
+  lo que se sabía antes (284 porterías; los parámetros se ajustaron con parte de esos partidos): esperaba 3,22 y hubo 3,20; «N o más»,
+  dicho → pasado: 1, 93 → 93 %; 2, 78 → 79 %; 3, 58 → 60 %; 4, 39 → 39 %; 5, 24 → 26 %; 6, 14 → 13 %. Sin comparar con las casas. Se
+  registra como las demás (`fprop|saves|…`). No entra en las combinadas de jugadores ni en el plan del partido.
 - **«Posible recomendación»:** la línea más alta que cumplió en sus 5 últimos partidos (2 o más en remates y faltas, 1 o más a puerta:
   con 1 remate estaría en racha cualquier delantero). Arriba, todas las del partido, con la probabilidad de Sharpex al lado.
 - **Se mide:** el navegador registra todas las líneas en `bets.predictions` con la clave `fprop|<estadística>|<N>|<equipo>|<jugador>`

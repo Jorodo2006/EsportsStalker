@@ -14,7 +14,7 @@ const { bookParam } = require('../../shared/books');
 const { photoOf, photosOf } = require('./photos');
 const sofascore = require('./sofascore');
 const { adminOf } = require('../../shared/admin');
-const { teamsFor, planFor, picksFor, scannable, oddsOfMatch, COUNT_MARKETS, ticketPlayerPicks, ticketCardPicks, ticketStatPicks, samePlayer, weightsNow } = require('./picks');
+const { keeperMu, teamsFor, planFor, picksFor, scannable, oddsOfMatch, COUNT_MARKETS, ticketPlayerPicks, ticketCardPicks, ticketStatPicks, samePlayer, weightsNow } = require('./picks');
 const { rules } = require('../../shared/focus');
 const { MENU, menuText } = require('./menu');
 const { ticketLegs, byMatch } = require('../../shared/ticket-lines');
@@ -449,8 +449,9 @@ const routes = [
     const m = (await between(valid(q.date), valid(q.date))).find(x => x.id === q.id);
     if (!m) throw fail('Partido no encontrado');
     if (m.state !== 'pre' || m.off) return { ready: false, reason: m.state === 'in' ? 'started' : 'finished', teams: [] };
-    const [d, odds] = await Promise.all([detail(m.id).catch(() => null), oddsOfMatch(m).catch(() => null)]);
-    return Props.propsFor(m, BY_ID[m.league].espn, { lineups: d?.lineups, odds, countMarkets: COUNT_MARKETS });
+    const { espn } = BY_ID[m.league];
+    const [d, odds, saves] = await Promise.all([detail(m.id).catch(() => null), oddsOfMatch(m).catch(() => null), keeperMu(m, espn).catch(() => ({}))]);
+    return Props.propsFor(m, espn, { lineups: d?.lineups, odds, countMarkets: COUNT_MARKETS, saves });
   }],
   // Córners, tarjetas, remates, a puerta y faltas de los dos equipos (team-lines.js): lo de cada uno, contra quién, lo que se espera, las
   // líneas de las casas con su valor y los picks. Bajo /picks: pide cuenta

@@ -205,7 +205,7 @@ const footballCountOf = title => { for (const [re, key, label] of FOOTBALL_COUNT
 
 // «Jugadores: remates y faltas» (server/services/football/props.js): fprop|<estadística>|<N>|<equipo>|<jugador>, «hace N o más».
 // La probabilidad del modelo cuenta la de no jugar, así que si la alineación está y no salió, es perdida (no nula, como en las casas)
-const FPROP = { shots: ['totalShots', 'remates'], sot: ['shotsOnTarget', 'remates a puerta'], fouls: ['foulsCommitted', 'faltas hechas'], suffered: ['foulsSuffered', 'faltas recibidas'] };
+const FPROP = { shots: ['totalShots', 'remates'], sot: ['shotsOnTarget', 'remates a puerta'], fouls: ['foulsCommitted', 'faltas hechas'], suffered: ['foulsSuffered', 'faltas recibidas'], saves: ['saves', 'paradas'] };
 function evaluateFootballProp(parts, R, stats) {
   const [, stat, nn, team, id] = parts, n = Number(nn), f = FPROP[stat];
   if (R.sport !== 'football' || !f || !(n >= 1) || !R.playedIds || !R.lineupTeams?.has(String(team))) return null;

@@ -7,9 +7,15 @@ export const PROP_STATS: { value: FootballPropStat; label: string; what: string;
   { value: 'shots', label: 'Remates', what: 'remates', at: 3, winamax: n => `Realiza ${n} o más remates` },
   { value: 'sot', label: 'A puerta', what: 'remates a puerta', at: 4, winamax: n => `Realiza ${n} o más remates a puerta` },
   { value: 'fouls', label: 'Faltas hechas', what: 'faltas hechas', at: 5, winamax: n => `Comete ${n} o más faltas` },
-  { value: 'suffered', label: 'Faltas recibidas', what: 'faltas recibidas', at: 6, winamax: n => `Recibe ${n} o más faltas` }
+  { value: 'suffered', label: 'Faltas recibidas', what: 'faltas recibidas', at: 6, winamax: n => `Recibe ${n} o más faltas` },
+  // Sólo los porteros
+  { value: 'saves', label: 'Paradas', what: 'paradas', at: 8, winamax: n => `Realiza ${n} o más paradas` }
 ];
 export const PROP_LINES = [1, 2, 3] as const;
+// Las líneas que se pueden elegir de cada estadística: un portero para 3 o 4 de media, así que las suyas llegan a 6
+export const linesOf = (stat: FootballPropStat): readonly number[] => (stat === 'saves' ? [1, 2, 3, 4, 5, 6] : PROP_LINES);
+// La línea al cambiar de estadística: las paradas empiezan en 3 o más (1 la hace casi siempre) y al volver, en 1 si no existe
+export const lineFor = (stat: FootballPropStat, n: number, from?: FootballPropStat) => (stat === 'saves' ? (from === 'saves' && linesOf(stat).includes(n) ? n : 3) : from === 'saves' || !linesOf(stat).includes(n) ? 1 : n);
 export const PROP_WINDOWS = [5, 10, 15, 20] as const;
 
 export interface PropRow {
@@ -22,7 +28,7 @@ export interface PropRow {
   odds: { price: number; book: string } | null;
 }
 
-// El valor de una estadística en un partido (las posiciones 3 a 6 de la fila son números)
+// El valor de una estadística en un partido (las posiciones 3 a 6 de la fila y la 8 son números)
 const valOf = (g: FootballPropPlayer['games'][number], at: number) => Number(g[at]) || 0;
 
 // La lista de una estadística, una línea (N o más) y los últimos `window` partidos, de más a menos probable según el modelo
@@ -76,7 +82,7 @@ export function parseOdds(s: string) {
   return Number.isFinite(v) && v >= 1.01 && v <= 100 ? v : null;
 }
 
-// Lo que se registra para medir el modelo: todas sus líneas (1, 2 y 3 o más de las cuatro estadísticas) de los jugadores que juegan
+// Lo que se registra para medir el modelo: todas sus líneas (1, 2 y 3 o más de cada estadística; de los porteros, de 1 a 6 paradas) de los jugadores que juegan
 // con alguna probabilidad. Con la cuota de Winamax si la tiene; sin ella, a la cuota justa y sin casa (no cuenta para el beneficio
 // en Acierto del modelo: sirve para ver si acierta lo que dice)
 export function propPredictions(m: { id: string; date: string; leagueName: string; home: { name: string }; away: { name: string } }, data: FootballProps | undefined): PredictionIn[] {

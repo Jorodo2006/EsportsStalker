@@ -310,6 +310,11 @@ async function planFor(m, espn, book) {
   const [leagues, odds, W] = await Promise.all([leaguesOf(espn), oddsOfMatch(m, book).catch(() => null), weightsNow()]);
   return TL.planOf(m, leagues, odds, W.teams);
 }
+// Las paradas que se esperan de cada equipo, para los porteros de «Remates y faltas» (props.js): el mismo número que en un ticket
+async function keeperMu(m, espn) {
+  const ex = (await leaguesOf(espn)).map(rows => TS.teamMu(rows, 'saves', String(m.home.id), String(m.away.id), !!m.neutral)).find(Boolean);
+  return ex ? { home: ex.a, away: ex.b } : {};
+}
 async function ticketStatPicks(m, espn, legs) {
   const mine = legs.filter(l => TS.readKey(l));
   if (!mine.length) return [];
@@ -468,4 +473,4 @@ async function picksFor(match, espn, opts = {}) {
 // fiabilidad de 40 o más, cuota de 1,15 o más y un EV de −12 % o más); la interfaz las filtra y las ordena
 const scannable = q => Math.abs(q.pModel - q.pMarket) <= MAX_DISAGREE && q.rel.score >= 40 && q.price >= MIN_PRICE && q.ev >= -0.12;
 
-module.exports = { teamsFor, planFor, listsOf, ticketStatPicks, ticketPlayerPicks, ticketCardPicks, weightsNow, picksFor, stateOf, scannable, samePlayer, oddsOfMatch, marketProb, COUNT_MARKETS };
+module.exports = { keeperMu, teamsFor, planFor, listsOf, ticketStatPicks, ticketPlayerPicks, ticketCardPicks, weightsNow, picksFor, stateOf, scannable, samePlayer, oddsOfMatch, marketProb, COUNT_MARKETS };

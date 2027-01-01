@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://nadie@localhost/nada';
-const { streakOf, lineupOf, winamaxLines, comboLegs } = require('../services/football/props');
+const { streakOf, lineupOf, winamaxLines, comboLegs, keeperLines, SAVES_AT } = require('../services/football/props');
 const { COUNT_MARKETS } = require('../services/football/picks');
 const { evaluate } = require('../services/bets/settle');
 
@@ -98,4 +98,42 @@ test('modelo de jugador: el titular confirmado cuenta con sus minutos de titular
   const sub = await teamRecent('7', rows.slice(2), async r => ({ 7: r.x }));
   const s = countModel({ ...sub, n: 4 }, 'shots', COUNT_PRIOR.shots, { prior90s: COUNT_K.shots }).get('delantero');
   assert.ok(Math.abs(s.muStart / s.mu - STARTER_MIN / 20) < 1e-9);
+});
+
+test('paradas del portero: más líneas, racha desde 3 y resolución con sus estadísticas', () => {
+  const k = keeperLines(3.2, 0.9);
+  assert.equal(k.lines.length, 6);
+  assert.ok(k.lines.every((p, i) => p > 0 && p < 0.9 && (!i || p < k.lines[i - 1])), k.lines.join());
+  assert.ok(k.lines[2] > 0.45 && k.lines[2] < 0.6, '3 o más esperando 3,2: en torno a la mitad');
+  const s = (...v) => v.map(x => [...g(0, 0, 0, 0), x]);
+  assert.equal(streakOf(s(4, 3, 5, 3, 6), SAVES_AT), 3);
+  assert.equal(streakOf(s(9, 8, 7, 7, 8), SAVES_AT), 6); // la línea más alta que se calcula
+  assert.equal(streakOf(s(4, 2, 5, 3, 6), SAVES_AT), null);
+  const R = { sport: 'football', playedIds: new Set(['86|1']), lineupTeams: new Set(['86']) };
+  assert.deepEqual(evaluate({ sport: 'football', key: 'fprop|saves|3|86|1', out: 'yes', stats: { saves: 4 } }, R), { status: 'won', text: '4 paradas' });
+  assert.deepEqual(evaluate({ sport: 'football', key: 'fprop|saves|3|86|2', out: 'yes', stats: null }, R), { status: 'lost', text: 'No jugó' });
+});
+
+test('paradas: salen sólo los porteros, con lo esperado de su equipo, sin el suplente y nunca en las combinadas', async t => {
+  const H = require('../services/football/history'), Sc = require('../services/football/scorers'), { propsFor } = require('../services/football/props');
+  const games = Array.from({ length: 8 }, (_, i) => ({ id: String(i), lg: 'esp.1', date: '2026-11-0' + (i + 1), h: '86', a: '83', hn: 'Real Madrid', an: 'Barcelona' }));
+  const one = (id, name, pos, saves, starter = true) => ({ id, name, key: Sc.norm(name), pos, starter, min: 90, goals: 0, stats: { shots: pos === 'G' ? 0 : 2, sot: 1, saves, fouls: 1, suffered: 1 } });
+  const ficha = { 86: [one('1', 'Thibaut Courtois', 'G', 4), one('7', 'Vinicius Junior', 'F', 0)], 83: [one('2', 'Joan Garcia', 'G', 2)] };
+  t.mock.method(H, 'results', async () => games);
+  t.mock.method(Sc, 'matchPlayers', async () => ficha);
+  t.mock.method(Sc, 'teamRecentCached', async (id, rows) => Sc.teamRecent(id, rows, async () => ficha));
+  const m = { id: 'laliga:1', home: { id: '86', name: 'Real Madrid' }, away: { id: '83', name: 'Barcelona' } };
+  const odds = { markets: [{ key: 'wmx|Realiza 4 o más paradas|', outcomes: [{ id: '5', label: 'Thibaut Courtois', prices: { Winamax: 2.2 } }] }] };
+  const ask = extra => propsFor(m, 'esp.1', { lineups: null, odds, countMarkets: COUNT_MARKETS, ...extra });
+  const r = await ask({ saves: { home: 3.5, away: 2 } }), [tc, vj] = r.teams[0].players, [jg] = r.teams[1].players;
+  assert.deepEqual([tc.pos, Object.keys(tc.p), tc.p.saves.mu, tc.games[0][SAVES_AT], tc.streak.saves], ['G', ['saves'], 3.5, 4, 4]);
+  assert.equal(tc.odds['saves|4'].price, 2.2);
+  assert.ok(!vj.p.saves && vj.games[0].length === 8);
+  assert.ok(tc.p.saves.lines[2] > jg.p.saves.lines[2], 'al que más le tiran, más paradas');
+  // Sin datos de la liga, el ritmo de los porteros; sin pedirlas (combinadas), no hay porteros
+  assert.ok((await ask({ saves: {} })).teams[0].players[0].p.saves.mu > 2.5);
+  assert.deepEqual((await ask({})).teams[0].players.map(p => p.pos), ['F']);
+  const eleven = Array.from({ length: 11 }, (_, i) => ({ id: 'x' + i, name: 'Otro ' + i, starter: true }));
+  const bench = await ask({ saves: { home: 3.5, away: 2 }, lineups: [{ team: '86', players: [...eleven, { id: '1', name: 'Thibaut Courtois', starter: false }] }] });
+  assert.ok(!bench.teams[0].players.some(p => p.pos === 'G'), 'el portero suplente no sale');
 });

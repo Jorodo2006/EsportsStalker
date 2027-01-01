@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Flame, Plus } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import { cn, odd } from '@/lib/format';
-import { PROP_LINES, PROP_STATS, PROP_WINDOWS, parseOdds, propPredictions, propRows, streaks, valueOf, type PropRow } from '@/lib/football-props';
+import { PROP_STATS, PROP_WINDOWS, lineFor, linesOf, parseOdds, propPredictions, propRows, streaks, valueOf, type PropRow } from '@/lib/football-props';
 import { logPredictions } from '@/lib/predictions';
 import type { FootballMatch, FootballPropStat } from '@/lib/types';
 import { Badge, Empty, ErrorBox, Input, Loading, Tabs } from './ui';
@@ -19,7 +19,7 @@ import { useFootballPhotos } from './Faces';
 import { FootballTeamLines } from './FootballTeamLines';
 
 const PAGE = 12;
-const POS: Record<string, string> = { F: 'Delantero', M: 'Centrocampista', D: 'Defensa' };
+const POS: Record<string, string> = { F: 'Delantero', M: 'Centrocampista', D: 'Defensa', G: 'Portero' };
 const PREFS = 'football-props';
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS) || '{}') || {}; } catch { return {}; } };
 const d1 = (v: number) => v.toFixed(1).replace('.', ',');
@@ -53,7 +53,7 @@ function Row({ row, photo, stat, n, typed, setTyped, onBet }: { row: PropRow; ph
             <span className="text-[14px] font-semibold text-zinc-50">{row.player.name}</span>
             <Lineup row={row} />
           </div>
-          <div className="text-xs text-zinc-500">{POS[row.player.pos] ?? ''} · {Math.round(row.player.min)} min por partido</div>
+          <div className="text-xs text-zinc-500">{POS[row.player.pos] ?? ''} · {stat === 'saves' ? `se esperan ${d1(row.player.p.saves!.mu)} paradas si juega` : `${Math.round(row.player.min)} min por partido`}</div>
           {row.streak != null && (
             <div className="mt-1 flex items-center gap-1 text-xs font-medium text-amber-300"><Flame size={12} className="shrink-0" />Posible recomendación: en racha, {row.streak}+ {cfg.what} en sus 5 últimos</div>
           )}
@@ -103,7 +103,7 @@ function PlayerProps({ m }: { m: FootballMatch }) {
   const date = madridDay(m.date); // el día de la lista (hora de España), como las recomendaciones
   const prefs = useMemo(loadPrefs, []);
   const [stat, setStat] = useState<FootballPropStat>(PROP_STATS.some(s => s.value === prefs.stat) ? prefs.stat : 'shots');
-  const [n, setN] = useState<number>(PROP_LINES.includes(prefs.n) ? prefs.n : 1);
+  const [n, setN] = useState<number>(linesOf(stat).includes(prefs.n) ? prefs.n : lineFor(stat, 1));
   const [win, setWin] = useState<number>(PROP_WINDOWS.includes(prefs.win) ? prefs.win : 10);
   const [side, setSide] = useState<'all' | 'home' | 'away'>('all');
   const [shown, setShown] = useState(PAGE);
@@ -160,11 +160,11 @@ function PlayerProps({ m }: { m: FootballMatch }) {
         </Panel>
       )}
 
-      <Panel title="Jugadores: remates y faltas" aside={confirmed.length ? `alineación confirmada: ${confirmed.join(', ')}` : 'sin alineaciones todavía'}>
+      <Panel title="Jugadores: remates, faltas y paradas" aside={confirmed.length ? `alineación confirmada: ${confirmed.join(', ')}` : 'sin alineaciones todavía'}>
         <div className="flex flex-col gap-2.5 border-b border-white/10 px-4 py-3">
-          <TvTabs value={stat} onChange={v => { setStat(v); setShown(PAGE); }} items={PROP_STATS.map(s => ({ value: s.value, label: s.label }))} />
+          <TvTabs value={stat} onChange={v => { setN(lineFor(v, n, stat)); setStat(v); setShown(PAGE); }} items={PROP_STATS.map(s => ({ value: s.value, label: s.label }))} />
           <div className="flex flex-wrap items-center gap-2">
-            <Tabs value={String(n)} onChange={v => setN(Number(v))} items={PROP_LINES.map(x => ({ value: String(x), label: `${x} o más` }))} />
+            <Tabs value={String(n)} onChange={v => setN(Number(v))} items={linesOf(stat).map(x => ({ value: String(x), label: stat === 'saves' ? `${x}+` : `${x} o más` }))} />
             <span className="flex items-center gap-2"><span className="text-xs text-zinc-500 sm:hidden">Últimos</span><Tabs value={String(win)} onChange={v => setWin(Number(v))} items={PROP_WINDOWS.map(x => ({ value: String(x), label: <><span className="sm:hidden">{x}</span><span className="hidden sm:inline">Últimos {x}</span></> }))} /></span>
             <Tabs value={side} onChange={v => { setSide(v); setShown(PAGE); }} items={[{ value: 'all' as const, label: 'Los dos' }, { value: 'home' as const, label: m.home.short || m.home.name }, { value: 'away' as const, label: m.away.short || m.away.name }]} />
           </div>
@@ -183,8 +183,9 @@ function PlayerProps({ m }: { m: FootballMatch }) {
         )}
         {rows.length > shown && <button type="button" onClick={() => setShown(rows.length)} className="w-full cursor-pointer border-t border-white/10 py-2 text-xs text-zinc-400 hover:text-zinc-100">Ver los {rows.length}</button>}
         <p className="border-t border-white/10 px-4 py-2 text-[11px] leading-5 text-zinc-500">
-          La probabilidad es la del modelo solo (sus últimos 10 partidos, los minutos que juega y lo normal de su posición), sin mezclar con la casa, que aquí no
-          hay. Cuenta que puede no jugar: con la alineación confirmada, el titular juega seguro y el que no está convocado no sale. Con pocos partidos, un
+          {stat === 'saves'
+            ? 'La probabilidad es la del modelo solo: lo que el rival suele tirar a puerta y lo que le tiran a su equipo esta temporada, sin mezclar con la casa.'
+            : 'La probabilidad es la del modelo solo (sus últimos 10 partidos, los minutos que juega y lo normal de su posición), sin mezclar con la casa, que aquí no hay.'} Cuenta que puede no jugar: con la alineación confirmada, el titular juega seguro y el que no está convocado no sale. Con pocos partidos, un
           «5 de 5» puede ser suerte. Sharpex guarda estas líneas y mide si acierta lo que dice (Acierto del modelo).
         </p>
       </Panel>

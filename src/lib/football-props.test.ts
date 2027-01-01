@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseOdds, propPredictions, propRows, streaks, valueOf } from './football-props';
+import { lineFor, linesOf, parseOdds, propPredictions, propRows, streaks, valueOf } from './football-props';
 import type { FootballPropPlayer, FootballProps } from './types';
 
 // [fecha, rival, minutos, remates, a puerta, faltas hechas, faltas recibidas, titular]
@@ -56,5 +56,17 @@ describe('Jugadores: remates y faltas', () => {
     expect(one.price).toBeCloseTo(1 / 0.85, 5);
     // Modric a 3 o más: 3 %, entra; nada por debajo del 2 %
     expect(list.filter(x => x.key.endsWith('|86|2')).length).toBe(3);
+  });
+  it('las paradas: sólo el portero, con sus líneas hasta 6', () => {
+    const keeper: FootballPropPlayer = { ...player('9', 'Courtois', [], []), pos: 'G', games: [4, 2, 5].map(v => ['2026-11-01', 'X', 90, 0, 0, 0, 0, 1, v]), p: { saves: { mu: 3.4, rate90: 3.4, q: 1, lines: [0.96, 0.85, 0.66, 0.44, 0.27, 0.15] } } };
+    const d: FootballProps = { ...data, teams: [{ ...data.teams[0], players: [...data.teams[0].players, keeper] }] };
+    const r = propRows(d, 'saves', 4, 5);
+    expect(r.map(x => [x.player.name, x.p, x.hits, x.played])).toEqual([['Courtois', 0.44, 2, 3]]);
+    expect(propRows(d, 'shots', 1, 5).some(x => x.player.name === 'Courtois')).toBe(false);
+    expect(propPredictions({ id: 'laliga:1', date: '2026-12-01T20:00Z', leagueName: 'LaLiga', home: { name: 'A' }, away: { name: 'B' } }, d).filter(x => x.key.startsWith('fprop|saves|')).map(x => x.title)[2]).toBe('Courtois: 3 o más paradas');
+  });
+  it('al cambiar de estadística, la línea pasa a una que existe', () => {
+    expect([lineFor('saves', 1, 'shots'), lineFor('saves', 5, 'saves'), lineFor('shots', 5, 'saves'), lineFor('fouls', 2, 'shots')]).toEqual([3, 5, 1, 2]);
+    expect(linesOf('saves').length).toBe(6);
   });
 });
