@@ -245,6 +245,7 @@ export interface Settings {
   currency: string;
   initialBankroll: number;
   unitSize?: number; // lo que vale una unidad (Mis apuestas); 0 = el 1 % de la banca inicial (useUnit)
+  walletFrom?: string; // desde cuándo cuentan las apuestas en la cartera y en Mis apuestas: '', 'year' o un día (lib/wallet-from.ts)
   welcomed?: boolean; // la cuenta ya vio la bienvenida (Welcome.tsx)
   publicProfile?: boolean; // perfil público: sale en el ranking de apostadores (RankingView), sin su dinero
   featuredBooks: string;

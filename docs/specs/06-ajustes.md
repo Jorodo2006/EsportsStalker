@@ -17,6 +17,7 @@ todos los del primer administrador.
 |---|---|---|
 | `currency` | `€` | Moneda de las cantidades |
 | `initialBankroll` | 0 | Banca inicial de cada usuario (en *Tu cuenta*), que se suma a su beneficio |
+| `walletFrom` | '' | Desde cuándo cuentan las apuestas de cada usuario en la cartera y en las cifras de *Mis apuestas*: todas, `year` (este año) o un día |
 | `unitSize` | 0 | Lo que vale una unidad de cada usuario (en *Tu cuenta*), para el beneficio en unidades de *Mis apuestas*; 0 = el 1 % de la banca inicial |
 | `featuredBooks` | `Bet365,Winamax,Betway` | Columnas del comparador y su orden |
 | `refreshSeconds` | 30 | Refresco del calendario y del directo (mínimo 10) |

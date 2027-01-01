@@ -4,8 +4,8 @@ import { teamName } from '@/lib/basket-list';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Charts } from '@/components/Charts';
-import { useApp, useBets } from '@/lib/app-context';
-import { cn, odd, pct, summarize } from '@/lib/format';
+import { useApp, useWallet } from '@/lib/app-context';
+import { cn, odd, pct } from '@/lib/format';
 import {
   POINT_PERIODS, TABLE_WINDOWS, analyzePoints, leagueTable, mainLine, overRate, periodAverages, pointLines, pointSplits, pointValues, projectGame, teamRows,
   type BookLine, type PointKind, type PointPeriod, type PointSplit, type TableRow, type TableWindow, type TeamRow
@@ -288,9 +288,8 @@ export function useProjection(game: BasketGame, period: PointPeriod) {
 // initial: con qué abrir (lo mandan las recomendaciones)
 export function GamePoints({ game, odds, initial }: { game: BasketGame; odds?: MatchOdds; initial?: { period: PointPeriod; kind: PointKind; line: number } }) {
   useBasketWeights(); // el peso de hoy del modelo frente a la casa (reajuste diario)
-  const { addToSlip, settings } = useApp();
-  const { data: bets = [] } = useBets();
-  const bank = (settings?.initialBankroll || 0) + summarize(bets).profit;
+  const { addToSlip } = useApp();
+  const bank = useWallet().total;
   const q = useLeagueGames(game.league);
   // Los colores de los dos equipos (los del marcador): la cifra de cada uno lleva el tinte del suyo, y la del total, los dos
   const palette = useBasketColors([game.league]);

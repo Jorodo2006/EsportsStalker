@@ -13,6 +13,8 @@ import { useFavorites } from '@/components/Favorites';
 import { PublicProfileCard } from '@/components/PublicProfile';
 import { alertPrefs, askPermission, notifyPermission, setAlertPrefs, type AlertKind } from '@/lib/notify';
 import { disablePush, enablePush, isIosBrowser, pushState, testPush, type PushState } from '@/lib/push';
+import { WalletPeriod } from '@/components/WalletPeriod';
+import { fromLabel } from '@/lib/wallet-from';
 import { useAlerts } from '@/components/Alerts';
 import type { OddsAlertKind, OddsAlertPrefs } from '@/lib/types';
 
@@ -79,6 +81,7 @@ function WalletCard() {
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (settings) setV(String(settings.initialBankroll ?? 0)); }, [settings?.initialBankroll]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (settings) setU(settings.unitSize ? String(settings.unitSize) : ''); }, [settings?.unitSize]); // eslint-disable-line react-hooks/exhaustive-deps
+  const since = fromLabel(settings?.walletFrom);
   const amount = (s: string) => Math.max(0, parseFloat(s.replace(',', '.')) || 0);
   const autoUnit = amount(v) / 100;
   async function submit(e: FormEvent) {
@@ -92,7 +95,7 @@ function WalletCard() {
     <Card title="Tu cartera">
       <p className="mb-4 text-sm text-zinc-400">
         {settings?.initialBankroll
-          ? <>Lo que tenías para apostar al empezar. Se le suma el beneficio de tus apuestas: ahora tienes <b className="text-zinc-100 tnum">{money(w.balance, cur)}</b>.</>
+          ? <>{since ? 'La banca es lo que tenías para apostar al empezar a contar. Se le suma el beneficio de tus apuestas' : 'Lo que tenías para apostar al empezar. Se le suma el beneficio de tus apuestas'}{since && ` ${since}`}: ahora tienes <b className="text-zinc-100 tnum">{money(w.balance, cur)}</b>.</>
           : <>Pon con cuánto empezaste a apostar y verás tu saldo: la banca más el beneficio de tus apuestas. Hasta entonces sólo se cuenta el beneficio (<b className="text-zinc-100 tnum">{money(w.profit, cur, true)}</b>).</>}
       </p>
       <form onSubmit={submit} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
@@ -103,6 +106,11 @@ function WalletCard() {
         </Field>
         <Button type="submit" variant="secondary" className="col-span-2 sm:col-span-1" disabled={busy}>Guardar</Button>
       </form>
+      <div className="mt-4 flex flex-col gap-1.5">
+        <span className="text-xs font-medium text-zinc-400">Apuestas que cuentan</span>
+        <WalletPeriod />
+        <span className="text-xs text-zinc-500">En el saldo y en las cifras de <i>Mis apuestas</i>. No se borra ninguna: siguen todas en el historial, y las que están en juego cuentan siempre. Con «Este año», cada 1 de enero se empieza de cero.{since && ' Pon en «Banca inicial» lo que tenías ese día.'}</span>
+      </div>
       <p className="mt-3 text-xs text-zinc-500">
         La unidad es lo que sueles apostar. En <i>Mis apuestas</i> verás el beneficio en {cur} y, entre paréntesis, en unidades, como lo
         cuentan los tipsters. {autoUnit ? <>Si la dejas vacía vale el 1 % de la banca: {money(autoUnit, cur)}.</> : 'Si la dejas vacía vale el 1 % de la banca.'}

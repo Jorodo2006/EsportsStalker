@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CalendarDays, CircleUser, Dribbble, Scale, Target, Search, Send, ServerCrash, Settings as Cog, Shield, Swords, Trophy, UserPlus, Users, Wallet } from 'lucide-react';
+import { fromLabel } from '@/lib/wallet-from';
 import { useApp, useCurrency, useWallet, type AppId, type View } from '@/lib/app-context';
 import { useLive } from '@/lib/live';
 import { cn, money, tone } from '@/lib/format';
@@ -373,7 +374,7 @@ function SidebarWallet({ onClick }: { onClick: () => void }) {
       {noBank
         ? <div className="mt-1 text-sm font-semibold text-amber-300">Pon tu banca inicial</div>
         : <div className="mt-1 text-[22px] font-bold leading-7 tracking-tight text-zinc-50 tnum">{money(w.balance, cur)}</div>}
-      <div className="mt-1 flex items-baseline justify-between gap-2 text-xs text-zinc-400">Beneficio<span className={cn('text-[13px] font-semibold tnum', tone(w.profit) || 'text-zinc-300')}>{money(w.profit, cur, true)}</span></div>
+      <div className="mt-1 flex items-baseline justify-between gap-2 text-xs text-zinc-400">Beneficio {fromLabel(settings?.walletFrom)}<span className={cn('text-[13px] font-semibold tnum', tone(w.profit) || 'text-zinc-300')}>{money(w.profit, cur, true)}</span></div>
       <div className="mt-2.5"><span className="sh-ficha"><span className="h-1.5 w-1.5 rounded-full bg-amber-400" />En juego<b className="font-semibold text-zinc-100 tnum">{money(w.inPlay, cur)}</b></span></div>
     </button>
   );
@@ -386,7 +387,7 @@ function WalletChip({ onClick }: { onClick: () => void }) {
   const cur = useCurrency();
   const noBank = !!settings && !settings.initialBankroll;
   return (
-    <button onClick={noBank ? () => go('account') : onClick} title={`Beneficio total ${money(w.profit, cur, true)} · en juego ${money(w.inPlay, cur)}`}
+    <button onClick={noBank ? () => go('account') : onClick} title={`Beneficio ${fromLabel(settings?.walletFrom) || 'total'} ${money(w.profit, cur, true)} · en juego ${money(w.inPlay, cur)}`}
       className="sh-cartera-m ml-auto">
       <Wallet size={15} className="hidden shrink-0 text-zinc-400 min-[400px]:block" />
       <span className="flex min-w-0 flex-col items-start leading-tight">

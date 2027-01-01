@@ -19,6 +19,7 @@ const DEFAULT_SETTINGS = {
   marketAliases: {}, // mercados enseñados por cada usuario (cleanAliases)
   welcomed: false, // ya vio la bienvenida de la cuenta nueva (banca inicial y deporte): no se le vuelve a enseñar
   unitSize: 0, // lo que vale una unidad en Mis apuestas (beneficio en unidades); 0 = el 1 % de la banca inicial
+  walletFrom: '', // desde cuándo cuentan las apuestas en la cartera: '' todas, 'year' este año, o un día (src/lib/wallet-from.ts)
   publicProfile: false, // perfil público: sale en el ranking de apostadores con sus unidades y su yield, nunca su dinero (ranking.js)
   // Lecturas de cuotas programadas (las hace el lector de Docker)
   oddsAutoEnabled: true,
@@ -34,7 +35,10 @@ const DEFAULT_SETTINGS = {
 // quedan su banca inicial (cada uno tiene su cartera), lo que vale su unidad, el filtro de ligas de la lista de LoL, sus
 // favoritos, si ya vio la bienvenida de la cuenta nueva, los mercados que ha enseñado (marketAliases) y si su perfil es público
 // (publicProfile), que no son ajustes de la app
-const USER_KEYS = ['initialBankroll', 'unitSize', 'favoriteLeagues', 'favorites', 'savedPicks', 'welcomed', 'marketAliases', 'publicProfile'];
+const USER_KEYS = ['initialBankroll', 'unitSize', 'favoriteLeagues', 'favorites', 'savedPicks', 'welcomed', 'marketAliases', 'publicProfile', 'walletFrom'];
+
+// Desde cuándo cuenta la cartera: este año, un día que exista o, lo demás, todas
+const cleanFrom = v => (v === 'year' ? v : /^20\d{2}-\d{2}-\d{2}$/.test(String(v)) && new Date(`${v}T00:00:00Z`).toJSON()?.startsWith(v) ? v : '');
 
 // Una cantidad de dinero que manda el navegador: un número de 0 en adelante con dos decimales (lo que no lo es, 0)
 const cleanAmount = v => Math.round(Math.min(1e9, Math.max(0, Number(v) || 0)) * 100) / 100;
@@ -138,7 +142,7 @@ async function getSettings(userId) {
 // común recibe un 403: la interfaz no se lo enseña, así que sería una petición a mano
 async function setSettings(userId, isAdmin, patch) {
   const entries = Object.entries(patch || {}).filter(([k, v]) => k in DEFAULT_SETTINGS && v !== undefined)
-    .map(([k, v]) => [k, k === 'favorites' ? cleanFavorites(v) : k === 'savedPicks' ? cleanSavedPicks(v) : k === 'marketAliases' ? cleanAliases(v) : k === 'modelFocus' ? cleanFocus(v) : k === 'welcomed' || k === 'publicProfile' ? v === true : k === 'unitSize' ? cleanAmount(v) : v]);
+    .map(([k, v]) => [k, k === 'favorites' ? cleanFavorites(v) : k === 'savedPicks' ? cleanSavedPicks(v) : k === 'marketAliases' ? cleanAliases(v) : k === 'modelFocus' ? cleanFocus(v) : k === 'welcomed' || k === 'publicProfile' ? v === true : k === 'unitSize' ? cleanAmount(v) : k === 'walletFrom' ? cleanFrom(v) : v]);
   if (!isAdmin && entries.some(([k]) => !USER_KEYS.includes(k))) throw fail('Sólo el administrador puede cambiar los ajustes', 403);
   await tx(async c => {
     for (const [k, v] of entries) {
@@ -450,4 +454,4 @@ function normalizeCombo(b, legs, money, text, oddsOf) {
   };
 }
 
-module.exports = { USER_KEYS, cleanAmount, cleanFavorites, cleanSavedPicks,getOwnBet, checkNewStake, getSettings, setSettings, claimExisting, getBet, listBets, canalBets, saveBet, deleteBet, importBets, normalizeBet, DEFAULT_SETTINGS, OBSOLETE, SECRET_KEYS, decisive, keepSettled, settledByApp };
+module.exports = { USER_KEYS, cleanFrom, cleanAmount, cleanFavorites, cleanSavedPicks,getOwnBet, checkNewStake, getSettings, setSettings, claimExisting, getBet, listBets, canalBets, saveBet, deleteBet, importBets, normalizeBet, DEFAULT_SETTINGS, OBSOLETE, SECRET_KEYS, decisive, keepSettled, settledByApp };

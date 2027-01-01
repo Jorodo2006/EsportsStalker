@@ -130,6 +130,9 @@ se recomendó por primera vez): si las de más antelación baten más al cierre,
   - Pestaña *Combinada* (2 o más selecciones, y nunca dos del mismo partido y mercado): cuota total, un stake y el
     retorno. *Registrar combinada* la guarda y vacía el cupón; el lápiz la abre en el formulario para afinarla.
   - Enseña el saldo de la cartera y avisa si se apuesta más de lo que queda, o si las cuotas son de casas distintas.
+- **Desde cuándo cuenta** (`walletFrom`, `src/lib/wallet-from.ts`, `WalletPeriod`; en *Mis apuestas* y *Tu cuenta*): todas, este año (vuelve a empezar
+  cada 1 de enero) o desde un día, por la fecha de la apuesta. Vale para la cartera y para las cifras y gráficas de *Mis apuestas*; las pendientes
+  cuentan siempre y el historial no cambia. Todo saldo nuevo sale de `useWallet`, no de sumar las apuestas aparte.
 - **Cartera común** (`wallet` en `src/lib/format.ts`, `useWallet` en `app-context`): banca inicial + beneficio de
   todas las apuestas (los cinco deportes) − lo que está en juego. Sale en el menú lateral (saldo, beneficio y en juego,
   cada cifra con su nombre), en la cabecera del móvil y en *Mis apuestas*; las estadísticas de *Mis apuestas* son las de la

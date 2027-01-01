@@ -11,6 +11,8 @@ import { CombinedChart, MonthlyChart, PerformanceKpis } from '@/views/bets/Perfo
 import { Breakdown } from '@/views/bets/Breakdown';
 import { ProfitCount, ProfitText, profitString, useProfit } from '@/views/bets/Profit';
 import { useApp, useCurrency, useWallet } from '@/lib/app-context';
+import { countedFrom, fromLabel } from '@/lib/wallet-from';
+import { WalletPeriod } from '@/components/WalletPeriod';
 import { useDraw } from '@/lib/motion';
 import { STATUS_LABEL, STATUS_TONE, betProfit, cn, decEs, fmtDate, money, moneyTick, odd, pct, summarize, tone } from '@/lib/format';
 import type { Bet, BetStatus, LegStatus } from '@/lib/types';
@@ -23,8 +25,10 @@ import '@/views/paginas.css';
 const APP_NAME: Record<string, string> = { lol: 'Esports', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA' };
 
 export default function BetsView() {
-  const { openBet, toast, app } = useApp();
+  const { openBet, toast, app, settings } = useApp();
   const cur = useCurrency();
+  // Desde cuándo cuentan las apuestas en las cifras y las gráficas (WalletPeriod). El historial las enseña todas
+  const from = settings?.walletFrom, since = fromLabel(from);
   // La apuesta que se está pasando a un amigo (diálogo de FriendsView)
   const [sharing, setSharing] = useState<Bet | null>(null);
   const qc = useQueryClient();
@@ -37,8 +41,10 @@ export default function BetsView() {
   const bets = useMemo(() => everything ? all : all.filter(b => (b.sport || 'lol') === app || b.sport === 'mix'), [all, app, everything]);
   // Las combinadas de varios deportes no son de ninguno: salen en la lista de cada uno (En juego, historial), pero en las cifras y
   // las gráficas de un deporte no. Antes contaban enteras en los cinco y la evolución del beneficio salía casi igual en todos
-  const counted = useMemo(() => everything ? bets : bets.filter(b => b.sport !== 'mix'), [bets, everything]);
-  const mixed = bets.length - counted.length;
+  const inTime = useMemo(() => countedFrom(bets, from), [bets, from]);
+  const allInTime = useMemo(() => countedFrom(all, from), [all, from]);
+  const counted = useMemo(() => everything ? inTime : inTime.filter(b => b.sport !== 'mix'), [inTime, everything]);
+  const mixed = inTime.length - counted.length;
   const scopeName = everything ? 'todos los deportes' : APP_NAME[app];
   const s = useMemo(() => summarize(counted), [counted]);
   // La cartera es común a todas las apps; las estadísticas de abajo son sólo de esta
@@ -77,8 +83,9 @@ export default function BetsView() {
         <Button className="order-first w-full sm:order-none sm:w-auto" onClick={() => openBet()}><Plus size={16} />Nueva apuesta</Button>
       </PageHeader>
 
-      <div className="-mt-2 mb-5">
+      <div className="-mt-2 mb-5 flex flex-wrap items-center gap-x-6 gap-y-3">
         <Tabs value={scope} onChange={setScope} items={[{ value: 'app', label: APP_NAME[app] }, { value: 'all', label: 'Todo' }]} />
+        <div className="flex flex-wrap items-center gap-2" title="Las que cuentan en tu cartera, en las cifras y en las gráficas. Las que están en juego cuentan siempre, y el historial las enseña todas"><span className="text-xs text-zinc-400">Cuentan</span><WalletPeriod /></div>
       </div>
 
       {!bets.length ? <FirstBet onNew={() => openBet()} /> : <>
@@ -87,7 +94,7 @@ export default function BetsView() {
 
       <TvFrame className="pg-resumen mb-5">
         <TvHeader title={<span className={tone(s.profit)}><ProfitCount value={s.profit} of={everything ? 'todo' : app} unitsClass="text-[0.5em] align-middle" /></span>}
-          sub={`${everything ? 'Beneficio de todo' : `Beneficio en ${APP_NAME[app].toLowerCase()}`} · ${s.settled} apuesta${s.settled === 1 ? '' : 's'} resuelta${s.settled === 1 ? '' : 's'}`}>
+          sub={`${everything ? 'Beneficio de todo' : `Beneficio en ${APP_NAME[app].toLowerCase()}`}${since ? ` ${since}` : ''} · ${s.settled} apuesta${s.settled === 1 ? '' : 's'} resuelta${s.settled === 1 ? '' : 's'}`}>
           <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-4">
             <TvStat label="ROI" value={<span className={tone(s.roi)}>{pct(s.roi)}</span>} sub={`apostado ${money(s.staked, cur)}`} />
             <TvStat label="Acierto" value={s.decided ? pct(s.hit) : '—'} sub={`${s.hits} de ${s.decided}${s.cashouts ? ` · ${s.cashouts} cash out aparte` : ''}`} />
@@ -99,7 +106,7 @@ export default function BetsView() {
           <span className="inline-flex items-center gap-1.5 text-zinc-300 max-sm:basis-full"><Wallet size={14} />Cartera de las cinco apps</span>
           <span>Saldo <b>{money(w.balance, cur)}</b></span>
           <span>En juego <b>{money(w.inPlay, cur)}</b></span>
-          <span>Beneficio total <b className={tone(w.profit)}><ProfitCount value={w.profit} of="todo" /></b></span>
+          <span>Beneficio {since || 'total'} <b className={tone(w.profit)}><ProfitCount value={w.profit} of="todo" /></b></span>
         </div>
       </TvFrame>
 
@@ -115,7 +122,7 @@ export default function BetsView() {
 
       <div className="my-5 grid grid-cols-1 gap-5 2xl:grid-cols-2">
         <MonthlyChart bets={counted} />
-        <CombinedChart all={all} app={app} />
+        <CombinedChart all={allInTime} app={app} />
       </div>
 
       <Breakdown bets={counted} bySport={everything} />

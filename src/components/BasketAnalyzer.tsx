@@ -4,8 +4,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Charts } from '@/components/Charts';
-import { useApp, useBets } from '@/lib/app-context';
-import { cn, decimal, odd, pct, sameOdd, summarize } from '@/lib/format';
+import { useApp, useWallet } from '@/lib/app-context';
+import { cn, decimal, odd, pct, sameOdd } from '@/lib/format';
 import { injuryDetailEs, injuryEs } from '@/lib/basket-labels';
 import { BASKET_MARKETS, analyze, fmtLine, playerLines, scanMarkets, suggestedLine, type BasketCtx, type BasketMarket, type CasaLine } from '@/lib/basket-model';
 import { BookHead } from './BookIcon';
@@ -37,11 +37,10 @@ export type Picked = { id: string; name: string; league: BasketLeagueId; headsho
 
 export function BasketAnalyzer({ player, games = [], injuries = [], odds }: { player: Picked; games?: BasketGame[]; injuries?: BasketInjury[]; odds?: MatchOdds }) {
   useBasketWeights(); // el peso de hoy del modelo frente a la casa (reajuste diario)
-  const { addToSlip, settings } = useApp();
+  const { addToSlip } = useApp();
   const palette = useBasketColors([player.league]);
   const log = useQuery({ queryKey: ['basket', 'gamelog', player.league, player.id, player.teamId], queryFn: () => window.api.basket.gamelog(player.league, player.id, player.teamId), staleTime: 10 * 60e3 });
-  const { data: bets = [] } = useBets();
-  const bank = (settings?.initialBankroll || 0) + summarize(bets).profit;
+  const bank = useWallet().total;
 
   const [market, setMarket] = useState<BasketMarket>(player.market ?? 'pts');
   // Más o Menos: lo que se mira en la gráfica y en los tramos. Si viene de una recomendación, su lado

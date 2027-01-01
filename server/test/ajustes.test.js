@@ -8,7 +8,7 @@ process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://nadie@localho
 const store = require('../services/bets/store');
 
 test('de cada usuario sólo quedan la banca inicial, la unidad, el filtro de ligas, los favoritos, las apuestas favoritas, la bienvenida, los mercados enseñados y el perfil público', () => {
-  assert.deepStrictEqual([...store.USER_KEYS].sort(), ['favoriteLeagues', 'favorites', 'initialBankroll', 'marketAliases', 'publicProfile', 'savedPicks', 'unitSize', 'welcomed']);
+  assert.deepStrictEqual([...store.USER_KEYS].sort(), ['favoriteLeagues', 'favorites', 'initialBankroll', 'marketAliases', 'publicProfile', 'savedPicks', 'unitSize', 'walletFrom', 'welcomed']);
 });
 
 test('la unidad se guarda como cantidad: de 0 en adelante y con dos decimales', () => {
@@ -66,4 +66,10 @@ test('quien no es administrador no puede cambiar un ajuste común', async () => 
   for (const patch of [{ currency: '$' }, { featuredBooks: 'Betway' }, { refreshSeconds: 10 }, { signupOpen: false }, { oddsAutoEnabled: false }, { initialBankroll: 50, currency: '$' }]) {
     await assert.rejects(store.setSettings('1', false, patch), e => e.status === 403 && /administrador/.test(e.message), JSON.stringify(patch));
   }
+});
+
+test('desde cuándo cuenta la cartera: este año, un día de verdad o todas', () => {
+  assert.strictEqual(store.cleanFrom('year'), 'year');
+  assert.strictEqual(store.cleanFrom('2027-01-15'), '2027-01-15');
+  for (const v of ['2027-02-31', '2027-13-01', 'ayer', null, undefined, 5, {}]) assert.strictEqual(store.cleanFrom(v), '');
 });

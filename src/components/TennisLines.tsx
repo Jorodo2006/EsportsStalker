@@ -9,8 +9,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Charts } from '@/components/Charts';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useApp, useBets } from '@/lib/app-context';
-import { cn, decimal, odd, pct, summarize } from '@/lib/format';
+import { useApp, useWallet } from '@/lib/app-context';
+import { cn, decimal, odd, pct } from '@/lib/format';
 import { madridDay } from '@/lib/route';
 import { targetOfMatch } from '@/lib/odds-targets';
 import { LINE_MARKETS, MARKET_ORDER, bookLines, hitRate, lineText, mainLine, sideText, splits, suggestedLine, usable, valueOf, wins, type BookSides } from '@/lib/tennis-lines';
@@ -37,9 +37,8 @@ export function TennisLines({ tour, id, name }: { tour: SheetTour; id: string; n
   // Uno de la United Cup que no está en ESPN (su id es su nombre): su próximo partido y sus líneas no se pueden buscar por el id
   const noEspn = !challenger && !/^\d+$/.test(id);
   const member = useMember();
-  const { addToSlip, settings, openGame } = useApp();
-  const { data: bets = [] } = useBets();
-  const bank = (settings?.initialBankroll || 0) + summarize(bets).profit;
+  const { addToSlip, openGame } = useApp();
+  const bank = useWallet().total;
   const log = useQuery({ queryKey: ['tennis', 'gamelog', tour, id], queryFn: () => window.api.tennis.gamelog(tour, id), staleTime: 30 * 60e3, retry: false });
   const lq = useQuery({
     queryKey: ['tennis', 'playerLines', tour, id], queryFn: () => window.api.tennis.playerLines(tour === 'challenger' ? 'atp' : tour, id), enabled: member && !challenger && !noEspn,

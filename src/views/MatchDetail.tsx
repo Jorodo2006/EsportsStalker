@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, BarChart3, ChevronDown, ChevronsDownUp, ChevronsUpDown, Loader2, Plus, RefreshCw } from 'lucide-react';
-import { useApp, useRefreshMs } from '@/lib/app-context';
-import { cn, decEs, decimal, fmtDay, fmtTime, groupBy, k, odd, pct, sameOdd, summarize } from '@/lib/format';
+import { useApp, useRefreshMs, useWallet } from '@/lib/app-context';
+import { cn, decEs, decimal, fmtDay, fmtTime, groupBy, k, odd, pct, sameOdd } from '@/lib/format';
 import type { AutoJob, EventDetails, LiveSide, MarketLine, MatchEvent, SlipLeg, TeamForm, TeamRef } from '@/lib/types';
 import { inSlip } from '@/lib/slip-has';
 import { MIN_GAMES, analyzeLine, estimate, findPlayer, mapWinA, parseStat } from '@/lib/edge';
@@ -443,9 +443,7 @@ function lineValue(m: MarketLine, name: string, books: string[], ctx: ValueCtx):
 function PlayerLines({ usable, markets, books, value, onPick, picked, open, onToggle }: {
   usable: (book: string) => boolean; markets: MarketLine[]; books: string[]; value: ValueCtx; onPick: Pick; picked: Picked; open: boolean; onToggle: () => void;
 }) {
-  const { settings } = useApp();
-  const { data: bets = [] } = useQuery({ queryKey: ['bets'], queryFn: () => window.api.bets.list() });
-  const bank = (settings?.initialBankroll || 0) + summarize(bets).profit;
+  const bank = useWallet().total;
   const stats = useMemo(() => [...new Set(markets.map(m => m.key.split('|')[1]))], [markets]);
   const [stat, setStat] = useState('');
   const [q, setQ] = useState('');

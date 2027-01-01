@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BetDraft, MatchEvent, Settings, SlipLeg, Sport } from './types';
 import { odd, wallet } from './format';
+import { countedFrom } from './wallet-from';
 import { flyToSlip } from './motion';
 import { listenOdds } from './odds-live';
 import { askLogin, useMember, useUser } from '@/components/AuthGate';
@@ -277,7 +278,7 @@ export function useUnit() {
 export function useWallet() {
   const { settings } = useApp();
   const { data: bets = [] } = useBets();
-  return wallet(bets, settings?.initialBankroll || 0);
+  return wallet(countedFrom(bets, settings?.walletFrom), settings?.initialBankroll || 0);
 }
 // Las apuestas del usuario (sin cuenta, ninguna: ni se piden)
 export function useBets() {
