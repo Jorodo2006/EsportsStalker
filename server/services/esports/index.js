@@ -9,6 +9,7 @@ const leaguepedia = require('./leaguepedia');
 const liquipedia = require('./liquipedia');
 const logos = require('./logos');
 const pediaLogos = require('./pedia-logos');
+const freno = require('./pedia-freno');
 const { hits, queryOf } = require('../../shared/search');
 
 // Clave pública que usa la propia web de lolesports (por si bets-svc no responde)
@@ -65,7 +66,7 @@ const routes = [
   ['GET', '/api/esports/schedule', async ({ query: q }) => {
     const ids = q.leagueIds ? q.leagueIds.split(',').filter(Boolean) : [], g = gameOf(q);
     // Liquipedia da una sola página (los próximos, los que están en juego y los últimos resultados): sin anterior ni siguiente
-    if (g) return { events: (await pedia(g, { slow: !!q.lento })).filter(e => !ids.length || ids.includes(e.league)), older: null, newer: null };
+    if (g) return { events: (await pedia(g, { slow: !!q.lento })).filter(e => !ids.length || ids.includes(e.league)), older: null, newer: null, readAt: liquipedia.readAt(g) };
     return lolesports.getSchedule(await key(), { leagueIds: ids, pageToken: q.pageToken || undefined });
   }],
   ['GET', '/api/esports/live', async ({ query: q }) => { const g = gameOf(q); return g ? (await pedia(g)).filter(e => e.state === 'inProgress') : lolesports.getLive(await key()); }],
@@ -76,7 +77,7 @@ const routes = [
   ['GET', '/api/esports/events/:id', async ({ params }) => {
     const g = String(params.id).split('-')[0];
     if (!liquipedia.GAMES[g]) return lolesports.getEventDetails(await key(), params.id);
-    const e = (await pedia(g)).find(x => x.id === params.id);
+    const e = (await pedia(g, { calm: true })).find(x => x.id === params.id);
     if (!e) return null;
     return {
       id: e.id, league: e.league, state: e.state, startTime: e.startTime, bestOf: e.bestOf, games: [],
@@ -99,6 +100,10 @@ const routes = [
 async function initPedia() {
   const { rows } = await query(`SELECT key, value, t FROM esports.cache WHERE key LIKE 'pedia:%'`);
   for (const r of rows) liquipedia.seed(r.key.slice(6), new Date(r.t).getTime(), r.value);
+  // La pausa tras un 429 (pedia:freno), que un despliegue no la borre
+  freno.restore(rows.find(r => r.key === 'pedia:freno')?.value);
+  freno.useStore(v => query(`INSERT INTO esports.cache (key, value, t) VALUES ('pedia:freno', $1::jsonb, now())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, t = EXCLUDED.t`, [JSON.stringify(v)]));
   // Los escudos de Dota 2 y Valorant (logos:<juego>), igual
   const { rows: lg } = await query(`SELECT key, value, t FROM esports.cache WHERE key LIKE 'logos:%'`);
   for (const r of lg) logos.seed(r.key.slice(6), new Date(r.t).getTime(), r.value);

@@ -16,14 +16,19 @@ const GAMES = {
   dota2: { wiki: 'dota2', name: 'Dota 2' }
 };
 
-const FRESH = 150e3;       // lo leído hace menos de esto se sirve tal cual
+// Cada cuánto se lee un juego como mucho: 10 min y, con algún partido en juego, 3. Era 2 min y medio siempre, y con los tres juegos
+// abiertos se leía una página cada 32 s sin parar, justo en el límite de sus condiciones: nos limitaron (1-1-2027)
+const EVERY = 10 * 60e3, EVERY_LIVE = 3 * 60e3;
 // Hasta esto se sirve lo último que hubo al momento y se renueva por detrás. Antes eran 30 min y sólo en memoria: tras cada
 // despliegue o media hora sin visitas la página esperaba a la cola de lecturas (una cada 32 s), más de un minuto el tercer juego.
 // Ahora lo leído se guarda en esports.cache (store) y vale un día; sólo se espera si no hay nada
-const STALE = 24 * 3600e3;
+// Desde el 2-1-2027 vale una semana, no un día: limitados más de un día, la pantalla se quedaba vacía con partidos por jugar. La
+// interfaz dice de cuándo es (readAt)
+const STALE = 7 * 24 * 3600e3;
+const OLD = 60 * 60e3;     // desde aquí ya no se sabe cómo va un partido empezado (más que SLOW: sin visitas, lo leído tiene media hora)
 const GAP = 32e3;          // entre dos lecturas de página, para quedar por encima de los 30 s que piden
 // El programador de cuotas pregunta cada minuto y sólo le hacen falta los partidos que vienen: para él vale lo de hace media hora.
-// Con FRESH leía una página por minuto día y noche, y Liquipedia acabó limitándonos (429)
+// Leyendo cada 2 min y medio pedía una página por minuto día y noche, y Liquipedia acabó limitándonos (429)
 const SLOW = 30 * 60e3;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -142,7 +147,7 @@ async function fetchPage(game) {
     headers: { 'User-Agent': userAgent(), Accept: 'application/json', 'Accept-Encoding': 'gzip' },
     signal: AbortSignal.timeout(30000)
   });
-  if (res.status === 429) { freno.limit(); throw new Error(freno.message()); }
+  if (res.status === 429) { freno.limit(Date.now(), res.headers.get('retry-after')); throw new Error(freno.message()); }
   if (!res.ok) throw new Error(`Liquipedia ha respondido ${res.status}`);
   const j = await res.json();
   const html = j && j.parse && j.parse.text && j.parse.text['*'];
@@ -162,13 +167,14 @@ function seed(game, t, events) {
 function refresh(game) {
   const s = state.get(game) || {};
   if (s.running) return s.running;
+  const tried = Date.now();
   const running = slot(() => fetchPage(game)).then(html => {
     const t = Date.now(), events = parseMatches(html, game);
     state.set(game, { t, events, error: null, running: null });
     if (store) Promise.resolve(store.save(game, t, events)).catch(e => console.error('Caché de Liquipedia:', e.message));
   }).catch(e => {
     const prev = state.get(game) || {};
-    state.set(game, { ...prev, error: e.message, running: null });
+    state.set(game, { ...prev, error: e.message, tried, running: null });
     throw e;
   });
   state.set(game, { ...s, running });
@@ -176,25 +182,43 @@ function refresh(game) {
   return running;
 }
 
+// Lo leído hace un rato, puesto al día con la hora: uno por jugar cuya hora ha pasado está en juego y, si la lectura ya es vieja, los
+// empezados sin terminar se quitan (salían «en juego» con un marcador de horas antes). Pura
+function aged(events, t, now = Date.now()) {
+  const old = now - t > OLD;
+  return events.flatMap(e => {
+    if (e.state === 'completed' || !(Date.parse(e.startTime) <= now)) return [e];
+    return old ? [] : [e.state === 'unstarted' ? { ...e, state: 'inProgress' } : e];
+  });
+}
+// ¿Toca leer? Pura. También cuenta el último intento fallido: con la web caída, cada visita pedía otra vez
+const due = (s, { slow = false, calm = false } = {}, now = Date.now()) => {
+  const live = !slow && !calm && (s?.events || []).some(e => e.state !== 'completed' && Date.parse(e.startTime) <= now);
+  return now - Math.max(s?.t || 0, s?.tried || 0) >= (slow ? SLOW : live ? EVERY_LIVE : EVERY);
+};
+
 // Los partidos de un juego: lo leído hace poco; si está caducado, lo último que hubo mientras se renueva por detrás.
-// slow: a quien pregunta le vale lo de hace media hora (el programador de cuotas)
-async function load(game, { slow = false } = {}) {
+// slow: a quien pregunta le vale lo de hace media hora (el programador de cuotas). calm: sin prisa aunque haya partidos en juego (el
+// resolvedor de apuestas, que pregunta cada 5 min)
+async function load(game, opts = {}) {
   if (!GAMES[game]) throw new Error('Juego desconocido');
   if (!contact()) throw new Error('Falta LIQUIPEDIA_CONTACTO (o PUBLIC_URL) en el .env: Liquipedia exige un contacto (web o correo del proyecto) en la cabecera User-Agent');
   const s = state.get(game);
   const age = s && s.t ? Date.now() - s.t : Infinity;
-  if (age < (slow ? SLOW : FRESH)) return s.events;
   // Limitados: lo que haya o el aviso, pero sin dejar a nadie esperando
-  if (freno.blocked()) {
-    if (age < STALE) return s.events;
-    throw new Error(freno.message());
+  if (age < STALE) {
+    if (!freno.blocked() && due(s, opts)) refresh(game).catch(() => {});
+    return aged(s.events, s.t);
   }
-  if (age < STALE) { refresh(game).catch(() => {}); return s.events; }
+  if (freno.blocked()) throw new Error(freno.message());
+  if (s?.error && !s.running && !due(s, opts)) throw new Error(s.error);
   await refresh(game);
   return state.get(game).events;
 }
 
 // Sólo lo que ya hay en memoria, sin leer nada (para el buscador)
-const cached = game => (state.get(game) && state.get(game).events) || [];
+const cached = game => { const s = state.get(game); return s?.events ? aged(s.events, s.t) : []; };
+// Cuándo se leyó lo que se sirve (ISO), para decirlo en la pantalla
+const readAt = game => { const t = state.get(game)?.t; return t ? new Date(t).toISOString() : null; };
 
-module.exports = { GAMES, parseMatches, leaguesOf, load, cached, useStore, seed, refresh };
+module.exports = { GAMES, parseMatches, leaguesOf, load, cached, readAt, aged, due, useStore, seed, refresh };

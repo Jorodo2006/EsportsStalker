@@ -10,6 +10,7 @@ import { sectionId, useApp, useLostMatch, useRefreshMs, useRouteDay, useRouteMat
 import { cn, odd } from '@/lib/format';
 import type { EsportGame, MatchEvent } from '@/lib/types';
 import { GAMES, GAME_NAME, gameOfId, leagueTag } from '@/lib/esports';
+import { PediaAge } from '@/components/PediaAge';
 import { PediaCredit } from '@/components/PediaCredit';
 import { GameIcon } from '@/components/GameIcon';
 import { useUser } from '@/components/AuthGate';
@@ -69,7 +70,7 @@ export default function MatchesView() {
   const schedule = useQuery({
     queryKey: ['schedule', ...gk, league, page],
     queryFn: () => window.api.esports.schedule({ leagueIds: league ? [league] : [], pageToken: page, game }),
-    // Liquipedia se lee como mucho cada 30 s y una lectura nueva puede tardar: lo de antes se enseña mientras llega lo nuevo
+    // Liquipedia se lee cada 10 min (3 con partidos en juego) y una lectura nueva puede tardar: lo de antes se enseña mientras llega lo nuevo
     refetchInterval: other ? 2 * 60e3 : false, retry: !other
   });
 
@@ -170,6 +171,8 @@ export default function MatchesView() {
         </Button>
       </StateFilterBar>
       {showOdds && !!shown.length && <OddsLegend />}
+
+      {other && <PediaAge at={schedule.data?.readAt} />}
 
       {schedule.isLoading ? <GamesSkeleton app="lol" /> : schedule.error ? (
         // El motivo técnico (falta el contacto de Liquipedia, nos limitan las lecturas…) sólo para el administrador

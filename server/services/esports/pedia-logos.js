@@ -26,7 +26,7 @@ function download(url) {
     if (wait > 0) await sleep(wait);
     last = Date.now();
     const res = await fetch(url, { headers: { 'User-Agent': userAgent() }, signal: AbortSignal.timeout(20000) });
-    if (res.status === 429) { freno.limit(); throw new Error(freno.message()); }
+    if (res.status === 429) { freno.limit(Date.now(), res.headers.get('retry-after')); throw new Error(freno.message()); }
     if (!res.ok) throw new Error(`Liquipedia ha respondido ${res.status} a un logo`);
     const type = String(res.headers.get('content-type') || '').split(';')[0];
     if (!/^image\/(png|jpeg|webp|gif)$/.test(type)) throw new Error('Liquipedia no ha dado una imagen');

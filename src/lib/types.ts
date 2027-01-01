@@ -292,7 +292,7 @@ export interface MatchEvent {
   leagueImage?: string;
 }
 
-export interface Schedule { events: MatchEvent[]; older: string | null; newer: string | null }
+export interface Schedule { events: MatchEvent[]; older: string | null; newer: string | null; readAt?: string | null /* Liquipedia: cuándo se leyó */ }
 
 export interface EventDetails {
   id: string;

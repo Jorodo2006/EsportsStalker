@@ -6,12 +6,12 @@ const client = require('../../shared/client');
 const H = require('../../shared/health');
 
 const SERVICES = ['esports', 'odds', 'basket', 'tennis', 'football', 'mma', 'challenger', 'bets'];
-const SERVICE_NAME = { esports: 'LoL', odds: 'Cuotas', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', challenger: 'Motor Challenger', bets: 'Cuentas y apuestas' };
+const SERVICE_NAME = { esports: 'Esports', odds: 'Cuotas', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', challenger: 'Motor Challenger', bets: 'Cuentas y apuestas' };
 // Nombre de cada web; las que no están salen con su dirección
 const NAMES = [
   [/(^|\.)espn\.com$|espncdn\.com$/, 'ESPN'], [/euroleague\.net$/, 'Euroliga'], [/livescore\.com$/, 'LiveScore'], [/bsky\.app$/, 'RotoWire (Bluesky)'],
   [/oddspapi\.io$/, 'OddsPapi (Bet365)'], [/wtatennis\.com$/, 'WTA'], [/tennismylife\.org$/, 'TennisMyLife'],
-  [/protennislive\.com$/, 'ProTennisLive'], [/lolesports\.com$/, 'lolesports'], [/fandom\.com$/, 'Leaguepedia'],
+  [/protennislive\.com$/, 'ProTennisLive'], [/lolesports\.com$/, 'lolesports'], [/fandom\.com$/, 'Leaguepedia'], [/liquipedia\.net$/, 'Liquipedia'],
   [/wowmma\.com$/, 'WOW'], [/googleapis\.com$|google\.com$/, 'Google (entrar)'],
   [/githubusercontent\.com$/, 'GitHub (históricos)']
 ];
@@ -58,7 +58,10 @@ function problems(r) {
   for (const b of r.books) if (b.status === 'bad') out.push({ id: b.id, title: `${b.name}: el lector no consigue leer`, body: `Ninguna lectura buena en las últimas 6 h${b.lastFail ? `. Último error: ${b.lastFail.msg}` : ''}.` });
   if (r.reader?.status === 'bad') out.push({ id: r.reader.id, title: 'El lector de cuotas está parado', body: `Hay ${r.reader.waiting} lecturas esperando y no ha terminado ninguna en 20 min. Puede que haga falta reiniciar el contenedor lector.` });
   if (r.bet365?.status === 'bad') out.push({ id: r.bet365.id, title: 'Bet365: falló la última petición a OddsPapi', body: r.bet365.error || 'Sin detalle del error.' });
-  for (const s of r.sources) if (s.status === 'bad') out.push({ id: s.id, title: `${s.name} no responde`, body: `${s.streak} fallos seguidos (${s.services.join(', ')})${s.error ? `: ${s.error}` : ''}.` });
+  // Un 429 no es que esté caída: nos ha limitado por pedirle demasiado, y se arregla esperando
+  for (const s of r.sources) if (s.status === 'bad') out.push(/\b429\b/.test(s.error || '') ? {
+    id: s.id, title: `${s.services.join(', ')}: ${s.name} nos ha limitado`, body: `Ha rechazado ${s.streak} lecturas seguidas por pedir demasiadas (429). Se vuelve a intentar sola; no reinicies los servicios.`
+  } : { id: s.id, title: `${s.name} no responde`, body: `${s.streak} fallos seguidos (${s.services.join(', ')})${s.error ? `: ${s.error}` : ''}.` });
   // Partidos a punto de empezar sin una casa que debería estar (odds/faltan.js)
   out.push(...(r.missingAlerts || []));
   return out;

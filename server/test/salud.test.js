@@ -88,3 +88,10 @@ test('avisos: uno por cada cosa que está mal, con su motivo', () => {
   assert.deepEqual(p.map(x => x.id), ['svc:mma', 'book:betway', 'src:WOW']);
   assert.match(p[1].body, /Bloqueo/);
 });
+
+test('una web que nos limita (429) no sale como caída, y Esports con su nombre', () => {
+  const sources = mergeSources([{ service: 'esports', host: 'liquipedia.net', ok: 0, fail: 3, streak: 3, okAt: null, failAt: ago(1), error: 'respondió 429' }], NOW);
+  const [p] = problems({ services: [], books: [], sources });
+  assert.equal(p.title, 'Esports: Liquipedia nos ha limitado');
+  assert.match(p.body, /3 lecturas seguidas/);
+});

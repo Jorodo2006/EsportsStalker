@@ -144,3 +144,59 @@ test('la pausa tras un 429 se dobla si vuelve a limitar, hasta una hora', () => 
   }
   freno.ok();
 });
+
+test('la pausa se guarda, vuelve tras un reinicio y respeta Retry-After', () => {
+  const freno = require('../services/esports/pedia-freno');
+  freno.ok();
+  const saved = [], now = Date.now();
+  freno.useStore(v => { saved.push(v); });
+  try {
+    freno.limit(now, '7200');
+    assert.ok(freno.blocked(now + 7199e3)); assert.ok(!freno.blocked(now + 7200e3));
+    const kept = saved.at(-1);
+    freno.ok();
+    assert.deepStrictEqual(saved.at(-1), { until: 0, times: 0 });
+    assert.ok(!freno.blocked(now));
+    freno.restore(kept);
+    assert.ok(freno.blocked(now + 7199e3));
+    // y la siguiente se dobla, no empieza de cero
+    const later = now + 7200e3;
+    freno.limit(later);
+    assert.ok(freno.blocked(later + 20 * 60e3 - 1)); assert.ok(!freno.blocked(later + 20 * 60e3));
+    freno.restore(null);
+  } finally { freno.useStore(null); freno.ok(); }
+  assert.strictEqual(freno.asked(new Date(now + 60e3).toUTCString(), now) > 58e3, true);
+  for (const v of [null, '', 'mañana', '-5', '0']) assert.strictEqual(freno.asked(v, now), 0);
+});
+
+test('cada juego se lee cada 10 min, cada 3 con uno en juego, y un intento fallido también cuenta', () => {
+  const now = Date.UTC(2027, 0, 2, 12), min = 60e3, at = m => new Date(now + m * min).toISOString();
+  const quiet = [{ state: 'unstarted', startTime: at(60) }, { state: 'completed', startTime: at(-60) }], live = [{ state: 'unstarted', startTime: at(-1) }];
+  const due = (events, ago, opts, tried) => lp.due({ t: now - ago * min, events, ...(tried != null ? { tried: now - tried * min } : {}) }, opts, now);
+  assert.ok(!due(quiet, 9)); assert.ok(due(quiet, 10));
+  assert.ok(!due(live, 2)); assert.ok(due(live, 3));
+  assert.ok(!due(live, 9, { calm: true })); assert.ok(due(live, 10, { calm: true }));
+  assert.ok(!due(live, 29, { slow: true })); assert.ok(due(live, 30, { slow: true }));
+  assert.ok(!due(quiet, 600, {}, 1));
+  assert.ok(lp.due(undefined, {}, now));
+});
+
+test('lo leído se pone al día con la hora, y lo viejo no dice «en juego»', () => {
+  const now = Date.UTC(2027, 0, 2, 12), at = m => new Date(now + m * 60e3).toISOString();
+  const ev = [{ id: 'hecho', state: 'completed', startTime: at(-300) }, { id: 'va', state: 'inProgress', startTime: at(-50) }, { id: 'empieza', state: 'unstarted', startTime: at(-2) }, { id: 'luego', state: 'unstarted', startTime: at(90) }];
+  assert.deepStrictEqual(lp.aged(ev, now - 5 * 60e3, now).map(e => e.state), ['completed', 'inProgress', 'inProgress', 'unstarted']);
+  assert.deepStrictEqual(lp.aged(ev, now - 26 * 3600e3, now).map(e => e.id), ['hecho', 'luego']);
+});
+
+test('limitados más de un día, se sigue enseñando lo último leído', async () => {
+  const freno = require('../services/esports/pedia-freno');
+  const before = process.env.LIQUIPEDIA_CONTACTO;
+  process.env.LIQUIPEDIA_CONTACTO = 'pruebas';
+  try {
+    freno.limit();
+    const t = Date.now() - 30 * 3600e3, ev = [{ id: 'valorant-9-a-b', state: 'unstarted', startTime: new Date(Date.now() + 3600e3).toISOString(), teams: [] }];
+    lp.seed('valorant', t, ev);
+    assert.deepStrictEqual(await lp.load('valorant'), ev);
+    assert.strictEqual(lp.readAt('valorant'), new Date(t).toISOString());
+  } finally { freno.ok(); if (before == null) delete process.env.LIQUIPEDIA_CONTACTO; else process.env.LIQUIPEDIA_CONTACTO = before; }
+});
