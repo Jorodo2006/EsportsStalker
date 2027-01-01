@@ -13,7 +13,7 @@ import { useIntro } from '@/lib/stats-intro';
 import type { BasketGame } from '@/lib/types';
 import { FAR_LABEL } from '@/lib/value';
 import { useBasketPicks } from '@/lib/use-basket-picks';
-import { askLogin, useMember } from '@/components/AuthGate';
+import { askLogin, useMember, useUser } from '@/components/AuthGate';
 import { FAR_TEXT, ago, legOf, usePickAdd } from '@/components/BasketPicks';
 import { restart } from '@/components/BasketPoints';
 import { PERKS } from '@/components/MemberOnly';
@@ -25,7 +25,7 @@ import type { Colors } from './parts';
 
 const pct = (v: number) => `${decimal(v * 100, 1)} %`;
 
-// El acierto de las publicadas de verdad. Hasta que haya cien resueltas no se enseña ninguna cifra
+// El acierto de las publicadas de verdad, sólo para administradores (el servidor también lo cierra). Hasta que haya cien resueltas no se enseña ninguna cifra
 function RealHit() {
   const q = useQuery({ queryKey: ['bets', 'published'], queryFn: () => window.api.bets.published(), staleTime: 10 * 60e3, retry: 1 });
   const h = q.data;
@@ -42,6 +42,7 @@ function RealHit() {
 
 function Best({ game, colors, onOpen, onOdds, onAll }: { game: BasketGame; colors: Colors; onOpen: (p: BasketPick) => void; onOdds: () => void; onAll: () => void }) {
   const games = useMemo(() => [game], [game]);
+  const admin = !!useUser().data?.isAdmin;
   const q = useBasketPicks(games), add = usePickAdd(), { slip } = useApp(), play = useIntro(`bk:${game.id}:recomendaciones`);
   const b = q.best.get(game.id);
   if (q.loading) return <Loading label="Calculando las recomendaciones…" />;
@@ -68,7 +69,7 @@ function Best({ game, colors, onOpen, onOdds, onAll }: { game: BasketGame; color
           <h2 className="text-[26px] font-bold leading-[1.1] tracking-tight text-zinc-50 sm:text-[34px]">{good.length ? 'Las mejores de este partido' : 'En este partido, ninguna sale a cuenta'}</h2>
           <p className="mt-1.5 text-base text-zinc-300">{good.length ? `${good.length === 1 ? 'Una llega' : `${good.length} llegan`} al valor mínimo del 2 %` : near.length ? 'Estas son las que más se acercan' : 'Ninguna llega al valor mínimo del 2 %'}{q.age != null && <span className="text-zinc-400"> · cuotas {ago(q.age)}</span>}</p>
         </div>
-        <RealHit />
+        {admin && <RealHit />}
       </div>
       {linked.map(l => <Warn key={l.a.id}>«{l.a.title}» y {l.with.join(' y ')} suelen ganar o perder juntas: no las cuentes como apuestas distintas</Warn>)}
       {top && <BigPick key={top.id} {...item(top)} />}

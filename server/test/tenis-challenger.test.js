@@ -15,7 +15,8 @@ const row = o => ({
   l_ace: '3', l_df: '5', l_svpt: '122', l_1stIn: '92', l_1stWon: '63', l_2ndWon: '14', l_SvGms: '17', l_bpSaved: '6', l_bpFaced: '8', ...o
 });
 
-test('ficha de un jugador de Challenger: país, mano, altura y ranking de su último partido, y sus resultados desde su lado', async () => {
+test('ficha de un jugador de Challenger: país, mano, altura y ranking de su último partido, y sus resultados desde su lado', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-01T12:00:00Z') }); // «esta temporada» es la de los partidos de abajo
   const rows = [
     row({}),
     row({ match_num: '9', round: 'QF', winner_name: 'Li Tu', winner_ioc: 'AUS', winner_rank: '200', loser_name: 'Christian Langmo', loser_ioc: 'USA', loser_rank: '390', loser_rank_points: '130', loser_age: '30.46', loser_hand: 'R', loser_ht: '191', score: '6-3 7-6(4)' }),

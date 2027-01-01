@@ -207,8 +207,8 @@ const routes = [
   // y el foco de las recomendaciones de esta semana (baloncesto y tenis eligen en el navegador)
   ['GET', '/api/bets/model-weights', async ({ req }) => { who(req); return { ...(await tuning.summary()), focus: await focusToday() }; }],
   ['POST', '/api/bets/settle', async ({ req }) => { who(req); return { changed: await settle.run() }; }],
-  // El acierto de las publicadas, para enseñarlo al lado de las recomendaciones de un partido
-  ['GET', '/api/bets/published', ({ req }) => { who(req); return published.hit(); }],
+  // El acierto de las publicadas, al lado de las recomendaciones de un partido. Sólo administradores (decisión de Roberto, 1-1-2027)
+  ['GET', '/api/bets/published', ({ req }) => { adminOf(req); return published.hit(); }],
   // Recomendaciones del modelo, para medir si acierta. No son de nadie: cualquiera con sesión las manda mientras las ve
   ['POST', '/api/bets/predictions', ({ req, body }) => { who(req); return predictions.record(body?.list); }],
 
