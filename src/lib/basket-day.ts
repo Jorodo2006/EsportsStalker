@@ -96,7 +96,8 @@ export interface BasketPicksReply {
   // Las mejores de cada partido (basket-best.ts), que son las que se publican. Sólo con las cuotas de todas las casas
   best?: Record<string, { top: SlimPick | null; rest: SlimPick[]; doubt?: SlimPick[] }>;
   // De cada partido: cuándo se leyeron sus cuotas (0: nunca), si tiene alguna y si la tiene la casa elegida
-  games: Record<string, { read: number; any: boolean; book: boolean }>;
+  // wait: ha salido una baja («Luka Doncic no juega») y todavía no se han vuelto a leer sus cuotas
+  games: Record<string, { read: number; any: boolean; book: boolean; wait?: string }>;
 }
 const r5 = <T extends number | null | undefined>(v: T) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : v) as T;
 export const slim = (p: BasketPick): SlimPick => ({
@@ -104,7 +105,7 @@ export const slim = (p: BasketPick): SlimPick => ({
   rel: { ...p.rel, factors: [] }
 });
 
-export interface GameResult { game: BasketGame; lines: BasketPick[]; absents: Absent[]; read: number; any: boolean; book: boolean }
+export interface GameResult { game: BasketGame; lines: BasketPick[]; absents: Absent[]; read: number; any: boolean; book: boolean; wait?: string }
 export function replyOf(results: GameResult[]): BasketPicksReply {
   const lines = results.flatMap(r => r.lines);
   const seen = new Set<string>();
@@ -114,6 +115,6 @@ export function replyOf(results: GameResult[]): BasketPicksReply {
     backs: lines.filter(p => p.back?.k === 1 && p.who && !seen.has(`${p.game.id}|${p.who.id}`) && seen.add(`${p.game.id}|${p.who.id}`))
       .map(p => ({ game: p.game.id, name: p.who!.name, teamId: p.who!.teamId, photo: p.who!.headshot ?? null, missed: p.back!.missed, debut: p.back!.debut })),
     absents: results.flatMap(r => r.absents).map(a => ({ ...a, game: a.game.id, rows: a.rows.map(x => ({ ...x, pick: x.pick && slim(x.pick) })) })),
-    games: Object.fromEntries(results.map(r => [r.game.id, { read: r.read, any: r.any, book: r.book }]))
+    games: Object.fromEntries(results.map(r => [r.game.id, { read: r.read, any: r.any, book: r.book, ...(r.wait ? { wait: r.wait } : {}) }]))
   };
 }

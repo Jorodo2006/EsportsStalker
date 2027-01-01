@@ -367,8 +367,9 @@ function BasketPicksBoardInner({ games, onOpen, onOdds }: { games: BasketGame[];
         <BasketWithout absents={q.absents} picks={withN.picks} item={item} oneGame={oneGame} colorsOf={colorsOf} />
         {cup && <BasketCupRotation game={games[0]} logsOf={(_, side) => logs[side === 'away' ? 0 : 1]?.data} />}
 
-        {(!!q.noOdds.length || !!q.stale.length || !!q.noBook.length) && (
+        {(!!q.waiting.length || !!q.noOdds.length || !!q.stale.length || !!q.noBook.length) && (
           <div className="flex flex-col gap-1 border-t border-white/10 px-3 py-1.5">
+            {q.waiting.map(w => <Note key={w.game.id}>{eventOf(w.game)}: {w.why}. Se están volviendo a leer las cuotas; sus recomendaciones salen solas en cuanto lleguen.</Note>)}
             {!!q.noOdds.length && <Note>Sin cuotas todavía: {q.noOdds.map(eventOf).join(', ')}.</Note>}
             {!!q.noBook.length && <Note>{book} no tiene cuotas de {q.noBook.map(eventOf).join(', ')}: esos partidos no salen.</Note>}
             {!!q.stale.length && <Note>Cuotas de hace más de 6 h en {q.stale.map(eventOf).join(', ')}: actualízalas antes de apostar.</Note>}

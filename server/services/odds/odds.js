@@ -792,8 +792,10 @@ const onlyBookImports = (list, book) => (bookOf(book) ? list.filter(imp => BOOK_
 
 // match = { a: {name, code}, b: {name, code}, start }. fresh: sin las lecturas de Bet365 de más de 3 h (para recomendar).
 // book: sólo las cuotas de esa casa (Winamax, Betway o Bet365)
-async function getMatchOdds(match, { fresh = false, book: only = '' } = {}) {
-  const raw = onlyBookImports(await bridge.forMatch(match), only);
+// since (ms): sólo las páginas leídas desde entonces (las recomendaciones de baloncesto tras una baja, basket/bajas.js)
+const sinceImports = (list, since) => (Number(since) > 0 ? list.filter(imp => (imp.ts || 0) >= Number(since)) : list);
+async function getMatchOdds(match, { fresh = false, book: only = '', since: from = 0 } = {}) {
+  const raw = sinceImports(onlyBookImports(await bridge.forMatch(match), only), from);
   const all = fresh ? freshImports(raw) : raw;
   const imports = all.filter(imp => !isPeriodCopy(imp, all));
   const book = new Book(match.a, match.b, match.sport || imports.find(i => i.sport)?.sport);
@@ -872,4 +874,4 @@ async function getBoardFor(events, first) {
   return out;
 }
 
-module.exports = { getMatchOdds, getBoardFor, afterImport, orient, winamaxInto, Book, intoBook, isPeriodCopy, dropImpossiblePeriods, freshImports, API_FRESH_MS, onlyBookImports, bookOf };
+module.exports = { getMatchOdds, getBoardFor, afterImport, orient, winamaxInto, Book, intoBook, isPeriodCopy, dropImpossiblePeriods, freshImports, sinceImports, API_FRESH_MS, onlyBookImports, bookOf };

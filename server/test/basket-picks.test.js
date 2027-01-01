@@ -107,3 +107,22 @@ test('el jugador que según las noticias no juega no sale entre las mejores, y e
   assert.ok(list.every(p => p.who.name !== 'Jugador 1'));
   assert.ok(list.every(p => p.newsNote === 'En duda'));
 });
+
+test('tras una baja pide sólo las cuotas de después y, mientras no llegan, lo dice y no recomienda nada', async () => {
+  const asked = [];
+  const svc = basketPicks({
+    teamLogs: async (_, t) => logs(t), leagueGames: async () => ({ games: [] }), injuries: async () => [], gamesOf: async () => [game(1)], dayOf: t => new Date(t).toISOString().slice(0, 10), now: () => NOW,
+    call: async (service, _m, path, body) => {
+      if (path === '/internal/model-weights') return { player: 0.3, team: 0.25, markets: {}, teamKinds: {} };
+      if (service === 'odds') { asked.push(body.since); return body.since ? { books: [], sources: {}, markets: [] } : odds(); }
+      return { saved: 0 };
+    }
+  });
+  const ask = () => svc.reply({ ids: ['nba:1'], days: ['2026-12-23'] });
+  assert.ok((await ask()).considered > 0);
+  svc.since('nba:1', NOW, 'Jugador 9 no juega');
+  const r = await ask();
+  assert.deepEqual(asked, [undefined, NOW]);
+  assert.equal(r.considered, 0);
+  assert.equal(r.games['nba:1'].wait, 'Jugador 9 no juega');
+});

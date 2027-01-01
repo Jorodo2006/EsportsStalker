@@ -93,6 +93,19 @@ async function plan(now = Date.now()) {
   return { lists, peeks };
 }
 
+// Lectura de un partido por una baja (basket/bajas.js). Con su propio margen sobre las de publicación: REREAD_HOUR entre todas las
+// urgentes de la hora. true: hay una lectura que empieza después de la baja (pedida ahora, o en cola sin empezar)
+const REREAD_HOUR = 27;
+async function reread(match, since) {
+  const { rows: [c] } = await query(`SELECT count(*) FILTER (WHERE urgent AND created > now() - interval '1 hour')::int AS hour,
+    count(*) FILTER (WHERE match_key = $1 AND (done_at IS NULL AND picked_at IS NULL OR picked_at >= $2))::int AS mine FROM odds.jobs`, [bridge.keyOf(match), new Date(since)]);
+  if (c.mine) { await query('UPDATE odds.jobs SET urgent = true WHERE match_key = $1 AND done_at IS NULL AND picked_at IS NULL', [bridge.keyOf(match)]); return true; }
+  if (c.hour >= REREAD_HOUR) return false;
+  await bridge.noteMatch(match);
+  await bridge.newJob(match, 'auto', undefined, true);
+  return true;
+}
+
 async function urgent(match) {
   const { rows: [c] } = await query(`SELECT count(*) FILTER (WHERE urgent AND created > now() - interval '1 hour')::int AS hour,
     count(*) FILTER (WHERE match_key = $1 AND (done_at IS NULL AND picked_at IS NULL OR created > now() - interval '3 minutes'))::int AS mine FROM odds.jobs`, [bridge.keyOf(match)]);
@@ -147,4 +160,4 @@ async function receive(body) {
   return { ok: true, events: events.length, read };
 }
 
-module.exports = { plan, receive, setUpcoming, every, jumped, matchOf, eventOf, pickPeeks };
+module.exports = { plan, receive, reread, setUpcoming, every, jumped, matchOf, eventOf, pickPeeks };

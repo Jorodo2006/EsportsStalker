@@ -51,8 +51,8 @@ function Best({ game, colors, onOpen, onOdds, onAll }: { game: BasketGame; color
   const doubt = b?.doubt ?? [];
   if (!all.length && !doubt.length) return (
     <div className="flex flex-col items-start gap-3 rounded-[14px] bg-surface px-5 py-6">
-      <h2 className="text-xl font-bold text-zinc-50">{q.noOdds.length ? 'Todavía no hay cuotas de este partido' : 'Todavía no hay líneas que recomendar'}</h2>
-      <p className="text-[15px] text-zinc-400">{q.noOdds.length ? 'Sin ellas no se puede saber qué sale a cuenta. Se leen solas antes del partido.' : 'Las que han puesto las casas no llegan a lo que pedimos para enseñarlas.'}</p>
+      <h2 className="text-xl font-bold text-zinc-50">{q.waiting.length ? `${q.waiting[0].why}: volviendo a leer las cuotas` : q.noOdds.length ? 'Todavía no hay cuotas de este partido' : 'Todavía no hay líneas que recomendar'}</h2>
+      <p className="text-[15px] text-zinc-400">{q.waiting.length ? 'Las de antes de la noticia ya no valen para recomendar. Las recomendaciones salen solas en cuanto lleguen las nuevas.' : q.noOdds.length ? 'Sin ellas no se puede saber qué sale a cuenta. Se leen solas antes del partido.' : 'Las que han puesto las casas no llegan a lo que pedimos para enseñarlas.'}</p>
       <div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={onOdds}>Ir a Cuotas</Button><Button variant="secondary" onClick={onAll}>Ver todas</Button></div>
     </div>
   );

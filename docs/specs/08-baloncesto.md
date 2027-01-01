@@ -837,3 +837,23 @@ aporta), con la t contada por partido:
 El modelo de ahora aporta en las líneas a dos lados y no en las escaleras. Con todo junto, el reajuste habría llevado el peso de las dos a 0 y
 quitado casi todas las recomendaciones de jugador: por eso las escaleras van aparte y sólo cuenta lo del modelo actual. Son pocos partidos:
 hay que repetirlo con los datos de producción (la descarga de *Acierto del modelo*).
+
+## Bajas al momento (`server/services/basket/bajas.js`, desde el 1-1-2027)
+
+El objetivo es llegar a las líneas de los compañeros antes de que la casa las mueva. Antes el parte de ESPN se leía cada 10 minutos y una
+baja no pedía cuotas nuevas.
+
+- **Fuentes.** RotoWire NBA en Bluesky (`public.api.bsky.app`, sin clave; su `robots.txt` admite programas) y el parte de ESPN, cuyos
+  textos son los de RotoWire. En las 3 h de antes del primer partido, cada 20 s y cada minuto; con partido en 24 h, cada minuto y cada 5; si no, nada.
+- **Por qué no X.** Underdog NBA es la más rápida: en 66 avisos emparejados de febrero y marzo de 2026 fue siempre la primera, y RotoWire llegó
+  con una mediana de 4,9 min después en las bajas (de 2 a 11,7 min del percentil 10 al 90) y de 3 min en los que sí juegan. Leer X es de pago (regla 1). Su cuenta
+  de Bluesky no publica desde marzo de 2026.
+- **Titulares** (`readPost`): sólo los seguros. Dudas, retiradas a mitad del partido, entrenamientos o dos días a la vez no dicen nada. El día
+  tiene que ser el del partido en EE. UU.; sin día, tiene que ser de ese mismo día. Entre RotoWire y ESPN manda lo más nuevo (`mergeInjuries`).
+- **Qué pasa con una baja o una vuelta nueva.** Se apunta en `basket.absence_events` (cuándo se dijo, cuándo se vio) y se avisa a quien tiene una
+  apuesta con él o lo sigue. Si es un habitual (`keyAbsentee`; al volver, 20 min de media), las cuotas leídas antes dejan de contar en las recomendaciones
+  y el plan de ese partido, se pide una lectura urgente y, con cada casa que llega en la media hora siguiente, se recalcula y salen los avisos de valor sin
+  esperar a la pasada de cada 10 min. Mientras, la pantalla dice «X no juega: volviendo a leer las cuotas». Bet365 no se relee (cupo de
+  OddsPapi): no cuenta hasta su siguiente lectura.
+- **Tope.** 27 lecturas urgentes por hora en total, 15 de ellas como mucho del vigía de publicación; una por partido aunque salgan varias bajas seguidas.
+- **Lo que está por medir.** Si llegamos antes de que se mueva la cuota: `seen_at` y `read_at` de la tabla frente a `odds.price_history`.

@@ -11,6 +11,8 @@ const { hits, playerIndex, queryOf } = require('../../shared/search');
 const { warmEvery } = require('../../shared/cached');
 const { basketNews, keyOf } = require('./news');
 const { basketPicks } = require('./picks');
+const { absenceWatch, mergeInjuries } = require('./bajas');
+const { modelo } = require('../../shared/modelo');
 const client = require('../../shared/client');
 const { crests } = require('../../shared/escudos');
 
@@ -208,7 +210,8 @@ const news = basketNews({ upcoming: upcomingTeams, rosterOf: (lg, id) => league(
 // que no juega o está sancionado, de alguien que ESPN aún no da como baja). Así el modelo las tiene en cuenta como cualquier baja
 // (recomendaciones, puntos de equipo, plan) antes de que salgan en el parte. Llevan news con la noticia en la que se basan
 async function injuriesWithNews() {
-  const espnList = await espn.injuries('nba');
+  // Lo que acaba de publicar RotoWire (bajas.js), si es más nuevo que el parte
+  const espnList = mergeInjuries(await espn.injuries('nba'), bajas.fast());
   const teamsNow = await upcomingTeams().catch(() => []);
   const keys = teamsNow.filter(t => t.key.startsWith('nba:')).map(t => t.key);
   const said = keys.length ? await news.statusOfPlayers(keys, 36).catch(() => []) : [];
@@ -240,9 +243,16 @@ const picks = basketPicks({
   injuries: injuriesWithNews, gamesOf: between, dayOf: madridDay, call: client.call, newsFor: keys => news.newsFor(keys)
 });
 
+// Bajas al momento: RotoWire y el parte de ESPN cada poco antes de los partidos, y a releer las cuotas (bajas.js)
+const bajas = absenceWatch({
+  games: () => { const t = Date.now(); return between(madridDay(t), madridDay(t + 24 * 3600e3)); },
+  rosterOf: id => espn.roster('nba', id), refresh: ms => espn.injuries('nba', ms), injuries: injuriesWithNews, logsOf: id => espn.teamLogs('nba', id),
+  lib: async () => ({ ...(await modelo('basket-without')), ...(await modelo('basket-day')) }), picks, call: client.call, query
+});
+
 migrate('basket', path.join(__dirname, 'migrations'))
   .then(() => cache.init())
   .then(() => { news.start(); players.start(); })
-  .then(() => picks.start())
+  .then(() => { bajas.start(); return picks.start(); })
   .then(() => start({ name: 'basket', port: Number(process.env.PORT) || 4004, routes, health: async () => (await query('SELECT 1'), true) }))
   .catch(e => { console.error(e); process.exit(1); });

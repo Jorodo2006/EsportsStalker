@@ -146,8 +146,10 @@ async function roster(lg, team) {
   return [...fix.keep, ...fix.extra.map(p => ({ ...p, pos: '', jersey: '', headshot: headshot(lg, p.id), injury: null }))];
 }
 
-async function injuries(lg) {
-  const j = await getJSON(`${site(lg)}/injuries`, 10 * 60e3);
+// Sólo lo que se usa: el parte entero pesa 1,5 MB y antes de los partidos se lee cada minuto (bajas.js). Quien lo pide con su propio plazo
+// (ttl) espera a lo nuevo; el resto se lleva lo último al momento
+const injuries = (lg, ttl) => remember(`injuries:${lg}`, ttl ?? 10 * 60e3, async () => injuryList(await fetchJSON(`${site(lg)}/injuries`)), ttl ? { live: () => true } : {});
+function injuryList(j) {
   const out = [];
   for (const t of j.injuries || []) {
     for (const inj of t.injuries || []) {
@@ -155,7 +157,7 @@ async function injuries(lg) {
       out.push({
         playerId: idFromHref(a.headshot?.href) || idFromHref(a.links?.[0]?.href), name: a.displayName,
         teamId: String(a.team?.id || t.id || ''), team: a.team?.abbreviation || '', status: inj.status || '',
-        detail: [inj.details?.type, inj.details?.detail].filter(Boolean).join(' · '), returnDate: inj.details?.returnDate || null
+        detail: [inj.details?.type, inj.details?.detail].filter(Boolean).join(' · '), returnDate: inj.details?.returnDate || null, date: inj.date || null
       });
     }
   }

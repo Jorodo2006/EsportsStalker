@@ -9,7 +9,7 @@ const SERVICES = ['esports', 'odds', 'basket', 'tennis', 'football', 'mma', 'cha
 const SERVICE_NAME = { esports: 'LoL', odds: 'Cuotas', basket: 'Baloncesto', tennis: 'Tenis', football: 'Fútbol', mma: 'MMA', challenger: 'Motor Challenger', bets: 'Cuentas y apuestas' };
 // Nombre de cada web; las que no están salen con su dirección
 const NAMES = [
-  [/(^|\.)espn\.com$|espncdn\.com$/, 'ESPN'], [/euroleague\.net$/, 'Euroliga'], [/livescore\.com$/, 'LiveScore'],
+  [/(^|\.)espn\.com$|espncdn\.com$/, 'ESPN'], [/euroleague\.net$/, 'Euroliga'], [/livescore\.com$/, 'LiveScore'], [/bsky\.app$/, 'RotoWire (Bluesky)'],
   [/oddspapi\.io$/, 'OddsPapi (Bet365)'], [/wtatennis\.com$/, 'WTA'], [/tennismylife\.org$/, 'TennisMyLife'],
   [/protennislive\.com$/, 'ProTennisLive'], [/lolesports\.com$/, 'lolesports'], [/fandom\.com$/, 'Leaguepedia'],
   [/wowmma\.com$/, 'WOW'], [/googleapis\.com$|google\.com$/, 'Google (entrar)'],

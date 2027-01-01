@@ -55,6 +55,13 @@ export function AllPicks({ game, colors, onOpen, onOdds }: { game: BasketGame; c
 
   if (q.loading && !q.considered) return <Loading label="Calculando las recomendaciones…" />;
   if (q.failed && !q.considered) return restart(q.failed);
+  if (q.waiting.length) return (
+    <div className="flex flex-col items-start gap-3 rounded-[14px] bg-surface px-5 py-6">
+      <h2 className="text-xl font-bold text-zinc-50">{q.waiting[0].why}: volviendo a leer las cuotas</h2>
+      <p className="text-[15px] text-zinc-400">Las de antes de la noticia ya no valen para recomendar. Las recomendaciones salen solas en cuanto lleguen las nuevas.</p>
+      <Button variant="secondary" onClick={onOdds}>Ir a Cuotas</Button>
+    </div>
+  );
   if (q.noOdds.length) return (
     <div className="flex flex-col items-start gap-3 rounded-[14px] bg-surface px-5 py-6">
       <h2 className="text-xl font-bold text-zinc-50">Todavía no hay cuotas de este partido</h2>

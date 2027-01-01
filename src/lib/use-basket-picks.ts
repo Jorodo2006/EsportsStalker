@@ -44,7 +44,9 @@ export function useBasketPicks(games: BasketGame[], book: PickBook = 'all') {
   return {
     ...out, considered: games.length ? data.considered : 0,
     loading: games.length > 0 && (q.isLoading || q.isPlaceholderData), failed: q.error,
-    noOdds: games.filter(g => of(g) && !of(g).any),
+    noOdds: games.filter(g => of(g) && !of(g).any && !of(g).wait),
+    // Acaba de salir una baja y se están volviendo a leer sus cuotas (server/services/basket/bajas.js)
+    waiting: games.flatMap(g => { const why = of(g)?.wait; return why ? [{ game: g, why }] : []; }),
     // Con una casa elegida: los partidos que tienen cuotas, pero no de ésa
     noBook: book === 'all' ? [] : games.filter(g => of(g)?.any && !of(g).book),
     stale: games.filter(g => { const t = of(g)?.read; return !!t && now - t > STALE_MS; }),

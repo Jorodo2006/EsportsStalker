@@ -34,7 +34,7 @@ const routes = [
   // ---------- Para la app (vía gateway) ----------
   // quiet: sólo leer. Las recomendaciones miran muchos partidos y no deben pasar por "el último abierto" del lector
   // fresh: para las recomendaciones, sin las cuotas de Bet365 de más de 3 h (odds.js, freshImports)
-  ['POST', '/api/odds/match', async ({ body }) => { const m = matchOf(body); if (!body.quiet) await bridge.noteMatch(m); return odds.getMatchOdds(m, { fresh: !!body.fresh, book: odds.bookOf(body.book) }); }],
+  ['POST', '/api/odds/match', async ({ body }) => { const m = matchOf(body); if (!body.quiet) await bridge.noteMatch(m); return odds.getMatchOdds(m, { fresh: !!body.fresh, book: odds.bookOf(body.book), since: body.since }); }],
   ['POST', '/api/odds/board', ({ body }) => odds.getBoardFor(body?.events, body?.first)],
   // Botón "Actualizar cuotas": trabajo inmediato (la app abre /auto?job=ID en Chrome)
   // focus: la clave del mercado que interesa (lectura ligera: el lector sólo lee sus pestañas de Betway, server/lector/foco.js)
@@ -70,6 +70,8 @@ const routes = [
   // ---------- Entre servicios (el gateway no las reparte) ----------
   // Cuota de cierre de apuestas y recomendaciones, para el CLV (bets/closing.js)
   ['POST', '/internal/odds/closing', ({ body }) => closing.closingFor(body?.items)],
+  // Ha salido una baja de un habitual de la NBA (basket/bajas.js): volver a leer ya ese partido, con tope (vigia.js)
+  ['POST', '/internal/odds/reread', async ({ body }) => ({ ok: await vigia.reread(matchOf(body), Number(body.since) || Date.now()) })],
   // Cupo de OddsPapi y últimas lecturas de Bet365, para Administración (bets lo pide en /api/admin/bet365)
   ['GET', '/internal/odds/bet365', () => bet365.status()],
   // Resumen de las comprobaciones, para Administración (bets lo pide en /api/admin/checks)

@@ -44,12 +44,18 @@ function basketPicks({ teamLogs, leagueGames, injuries, gamesOf, dayOf, call, ne
     return w ? hash([w.player, w.team, w.markets, w.teamKinds]) : h;
   }
 
+  // Baja o vuelta de un habitual (bajas.js): las cuotas leídas antes ya no valen para ese partido. Con ellas y los minutos nuevos, sus
+  // compañeros salían con un valor que la casa quizá ya había quitado. Se guardaba, se avisaba y se publicaba
+  const sinceOf = new Map(); // partido → { at, why }
+  function since(id, at, why) { sinceOf.set(id, { at, why }); kept.delete('injuries'); }
+
   const done = new Map(); // partido y casa → { sig, result }
   async function gameResult(g, book, inj, wsig) {
-    const { v: raw } = await keep(`odds:${g.id}`, ODDS_TTL, () => call('odds', 'POST', '/api/odds/match', { match: lib.matchOfGame(g), quiet: true }));
+    const cut = sinceOf.get(g.id);
+    const { v: raw } = await keep(`odds:${g.id}:${cut?.at ?? ''}`, ODDS_TTL, () => call('odds', 'POST', '/api/odds/match', { match: lib.matchOfGame(g), quiet: true, ...(cut ? { since: cut.at } : {}) }));
     // Con «Todas», sin las cuotas viejas de Bet365; si se elige una casa, sólo las suyas (con su antigüedad a la vista)
     const odds = book === 'all' ? lib.withoutStale(raw, now()) : lib.onlyBook(raw, book);
-    const base = { read: Math.max(0, ...Object.values(raw.sources ?? {}).map(s => s.ts || 0)), any: !!raw.markets.length, book: !!odds.markets.length };
+    const base = { read: Math.max(0, ...Object.values(raw.sources ?? {}).map(s => s.ts || 0)), any: !!raw.markets.length, book: !!odds.markets.length, ...(cut && !raw.markets.length ? { wait: cut.why } : {}) };
     const teams = lib.hasTeams(odds);
     // Sin líneas de las casas no hace falta nada más, y los partidos de los jugadores pesan
     if (!teams && !lib.hasPlayers(odds)) return { game: g, lines: [], absents: [], ...base };
@@ -121,6 +127,22 @@ function basketPicks({ teamLogs, leagueGames, injuries, gamesOf, dayOf, call, ne
 
   // ---------- guardar lo que dice el modelo antes de cada partido ----------
   const sent = new Map(); // línea → { sig, start }
+  // Un partido: publica sus mejores y guarda las líneas nuevas o cambiadas
+  async function recordGame(g) {
+    await load();
+    let saved = 0;
+    const [r] = await results([g]);
+    await publish(await bestFor(r));
+    const fresh = r.lines.map(lib.basketPrediction).filter(Boolean)
+      .map(x => ({ x, id: `${x.match}|${x.key}|${x.out}`, sig: `${x.price}|${x.p.toFixed(3)}|${x.booksGap?.toFixed(2) ?? ''}|${x.start}` })).filter(y => sent.get(y.id)?.sig !== y.sig);
+    for (let i = 0; i < fresh.length; i += BATCH) {
+      const part = fresh.slice(i, i + BATCH);
+      await call('bets', 'POST', '/internal/predictions', { list: part.map(y => y.x) });
+      for (const y of part) sent.set(y.id, { sig: y.sig, start: +new Date(tipOf(g)) });
+      saved += part.length;
+    }
+    return { saved, any: r.any, read: r.read };
+  }
   async function record() {
     const t = now();
     const games = (await gamesOf(dayOf(t), dayOf(t + AHEAD))).filter(g => g.state === 'pre' && +new Date(tipOf(g)) > t && +new Date(tipOf(g)) < t + AHEAD);
@@ -129,21 +151,13 @@ function basketPicks({ teamLogs, leagueGames, injuries, gamesOf, dayOf, call, ne
     for (const g of games) {
       // De uno en uno: si un partido falla, los demás se guardan
       try {
-        const [r] = await results([g]);
-        await publish(await bestFor(r));
-        const fresh = r.lines.map(lib.basketPrediction).filter(Boolean)
-          .map(x => ({ x, id: `${x.match}|${x.key}|${x.out}`, sig: `${x.price}|${x.p.toFixed(3)}|${x.booksGap?.toFixed(2) ?? ''}|${x.start}` })).filter(y => sent.get(y.id)?.sig !== y.sig);
-        for (let i = 0; i < fresh.length; i += BATCH) {
-          const part = fresh.slice(i, i + BATCH);
-          await call('bets', 'POST', '/internal/predictions', { list: part.map(y => y.x) });
-          for (const y of part) sent.set(y.id, { sig: y.sig, start: +new Date(g.date) });
-          saved += part.length;
-        }
+        saved += (await recordGame(g)).saved;
       } catch (e) { failed++; console.error('[basket] guardar recomendaciones:', g.id, e.message); }
     }
     // Fuera lo de los partidos que ya han empezado y lo calculado que no se ha vuelto a pedir
     for (const [k, v] of published) if (v < t) published.delete(k);
     for (const [k, v] of sent) if (v.start < t) sent.delete(k);
+    for (const [k, v] of sinceOf) if (t - v.at > 30 * HOUR) sinceOf.delete(k);
     for (const [k, v] of done) if (t - v.t > 6 * HOUR) done.delete(k);
     for (const [k, v] of kept) if (t - v.t > HOUR) kept.delete(k);
     return { games: games.length, saved, failed };
@@ -162,7 +176,7 @@ function basketPicks({ teamLogs, leagueGames, injuries, gamesOf, dayOf, call, ne
     setTimeout(() => { run(); setInterval(run, EVERY).unref(); }, 30e3).unref();
   }
 
-  return { reply, record, start };
+  return { reply, record, recordGame, since, start };
 }
 
 module.exports = { basketPicks, BOOKS };
