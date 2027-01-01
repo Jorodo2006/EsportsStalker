@@ -272,7 +272,7 @@ como notificación del sistema aunque la app esté cerrada (Web Push).
   últimas 2 h con EV de 8 % y fiabilidad de 65 (las fuertes). Como mucho cinco por usuario en cada pasada; cada una, una vez.
 - **Preferencias** (`GET/PUT /api/alerts/prefs`, clave `alertPrefs`): caídas, subidas y nuevas con valor, encendidas al empezar.
 - **Entrega**: `bets.alerts` (se borran a los 14 días), el aviso `alerts:new` con `data.to` (sólo a su usuario, sin el texto) y
-  `push.send` a cada suscripción del usuario (20 al día como mucho; el resto, sólo en la campana).
+  `push.send` a cada suscripción del usuario (tope en 24 h por tipo, `PUSH_MAX`: 12 de valor, 8 surebets, 6 de líneas y 20 de cada uno de los demás; el resto, sólo en la campana).
 - **Notificaciones** (`push.js`, `src/lib/push.ts`, `public/sw.js`): claves VAPID del `.env` o generadas la primera vez y
   guardadas en `bets.vapid`. El navegador se suscribe con la pública y manda la suscripción a `POST /api/alerts/push`; sólo se
   admiten servicios de push de navegadores (`PUSH_HOSTS`), porque el servidor hace peticiones a esa dirección. Las caducadas
@@ -292,6 +292,9 @@ como notificación del sistema aunque la app esté cerrada (Web Push).
   - El registro dice el servicio, el código y el motivo (`push (web.push.apple.com): 403 BadJwtToken`).
   - Los *Avisos* del navegador (apuestas resueltas, recomendaciones fuertes, bajas; `src/lib/notify.ts`) salen por el service
     worker (`showNotification`), como los de cuotas: `new Notification` falla en Android y no es la vía de Apple en el iPhone.
+  - **Sólo llegaban al abrir la app** (1-1-2027): el tope de 20 al día contaba también los avisos no mandados, así que con más de 20 al día no salía
+    ninguno; ahora cuentan los mandados (`pushed_at`, migración 040). Las apuestas resueltas sólo las decía el navegador abierto; ahora también el servidor
+    (`fromSettled`). Y una suscripción perdida se rehace al abrir la app (`push-activado` en `localStorage`) o sola (`pushsubscriptionchange` de `sw.js`).
 - **CSP**: `worker-src 'self'` para `sw.js`, que nginx sirve sin caché.
 
 ## Rendimiento de la web

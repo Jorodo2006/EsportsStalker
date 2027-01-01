@@ -12,11 +12,15 @@ const push = require('./push');
 const { BARRED_SQL, FAR_SQL } = require('./predictions');
 const { norm, mentionsTeam } = require('../../shared/mentions');
 
-const PREF_KEYS = ['drop', 'rise', 'value', 'news', 'sure', 'lines', 'chat'];
-const DEFAULT_PREFS = { drop: true, rise: true, value: true, news: true, sure: true, lines: true, chat: true };
+const PREF_KEYS = ['drop', 'rise', 'value', 'news', 'sure', 'lines', 'chat', 'settled'];
+const DEFAULT_PREFS = { drop: true, rise: true, value: true, news: true, sure: true, lines: true, chat: true, settled: true };
 const REPEAT_MS = 3 * 3600e3; // lo mismo (partido, mercado, selección, sentido) no se repite antes de 3 h
 const KEEP_DAYS = 14;
-const PUSH_PER_DAY = 20; // notificaciones con la app cerrada por usuario y día; el resto queda en la campana
+// Notificaciones con la app cerrada por usuario en 24 h, de cada tipo; el resto queda en la campana. Sólo cuentan las que se mandaron
+// (pushed_at). Hasta el 1-1-2027 era un tope de 20 para todos los tipos que contaba también las no mandadas: con más de 20 avisos al día no
+// salía ninguna, y sólo se veían al abrir la app
+const PUSH_MAX = { value: 12, sure: 8, lines: 6 }, PUSH_MAX_OTHER = 20;
+const pushMax = kind => PUSH_MAX[kind] ?? PUSH_MAX_OTHER;
 const VALUE_PER_SCAN = 5;
 const SURE_PER_SCAN = 5; // surebets por usuario en cada envío (las de más beneficio)
 const SURE_REPEAT_MS = 6 * 3600e3; // el mismo mercado del mismo partido no se repite antes de 6 h aunque cambie un poco la cuota // recomendaciones con valor por usuario en cada pasada (las de más valor)
@@ -37,6 +41,7 @@ const SPORT_NAME = { lol: 'LoL', basket: 'Baloncesto', tennis: 'Tenis', football
 const SPORT_SLUG = { lol: 'lol', basket: 'baloncesto', tennis: 'tenis', football: 'futbol', mma: 'mma' };
 function urlOf(id, open) {
   if (open?.admin === 'fuentes' || open?.admin === 'modelo') return `/admin/${open.admin}?${new URLSearchParams({ aviso: String(id) })}`;
+  if (open?.bets) return `/${SPORT_SLUG[open.sport] || 'futbol'}/apuestas?${new URLSearchParams({ aviso: String(id) })}`;
   if (open?.surebets) return `/${open.tab === 'lineas' ? 'lineas-raras' : 'surebets'}?${new URLSearchParams({ aviso: String(id) })}`;
   const slug = SPORT_SLUG[open?.sport];
   if (!slug) return `/?aviso=${id}`;
@@ -157,9 +162,12 @@ async function deliver(userId, a, { repeatMs = REPEAT_MS } = {}) {
     [userId, a.kind, a.dedupe, a.sport || '', a.title.slice(0, 200), String(a.body || '').slice(0, 500), a.open ? JSON.stringify(a.open) : null]);
   // Sólo el aviso de que hay algo nuevo, sin el texto: el gateway se lo manda sólo a ese usuario (data.to)
   notify('alerts:new', { to: String(userId) });
-  const today = (await query(`SELECT count(*)::int AS n FROM bets.alerts WHERE user_id = $1 AND created_at > now() - interval '1 day'`, [userId])).rows[0].n;
+  // Se apunta antes de mandarla (en una tanda, la siguiente ya la cuenta) y se quita si no ha llegado a ningún dispositivo
+  const { rows: [go] } = await query(`UPDATE bets.alerts SET pushed_at = now() WHERE id = $1 AND (SELECT count(*) FROM bets.alerts
+    WHERE user_id = $2 AND kind = $3 AND pushed_at > now() - interval '1 day') < $4 RETURNING id`, [rows[0].id, userId, a.kind, pushMax(a.kind)]);
   const icon = iconOf(a.icon);
-  if (today <= PUSH_PER_DAY) push.send(userId, { title: a.title, body: a.body, tag: a.dedupe, url: urlOf(rows[0].id, a.open), ...(icon ? { icon } : {}) }).catch(() => {});
+  if (go) push.send(userId, { title: a.title, body: a.body, tag: a.dedupe, url: urlOf(rows[0].id, a.open), ...(icon ? { icon } : {}) }).catch(() => 0)
+    .then(n => (n ? null : query('UPDATE bets.alerts SET pushed_at = NULL WHERE id = $1', [rows[0].id]))).catch(() => {});
   return true;
 }
 
@@ -292,17 +300,28 @@ async function valuePicks() {
     for (const r of football || []) take('football', r, r.pick, `${r.home?.name} - ${r.away?.name}`, r.leagueName);
     for (const r of mma || []) take('mma', r, r.pick, `${r.a?.name} - ${r.b?.name}`, r.orgName);
   }
-  // Baloncesto: las líneas que han calculado los navegadores en las últimas 2 horas, de partidos que no han empezado (cada una se
-  // avisa una vez)
+  return [...out, ...await basketValue()];
+}
+// Baloncesto: las líneas calculadas en las últimas 2 horas, de partidos que no han empezado (cada una se avisa una vez). Con match y
+// since, sólo las de ese partido calculadas desde entonces
+async function basketValue({ match = null, since = null } = {}) {
+  const out = [];
   const { rows } = await query(`SELECT match, key, out, start, grp, title, event, league, book, price, p, ev, rel, photo FROM bets.predictions
-    WHERE sport = 'basket' AND last_at > now() - interval '2 hours' AND start > now() AND ev >= $1 AND rel >= $2 AND NOT ${BARRED_SQL} AND NOT coalesce(${FAR_SQL}, false)`, [VALUE_BASKET.ev, VALUE_BASKET.rel]);
+    WHERE sport = 'basket' AND last_at > now() - interval '2 hours' AND start > now() AND ev >= $1 AND rel >= $2 AND NOT ${BARRED_SQL} AND NOT coalesce(${FAR_SQL}, false)
+      AND ($3::text IS NULL OR match = $3) AND ($4::timestamptz IS NULL OR last_at >= $4)`, [VALUE_BASKET.ev, VALUE_BASKET.rel, match, since]);
   for (const r of rows) out.push({ sport: 'basket', id: r.match, date: r.start, event: r.event, league: r.league, photo: r.photo, pick: { key: r.key, out: r.out, title: r.title, market: r.grp, price: Number(r.price), book: r.book, ev: Number(r.ev), p: Number(r.p) } });
   return out;
 }
 
 const pct0 = v => `${Math.round(v * 100)} %`;
-async function scanValue() {
-  const picks = (await valuePicks()).sort((x, y) => y.pick.ev - x.pick.ev);
+const scanValue = async () => tellValue(await valuePicks());
+// Tras una baja no se espera a la pasada de cada 10 min. why: «Luka Doncic no juega»
+async function valueAfter(body) {
+  if (!body?.match || !(Number(body.since) > 0)) return { sent: 0 };
+  return tellValue(await basketValue({ match: String(body.match), since: new Date(Number(body.since)) }), String(body.why || '').slice(0, 120));
+}
+async function tellValue(all, why = '') {
+  const picks = all.sort((x, y) => y.pick.ev - x.pick.ev);
   if (!picks.length) return { sent: 0 };
   const { rows } = await query('SELECT id FROM bets.users');
   const prefs = await prefsOf(rows.map(r => String(r.id)));
@@ -315,7 +334,7 @@ async function scanValue() {
       const ok = await deliver(userId, {
         kind: 'value', sport: v.sport, dedupe: `value|${v.sport}|${v.id}|${v.pick.key}|${v.pick.out}`,
         title: `Con valor: ${v.pick.title} a ${odd(v.pick.price)}`,
-        body: `${SPORT_NAME[v.sport]} · ${v.event}${v.league ? ` (${v.league})` : ''} · ${v.pick.market}. Probabilidad ${pct0(v.pick.p)}, valor ${pctOf(v.pick.ev)} en ${v.pick.book}.`,
+        body: `${SPORT_NAME[v.sport]} · ${v.event}${v.league ? ` (${v.league})` : ''} · ${v.pick.market}. Probabilidad ${pct0(v.pick.p)}, valor ${pctOf(v.pick.ev)} en ${v.pick.book}.${why ? ` ${why}: comprueba que la cuota sigue ahí.` : ''}`,
         icon: v.photo, open: { sport: v.sport, id: v.id, date: v.date, pick: { key: v.pick.key, out: v.pick.out } }
       }, { repeatMs: 4 * 864e5 }); // una recomendación, una vez
       if (ok) { n++; sent++; }
@@ -366,6 +385,24 @@ async function fromSurebets(body) {
   return { sent };
 }
 
+// ---------- Una apuesta resuelta sola (settle.js) ----------
+// Antes sólo lo decía el navegador con la app abierta. Sin el dinero: se lee en la pantalla bloqueada
+const SETTLED = { won: 'ganada', lost: 'perdida', void: 'nula' };
+function settledItem(bet) {
+  if (!SETTLED[bet?.status]) return null;
+  const combo = bet.legs?.length > 1;
+  return {
+    kind: 'settled', sport: SPORT_NAME[bet.sport] ? bet.sport : '', dedupe: `settled|${bet.id}|${bet.status}`,
+    title: `Apuesta ${SETTLED[bet.status]}: ${combo ? `combinada de ${bet.legs.length}` : decEs(bet.selection)}`,
+    body: combo ? bet.legs.map(l => decEs(l.selection)).join(' · ') : [decEs(bet.market), bet.event].filter(Boolean).join(' · '),
+    open: { sport: SPORT_NAME[bet.sport] ? bet.sport : 'football', bets: true }
+  };
+}
+async function fromSettled(userId, bet) {
+  const it = settledItem(bet);
+  return it && (await getPrefs(userId)).settled ? deliver(userId, it, { repeatMs: 30 * 864e5 }) : false;
+}
+
 // ---------- Lo que ve cada usuario ----------
 async function list(userId) {
   const { rows } = await query(`SELECT id, kind, sport, title, body, open, created_at, read_at FROM bets.alerts WHERE user_id = $1
@@ -391,7 +428,7 @@ function startAlerts() {
 }
 
 // Mensajes de amigos (friends.js): con la app cerrada, quién escribe y el principio del mensaje. Va cifrado como el resto (push.js) y
-// sólo al destinatario. No va a la campana, que es de cuotas, ni cuenta en PUSH_PER_DAY: el chat ya frena a PER_MINUTE mensajes
+// sólo al destinatario. No va a la campana, que es de cuotas, ni cuenta en PUSH_MAX: el chat ya frena a PER_MINUTE mensajes
 // por minuto. El tag es por amigo: varios mensajes seguidos de uno se sustituyen en vez de amontonarse
 async function fromChat(toId, fromId, body) {
   if (!(await getPrefs(toId)).chat) return 0;
@@ -459,4 +496,4 @@ async function fromHealth(list, { admin = 'fuentes', prefix = 'health', repeatMs
   return { sent };
 }
 
-module.exports = { fromHealth, oddLineItems, fromOddLines, linesItems, fromLines, fromFriendRequest, photoOf, iconOf, fromChat, fromSurebets, sureItems, fromNews, newsTargets, newsText, fromOdds, scanValue, list, markRead, getPrefs, setPrefs, setWatch, startAlerts, targetsOf, moveText, mentionsTeam, urlOf, cleanWatch, cleanPrefs, isValue };
+module.exports = { fromSettled, settledItem, pushMax, fromHealth, oddLineItems, fromOddLines, linesItems, fromLines, fromFriendRequest, photoOf, iconOf, fromChat, fromSurebets, sureItems, fromNews, newsTargets, newsText, fromOdds, scanValue, valueAfter, list, markRead, getPrefs, setPrefs, setWatch, startAlerts, targetsOf, moveText, mentionsTeam, urlOf, cleanWatch, cleanPrefs, isValue };

@@ -39,6 +39,11 @@ export function sameKey(sub: Pick<PushSubscription, 'options'>, publicKey: strin
 }
 
 // Una suscripción nueva, tirando la que hubiera: el servicio de push da otro endpoint
+// Que este dispositivo los quiere: si el navegador o el móvil pierde la suscripción (iOS la tira a veces), se rehace al abrir la app
+const WANTED = 'push-activado';
+const want = (on: boolean) => { try { if (on) localStorage.setItem(WANTED, '1'); else localStorage.removeItem(WANTED); } catch { /* sin almacenamiento */ } };
+const wanted = () => { try { return localStorage.getItem(WANTED) === '1'; } catch { return false; } };
+
 async function renew(reg: ServiceWorkerRegistration, publicKey: string, old?: PushSubscription | null) {
   if (old) {
     await window.api.alerts.unsubscribe(old.endpoint).catch(() => {});
@@ -61,6 +66,7 @@ export async function enablePush(publicKey: string) {
   await navigator.serviceWorker.ready;
   const sub = await currentSub(reg, publicKey);
   await window.api.alerts.subscribe(sub.toJSON());
+  want(true);
 }
 
 // Prueba de Tu cuenta: manda un aviso sólo a este dispositivo y, si su servicio de push lo rechaza o el servidor no lo tenía
@@ -89,6 +95,7 @@ export async function testPush(publicKey: string): Promise<(PushTestResult & { r
 }
 
 export async function disablePush() {
+  want(false);
   const reg = await navigator.serviceWorker.getRegistration('/sw.js');
   const sub = await reg?.pushManager.getSubscription();
   if (!sub) return;
@@ -101,8 +108,14 @@ export async function disablePush() {
 // de Tu cuenta lo arregla)
 export async function resyncPush(publicKey?: string | null) {
   if (!pushSupported() || Notification.permission !== 'granted') return;
-  const reg = await navigator.serviceWorker.getRegistration('/sw.js');
+  let reg = await navigator.serviceWorker.getRegistration('/sw.js');
   let sub = await reg?.pushManager.getSubscription();
+  if (sub) want(true);
+  else if (publicKey && wanted()) {
+    await register();
+    reg = await navigator.serviceWorker.ready;
+    sub = await renew(reg, publicKey).catch(() => null);
+  }
   if (!reg || !sub) return;
   if (publicKey && !sameKey(sub, publicKey)) sub = await renew(reg, publicKey, sub).catch(() => sub);
   if (sub) await window.api.alerts.subscribe(sub.toJSON()).catch(() => {});

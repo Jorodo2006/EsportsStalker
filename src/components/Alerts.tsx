@@ -3,7 +3,7 @@
 // Un aviso nuevo llega en vivo (alerts:new) y, con la app cerrada, como notificación del sistema (src/lib/push.ts).
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, Bell, BellRing, MessageCircle, Newspaper, Scale, TrendingDown, TrendingUp, Sparkles } from 'lucide-react';
+import { Activity, Bell, BellRing, CheckCheck, MessageCircle, Newspaper, Scale, TrendingDown, TrendingUp, Sparkles } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import { cn } from '@/lib/format';
 import { resyncPush } from '@/lib/push';
@@ -30,8 +30,8 @@ export function useAlerts() {
   return useQuery({ queryKey: ['alerts'], queryFn: () => window.api.alerts.list(), enabled: member, staleTime: 60e3, refetchInterval: 5 * 60e3 });
 }
 
-const ICON = { drop: TrendingDown, rise: TrendingUp, value: Sparkles, news: Newspaper, sure: Scale, lines: BellRing, chat: MessageCircle, health: Activity } as const;
-const TONE = { drop: 'text-rose-300', rise: 'text-emerald-400', value: 'text-amber-400', news: 'text-sky-300', sure: 'text-emerald-400', lines: 'text-amber-400', chat: 'text-zinc-300', health: 'text-rose-300' } as const;
+const ICON = { drop: TrendingDown, rise: TrendingUp, value: Sparkles, news: Newspaper, sure: Scale, lines: BellRing, chat: MessageCircle, settled: CheckCheck, health: Activity } as const;
+const TONE = { drop: 'text-rose-300', rise: 'text-emerald-400', value: 'text-amber-400', news: 'text-sky-300', sure: 'text-emerald-400', lines: 'text-amber-400', chat: 'text-zinc-300', settled: 'text-zinc-300', health: 'text-rose-300' } as const;
 
 // Avisos ya seguidos desde una notificación (compartido por las dos campanas)
 const followed = new Set<string>();
@@ -74,6 +74,8 @@ export function AlertsBell({ className }: { className?: string }) {
         const r = parseRoute(to.pathname, to.search, 'football');
         // Surebet: a su pantalla (/surebets)
         if (r.view === 'surebets') { go('surebets', r.param); markRead(id); return; }
+        // Una apuesta resuelta: a Mis apuestas de su deporte
+        if (r.view === 'bets') { openList(r.app); go('bets'); markRead(id); return; }
         // Una fuente que ha dejado de funcionar: Administración → Fuentes
         if (r.view === 'admin') { go('admin', r.param); markRead(id); return; }
         if (r.view === 'matches') {
@@ -120,6 +122,7 @@ export function AlertsBell({ className }: { className?: string }) {
     setOpen(false);
     if (!a.open) return;
     if (a.open.surebets) { go('surebets', a.open.tab); return; }
+    if (a.open.bets) { openList(a.open.sport); go('bets'); return; }
     if (a.open.admin) { go('admin', a.open.admin); return; }
     // El partido se abre en su dirección (src/lib/route.ts), con el día de su lista; los de LoL necesitan el partido entero, así
     // que se va a su lista

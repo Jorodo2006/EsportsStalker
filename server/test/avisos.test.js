@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { lastMoves, movesOf } = require('../services/odds/moves');
-const { targetsOf, moveText, mentionsTeam, cleanWatch, cleanPrefs, isValue, urlOf, sureItems } = require('../services/bets/alerts');
+const { targetsOf, moveText, mentionsTeam, cleanWatch, cleanPrefs, isValue, urlOf, sureItems, settledItem, pushMax } = require('../services/bets/alerts');
 const { cleanSub, failureOf } = require('../services/bets/push');
 
 const prev = new Map([
@@ -71,7 +71,7 @@ test('el texto dice cuánto ha cambiado y por qué te avisa', () => {
 test('cupón, preferencias y valor', () => {
   const w = cleanWatch([{ sport: 'basket', a: 'Utah Jazz', b: 'LA Clippers', key: 'moneyline|0||', out: 'a', id: 'g1', date: '2026-11-18T03:30:00Z' }, { sport: 'golf', a: 'x', b: 'y', key: 'k', out: 'a' }, { a: '', b: 'y' }]);
   assert.strictEqual(w.length, 1);
-  assert.deepStrictEqual(cleanPrefs({ drop: false }), { drop: false, rise: true, value: true, news: true, sure: true, lines: true, chat: true });
+  assert.deepStrictEqual(cleanPrefs({ drop: false }), { drop: false, rise: true, value: true, news: true, sure: true, lines: true, chat: true, settled: true });
   assert.ok(isValue({ ev: 0.05, rel: { score: 60 }, price: 2 }, 'tennis'));
   assert.ok(isValue({ ev: 0.05, rel: 60, price: 1.5 }, 'tennis') && !isValue({ ev: 0.05, rel: 60, price: 1.45 }, 'tennis')); // la cuota mínima del tenis
   assert.ok(isValue({ ev: 0.05, rel: 60, price: 1.45 }, 'football'));
@@ -154,4 +154,18 @@ test('línea rara: dice lo que tiene cada casa y lleva a su pantalla', () => {
   assert.match(x.body, /Winamax 20,5, Betway 30,5/);
   assert.strictEqual(urlOf(7, x.open), '/lineas-raras?aviso=7');
   assert.deepStrictEqual(oddLineItems({ match, lines: [{}] }), []);
+});
+
+test('apuesta resuelta: qué dice, sin dinero, y adónde lleva', () => {
+  const bet = { id: 7, sport: 'basket', status: 'won', market: 'Puntos', selection: 'Luka Doncic más de 24.5', event: 'Lakers - Mavs', stake: 10, odds: 1.9 };
+  const it = settledItem(bet);
+  assert.equal(it.title, 'Apuesta ganada: Luka Doncic más de 24,5');
+  assert.ok(!/10|€/.test(it.title + it.body));
+  assert.equal(urlOf(3, it.open), '/baloncesto/apuestas?aviso=3');
+  assert.equal(settledItem({ ...bet, status: 'pending' }), null);
+  assert.match(settledItem({ ...bet, sport: 'mix', status: 'lost', legs: [bet, bet] }).title, /perdida: combinada de 2/);
+});
+
+test('cada tipo tiene su tope: las líneas nuevas no dejan sin avisos a lo demás', () => {
+  assert.ok(pushMax('lines') < pushMax('settled') && pushMax('value') > 0);
 });

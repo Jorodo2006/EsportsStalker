@@ -212,6 +212,7 @@ function OddsAlertsCard() {
     finally { setPush(await pushState()); qc.invalidateQueries({ queryKey: ['alerts'] }); }
   }
   const ITEMS: [OddsAlertKind, string, string][] = [
+    ['settled', 'Apuestas resueltas', 'Cuando una de tus apuestas se resuelve sola: ganada, perdida o nula.'],
     ['drop', 'Caídas de cuota', 'Cuando una cuota de tus apuestas pendientes, de tu cupón o del partido de un favorito baja un 10 % o más de una lectura a otra: suele ser dinero entrando o una noticia.'],
     ['rise', 'Subidas de cuota', 'Lo mismo cuando sube: si tienes apostado, el mercado se va en contra.'],
     ['value', 'Nuevas con valor', 'Cuando sale una recomendación con valor en tenis, fútbol o MMA, y las más fuertes de baloncesto. Como mucho cinco de golpe.'],
@@ -221,7 +222,7 @@ function OddsAlertsCard() {
     ['chat', 'Amigos', 'Cuando un amigo te escribe por el chat o te pasa una apuesta (quién es y el principio del mensaje; al pulsarla se abre su chat) y cuando alguien te manda una solicitud de amistad.']
   ];
   async function flip(k: OddsAlertKind, on: boolean) {
-    const n: OddsAlertPrefs = { ...(prefs.data ?? { drop: true, rise: true, value: true, news: true, sure: true, lines: true, chat: true }), [k]: on };
+    const n: OddsAlertPrefs = { ...(prefs.data ?? { drop: true, rise: true, value: true, news: true, sure: true, lines: true, chat: true, settled: true }), [k]: on };
     qc.setQueryData(['alerts', 'prefs'], n);
     try { qc.setQueryData(['alerts', 'prefs'], await window.api.alerts.setPrefs(n)); } catch (e) { toast((e as Error).message); prefs.refetch(); }
   }
@@ -242,7 +243,7 @@ function OddsAlertsCard() {
     : push === 'denied' ? 'Has bloqueado los avisos de esta web: actívalos en el candado de la barra de direcciones.'
       : isIosBrowser() ? 'En el iPhone sólo funciona con Sharpex en la pantalla de inicio: Compartir → Añadir a pantalla de inicio, y actívalo desde ahí.'
         : push === 'on' ? 'Este dispositivo los recibe aunque Sharpex esté cerrada. Actívalo también en el móvil para llevarlos encima.'
-          : 'Sin esto, los ves en la campana al abrir la app.';
+          : 'Está apagado: ahora sólo los ves en la campana al abrir la app. Actívalo para que te lleguen con Sharpex cerrada.';
   return (
     <Card title="Avisos de cuotas" action={<span className="text-[11px] text-zinc-500">en la campana</span>}>
       <div className="flex flex-col divide-y divide-zinc-800/60">
@@ -292,7 +293,7 @@ function AlertsCard() {
   const note = perm === 'unsupported'
     ? 'Este navegador no permite avisos del sistema en esta web: te avisaremos dentro de Sharpex mientras la tengas abierta.'
     : perm === 'denied' ? 'Has bloqueado los avisos para esta web: actívalos en el candado de la barra de direcciones. Mientras, salen dentro de la app.'
-      : perm === 'granted' ? 'Llegan como avisos del sistema mientras la app esté abierta en alguna pestaña.'
+      : perm === 'granted' ? 'Éstos sólo salen con la app abierta. Para recibirlos con ella cerrada, activa «Con la app cerrada» en Avisos de cuotas.'
         : 'Al encender uno, el navegador te pedirá permiso.';
   return (
     <Card title="Avisos">

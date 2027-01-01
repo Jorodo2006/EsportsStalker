@@ -12,6 +12,14 @@ self.addEventListener('push', e => {
   }));
 });
 
+// El navegador ha cambiado o caducado la suscripción: se pide otra con la misma clave y se le da al servidor (con la sesión de la
+// cookie). Sin esto, los avisos dejaban de llegar hasta volver a activarlos a mano
+self.addEventListener('pushsubscriptionchange', e => {
+  const key = e.oldSubscription?.options?.applicationServerKey;
+  const fresh = e.newSubscription ? Promise.resolve(e.newSubscription) : key ? self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }) : Promise.reject(new Error('sin clave'));
+  e.waitUntil(fresh.then(s => fetch('/api/alerts/push', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s) })).catch(() => {}));
+});
+
 // Al pulsarla se va a lo que avisa. La dirección ya es la del partido (/futbol/partido/…?dia=…&aviso=<id>, urlOf en
 // server/services/bets/alerts.js). Si la app está abierta en alguna pestaña (mejor la que se ve), se le pasa por mensaje y se pone
 // delante: la app abre el partido sin recargar (navegar la pestaña falla si no la controla este service worker, p. ej. tras

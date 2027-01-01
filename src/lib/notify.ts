@@ -2,6 +2,8 @@
 // quiere recibir es de cada navegador (localStorage). El navegador sólo deja avisar en un sitio seguro (https, o
 // 127.0.0.1 / localhost): desde el móvil por la IP de casa no se puede, y entonces el aviso sale dentro de la app.
 
+import { pushState } from './push';
+
 export type AlertKind = 'settled' | 'picks' | 'injuries';
 export type AlertPrefs = Record<AlertKind, boolean>;
 const KEY = 'avisos';
@@ -50,8 +52,10 @@ async function show(title: string, body: string, tag?: string) {
   new Notification(title, { body, tag });
 }
 
-export function alert(kind: AlertKind, title: string, body: string, tag?: string) {
+export async function alert(kind: AlertKind, title: string, body: string, tag?: string) {
   if (!alertPrefs()[kind]) return;
+  // Las resueltas y las recomendaciones ya las manda el servidor a este dispositivo, también con la app cerrada (lib/push.ts)
+  if (kind !== 'injuries' && await pushState() === 'on') return;
   if (canNotify() && Notification.permission === 'granted') {
     show(title, body, tag).catch(() => fallback?.(`${title}: ${body}`));
     return;

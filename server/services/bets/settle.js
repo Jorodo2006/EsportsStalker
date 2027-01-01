@@ -15,6 +15,7 @@ const combos = require('./combos');
 const closing = require('./closing');
 const ticket = require('./ticket');
 const canal = require('./canal/canal');
+const alerts = require('./alerts');
 
 const TICK = 5 * 60e3;
 const madridDay = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
@@ -495,6 +496,7 @@ async function run() {
       // Si tiene pronóstico en el canal de Telegram: enlazada a su partido, se rehace su borrador; resuelta, sale su acertada,
       // fallada o nula si se publicó (canal/canal.js)
       await canal.alGuardar(r.user_id, saved).catch(e => console.error('canal:', e.message));
+      if (saved && saved.status !== 'pending') await alerts.fromSettled(String(r.user_id), saved).catch(e => console.error('aviso de apuesta resuelta:', e.message));
       if (bet.status !== 'pending' || items.some(i => i.ref?.settled)) changed++;
     }
   } catch (e) {
