@@ -13,7 +13,7 @@ import {
 import { SIDE_LABEL } from '@/lib/value';
 import { NO_OUTS, outsText, teamOuts, withOuts } from '@/lib/basket-absences';
 import type { BasketGame, BasketLeagueId, MatchOdds } from '@/lib/types';
-import { LEAGUE_NAME } from '@/lib/basket-names';
+import { LEAGUE_NAME, tipOf } from '@/lib/basket-names';
 import { ValuePanel } from './ValuePanel';
 import { Empty, ErrorBox, Input, Loading, TeamLogo, chip, th } from './ui';
 import { Panel, TvBand, TvFrame, TvHeader, TvTabs, panel, tdc } from './viz';
@@ -390,7 +390,7 @@ export function GamePoints({ game, odds, initial }: { game: BasketGame; odds?: M
         <div className="grid grid-cols-1 items-start gap-2.5 2xl:grid-cols-2">
           <ValuePanel bank={bank} v={A} onSlip={game.state !== 'pre' ? undefined : s => addToSlip({
             sport: 'basket', status: 'pending', league: LEAGUE_NAME[game.league], event: `${away.abbr} @ ${home.abbr}`, market, selection: `${SIDE_LABEL[s.side]} de ${L}`, odds: s.price, bookmaker: s.book,
-            quote: { sport: 'basket', match: game.id, start: game.date }
+            quote: { sport: 'basket', match: game.id, start: tipOf(game) }
           })} />
           <div className="flex flex-col gap-2.5">
             <Panel title={market} aside={`Modelo ${pct(A.modelOver)} · histórico ${pct(A.histOver)} de Más`}>

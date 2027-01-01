@@ -1,3 +1,4 @@
+import { tipOf } from './basket-names';
 import { teamName } from './basket-list';
 import type { BasketLeagueId, BetModelo, BetRef, FootballLineRow, FootballTeam, MmaFighter, MmaLineRow, PickFaceData, TennisBoard, TennisMatch, TennisPick } from '@/lib/types';
 import { farAbove, isApart, playerKeyOf, type BasketPick } from '@/lib/basket-picks';
@@ -93,10 +94,10 @@ export function basketPlanPick(pk: BasketPick): PlanPick {
   const key = playerKeyOf(pk) ?? basketPrediction(pk)?.key;
   return {
     id: `basket:${g.id}:${pk.id}`, sport: 'basket', match: `basket:${g.id}`, event: `${teamName(g.league, g.away)} @ ${teamName(g.league, g.home)}`, league: BASKET_LEAGUE[g.league] ?? g.league,
-    title: pk.title, start: g.date, book: pk.book ?? '', price: pk.price, p: pk.p, ev: pk.ev, rel: pk.rel.score,
+    title: pk.title, start: tipOf(g), book: pk.book ?? '', price: pk.price, p: pk.p, ev: pk.ev, rel: pk.rel.score,
     market: pk.market, selection: pk.selection, face: basketFace(pk), pm: pk.pModel, ...(isApart(pk) ? { apart: true } : {}), ...(farAbove(pk) ? { doubtful: true } : {}), ...(cheapLadder(pk.oneSided, pk.price) ? { cheap: true } : {}),
     side: pk.who ? (pk.who.teamId === g.away.id ? 'a' : pk.who.teamId === g.home.id ? 'b' : null) : pk.pointKind === 'away' ? 'a' : pk.pointKind === 'home' ? 'b' : null,
-    ...(key ? { ref: { sport: 'basket' as const, match: g.id, key, out: pk.side, start: g.date } } : {})
+    ...(key ? { ref: { sport: 'basket' as const, match: g.id, key, out: pk.side, start: tipOf(g) } } : {})
   };
 }
 // Las que se alejan mucho de la casa y en las que las casas no coinciden no entran: el plan busca lo más probable y ahí la probabilidad sale inflada

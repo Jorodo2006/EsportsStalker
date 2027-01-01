@@ -1,3 +1,4 @@
+import { tipOf } from '@/lib/basket-names';
 import { useMemo, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import type { PlanPick, PlanSport } from '@/lib/plan';
@@ -45,7 +46,7 @@ export function usePlanPool(chosen: PlanSport[], book: PickBook = 'all', every =
     if (!basketOn) return [];
     const seen = new Set<string>();
     return gamesQ.flatMap(q => q.data ?? []).filter(g => {
-      const t = Date.parse(g.date);
+      const t = Date.parse(tipOf(g));
       if (g.state !== 'pre' || !(t > now && t < now + 48 * HOUR) || seen.has(g.id)) return false;
       seen.add(g.id);
       return true;

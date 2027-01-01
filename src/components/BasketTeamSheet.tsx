@@ -8,7 +8,7 @@ import { useBasketColors, useTeamThemes } from '@/lib/team-colors';
 import { teamColor, teamTint } from '@/lib/basket-colors';
 import { HeroHead } from '@/views/basket/NewsHead';
 import type { BasketLeagueId, BasketSide, BasketTeamGame, BasketTeamInfo, BasketTeamPlayer } from '@/lib/types';
-import { LEAGUE_NAME, badInjury } from '@/lib/basket-names';
+import { LEAGUE_NAME, badInjury, tipOf } from '@/lib/basket-names';
 import { TeamPoints, dec, restart, signed } from './BasketPoints';
 import { Badge, Empty, Loading, TeamLogo, th } from './ui';
 import { FormChips, Panel, panel, tdc } from './viz';
@@ -177,7 +177,7 @@ function GameList({ title, list, empty }: { title: string; list: BasketTeamGame[
               <span className="min-w-0 flex-1 truncate">{g.them.name}</span>
               {g.state === 'post'
                 ? <><span className="font-medium tnum">{g.us.score}-{g.them.score}</span><span className="w-9 text-right text-[11px] text-zinc-500 tnum">{esDate(g.date)}</span></>
-                : <span className="whitespace-nowrap text-[11px] text-zinc-400">{esWhen(g.date)}</span>}
+                : <span className="whitespace-nowrap text-[11px] text-zinc-400">{esWhen(tipOf(g))}</span>}
             </div>
           ))}
         </div>

@@ -46,6 +46,17 @@ vuelven a pedir.
 | `GET /api/basket/schedule/:league/:team` | `basket:schedule` | Calendario del equipo esta temporada (para saber si un jugador vuelve de una baja). Sólo las ligas de ESPN (NBA, WNBA y NBL) |
 | `GET /api/basket/rest/:id?home=&away=` | `basket:rest` | Descanso de los dos equipos antes del partido (`rest` en `espn.js`, del calendario del equipo en hora de Nueva York): noches libres (0 = B2B), partidos en las 4 últimas noches, partido anterior y si mañana vuelve a jugar. Sale bajo el marcador del partido y en el contexto del jugador |
 
+### Hora del salto inicial de la NBA (1-1-2027, `server/shared/tip.js`)
+
+La hora que se anuncia es la de la retransmisión. Con la hora de la primera jugada de ESPN en 96 partidos de noviembre y diciembre de 2026, el
+balón sube 10,8 min después de mediana (del 5 % al 90 %, entre 10,2 y 12,9); en los 17 de televisión nacional, 13,1. En la WNBA son 3 (13 partidos), así
+que sólo se corrige la NBA, con 10 min. Si la hora de ESPN no cae en múltiplo de 5 ya es la de verdad (la corrige al empezar) y no se suma nada.
+
+Cada partido de la NBA lleva `tip` además de `date`. `tipOf(g)` (`shared/tip.js` y `src/lib/basket-names.ts`) es la que se enseña y la que decide si
+ha empezado, hasta cuándo se leen y valen las cuotas, la cuota de cierre, el inicio de apuestas y recomendaciones, y la vigilancia de bajas.
+`date` es la oficial: sólo para el día y para el modelo, que la compara con la de los historiales (ESPN da la oficial); con la corregida, un partido ya
+jugado contaba como anterior a sí mismo. Que haya empezado lo sigue diciendo primero el estado de ESPN. La ficha enseña también la anunciada.
+
 ## Cuotas
 
 - El partido se guarda como **visitante (a) contra local (b)** con los nombres de la fuente y `alt` con los demás

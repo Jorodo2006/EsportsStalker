@@ -10,7 +10,7 @@ import { injuryEs } from '@/lib/basket-labels';
 import { sectionId, useApp, useLostMatch, useRouteDay, useRouteMatch, useSections } from '@/lib/app-context';
 import { madridDay } from '@/lib/route';
 import type { BasketGame, BasketLeagueId } from '@/lib/types';
-import { LEAGUE_NAME } from '@/lib/basket-names';
+import { LEAGUE_NAME, tipOf } from '@/lib/basket-names';
 import { DayStrip, ModeSwitch, SheetScroll, longDay, NoGames, StateFilterBar, Toggle, noGamesText, useNextDay, type MatchState, type StateFilter } from '@/components/sport';
 import { NewsDay, type NewsDayGame } from '@/components/MatchNews';
 import { matchOfGame, targetOfGame } from '@/components/BasketOdds';
@@ -150,7 +150,7 @@ export default function BasketMatches() {
           : !shown.length ? <NoGames app="basket" text="Ningún partido de ese día con este filtro." onDay={setDate}><Button size="sm" variant="secondary" onClick={() => setFilter('all')}>Ver todos</Button></NoGames>
             : !colors.ready ? <GamesSkeleton app="basket" />
               : <GameList key={date} games={shown} readAt={readAt} by={by} order={ORDER} colorOf={colors.of} leagues={leagues.data} closed={closed} onToggle={toggle} slipOf={slipSides}
-                oddsOf={g => (showOdds ? board.data?.[g.id] ?? null : null)} noteOf={g => (showOdds && board.data ? cardNote(g.date, { sport: 'basket' }, settings) : null)}
+                oddsOf={g => (showOdds ? board.data?.[g.id] ?? null : null)} noteOf={g => (showOdds && board.data ? cardNote(tipOf(g), { sport: 'basket' }, settings) : null)}
                 onOpen={g => openGame(g.id, madridDay(g.date))} onOdd={(g, s) => addOdd(targetOfGame(g), s)}
                 extra={side && (
                   <div className={cn('grid items-start gap-4', !wide && 'grid-cols-[minmax(0,1fr)_300px]')}>
@@ -198,7 +198,7 @@ function BasketNewsDay({ games, outsOf, colorOf }: { games: BasketGame[]; outsOf
       const g = games.find(x => x.id === id);
       return g ? <NewsHead game={g} colors={gameColors(colorOf(g.league, g.away.id), colorOf(g.league, g.home.id))} /> : null;
     }} games={games.map(g => ({
-      id: g.id, title: `${teamName(g.league, g.away)} @ ${teamName(g.league, g.home)}`, when: new Date(g.date).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+      id: g.id, title: `${teamName(g.league, g.away)} @ ${teamName(g.league, g.home)}`, when: new Date(tipOf(g)).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
       teams: [g.away, g.home].map(t => ({ key: `${g.league}:${t.id}`, name: teamName(g.league, t), logo: t.logo })),
       outs: g.league === 'nba' ? [...outsOf(g.away.id), ...outsOf(g.home.id)] : [],
       backs: backsOf(g)

@@ -6,7 +6,8 @@
 //    bets.published_picks: lo que se ve en el partido y lo que se mide es lo mismo
 //  · Cada EVERY calcula los partidos de las próximas 48 h y guarda sus líneas en bets.predictions. Antes sólo se guardaban si alguien
 //    abría la pantalla: sin visitas, ni se medía el modelo, ni se reajustaba (bets/tuning.js), ni salían avisos de valor.
-// No lee ninguna casa ni pide lecturas: sólo usa las cuotas que ya hay
+// No lee ninguna casa ni pide lecturas: sólo usa las cuotas que ya hay (tras una baja, las pide bajas.js)
+const { tipOf } = require('../../shared/tip');
 const crypto = require('crypto');
 const { modelo } = require('../../shared/modelo');
 
@@ -79,7 +80,7 @@ function basketPicks({ teamLogs, leagueGames, injuries, gamesOf, dayOf, call, ne
   // el jugador duda o está lesionado le baja la fiabilidad, y si no juega, fuera
   async function bestFor(r) {
     const g = r.game;
-    if (g.state !== 'pre' || +new Date(g.date) <= now() || !r.lines.length) return { top: null, rest: [], doubt: [] };
+    if (g.state !== 'pre' || +new Date(tipOf(g)) <= now() || !r.lines.length) return { top: null, rest: [], doubt: [] };
     const keys = [`${g.league}:${g.away.id}`, `${g.league}:${g.home.id}`];
     const { v: news } = await soft(`noticias ${g.id}`, keep(`news:${g.id}`, 60e3, () => newsFor(keys)));
     const seen = new Map();
@@ -122,7 +123,7 @@ function basketPicks({ teamLogs, leagueGames, injuries, gamesOf, dayOf, call, ne
   const sent = new Map(); // línea → { sig, start }
   async function record() {
     const t = now();
-    const games = (await gamesOf(dayOf(t), dayOf(t + AHEAD))).filter(g => g.state === 'pre' && +new Date(g.date) > t && +new Date(g.date) < t + AHEAD);
+    const games = (await gamesOf(dayOf(t), dayOf(t + AHEAD))).filter(g => g.state === 'pre' && +new Date(tipOf(g)) > t && +new Date(tipOf(g)) < t + AHEAD);
     let saved = 0, failed = 0;
     await load();
     for (const g of games) {

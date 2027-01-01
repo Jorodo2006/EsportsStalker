@@ -15,7 +15,7 @@ import { FAR_LABEL, VERDICT_LABEL } from '@/lib/value';
 import type { BasketGame, BasketSide, SlipLeg } from '@/lib/types';
 import { sized } from '@/lib/img';
 import type { Side } from '@/lib/value';
-import { LEAGUE_NAME, esTime } from '@/lib/basket-names';
+import { LEAGUE_NAME, esTime, tipOf } from '@/lib/basket-names';
 import { matchOfGame } from './BasketOdds';
 import { RefreshOdds } from './RefreshOdds';
 import { restart } from './BasketPoints';
@@ -71,8 +71,8 @@ export const legOf = (p: BasketPick): SlipLeg => ({
       const key = playerKeyOf(p);
       // modelo: lo que decía la recomendación, para el sello «Modelo Sharpex» si la apunta la cuenta oficial del canal de Telegram
       const modelo = { p: p.p, fiab: p.rel.score, ev: p.ev, titulo: p.title, partido: eventOf(p.game), cara: basketFace(p) };
-      const quote = { sport: 'basket' as const, match: p.game.id, start: p.game.date };
-      return key ? { ref: { sport: 'basket' as const, match: p.game.id, start: p.game.date, key, out: p.side, modelo }, live: { match: matchOfGame(p.game), key, out: p.side } } : { quote };
+      const quote = { sport: 'basket' as const, match: p.game.id, start: tipOf(p.game) };
+      return key ? { ref: { sport: 'basket' as const, match: p.game.id, start: tipOf(p.game), key, out: p.side, modelo }, live: { match: matchOfGame(p.game), key, out: p.side } } : { quote };
     })()
   });
 
@@ -181,7 +181,7 @@ function TopPick({ pick, colors, over, oneGame, onOpen, onAdd, newsOf }: { pick:
             <span className="ph-cara">{face}</span>
             <span className="ph-txt">
               <span className="ph-tit font-score">{pick.title}</span>
-              <span className="ph-sub">{!oneGame && <>{eventOf(g)}{cupTag(g)}, {esTime(g.date)} · </>}{pick.injury && <>{injuryEs(pick.injury)} · </>}{pick.why}</span>
+              <span className="ph-sub">{!oneGame && <>{eventOf(g)}{cupTag(g)}, {esTime(tipOf(g))} · </>}{pick.injury && <>{injuryEs(pick.injury)} · </>}{pick.why}</span>
               <span className="ph-ver">{pick.who ? 'Pulsa para ver su análisis' : 'Pulsa para ver el análisis'}<ChevronRight size={14} className="shrink-0" /></span>
             </span>
           </button>
@@ -225,7 +225,7 @@ export function Returning({ list, oneGame, onOpen, onAdd, tint, card }: { list: 
             <span className="min-w-0 flex-1">
               <span className="block text-nota font-semibold text-emerald-400">{pick.who!.name.split(' ').at(-1)} vuelve tras {pick.back!.missed} partidos{pick.back!.debut ? ', su primero esta temporada' : ''}</span>
               <span className="line-clamp-2 font-score text-nombre font-semibold leading-[18px] text-white transition group-hover:text-amber-300">{pick.title}</span>
-              <span className="mt-0.5 block truncate text-nota text-zinc-400">{!oneGame && <>{eventOf(pick.game)}{cupTag(pick.game)}, {esTime(pick.game.date)} · </>}{more ? `y ${more} ${more === 1 ? 'línea más' : 'líneas más'} con valor` : 'su línea con más valor'}</span>
+              <span className="mt-0.5 block truncate text-nota text-zinc-400">{!oneGame && <>{eventOf(pick.game)}{cupTag(pick.game)}, {esTime(tipOf(pick.game))} · </>}{more ? `y ${more} ${more === 1 ? 'línea más' : 'líneas más'} con valor` : 'su línea con más valor'}</span>
             </span>
           </button>
           <div className="flex items-center justify-end gap-3 pl-[50px] sm:pl-0">
@@ -305,7 +305,7 @@ function BasketPicksBoardInner({ games, onOpen, onOdds }: { games: BasketGame[];
       tools: <span className="flex shrink-0 items-center"><RefreshOdds match={matchOfGame(p.game)} focus={playerKeyOf(p)} className="h-10 w-7" /><SaveStar pick={basketPlanPick(p)} className="h-10 w-7" /></span>
     };
   };
-  const context = (p: BasketPick) => (oneGame ? undefined : `${eventOf(p.game)}${cupTag(p.game)}, ${esTime(p.game.date)}`);
+  const context = (p: BasketPick) => (oneGame ? undefined : `${eventOf(p.game)}${cupTag(p.game)}, ${esTime(tipOf(p.game))}`);
   const card = (p: BasketPick) => <PickCard {...item(p)} small context={context(p)} />;
   // «Pon tú la cuota»: la misma tarjeta, con la casilla de la cuota en vez del botón y lo que dice la app debajo
   const ask: AskCard = (p, s) => { const it = item(p); return <PickCard {...it} small context={context(p)} nums={s.nums} odd={s.odd} note={<>{it.note}{s.note}</>} />; };
@@ -401,7 +401,7 @@ function BasketDayPicksInner({ games, onOpen, onAll }: { games: BasketGame[]; on
           <span className="row-span-2 self-center"><PickFace pick={p} /></span>
           <span className="min-w-0">
             <span className="line-clamp-2 text-sm font-semibold leading-[18px] text-white transition group-hover:text-amber-300">{p.title}</span>
-            <span className="block truncate text-nota text-zinc-400">{eventOf(p.game)}{cupTag(p.game)}, {esTime(p.game.date)} · {VERDICT_LABEL[pickVerdict(p)]}</span>
+            <span className="block truncate text-nota text-zinc-400">{eventOf(p.game)}{cupTag(p.game)}, {esTime(tipOf(p.game))} · {VERDICT_LABEL[pickVerdict(p)]}</span>
           </span>
           <span className="flex items-center gap-2.5"><PickNums p={p.p} ev={p.ev} good={hasValue(p)} /><PickOddText price={p.price} book={p.book} /></span>
           <span className="col-span-2 col-start-2"><OpenHint pick={p} /></span>

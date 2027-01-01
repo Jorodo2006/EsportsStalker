@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '@/lib/format';
 import { teamLabel, teamName } from '@/lib/basket-list';
-import { LEAGUE_NAME } from '@/lib/basket-names';
+import { LEAGUE_NAME, esTime, tipOf } from '@/lib/basket-names';
 import { capOf, leanOf, type Clock, type Run } from '@/lib/basket-live';
 import { crestBox } from '@/lib/crest-box';
 import { reducedMotion, useScoreFx } from '@/lib/score-fx';
@@ -39,7 +39,7 @@ export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, phase, 
   game: BasketGame; colors: Colors; a: number | null; b: number | null; clock: Clock; at: number; mode?: string; run?: Run | null; phase?: string;
   info?: { a: string; b: string }; pos?: { a?: number | null; b?: number | null }; corner?: (side: 'a' | 'b') => ReactNode; compact?: boolean; big?: boolean; eager?: boolean; className?: string;
 }) {
-  const fx = useScoreFx(a, b, at, mode), root = useRef<HTMLSpanElement>(null), pre = g.state === 'pre', cap = capOf(clock, g.state, g.date);
+  const fx = useScoreFx(a, b, at, mode), root = useRef<HTMLSpanElement>(null), pre = g.state === 'pre', cap = capOf(clock, g.state, tipOf(g));
   // Un aplazado tampoco tiene puntos. El de fondo y el de delante piden la misma imagen en la lista: una descarga por equipo
   const solo = compact && (pre || (g.state === 'post' && !!g.status && !/final/i.test(g.status))), px = compact && !big ? 160 : 250;
   useLayoutEffect(() => {
@@ -93,7 +93,8 @@ export function LiveBoard({ game: g, colors, a, b, clock, at, mode, run, phase, 
             <span className="mk-cap">
               {cap.live && <i className="mk-roja" />}
               <span className={cn('mk-cl', cap.word ? 'tx' : 'nu')}>{cap.big}</span>
-              {cap.sub && <span className="mk-sub">{cap.sub}</span>}
+              {/* La anunciada es 10 min antes que el salto inicial: en la ficha se dicen las dos, que las casas ponen la anunciada */}
+              {(cap.sub || (pre && !compact && g.tip)) && <span className="mk-sub">{cap.sub || `Anunciado ${esTime(g.date)}`}</span>}
             </span>
           </span>
           {!solo && num('b')}{team('b')}

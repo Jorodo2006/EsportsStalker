@@ -3,6 +3,10 @@
 // el registro de cada jugador y la clasificación de la NBL, que ESPN da vacíos y aquí se montan con los partidos.
 const { getJSON, readAt, remember, fetchJSON, bulk } = require('./cache');
 const { assemble, advanced } = require('./points');
+const { nbaTip } = require('../../shared/tip');
+
+// { tip } de un partido de la NBA (shared/tip.js); las demás ligas empiezan a su hora
+const withTip = (lg, date) => { const tip = lg === 'nba' && nbaTip(date); return tip ? { tip } : {}; };
 
 const LEAGUES = { nba: 'nba', wnba: 'wnba', nbl: 'nbl' };
 // Ligas cuyo registro de jugador se monta con los boxscores de su equipo (ESPN lo da vacío)
@@ -122,7 +126,7 @@ async function games(lg, days) {
     const note = (comp.notes || []).map(n => n?.headline).find(Boolean) || '';
     const cup = cupOf(note), round = cupRound(note);
     return {
-      id: `${lg}:${ev.id}`, league: lg, date: ev.date, state: st === 'in' ? 'in' : st === 'post' ? 'post' : 'pre',
+      id: `${lg}:${ev.id}`, league: lg, date: ev.date, ...withTip(lg, ev.date), state: st === 'in' ? 'in' : st === 'post' ? 'post' : 'pre',
       status: statusEs(ev.status?.type?.shortDetail), clock: st === 'in' ? statusEs(ev.status?.type?.shortDetail) : '',
       home: side('home'), away: side('away'),
       ...(PHASE[ev.season?.type] ? { phase: PHASE[ev.season.type] } : {}),
@@ -643,7 +647,7 @@ async function team(lg, id) {
   const games = (sched.events || []).map(e => {
     const c = e.competitions?.[0] || {};
     const me = (c.competitors || []).find(x => String(x.team?.id) === String(id)), opp = (c.competitors || []).find(x => x !== me);
-    return { id: `${lg}:${e.id}`, date: e.date, state: c.status?.type?.state || 'pre', home: me?.homeAway === 'home', us: side(me, true), them: side(opp, false) };
+    return { id: `${lg}:${e.id}`, date: e.date, ...withTip(lg, e.date), state: c.status?.type?.state || 'pre', home: me?.homeAway === 'home', us: side(me, true), them: side(opp, false) };
   });
   const venue = t.franchise?.venue || {};
   return {

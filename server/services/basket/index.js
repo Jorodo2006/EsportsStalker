@@ -1,5 +1,6 @@
 // basket-svc: baloncesto de varias ligas en un mismo formato. NBA, WNBA y NBL (Australia) salen de ESPN, y la Euroliga y la
 // EuroCup de la API de la Euroliga. Los días van en hora de España, así que un NBA a la 01:30 cuenta en el día siguiente.
+const { tipOf } = require('../../shared/tip');
 const path = require('path');
 const { start, fail } = require('../../shared/service');
 const { migrate, query } = require('../../shared/db');
@@ -66,11 +67,11 @@ async function search(raw) {
   // Por un jugador sólo si no encaja el equipo ("wembanyama" → los partidos de los Spurs)
   const playerIn = g => (inTeams(g) ? '' : players.find(q, [keyOf(g.league, g.home.id), keyOf(g.league, g.away.id)]));
   const matches = games.map(g => ({ g, player: playerIn(g) })).filter(({ g, player }) => player || inTeams(g) || hits(q, [name(g.league)])).map(({ g, player }) => ({
-    sport: 'basket', id: g.id, home: g.home.name, away: g.away.name, league: name(g.league), stage: g.round || '', date: g.date, state: g.state,
+    sport: 'basket', id: g.id, home: g.home.name, away: g.away.name, league: name(g.league), stage: g.round || '', date: tipOf(g), state: g.state,
     status: g.status, score: g.state === 'pre' ? null : `${g.home.score ?? 0}-${g.away.score ?? 0}`, team: inTeams(g), ...(player ? { player } : {})
   }));
   const competitions = LEAGUES.filter(l => hits(q, [l.name, l.id])).map(l => ({
-    sport: 'basket', id: l.id, name: l.name, sub: l.country, next: games.filter(g => g.league === l.id && g.state !== 'post')[0]?.date || null
+    sport: 'basket', id: l.id, name: l.name, sub: l.country, next: games.filter(g => g.league === l.id && g.state !== 'post').map(tipOf)[0] || null
   }));
   return { matches, competitions };
 }
@@ -188,7 +189,7 @@ async function upcomingTeams() {
   for (const g of games)
     for (const team of [g.home, g.away]) {
       if (!team?.id) continue;
-      const key = keyOf(g.league, team.id), match = g.state === 'post' ? null : { id: g.id, date: g.date };
+      const key = keyOf(g.league, team.id), match = g.state === 'post' ? null : { id: g.id, date: tipOf(g) };
       const cur = seen.get(key);
       if (!cur) seen.set(key, { key, id: team.id, name: team.name, abbr: team.abbr || '', short: team.abbr?.length > 3 ? team.abbr : '', alts: team.alt || [], match });
       else if (!cur.match) cur.match = match;

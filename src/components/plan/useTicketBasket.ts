@@ -2,6 +2,7 @@
 // ese partido) se calculan aquí, como las recomendaciones (playerPicks y teamPicks de basket-picks.ts), con la línea del ticket añadida
 // a las cuotas del partido (withTicketOdds). El modelo saca la probabilidad de los partidos de cada jugador y de cada equipo; la cuota del
 // ticket hace de casa. Mismas claves de consulta que la ficha del partido: comparte lo que ya esté cargado
+import { tipOf } from '@/lib/basket-names';
 import { useMemo } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { playerPicks } from '@/lib/basket-picks';
@@ -60,9 +61,9 @@ export function useTicketBasket(legs: TicketBasketLeg[]): { picks: PlanPick[]; l
       for (const l of mine) {
         const w = l.key === 'moneyline|0||' ? houseWinner(oddsQ[i]?.data, l.out) : null;
         const team = l.out === 'a' ? game.away : game.home;
-        if (w) out.push({ id: `house:${game.id}:${l.out}`, sport: 'basket', match: `basket:${game.id}`, event: `${game.away.name} @ ${game.home.name}`, league: String(game.league).toUpperCase(), title: `Gana ${team.name}`, start: game.date,
+        if (w) out.push({ id: `house:${game.id}:${l.out}`, sport: 'basket', match: `basket:${game.id}`, event: `${game.away.name} @ ${game.home.name}`, league: String(game.league).toUpperCase(), title: `Gana ${team.name}`, start: tipOf(game),
           book: w.book, price: w.price, p: w.p, ev: w.p * w.price - 1, rel: OWN_REL, market: 'Ganador', selection: l.selection, side: l.out as 'a' | 'b', house: true, face: { name: team.name, logo: team.logo },
-          ref: { sport: 'basket', match: game.id, key: l.key, out: l.out, start: game.date } });
+          ref: { sport: 'basket', match: game.id, key: l.key, out: l.out, start: tipOf(game) } });
       }
       const logsOf = (side: 'away' | 'home') => logsQ[sides.findIndex(t => t.game.id === game.id && t.side === side)]?.data;
       const la = logsOf('away'), lb = logsOf('home');

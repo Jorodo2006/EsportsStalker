@@ -1,5 +1,6 @@
 // Lecturas de cuotas programadas: cada minuto mira qué partidos empiezan pronto y crea un trabajo para el lector
 // de Docker si le toca según lo que falte para el partido (everyMinutes). El lector los hace de uno en uno.
+const { tipOf } = require('../../shared/tip');
 const { query } = require('../../shared/db');
 const client = require('../../shared/client');
 const bridge = require('./bridge');
@@ -114,8 +115,8 @@ async function upcomingBasket(hours) {
   const days = daysUntil(until);
   const games = (await Promise.all(days.map(d => client.call('basket', 'GET', `/api/basket/games?date=${d}`).catch(() => [])))).flat();
   const team = s => ({ name: s.name, code: s.abbr || '', alt: s.alt || [] });
-  return games.filter(g => { const t = new Date(g.date).getTime(); return g.state === 'pre' && t >= Date.now() && t <= until && g.home?.name && g.away?.name; })
-    .map(g => ({ id: g.id, league: g.league, start: g.date, sport: 'basket', a: team(g.away), b: team(g.home) }));
+  return games.filter(g => { const t = new Date(tipOf(g)).getTime(); return g.state === 'pre' && t >= Date.now() && t <= until && g.home?.name && g.away?.name; })
+    .map(g => ({ id: g.id, league: g.league, start: tipOf(g), sport: 'basket', a: team(g.away), b: team(g.home) }));
 }
 
 // Partidos de tenis sin empezar con los dos jugadores conocidos que empiezan antes de `hours` horas o empezaban hace menos de

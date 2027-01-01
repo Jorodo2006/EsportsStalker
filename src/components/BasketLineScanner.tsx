@@ -13,7 +13,7 @@ import { BASKET_MARKETS, fmtLine, gameExtras, missedByPlayer, parseLine, playerL
 import { APART_LABEL, FAR_LABEL, MIN_PICK_EV, SIDE_LABEL, apartText, booksApart, farOver, type Side } from '@/lib/value';
 import type { BasketGame, BasketInjury, BasketSide, BasketTeamLogs } from '@/lib/types';
 import { type Picked } from './BasketAnalyzer';
-import { LEAGUE_NAME, badInjury, esTime } from '@/lib/basket-names';
+import { LEAGUE_NAME, badInjury, esTime, tipOf } from '@/lib/basket-names';
 import { targetOfGame } from './BasketOdds';
 import { BookIcon } from './BookIcon';
 import { restart } from './BasketPoints';
@@ -218,7 +218,7 @@ export function BasketLineScanner({ games, injuries, onPick }: { games: BasketGa
                         {r.miss > 0 && <span title={`No jugó los últimos ${r.miss} partidos de su equipo`}><Badge tone={r.miss >= 3 ? 'danger' : 'warning'}>Sin jugar: {r.miss}</Badge></span>}
                       </span>
                     </td>
-                    {!oneGame && <td className={tdc + ' whitespace-nowrap'}><span className="font-medium">{r.team.abbr}</span> <span className="text-zinc-500">{r.home ? 'vs' : '@'}</span> {r.opp.abbr}<span className="ml-2 text-[11px] text-zinc-500" title={LEAGUE_NAME[r.game.league]}>{esTime(r.game.date)}</span></td>}
+                    {!oneGame && <td className={tdc + ' whitespace-nowrap'}><span className="font-medium">{r.team.abbr}</span> <span className="text-zinc-500">{r.home ? 'vs' : '@'}</span> {r.opp.abbr}<span className="ml-2 text-[11px] text-zinc-500" title={LEAGUE_NAME[r.game.league]}>{esTime(tipOf(r.game))}</span></td>}
                     <td className={tdc + ' whitespace-nowrap text-right tnum'}><span className="font-semibold">{r.mu.toFixed(1).replace('.', ',')}</span> <span className="text-[11px] text-zinc-500">{Math.round(r.projMin)} min</span></td>
                     <td className={tdc} title={r.value ? `Modelo ${pct(r.pModel)}. Modelo + casas ${pct(r.p)}` : `Modelo ${pct(r.pModel)} (sin cuota de las casas)`}>
                       <span className="flex items-center gap-2">
@@ -233,7 +233,7 @@ export function BasketLineScanner({ games, injuries, onPick }: { games: BasketGa
                     <td className={tdc}><ReliabilityMeter rel={r.rel} compact /></td>
                     <td className={tdc + ' text-right'}>
                       {r.value ? (
-                        <button onClick={e => { e.stopPropagation(); addToSlip({ sport: 'basket', status: 'pending', league: LEAGUE_NAME[r.game.league], event: `${r.game.away.abbr} @ ${r.game.home.abbr}`, market: `${M.label} · ${r.player.name}`, selection: `${SIDE_LABEL[side]} de ${L}`, odds: r.value!.price, bookmaker: r.book, ref: { sport: 'basket', match: r.game.id, start: r.game.date, key: `player|${M.label}|${r.player.name.toLowerCase()}|${L}`, out: side } }); }}
+                        <button onClick={e => { e.stopPropagation(); addToSlip({ sport: 'basket', status: 'pending', league: LEAGUE_NAME[r.game.league], event: `${r.game.away.abbr} @ ${r.game.home.abbr}`, market: `${M.label} · ${r.player.name}`, selection: `${SIDE_LABEL[side]} de ${L}`, odds: r.value!.price, bookmaker: r.book, ref: { sport: 'basket', match: r.game.id, start: tipOf(r.game), key: `player|${M.label}|${r.player.name.toLowerCase()}|${L}`, out: side } }); }}
                           title={`${r.book ?? ''}: añadir al cupón (otra vez para quitarla)`} className="ml-auto inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md bg-zinc-800/70 px-2 text-sm font-semibold tnum transition hover:bg-zinc-700">
                           {r.book && <BookIcon name={r.book} size={14} />}{odd(r.value.price)}
                         </button>

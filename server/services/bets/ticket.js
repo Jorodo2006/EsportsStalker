@@ -6,6 +6,7 @@
 // que todo se compara de forma aproximada y lo que no se reconoce se deja sin enlazar en vez de adivinar.
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const { tipOf } = require('../../shared/tip');
 const { num, plain, tokensOf, OU, COMMON, aliasesOf, mentions, periodOf, cleanName, playerTitle } = require('./ticket-text');
 const learn = require('./learn');
 const round2 = x => Math.round(x * 100) / 100;
@@ -36,7 +37,7 @@ function fuzzySide(text, G) {
 // Un partido de un servicio, con a y b orientados como sus claves de mercado (baloncesto: visitante y local; fútbol: local y
 // visitante; tenis y MMA: como vienen)
 function gameOf(sport, g) {
-  if (sport === 'basket') return { sport, id: g.id, start: g.date, league: String(g.league || '').toUpperCase().replace('EUROLEAGUE', 'Euroliga').replace('EUROCUP', 'EuroCup'), a: g.away, b: g.home, event: `${g.away.abbr} @ ${g.home.abbr}` };
+  if (sport === 'basket') return { sport, id: g.id, start: tipOf(g), league: String(g.league || '').toUpperCase().replace('EUROLEAGUE', 'Euroliga').replace('EUROCUP', 'EuroCup'), a: g.away, b: g.home, event: `${g.away.abbr} @ ${g.home.abbr}` };
   if (sport === 'football') return { sport, id: g.id, start: g.date, league: g.leagueName || '', a: g.home, b: g.away, event: `${g.home.name} - ${g.away.name}` };
   if (sport === 'tennis') return { sport, id: g.id, start: g.date, league: g.tournament || '', a: g.a, b: g.b, event: `${g.a.name} - ${g.b.name}` };
   if (sport === 'mma') return { sport, id: g.id, start: g.date, league: g.orgName || '', a: g.a, b: g.b, event: `${g.a.name} vs ${g.b.name}` };

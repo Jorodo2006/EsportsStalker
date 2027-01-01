@@ -3,7 +3,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '@/lib/format';
 import { teamLabel, teamName } from '@/lib/basket-list';
-import { esTime } from '@/lib/basket-names';
+import { esTime, tipOf } from '@/lib/basket-names';
 import { crestBox } from '@/lib/crest-box';
 import type { GameColor } from '@/lib/basket-colors';
 import { sized } from '@/lib/img';
@@ -23,7 +23,7 @@ export function NewsHead({ game: g, colors }: { game: BasketGame; colors: { a: G
       <span className="bk-nh-nom">{teamLabel(g, t)}</span>
     </span>
   );
-  const middle = g.state === 'pre' || g.away.score == null ? esTime(g.date) : `${g.away.score}-${g.home.score}`;
+  const middle = g.state === 'pre' || g.away.score == null ? esTime(tipOf(g)) : `${g.away.score}-${g.home.score}`;
   return (
     <div className="bk-nh-caja">
       <h3 className="bk-nh" style={{ background: colors.b.bg }} aria-label={`${teamLabel(g, g.away)} contra ${teamLabel(g, g.home)}, ${middle}`}>

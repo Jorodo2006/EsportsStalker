@@ -1,8 +1,9 @@
 // Cómo se reparte la lista de partidos de baloncesto: el destacado, las tandas por estado y los bloques. Puro: pruebas en basket-list.test.ts
+import { tipOf } from './basket-names';
 import { madridDay } from './route';
 import type { BasketGame, BasketLeagueId, BasketSide } from './types';
 
-const byDate = (a: BasketGame, b: BasketGame) => +new Date(a.date) - +new Date(b.date);
+const byDate = (a: BasketGame, b: BasketGame) => +new Date(tipOf(a)) - +new Date(tipOf(b));
 const RANK = { in: 0, pre: 1, post: 2 };
 const byState = (a: BasketGame, b: BasketGame) => RANK[a.state] - RANK[b.state] || byDate(a, b);
 

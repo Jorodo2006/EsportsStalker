@@ -2,6 +2,7 @@
 // de Partidos), con el nombre tal como lo lee la resolución (gameOf de server/services/bets/ticket.js), para que se enlace sola
 // y salga en «Tus apuestas». Se puede seguir escribiendo a mano. Además, los jugadores del partido elegido para la selección y
 // el aviso de mercado que la app no entiende, con la opción de enseñárselo (marketAliases)
+import { tipOf } from '@/lib/basket-names';
 import { useEffect, useRef, useState } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
@@ -23,7 +24,7 @@ function gamesQuery(sport: Sport, day: string): { queryKey: string[]; queryFn: (
 // El partido con el nombre que entiende la resolución: baloncesto «AWY @ HOM», fútbol «Local - Visitante», tenis «A - B», MMA «A vs B»
 function pickedOf(sport: Sport, g: AnyGame): PickedGame | null {
   const live = g.state === 'in';
-  if (sport === 'basket') { const b = g as BasketGame; return { id: b.id, event: `${b.away.abbr} @ ${b.home.abbr}`, league: b.league.toUpperCase().replace('EUROLEAGUE', 'Euroliga').replace('EUROCUP', 'EuroCup'), date: b.date, live, sides: [b.away.name, b.home.name] }; }
+  if (sport === 'basket') { const b = g as BasketGame; return { id: b.id, event: `${b.away.abbr} @ ${b.home.abbr}`, league: b.league.toUpperCase().replace('EUROLEAGUE', 'Euroliga').replace('EUROCUP', 'EuroCup'), date: tipOf(b), live, sides: [b.away.name, b.home.name] }; }
   if (sport === 'football') { const f = g as FootballMatch; return { id: f.id, event: `${f.home.name} - ${f.away.name}`, league: f.leagueName, date: f.date, live, sides: [f.home.name, f.away.name] }; }
   if (sport === 'tennis') { const t = g as TennisMatch; return t.a?.name && t.b?.name ? { id: t.id, event: `${t.a.name} - ${t.b.name}`, league: t.tournament, date: t.date, live, sides: [t.a.name, t.b.name] } : null; }
   const m = g as MmaFight;

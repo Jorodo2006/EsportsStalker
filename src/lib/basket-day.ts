@@ -3,6 +3,7 @@
 // carga estos mismos ficheros sin compilar): antes lo hacía el navegador de cada uno, que se bajaba los partidos de todos los equipos,
 // y sin visitas no se guardaba ninguna línea para medir ni reajustar el modelo. No importes aquí nada de React ni con el alias @/
 import { BASKET_MARKETS, playerOut } from './basket-model';
+import { tipOf } from './basket-names';
 import { teamOuts } from './basket-absences';
 import { keyAbsentee, withoutSplits, type WithoutRow } from './basket-without';
 import { playerPicks, saneLine, teamPicks, returningPicks, type BasketPick } from './basket-picks';
@@ -12,7 +13,7 @@ import type { BasketGame, BasketInjury, BasketLeagueGames, BasketTeamLogs, Match
 export const matchOfGame = (g: BasketGame) => ({
   a: { name: g.away.name, code: g.away.abbr, alt: g.away.alt },
   b: { name: g.home.name, code: g.home.abbr, alt: g.home.alt },
-  start: g.date, sport: 'basket' as const, league: g.league
+  start: tipOf(g), sport: 'basket' as const, league: g.league
 });
 
 export const hasPlayers = (o?: MatchOdds) => !!o?.markets.some(m => m.key.startsWith('player|'));

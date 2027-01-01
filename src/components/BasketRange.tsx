@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/format';
 import type { BasketGame, BasketLeagueId } from '@/lib/types';
-import { LEAGUE_NAME, esTime } from '@/lib/basket-names';
+import { LEAGUE_NAME, esTime, tipOf } from '@/lib/basket-names';
 import { addDays, today } from './sport';
 import { Select } from './ui';
 import { TvTabs, panel } from './viz';
@@ -27,12 +27,12 @@ export function useUpcomingGames() {
   const pre = useMemo(() => {
     const seen = new Map<string, BasketGame>();
     for (const q of lists) for (const g of q.data ?? []) if (g.state === 'pre') seen.set(g.id, g);
-    return [...seen.values()].sort((a, b) => +new Date(a.date) - +new Date(b.date));
+    return [...seen.values()].sort((a, b) => +new Date(tipOf(a)) - +new Date(tipOf(b)));
   }, [lists.map(q => q.dataUpdatedAt).join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const inRange = useMemo(() => {
     if (range !== NEXT) return (lists[days.indexOf(range)]?.data ?? []).filter(g => g.state === 'pre');
     const limit = Date.now() + 24 * 3600e3;
-    return pre.filter(g => +new Date(g.date) < limit);
+    return pre.filter(g => +new Date(tipOf(g)) < limit);
   }, [pre, range, days]); // eslint-disable-line react-hooks/exhaustive-deps
   const leagues = ORDER.filter(l => inRange.some(g => g.league === l));
   const byLeague = inRange.filter(g => league === 'all' || g.league === league);
@@ -54,7 +54,7 @@ export function RangeFilters({ u }: { u: ReturnType<typeof useUpcomingGames> }) 
       <TvTabs value={u.league} onChange={u.pickLeague} items={[{ value: 'all' as const, label: 'Todas' }, ...u.leagues.map(l => ({ value: l, label: LEAGUE_NAME[l] }))]} />
       <Select aria-label="Partido" className="h-7 w-full text-xs sm:w-64 lg:h-7 lg:text-xs" value={u.gameId} onChange={e => u.pickGame(e.target.value)}>
         <option value="">Todos los partidos ({u.byLeague.length})</option>
-        {u.byLeague.map(g => <option key={g.id} value={g.id}>{g.away.abbr} @ {g.home.abbr}, {esTime(g.date)}</option>)}
+        {u.byLeague.map(g => <option key={g.id} value={g.id}>{g.away.abbr} @ {g.home.abbr}, {esTime(tipOf(g))}</option>)}
       </Select>
     </div>
   );

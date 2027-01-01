@@ -6,7 +6,7 @@ import { ChevronRight, Loader2, Search, User } from 'lucide-react';
 import { cn } from '@/lib/format';
 import { injuryEs, posEs } from '@/lib/basket-labels';
 import { BasketAnalyzer, type Picked } from '@/components/BasketAnalyzer';
-import { LEAGUE_NAME, badInjury, esTime } from '@/lib/basket-names';
+import { LEAGUE_NAME, badInjury, esTime, tipOf } from '@/lib/basket-names';
 import { useUpcomingGames } from '@/components/BasketRange';
 import { RowsSkeleton } from '@/components/Skeletons';
 import { LeaguePoints } from '@/components/BasketPoints';
@@ -112,7 +112,7 @@ function TodayPlayers({ onPick }: { onPick: (p: Picked) => void }) {
       <div className="fade-r -mx-3 flex gap-1.5 overflow-x-auto px-3 no-scrollbar sm:mx-0 sm:flex-wrap sm:px-0">
         {u.games.map(g => (
           <button key={g.id} type="button" onClick={() => setSel(g.id)} aria-pressed={g.id === game.id} className={chip(g.id === game.id)}>
-            {g.away.abbr} @ {g.home.abbr}<span className="text-zinc-500 tnum">{esTime(g.date)}</span>
+            {g.away.abbr} @ {g.home.abbr}<span className="text-zinc-500 tnum">{esTime(tipOf(g))}</span>
           </button>
         ))}
       </div>

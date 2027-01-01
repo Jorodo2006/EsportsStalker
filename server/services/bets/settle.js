@@ -4,6 +4,7 @@
 // el servicio de su deporte (por su API: este servicio sólo toca el esquema bets). Lo que no sabe interpretar con seguridad
 // (retiradas en tenis, prórrogas en eliminatorias de fútbol, hándicaps de cuarto de gol, un jugador que no encuentra) se queda
 // pendiente para hacerlo a mano: mejor no resolver que resolver mal.
+const { tipOf } = require('../../shared/tip');
 const { query, notify } = require('../../shared/db');
 const client = require('../../shared/client');
 const store = require('./store');
@@ -53,7 +54,7 @@ async function basketResult(ref) {
     return null;
   };
   const players = [...away.players, ...home.players];
-  return { sport: 'basket', label: `${g.away.abbr} ${fa}-${fb} ${g.home.abbr}`, score, players, unit: 'puntos', start: g.date };
+  return { sport: 'basket', label: `${g.away.abbr} ${fa}-${fb} ${g.home.abbr}`, score, players, unit: 'puntos', start: tipOf(g) };
 }
 
 async function footballResult(ref) {
@@ -396,7 +397,7 @@ async function guessBasket(item, date) {
   const games = await gamesAround('basket', '/api/basket/games', null, date);
   const g = games.find(x => x.away.abbr.toUpperCase() === ev[1].toUpperCase() && x.home.abbr.toUpperCase() === ev[2].toUpperCase());
   if (!g) return null;
-  const base = { sport: 'basket', match: g.id, start: g.date, guessed: true };
+  const base = { sport: 'basket', match: g.id, start: tipOf(g), guessed: true };
   let market = String(item.market || '').trim(), sel = String(item.selection || '').trim();
   let period = 0;
   const pm = /^(1\.ª mitad|2\.ª mitad|1\.er cuarto|2\.º cuarto|3\.er cuarto|4\.º cuarto) · (.+)$/.exec(market);

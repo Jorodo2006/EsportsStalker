@@ -24,7 +24,7 @@ import { Badge, Card, Empty, ErrorBox, Input, Loading, Select, Tabs, oddBtn, pan
 import { espnLeague, gameMinutes } from '@/lib/basket-leagues';
 import { useBasketWeights } from '@/lib/basket-weights';
 import { ageOf, ageText } from '@/lib/book-age';
-import { LEAGUE_NAME, badInjury, esTime } from '@/lib/basket-names';
+import { LEAGUE_NAME, badInjury, esTime, tipOf } from '@/lib/basket-names';
 
 const BOOKS = ['Winamax', 'Betway', 'Bet365'];
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
@@ -141,7 +141,7 @@ export function BasketAnalyzer({ player, games = [], injuries = [], odds }: { pl
   const betOf = (s: SideValue) => ({
     league: LEAGUE_NAME[player.league], event, market: `${M.label} · ${player.name}`, selection: `${SIDE_LABEL[s.side]} de ${L}`, odds: s.price, bookmaker: s.book || book,
     // Con partido, se resuelve sola con su línea de jugador
-    ...(game && L != null ? { ref: { sport: 'basket' as const, match: game.id, start: game.date, key: `player|${M.label}|${player.name.toLowerCase()}|${L}`, out: s.side } } : {})
+    ...(game && L != null ? { ref: { sport: 'basket' as const, match: game.id, start: tipOf(game), key: `player|${M.label}|${player.name.toLowerCase()}|${L}`, out: s.side } } : {})
   });
 
   const cs = log.data!.currentSeason;
@@ -161,7 +161,7 @@ export function BasketAnalyzer({ player, games = [], injuries = [], odds }: { pl
     <div className="flex flex-col gap-5" style={{ '--eq': color.bar } as CSSProperties}>
       <HeroHead league={player.league} team={us} color={color} face={player.headshot} title={player.name}
         badge={injury && <Badge tone={badInjury(injury) ? 'danger' : 'warning'}>{injuryEs(injury)}</Badge>}
-        sub={[LEAGUE_NAME[player.league], us.name ? teamName(player.league, us) : team, game && `${event}, ${game.state === 'pre' ? esTime(game.date) : game.status}`].filter(Boolean).join(' · ')}
+        sub={[LEAGUE_NAME[player.league], us.name ? teamName(player.league, us) : team, game && `${event}, ${game.state === 'pre' ? esTime(tipOf(game)) : game.status}`].filter(Boolean).join(' · ')}
         stats={[
           ...([['PTS', avg(g => g.pts)], ['REB', avg(g => g.reb)], ['AST', avg(g => g.ast)], ['MIN', avg(g => g.min)]] as const).map(([k, v]) => ({ label: `${k} ${label}`, value: fx(v) })),
           { label: `PJ ${label}`, value: base.length }

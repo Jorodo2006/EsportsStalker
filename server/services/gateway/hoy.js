@@ -2,6 +2,7 @@
 // escrito, con enlaces a cada partido, que se lee sin ejecutar nada. No es una pantalla de la app: la portada «Hoy» se quitó porque
 // repetía Partidos y confundía. Aquí sólo va lo que ya es público: ni cuotas ni recomendaciones, que piden cuenta.
 // Lo puro (matchesOf, factOf, pageOf, sitemapOf) tiene sus pruebas en server/test/hoy.test.js
+const { tipOf } = require('../../shared/tip');
 const { call } = require('../../shared/client');
 
 const HOUR = 3600e3;
@@ -37,7 +38,7 @@ function matchesOf(sport, list) {
       const won = p => (p?.setWins || []).filter(Boolean).length;
       return { id: m.id, date: m.date, state: m.state, group: m.tournament, a: m.a?.name, b: m.b?.name, score: m.state === 'pre' ? '' : `${won(m.a)}-${won(m.b)}` };
     }
-    return { id: m.id, date: m.date, state: m.state, group: m.leagueName || BASKET[m.league] || m.league, a: m.home?.name, b: m.away?.name, score: m.state === 'pre' ? '' : `${m.home?.score ?? 0}-${m.away?.score ?? 0}` };
+    return { id: m.id, date: tipOf(m), state: m.state, group: m.leagueName || BASKET[m.league] || m.league, a: m.home?.name, b: m.away?.name, score: m.state === 'pre' ? '' : `${m.home?.score ?? 0}-${m.away?.score ?? 0}` };
   });
   return rows.filter(m => m && m.id && m.a && m.b && !Number.isNaN(Date.parse(m.date))).sort((x, y) => Date.parse(x.date) - Date.parse(y.date));
 }
@@ -54,11 +55,11 @@ function factOf({ basket = [], backs = [], mma = [], now = Date.now() }) {
   const b = backs.filter(x => pre.has(x.game) && x.missed >= 3).sort((x, y) => y.missed - x.missed)[0];
   if (b) {
     const g = pre.get(b.game), mine = g.home.id === b.teamId ? g.home : g.away, other = mine === g.home ? g.away : g.home;
-    return { title: `${b.name} puede volver tras ${b.missed} partidos sin jugar`, text: `Las casas ya ofrecen líneas suyas para el ${mine.name} contra ${other.name}, ${when(g.date)}.`, sport: 'basket', id: g.id, date: g.date };
+    return { title: `${b.name} puede volver tras ${b.missed} partidos sin jugar`, text: `Las casas ya ofrecen líneas suyas para el ${mine.name} contra ${other.name}, ${when(tipOf(g))}.`, sport: 'basket', id: g.id, date: tipOf(g) };
   }
   const best = [...pre.values()].map(g => ({ g, h: winPct(g.home.record), a: winPct(g.away.record) })).filter(x => x.h != null && x.a != null && Math.min(x.h, x.a) >= 0.5)
     .sort((x, y) => rank(x.g) - rank(y.g) || y.h + y.a - x.h - x.a)[0];
-  if (best) return { title: `${best.g.home.name} y ${best.g.away.name}, el cruce con mejor balance`, text: `Llegan con ${best.g.home.record} y ${best.g.away.record}. Se juega ${when(best.g.date)}.`, sport: 'basket', id: best.g.id, date: best.g.date };
+  if (best) return { title: `${best.g.home.name} y ${best.g.away.name}, el cruce con mejor balance`, text: `Llegan con ${best.g.home.record} y ${best.g.away.record}. Se juega ${when(tipOf(best.g))}.`, sport: 'basket', id: best.g.id, date: tipOf(best.g) };
   const f = mma.filter(x => x.state === 'pre' && !x.cancelled).sort((x, y) => (y.cardPos ?? 0) - (x.cardPos ?? 0))[0];
   if (f) return { title: `${f.a.name} contra ${f.b.name}`, text: `Es el combate principal de ${f.event}, ${when(f.date)}.`, sport: 'mma', id: f.id, date: f.date };
   return null;

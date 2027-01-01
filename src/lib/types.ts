@@ -730,7 +730,7 @@ export interface BasketSide { id: string; abbr: string; name: string; logo: stri
 // Los colores de un equipo ya elegidos (lib/nba-colors.ts)
 export interface TeamKit { base: string; lights: [string, string]; strip: [string, string, string]; second: string; alt: string }
 export interface BasketGame {
-  id: string; league: BasketLeagueId; date: string; state: 'pre' | 'in' | 'post'; status: string; clock: string; round?: string;
+  id: string; league: BasketLeagueId; date: string; tip?: string; /* NBA: la hora del salto inicial, 10 min después (tipOf) */ state: 'pre' | 'in' | 'post'; status: string; clock: string; round?: string;
   home: BasketSide; away: BasketSide;
   // NBA: partido de la NBA Cup (fase de grupos o eliminatoria) y pista neutral (sin ventaja de campo: Las Vegas, otros países)
   cup?: 'group' | 'ko'; neutral?: boolean;
@@ -745,7 +745,7 @@ export interface BasketStanding {
 }
 export interface BasketGroup { name: string; teams: BasketStanding[] }
 export interface BasketTeamSide { me: boolean; abbr: string; name: string; logo: string; score: string | null; winner: boolean }
-export interface BasketTeamGame { id: string; date: string; state: string; home: boolean; us: BasketTeamSide; them: BasketTeamSide }
+export interface BasketTeamGame { id: string; date: string; tip?: string; state: string; home: boolean; us: BasketTeamSide; them: BasketTeamSide }
 export interface BasketTeamPlayer {
   id: string; name: string; pos: string; jersey: string; headshot: string; age: number | null; height: string; weight: string; from: string; years: number | null; salary: number | null;
   injury: string | null; injuryDetail: string; injuryReturn: string | null; avg: { pts?: number; reb?: number; ast?: number; min?: number } | null;

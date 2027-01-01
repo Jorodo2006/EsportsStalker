@@ -3,7 +3,7 @@
 // at: cuándo se leyó el marcador
 import { cn } from '@/lib/format';
 import { pointsOf, teamLabel, teamName } from '@/lib/basket-list';
-import { LEAGUE_NAME, esTime } from '@/lib/basket-names';
+import { LEAGUE_NAME, esTime, tipOf } from '@/lib/basket-names';
 import { clockOf, regLen } from '@/lib/basket-live';
 import { LiveBoard } from './LiveBoard';
 import { OddButton, ProbBar, type GameCardProps } from './shared';
@@ -14,7 +14,7 @@ export function GameCard({ game: g, id, colors, odds, note, inSlip, onOpen, onOd
   return (
     <div id={id} className={cn('flex min-w-0 scroll-mt-4 flex-col gap-2.5', big && 'col-span-full')}>
       {league && <span className="truncate px-0.5 text-sm text-zinc-300">{[LEAGUE_NAME[g.league], g.round].filter(Boolean).join(', ')}</span>}
-      <button type="button" data-partido onClick={onOpen} aria-label={`${teamName(g.league, g.away)} contra ${teamName(g.league, g.home)}, ${pre ? esTime(g.date) : g.state === 'in' ? `en juego, ${score}, ${g.status}` : `${score}, ${g.status || 'final'}`}`}
+      <button type="button" data-partido onClick={onOpen} aria-label={`${teamName(g.league, g.away)} contra ${teamName(g.league, g.home)}, ${pre ? esTime(tipOf(g)) : g.state === 'in' ? `en juego, ${score}, ${g.status}` : `${score}, ${g.status || 'final'}`}`}
         className={cn('bk-lift relative flex w-full shrink-0 cursor-pointer overflow-hidden rounded-[14px]', big ? 'h-[220px] sm:h-[244px]' : 'h-[180px]')}>
         <LiveBoard game={g} colors={colors} a={sa} b={sb} clock={clockOf(g.status, g.state, regLen(g.league))} at={at} compact big={big} eager={eager} />
       </button>

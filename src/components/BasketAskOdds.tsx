@@ -7,7 +7,7 @@ import { changeOf, minPrice, parsePrice, repricePick, withPrice, type PriceCheck
 import { farNote, type BasketPick } from '@/lib/basket-picks';
 import { injuryEs } from '@/lib/basket-labels';
 import type { BasketGame } from '@/lib/types';
-import { esTime } from '@/lib/basket-names';
+import { esTime, tipOf } from '@/lib/basket-names';
 import { Input } from './ui';
 import { TvBand, TvFrame } from './viz';
 import { BookTag } from './BookIcon';
@@ -65,7 +65,7 @@ function AskRow({ pick, check, before, need, Face, oneGame, onOpen, onAdd, tint,
           <span className="min-w-0 flex-1">
             <span className="line-clamp-3 font-score text-nombre font-semibold leading-[18px] text-white transition group-hover:text-amber-300 sm:line-clamp-2">{pick.title}</span>
             <span className="mt-0.5 line-clamp-1 text-nota leading-[14px] text-zinc-400 sm:line-clamp-none">
-              {!oneGame && <span className="text-zinc-300">{eventOf(pick.game)}, {esTime(pick.game.date)} · </span>}
+              {!oneGame && <span className="text-zinc-300">{eventOf(pick.game)}, {esTime(tipOf(pick.game))} · </span>}
               {pick.injury && <span className="text-amber-300">{injuryEs(pick.injury)} · </span>}
               {pick.why}{extra ? ` · ${extra}` : ''}
             </span>
